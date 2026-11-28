@@ -1,0 +1,69 @@
+{
+  "id": "RDM",
+  "iso2": "XX",
+  "name": "Resto del Mundo",
+  "region": "Global",
+  "playable": false,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 5232.0,
+    "populationGrowthRate": 0.0115
+  },
+  "economy": {
+    "gdpBillionsUsd": 34331.49,
+    "gdpPerCapitaPppUsd": 14500.0,
+    "sectors": {
+      "agriculture": 0.065,
+      "oilAndMining": 0.065,
+      "industry": 0.21,
+      "services": 0.64,
+      "technology": 0.02
+    },
+    "inflationRate": 0.045,
+    "unemploymentRate": 0.065,
+    "informalityRate": 0.45,
+    "centralBankRate": 0.035,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 22315.47,
+    "debtToGdpRatio": 0.65,
+    "bondYield10y": 0.045,
+    "reservesBillionsUsd": 4500.0,
+    "creditRating": "BBB",
+    "creditRatingScore": 9,
+    "taxRates": {
+      "income": 0.12,
+      "corporate": 0.23,
+      "consumption": 0.15
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.035,
+      "education": 0.042,
+      "healthAndSocial": 0.14,
+      "researchAndDev": 0.004,
+      "defense": 0.018,
+      "adminAndJustice": 0.06
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 16372.28,
+    "importsBillionsUsd": 16360.68,
+    "avgTariffRate": 0.045,
+    "oilMiningExportShare": 0.18
+  },
+  "infrastructure": {
+    "energy": 68.0,
+    "transport": 62.0,
+    "telecom": 75.0
+  },
+  "politics": {
+    "socialStability": 55.0,
+    "governmentApproval": 50.0,
+    "startingSituation": "Entidad abstracta que representa el ~35% del PIB mundial restante para equilibrar los flujos comerciales globales."
+  },
+  "dataNotes": [
+    "Calibrado para cerrar el PIB mundial 2021 (~$97.1T) y equilibrar exportaciones e importaciones globales en tick 0."
+  ]
+}

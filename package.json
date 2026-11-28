@@ -1,0 +1,29 @@
+{
+  "name": "project-victoria",
+  "private": true,
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "pnpm --filter @victoria/engine test",
+    "sim": "pnpm --filter @victoria/cli start",
+    "dev": "pnpm --filter @victoria/web dev",
+    "typecheck": "pnpm -r exec tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "12.23.0",
+      "onFail": "download"
+    }
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  },
+  "packageManager": "pnpm@12.23.0",
+  "type": "module"
+}

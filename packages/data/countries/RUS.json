@@ -1,0 +1,70 @@
+{
+  "id": "RUS",
+  "iso2": "RU",
+  "name": "Rusia",
+  "region": "Eurasia",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 144.7,
+    "populationGrowthRate": -0.0034
+  },
+  "economy": {
+    "gdpBillionsUsd": 1829.21,
+    "gdpPerCapitaPppUsd": 38638.4,
+    "sectors": {
+      "agriculture": 0.0409,
+      "oilAndMining": 0.1321,
+      "industry": 0.2224,
+      "services": 0.5949,
+      "technology": 0.0097
+    },
+    "inflationRate": 0.0669,
+    "unemploymentRate": 0.0475,
+    "informalityRate": 0.1916,
+    "centralBankRate": 0.085,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 301.82,
+    "debtToGdpRatio": 0.165,
+    "bondYield10y": 0.0901,
+    "reservesBillionsUsd": 632.24,
+    "creditRating": "BBB",
+    "creditRatingScore": 9,
+    "taxRates": {
+      "income": 0.13,
+      "corporate": 0.2,
+      "consumption": 0.2
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.045,
+      "education": 0.04,
+      "healthAndSocial": 0.1339,
+      "researchAndDev": 0.006,
+      "defense": 0.036,
+      "adminAndJustice": 0.05
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 548.8,
+    "importsBillionsUsd": 376.52,
+    "avgTariffRate": 0.0417,
+    "oilMiningExportShare": 0.5055
+  },
+  "infrastructure": {
+    "energy": 79.9,
+    "transport": 52.0,
+    "telecom": 92.24
+  },
+  "politics": {
+    "socialStability": 36.7,
+    "governmentApproval": 69.0,
+    "startingSituation": "Consolidación autoritaria tras la detención de Navalny (2021), elevadas reservas internacionales, superávit energético y despliegue de más de 150.000 tropas en la frontera con Ucrania."
+  },
+  "dataNotes": [
+    "deuda=WEO 2021; bono 10a=IFS; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio",
+    "aprobacion Putin inflada por sesgo de encuestadoras estatales"
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "id": "CHN",
+  "iso2": "CN",
+  "name": "China",
+  "region": "Asia Oriental",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 1412.4,
+    "populationGrowthRate": 0.0009
+  },
+  "economy": {
+    "gdpBillionsUsd": 18201.69,
+    "gdpPerCapitaPppUsd": 20843.3,
+    "sectors": {
+      "agriculture": 0.0741,
+      "oilAndMining": 0.0489,
+      "industry": 0.3338,
+      "services": 0.5194,
+      "technology": 0.0238
+    },
+    "inflationRate": 0.0098,
+    "unemploymentRate": 0.0455,
+    "informalityRate": 0.35,
+    "centralBankRate": 0.038,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 13123.42,
+    "debtToGdpRatio": 0.721,
+    "bondYield10y": 0.0278,
+    "reservesBillionsUsd": 3427.93,
+    "creditRating": "A+",
+    "creditRatingScore": 5,
+    "taxRates": {
+      "income": 0.05,
+      "corporate": 0.25,
+      "consumption": 0.13
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0796,
+      "education": 0.0322,
+      "healthAndSocial": 0.1068,
+      "researchAndDev": 0.0055,
+      "defense": 0.0157,
+      "adminAndJustice": 0.0394
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 3537.51,
+    "importsBillionsUsd": 3132.12,
+    "avgTariffRate": 0.0231,
+    "oilMiningExportShare": 0.0267
+  },
+  "infrastructure": {
+    "energy": 73.8,
+    "transport": 74.0,
+    "telecom": 90.6
+  },
+  "politics": {
+    "socialStability": 40.8,
+    "governmentApproval": 91.0,
+    "startingSituation": "Control estatal centralizado, política estricta de 'COVID Cero' que frena la demanda interna y cadenas de suministro, y tensiones crecientes en el estrecho de Taiwán."
+  },
+  "dataNotes": [
+    "informalityRate: Estimado (sin dato OIT 2021; empleo migrante rural-urbano/no registrado ~30-40%)",
+    "deuda=WEO 2021; bono 10a=mercado; gasto=COFOG FMI; IRPF=estimado tramo salario medio",
+    "aprobacion Xi no es encuesta libre; estabilidad FSI subestima control politico",
+    "informalidad sin dato"
+  ]
+}

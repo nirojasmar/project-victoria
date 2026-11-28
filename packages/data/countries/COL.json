@@ -1,0 +1,72 @@
+{
+  "id": "COL",
+  "iso2": "CO",
+  "name": "Colombia",
+  "region": "Sudamérica",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 51.2,
+    "populationGrowthRate": 0.011
+  },
+  "economy": {
+    "gdpBillionsUsd": 318.52,
+    "gdpPerCapitaPppUsd": 17383.1,
+    "sectors": {
+      "agriculture": 0.0859,
+      "oilAndMining": 0.101,
+      "industry": 0.1703,
+      "services": 0.64,
+      "technology": 0.0028
+    },
+    "inflationRate": 0.035,
+    "unemploymentRate": 0.1381,
+    "informalityRate": 0.6324,
+    "centralBankRate": 0.03,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 205.13,
+    "debtToGdpRatio": 0.644,
+    "bondYield10y": 0.0993,
+    "reservesBillionsUsd": 58.02,
+    "creditRating": "BB+",
+    "creditRatingScore": 11,
+    "taxRates": {
+      "income": 0.05,
+      "corporate": 0.35,
+      "consumption": 0.19
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.015,
+      "education": 0.049,
+      "healthAndSocial": 0.0915,
+      "researchAndDev": 0.0012,
+      "defense": 0.032,
+      "adminAndJustice": 0.065
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 51.59,
+    "importsBillionsUsd": 76.01,
+    "avgTariffRate": 0.0258,
+    "oilMiningExportShare": 0.4796
+  },
+  "infrastructure": {
+    "energy": 45.8,
+    "transport": 58.0,
+    "telecom": 77.34
+  },
+  "politics": {
+    "socialStability": 36.6,
+    "governmentApproval": 24.0,
+    "startingSituation": "Fuerte rebote post-pandemia (+10.7% en 2021), pero tras el Paro Nacional de 2021 perdió el grado de inversión; entra a elecciones presidenciales de 2022 con alta polarización y déficit fiscal."
+  },
+  "dataNotes": [
+    "deuda=WEO 2021; bono 10a=IFS; gasto=estimado (sin COFOG); salud WB+proteccion estimada; IRPF=estimado tramo salario medio",
+    "aprobacion Duque 24% en pleno estallido social de 2021",
+    "informalidad ICLS13 (def. anterior)",
+    "COL I+D=2020"
+  ]
+}

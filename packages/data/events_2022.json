@@ -1,0 +1,132 @@
+{
+  "description": "Eventos históricos/contextuales de 2022 extraídos del notebook Project Victoria (opcionales en el MVP o activables como shocks históricos).",
+  "events": [
+    {
+      "id": "rus_ukr_invasion_2022",
+      "date": "2022-02",
+      "title": "Invasión a gran escala de Ucrania y choque energético global",
+      "affectedCountries": [
+        "RUS",
+        "DEU",
+        "GBR",
+        "ESP",
+        "USA",
+        "SAU",
+        "COL"
+      ],
+      "suggestedEffects": {
+        "globalOilPriceMultiplier": 1.35,
+        "DEU": {
+          "energyInfraShock": -8,
+          "inflationShock": 0.035,
+          "defenseBudgetPressure": 0.01
+        },
+        "RUS": {
+          "tariffAndSanctionPenalty": 0.25,
+          "exchangeRateShock": 15
+        }
+      }
+    },
+    {
+      "id": "deu_zeitenwende_2022",
+      "date": "2022-02",
+      "title": "Discurso Zeitenwende y fondo especial de defensa",
+      "affectedCountries": [
+        "DEU"
+      ],
+      "suggestedEffects": {
+        "DEU": {
+          "specialDefenseFundBillionsUsd": 108,
+          "energyTransitionPriority": true
+        }
+      }
+    },
+    {
+      "id": "esp_sahara_algeria_2022",
+      "date": "2022-03",
+      "title": "Giro diplomático en el Sáhara Occidental y tensión energética con Argelia",
+      "affectedCountries": [
+        "ESP"
+      ],
+      "suggestedEffects": {
+        "ESP": {
+          "energyCostShock": 0.01,
+          "socialStabilityDelta": -2
+        }
+      }
+    },
+    {
+      "id": "chn_covid_zero_2022",
+      "date": "2022-04",
+      "title": "Confinamientos estrictos de 'COVID Cero'",
+      "affectedCountries": [
+        "CHN"
+      ],
+      "suggestedEffects": {
+        "CHN": {
+          "servicesGrowthShock": -0.015,
+          "industryGrowthShock": -0.01,
+          "socialStabilityDelta": -4
+        }
+      }
+    },
+    {
+      "id": "col_election_2022",
+      "date": "2022-06",
+      "title": "Elecciones presidenciales de 2022 y viraje político en Colombia",
+      "affectedCountries": [
+        "COL"
+      ],
+      "suggestedEffects": {
+        "COL": {
+          "investmentClimateShock": -5,
+          "governmentApprovalReset": 52,
+          "oilTransitionDebate": true
+        }
+      }
+    },
+    {
+      "id": "gbr_exec_turbulence_2022",
+      "date": "2022-07",
+      "title": "Crisis ejecutiva británica (dimisiones de Johnson y Truss)",
+      "affectedCountries": [
+        "GBR"
+      ],
+      "suggestedEffects": {
+        "GBR": {
+          "bondYieldShock": 0.015,
+          "socialStabilityDelta": -5,
+          "governmentApprovalDelta": -8
+        }
+      }
+    },
+    {
+      "id": "jpn_defense_shift_2022",
+      "date": "2022-07",
+      "title": "Magnicidio de Shinzo Abe y actualización de la doctrina de defensa",
+      "affectedCountries": [
+        "JPN"
+      ],
+      "suggestedEffects": {
+        "JPN": {
+          "defenseTargetPctGdp": 0.02,
+          "socialStabilityDelta": -3
+        }
+      }
+    },
+    {
+      "id": "bra_election_2022",
+      "date": "2022-10",
+      "title": "Elecciones presidenciales polarizadas en Brasil",
+      "affectedCountries": [
+        "BRA"
+      ],
+      "suggestedEffects": {
+        "BRA": {
+          "socialStabilityDelta": -5,
+          "governmentApprovalReset": 48
+        }
+      }
+    }
+  ]
+}

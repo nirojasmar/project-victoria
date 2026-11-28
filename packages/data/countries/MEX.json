@@ -1,0 +1,72 @@
+{
+  "id": "MEX",
+  "iso2": "MX",
+  "name": "México",
+  "region": "Norteamérica",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 127.6,
+    "populationGrowthRate": 0.0067
+  },
+  "economy": {
+    "gdpBillionsUsd": 1316.56,
+    "gdpPerCapitaPppUsd": 20782.6,
+    "sectors": {
+      "agriculture": 0.0402,
+      "oilAndMining": 0.0578,
+      "industry": 0.2832,
+      "services": 0.616,
+      "technology": 0.0028
+    },
+    "inflationRate": 0.0569,
+    "unemploymentRate": 0.0414,
+    "informalityRate": 0.5775,
+    "centralBankRate": 0.055,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 746.49,
+    "debtToGdpRatio": 0.567,
+    "bondYield10y": 0.0757,
+    "reservesBillionsUsd": 207.8,
+    "creditRating": "BBB",
+    "creditRatingScore": 9,
+    "taxRates": {
+      "income": 0.12,
+      "corporate": 0.3,
+      "consumption": 0.16
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.012,
+      "education": 0.0424,
+      "healthAndSocial": 0.0544,
+      "researchAndDev": 0.0012,
+      "defense": 0.0066,
+      "adminAndJustice": 0.07
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 534.12,
+    "importsBillionsUsd": 559.54,
+    "avgTariffRate": 0.0162,
+    "oilMiningExportShare": 0.0807
+  },
+  "infrastructure": {
+    "energy": 55.5,
+    "transport": 58.0,
+    "telecom": 81.18
+  },
+  "politics": {
+    "socialStability": 42.4,
+    "governmentApproval": 58.0,
+    "startingSituation": "Alta informalidad laboral (>57%) y bajo gasto en infraestructura pública, con consolidación del proyecto político del Ejecutivo y disputas energéticas dentro del T-MEC."
+  },
+  "dataNotes": [
+    "arancel: dato 2022 (no hay 2021)",
+    "deuda=WEO 2021; bono 10a=FRED; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio; archivo OECD da 57.26% del PIB",
+    "LPI 2022 es el ultimo publicado (no hay 2021)",
+    "informalidad ICLS13 (def. anterior)"
+  ]
+}

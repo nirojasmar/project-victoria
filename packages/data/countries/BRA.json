@@ -1,0 +1,70 @@
+{
+  "id": "BRA",
+  "iso2": "BR",
+  "name": "Brasil",
+  "region": "Sudamérica",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 209.6,
+    "populationGrowthRate": 0.0043
+  },
+  "economy": {
+    "gdpBillionsUsd": 1670.65,
+    "gdpPerCapitaPppUsd": 18075.7,
+    "sectors": {
+      "agriculture": 0.0766,
+      "oilAndMining": 0.0837,
+      "industry": 0.1747,
+      "services": 0.6536,
+      "technology": 0.0114
+    },
+    "inflationRate": 0.083,
+    "unemploymentRate": 0.1316,
+    "informalityRate": 0.3828,
+    "centralBankRate": 0.0925,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 1485.21,
+    "debtToGdpRatio": 0.889,
+    "bondYield10y": 0.1006,
+    "reservesBillionsUsd": 362.21,
+    "creditRating": "BB-",
+    "creditRatingScore": 13,
+    "taxRates": {
+      "income": 0.08,
+      "corporate": 0.34,
+      "consumption": 0.17
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0161,
+      "education": 0.0411,
+      "healthAndSocial": 0.2012,
+      "researchAndDev": 0.0045,
+      "defense": 0.0115,
+      "adminAndJustice": 0.1247
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 319.25,
+    "importsBillionsUsd": 309.85,
+    "avgTariffRate": 0.0776,
+    "oilMiningExportShare": 0.3343
+  },
+  "infrastructure": {
+    "energy": 59.7,
+    "transport": 64.0,
+    "telecom": 84.15
+  },
+  "politics": {
+    "socialStability": 40.2,
+    "governmentApproval": 24.0,
+    "startingSituation": "Alta tasa de interés y desempleo elevado, aprobación presidencial en mínimos históricos tras la pandemia y profunda polarización de cara a las elecciones de octubre de 2022."
+  },
+  "dataNotes": [
+    "deuda=WEO 2021; bono 10a=IFS; gasto=COFOG FMI; IRPF=estimado tramo salario medio; IVA/ICMS estadual ~17%",
+    "aprobacion Bolsonaro en minimo historico"
+  ]
+}

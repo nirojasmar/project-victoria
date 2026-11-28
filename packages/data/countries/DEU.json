@@ -1,0 +1,71 @@
+{
+  "id": "DEU",
+  "iso2": "DE",
+  "name": "Alemania",
+  "region": "Europa",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 83.2,
+    "populationGrowthRate": 0.0004
+  },
+  "economy": {
+    "gdpBillionsUsd": 4355.25,
+    "gdpPerCapitaPppUsd": 62630.8,
+    "sectors": {
+      "agriculture": 0.0083,
+      "oilAndMining": 0.0243,
+      "industry": 0.2586,
+      "services": 0.678,
+      "technology": 0.0308
+    },
+    "inflationRate": 0.0307,
+    "unemploymentRate": 0.036,
+    "informalityRate": 0.0358,
+    "centralBankRate": 0.0,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 2935.44,
+    "debtToGdpRatio": 0.674,
+    "bondYield10y": -0.0038,
+    "reservesBillionsUsd": 295.74,
+    "creditRating": "AAA",
+    "creditRatingScore": 1,
+    "taxRates": {
+      "income": 0.19,
+      "corporate": 0.3,
+      "consumption": 0.19
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0653,
+      "education": 0.0445,
+      "healthAndSocial": 0.2897,
+      "researchAndDev": 0.0095,
+      "defense": 0.013,
+      "adminAndJustice": 0.0758
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 1851.85,
+    "importsBillionsUsd": 1628.85,
+    "avgTariffRate": 0.0139,
+    "oilMiningExportShare": 0.0598
+  },
+  "infrastructure": {
+    "energy": 76.9,
+    "transport": 82.0,
+    "telecom": 92.48
+  },
+  "politics": {
+    "socialStability": 79.5,
+    "governmentApproval": 52.0,
+    "startingSituation": "Fin de la era Merkel y nueva coalición tripartita liderada por Olaf Scholz; alta dependencia del gas ruso justo antes de la crisis energética y la Zeitenwende de 2022."
+  },
+  "dataNotes": [
+    "arancel = TEC de la UE",
+    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 78.39% del PIB",
+    "tasa BC = BCE"
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "id": "JPN",
+  "iso2": "JP",
+  "name": "Japón",
+  "region": "Asia Oriental",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 125.7,
+    "populationGrowthRate": -0.0046
+  },
+  "economy": {
+    "gdpBillionsUsd": 5225.93,
+    "gdpPerCapitaPppUsd": 45999.5,
+    "sectors": {
+      "agriculture": 0.0102,
+      "oilAndMining": 0.0285,
+      "industry": 0.2659,
+      "services": 0.6627,
+      "technology": 0.0327
+    },
+    "inflationRate": -0.0023,
+    "unemploymentRate": 0.0282,
+    "informalityRate": 0.08,
+    "centralBankRate": -0.001,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 11632.93,
+    "debtToGdpRatio": 2.226,
+    "bondYield10y": 0.0007,
+    "reservesBillionsUsd": 1405.75,
+    "creditRating": "A+",
+    "creditRatingScore": 5,
+    "taxRates": {
+      "income": 0.1,
+      "corporate": 0.3062,
+      "consumption": 0.1
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0563,
+      "education": 0.032,
+      "healthAndSocial": 0.2731,
+      "researchAndDev": 0.006,
+      "defense": 0.0103,
+      "adminAndJustice": 0.0484
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 912.55,
+    "importsBillionsUsd": 938.76,
+    "avgTariffRate": 0.0184,
+    "oilMiningExportShare": 0.0486
+  },
+  "infrastructure": {
+    "energy": 80.7,
+    "transport": 78.0,
+    "telecom": 85.01
+  },
+  "politics": {
+    "socialStability": 72.1,
+    "governmentApproval": 57.0,
+    "startingSituation": "Deuda pública superior al 220% del PIB con tasas negativas y deflación persistente; tras Tokio 2021, el país se prepara para una revisión histórica de su doctrina de defensa."
+  },
+  "dataNotes": [
+    "informalityRate: Estimado (sin dato OIT 2021; economía altamente formalizada OCDE ~6-9%)",
+    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 235.10% del PIB",
+    "informalidad sin dato"
+  ]
+}

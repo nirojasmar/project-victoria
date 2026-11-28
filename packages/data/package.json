@@ -1,0 +1,9 @@
+{
+  "name": "@victoria/data",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./countries/*": "./countries/*.json",
+    "./events": "./events_2022.json"
+  }
+}

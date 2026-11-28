@@ -1,0 +1,71 @@
+{
+  "id": "USA",
+  "iso2": "US",
+  "name": "Estados Unidos",
+  "region": "Norteamérica",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 332.1,
+    "populationGrowthRate": 0.0016
+  },
+  "economy": {
+    "gdpBillionsUsd": 23725.65,
+    "gdpPerCapitaPppUsd": 71441.2,
+    "sectors": {
+      "agriculture": 0.0098,
+      "oilAndMining": 0.0308,
+      "industry": 0.1449,
+      "services": 0.7798,
+      "technology": 0.0347
+    },
+    "inflationRate": 0.047,
+    "unemploymentRate": 0.0537,
+    "informalityRate": 0.1,
+    "centralBankRate": 0.0013,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 29657.06,
+    "debtToGdpRatio": 1.25,
+    "bondYield10y": 0.0147,
+    "reservesBillionsUsd": 716.15,
+    "creditRating": "AA+",
+    "creditRatingScore": 2,
+    "taxRates": {
+      "income": 0.16,
+      "corporate": 0.21,
+      "consumption": 0.0
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0568,
+      "education": 0.0579,
+      "healthAndSocial": 0.223,
+      "researchAndDev": 0.007,
+      "defense": 0.034,
+      "adminAndJustice": 0.0738
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 2568.7,
+    "importsBillionsUsd": 3417.93,
+    "avgTariffRate": 0.0147,
+    "oilMiningExportShare": 0.1957
+  },
+  "infrastructure": {
+    "energy": 89.3,
+    "transport": 76.0,
+    "telecom": 93.53
+  },
+  "politics": {
+    "socialStability": 62.2,
+    "governmentApproval": 42.0,
+    "startingSituation": "Polarización severa tras el asalto al Capitolio (2021), estímulo fiscal de $1.9T, inflación en aceleración y elecciones midterm en noviembre de 2022."
+  },
+  "dataNotes": [
+    "informalityRate: Estimado (sin dato OIT 2021; rango OCDE/gig economy ~8-12%)",
+    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 125.12% del PIB",
+    "informalidad sin dato"
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "id": "ARG",
+  "iso2": "AR",
+  "name": "Argentina",
+  "region": "Sudamérica",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 45.3,
+    "populationGrowthRate": 0.0027
+  },
+  "economy": {
+    "gdpBillionsUsd": 486.57,
+    "gdpPerCapitaPppUsd": 26300.3,
+    "sectors": {
+      "agriculture": 0.0872,
+      "oilAndMining": 0.0522,
+      "industry": 0.2288,
+      "services": 0.6266,
+      "technology": 0.0052
+    },
+    "inflationRate": 0.4841,
+    "unemploymentRate": 0.0874,
+    "informalityRate": 0.4914,
+    "centralBankRate": 0.38,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 394.12,
+    "debtToGdpRatio": 0.81,
+    "bondYield10y": 0.13,
+    "reservesBillionsUsd": 39.65,
+    "creditRating": "CCC",
+    "creditRatingScore": 18,
+    "taxRates": {
+      "income": 0.1,
+      "corporate": 0.3,
+      "consumption": 0.21
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.012,
+      "education": 0.0465,
+      "healthAndSocial": 0.1435,
+      "researchAndDev": 0.002,
+      "defense": 0.0063,
+      "adminAndJustice": 0.055
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 87.91,
+    "importsBillionsUsd": 73.04,
+    "avgTariffRate": 0.0651,
+    "oilMiningExportShare": 0.027
+  },
+  "infrastructure": {
+    "energy": 61.4,
+    "transport": 56.0,
+    "telecom": 89.23
+  },
+  "politics": {
+    "socialStability": 61.3,
+    "governmentApproval": 34.0,
+    "startingSituation": "Inflación cercana al 50%, escasez de reservas internacionales, derrota oficialista en legislativas 2021 y renegociación crítica de deuda con el FMI en 2022."
+  },
+  "dataNotes": [
+    "deuda=WEO 2021; bono 10a=mercado USD; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio; bono 10a en USD; curva en pesos no comparable",
+    "informalidad ICLS13 (def. anterior)"
+  ]
+}

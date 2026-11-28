@@ -1,0 +1,72 @@
+{
+  "id": "GBR",
+  "iso2": "GB",
+  "name": "Reino Unido",
+  "region": "Europa",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 67.0,
+    "populationGrowthRate": 0.0036
+  },
+  "economy": {
+    "gdpBillionsUsd": 3194.56,
+    "gdpPerCapitaPppUsd": 51840.4,
+    "sectors": {
+      "agriculture": 0.0078,
+      "oilAndMining": 0.0334,
+      "industry": 0.1554,
+      "services": 0.7745,
+      "technology": 0.0289
+    },
+    "inflationRate": 0.025,
+    "unemploymentRate": 0.0455,
+    "informalityRate": 0.1,
+    "centralBankRate": 0.0025,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 3290.4,
+    "debtToGdpRatio": 1.03,
+    "bondYield10y": 0.0084,
+    "reservesBillionsUsd": 194.18,
+    "creditRating": "AA",
+    "creditRatingScore": 3,
+    "taxRates": {
+      "income": 0.17,
+      "corporate": 0.19,
+      "consumption": 0.2
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0586,
+      "education": 0.0531,
+      "healthAndSocial": 0.2539,
+      "researchAndDev": 0.0055,
+      "defense": 0.0204,
+      "adminAndJustice": 0.0672
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 935.67,
+    "importsBillionsUsd": 934.38,
+    "avgTariffRate": 0.0072,
+    "oilMiningExportShare": 0.1524
+  },
+  "infrastructure": {
+    "energy": 67.8,
+    "transport": 74.0,
+    "telecom": 95.45
+  },
+  "politics": {
+    "socialStability": 65.3,
+    "governmentApproval": 26.0,
+    "startingSituation": "Primer año completo fuera de la UE (Brexit), escándalo Partygate hundiendo la aprobación de Boris Johnson y presiones inflacionarias y fiscales crecientes."
+  },
+  "dataNotes": [
+    "informalityRate: Estimado (sin dato OIT 2021; último dato 2018 y pares europeos ~9-12%)",
+    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 135.46% del PIB",
+    "aprobacion Johnson cayendo por Partygate",
+    "informalidad sin dato"
+  ]
+}

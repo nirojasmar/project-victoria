@@ -1,0 +1,71 @@
+{
+  "id": "ESP",
+  "iso2": "ES",
+  "name": "España",
+  "region": "Europa",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 47.4,
+    "populationGrowthRate": 0.0018
+  },
+  "economy": {
+    "gdpBillionsUsd": 1461.25,
+    "gdpPerCapitaPppUsd": 44251.7,
+    "sectors": {
+      "agriculture": 0.0306,
+      "oilAndMining": 0.0415,
+      "industry": 0.1829,
+      "services": 0.7311,
+      "technology": 0.0139
+    },
+    "inflationRate": 0.0309,
+    "unemploymentRate": 0.1493,
+    "informalityRate": 0.0569,
+    "centralBankRate": 0.0,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 1689.2,
+    "debtToGdpRatio": 1.156,
+    "bondYield10y": 0.0041,
+    "reservesBillionsUsd": 92.2,
+    "creditRating": "A",
+    "creditRatingScore": 6,
+    "taxRates": {
+      "income": 0.16,
+      "corporate": 0.25,
+      "consumption": 0.21
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.0616,
+      "education": 0.0449,
+      "healthAndSocial": 0.2717,
+      "researchAndDev": 0.0045,
+      "defense": 0.0137,
+      "adminAndJustice": 0.0746
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 493.27,
+    "importsBillionsUsd": 478.81,
+    "avgTariffRate": 0.0139,
+    "oilMiningExportShare": 0.0989
+  },
+  "infrastructure": {
+    "energy": 72.6,
+    "transport": 78.0,
+    "telecom": 95.45
+  },
+  "politics": {
+    "socialStability": 65.2,
+    "governmentApproval": 41.0,
+    "startingSituation": "Desempleo estructural cercano al 15% y deuda pública sobre el 115% del PIB; desescalada en Cataluña tras los indultos de 2021 y giro diplomático en el Sáhara Occidental en 2022."
+  },
+  "dataNotes": [
+    "arancel = TEC de la UE",
+    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 139.26% del PIB",
+    "tasa BC = BCE"
+  ]
+}

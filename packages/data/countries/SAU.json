@@ -1,0 +1,73 @@
+{
+  "id": "SAU",
+  "iso2": "SA",
+  "name": "Arabia Saudí",
+  "region": "Medio Oriente",
+  "playable": true,
+  "baselineYear": 2021,
+  "startDate": "2022-01",
+  "demographics": {
+    "populationMillions": 30.8,
+    "populationGrowthRate": -0.0246
+  },
+  "economy": {
+    "gdpBillionsUsd": 982.67,
+    "gdpPerCapitaPppUsd": 62690.5,
+    "sectors": {
+      "agriculture": 0.026,
+      "oilAndMining": 0.2773,
+      "industry": 0.2118,
+      "services": 0.481,
+      "technology": 0.0039
+    },
+    "inflationRate": 0.0313,
+    "unemploymentRate": 0.0662,
+    "informalityRate": 0.18,
+    "centralBankRate": 0.01,
+    "exchangeRateIndex": 100.0
+  },
+  "fiscal": {
+    "debtBillionsUsd": 250.58,
+    "debtToGdpRatio": 0.255,
+    "bondYield10y": 0.03,
+    "reservesBillionsUsd": 473.89,
+    "creditRating": "A",
+    "creditRatingScore": 6,
+    "taxRates": {
+      "income": 0.0,
+      "corporate": 0.2,
+      "consumption": 0.15
+    },
+    "budgetPctGdp": {
+      "infrastructure": 0.065,
+      "education": 0.051,
+      "healthAndSocial": 0.0607,
+      "researchAndDev": 0.0005,
+      "defense": 0.0643,
+      "adminAndJustice": 0.06
+    }
+  },
+  "trade": {
+    "exportsBillionsUsd": 286.5,
+    "importsBillionsUsd": 213.51,
+    "avgTariffRate": 0.0423,
+    "oilMiningExportShare": 0.7824
+  },
+  "infrastructure": {
+    "energy": 89.9,
+    "transport": 68.0,
+    "telecom": 100.0
+  },
+  "politics": {
+    "socialStability": 44.7,
+    "governmentApproval": 80.0,
+    "startingSituation": "Fuerte dependencia petrolera (>78% de exportaciones), finanzas públicas saneadas y concentración de poder en MBS para impulsar la diversificación económica de Visión 2030."
+  },
+  "dataNotes": [
+    "informalityRate: Estimado (sin dato OIT 2021; sector público formal + empleo doméstico/informal ~15-20%)",
+    "arancel: dato 2020 (no hay 2021)",
+    "deuda=WEO 2021; bono 10a=mercado; gasto=estimado (sin COFOG); salud WB+proteccion estimada; IRPF=estimado tramo salario medio",
+    "aprobacion MBS no verificable de forma independiente",
+    "informalidad sin dato"
+  ]
+}
