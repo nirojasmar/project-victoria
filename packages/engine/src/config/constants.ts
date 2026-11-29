@@ -46,9 +46,41 @@ export const ENGINE_CONFIG = {
   },
 
   economy: {
-    /** Sector growth = baseGrowthAnnual/12 + betaInv*(V-50)/scale + ... */
-    investmentSensitivityScale: 1000,
-    infrastructureBonusScale: 1000,
+    /**
+     * Monthly growth per unit of standardised driver: sector growth is
+     * `baseGrowthAnnual/12 + sensitivityScale * sum(beta_i * signal_i)`.
+     * Each signal is roughly in `[-1, 1]` around its neutral value.
+     */
+    sensitivityScale: 0.001,
+    /** Monthly growth bounds that keep sector GDP finite and positive. */
+    minMonthlyGrowth: -0.15,
+    maxMonthlyGrowth: 0.15,
+    /** Neutral value of each driver: the point that contributes zero growth. */
+    neutral: {
+      investmentClimate: 50,
+      infrastructure: 50,
+      realRate: 0,
+      oilPriceIndex: 100,
+      informalityRate: 0.3,
+      inflationRate: 0.03,
+      unemploymentRate: 0.08,
+      educationAndRd: 0.05,
+      socialStability: 50,
+    },
+    /** Driver units per standard signal (1 signal = span away from neutral). */
+    span: {
+      investmentClimate: 50,
+      infrastructure: 50,
+      realRate: 0.05,
+      oilPriceIndex: 100,
+      informalityRate: 0.3,
+      inflationRate: 0.03,
+      unemploymentRate: 0.08,
+      educationAndRd: 0.05,
+      socialStability: 50,
+    },
+    /** Signals are clamped to this many standard deviations. */
+    signalBound: 2,
     sectors: {
       agriculture: {
         baseGrowthAnnual: 0.02,
@@ -57,6 +89,10 @@ export const ENGINE_CONFIG = {
         betaRealRate: 0.15,
         betaOilPrice: 0,
         betaInformality: 0,
+        betaStability: 0.5,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 0,
         infrastructureWeights: { energy: 0.2, transport: 0.7, telecom: 0.1 },
       },
       oilAndMining: {
@@ -66,6 +102,10 @@ export const ENGINE_CONFIG = {
         betaRealRate: 0.25,
         betaOilPrice: 0.15,
         betaInformality: 0,
+        betaStability: 0,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 0,
         infrastructureWeights: { energy: 0.5, transport: 0.4, telecom: 0.1 },
       },
       industry: {
@@ -75,6 +115,10 @@ export const ENGINE_CONFIG = {
         betaRealRate: 0.6,
         betaOilPrice: 0.02,
         betaInformality: 0,
+        betaStability: 0,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 0,
         infrastructureWeights: { energy: 0.5, transport: 0.35, telecom: 0.15 },
       },
       services: {
@@ -84,6 +128,10 @@ export const ENGINE_CONFIG = {
         betaRealRate: 0.3,
         betaOilPrice: 0,
         betaInformality: 0.05,
+        betaStability: 0,
+        betaInflation: 0.3,
+        betaUnemployment: 0.3,
+        betaEducationAndRd: 0,
         infrastructureWeights: { energy: 0.15, transport: 0.35, telecom: 0.5 },
       },
       technology: {
@@ -93,6 +141,10 @@ export const ENGINE_CONFIG = {
         betaRealRate: 0.2,
         betaOilPrice: 0,
         betaInformality: 0.4,
+        betaStability: 0,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 1,
         infrastructureWeights: { energy: 0.2, transport: 0.1, telecom: 0.7 },
       },
     },
