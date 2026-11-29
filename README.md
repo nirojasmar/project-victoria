@@ -71,5 +71,4 @@ Los documentos de referencia son:
 - [Objetivo y alcance del MVP](docs/objetivo_del_mvp.md)
 - [Hoja de ruta del proyecto](docs/hoja_de_ruta_del_proyecto.md)
 - [Outline técnico y esquema de datos](docs/outline_tecnico_y_esquema_de_datos.md)
-- [Plan de ejecución de la Fase 1](docs/plans/plan_de_ejecucion_fase_1.md)
 - [Seguimiento del progreso](docs/progress.md)
