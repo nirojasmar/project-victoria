@@ -117,7 +117,7 @@ describe("createInitialState", () => {
       fiscal: {
         ...argProfile.fiscal,
         taxRates: { ...argProfile.fiscal.taxRates, corporate: 1 },
-        creditRatingScore: 100,
+        creditRatingScore: 18,
       },
       infrastructure: { energy: 0, transport: 0, telecom: 0 },
       politics: { ...argProfile.politics, socialStability: 0 },

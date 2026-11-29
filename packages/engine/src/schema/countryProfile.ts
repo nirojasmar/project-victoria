@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ENGINE_CONFIG } from "../config/constants";
 
 /** Tolerancia al comprobar que las participaciones sectoriales suman 1.0. */
 const SECTOR_SHARE_SUM_TOLERANCE = 1e-4;
@@ -42,7 +43,7 @@ export const CountryProfileSchema = z
     region: z.string().min(1),
     playable: z.boolean(),
     baselineYear: z.number().int().positive(),
-    startDate: z.string().regex(/^\d{4}-\d{2}$/),
+    startDate: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     demographics: z
       .object({
         populationMillions: finiteNumber.positive(),
@@ -68,7 +69,11 @@ export const CountryProfileSchema = z
         bondYield10y: finiteNumber,
         reservesBillionsUsd: amount,
         creditRating: z.string().min(1),
-        creditRatingScore: z.number().int().min(0).max(100),
+        creditRatingScore: z
+          .number()
+          .int()
+          .min(ENGINE_CONFIG.fiscal.bestCreditRatingScore)
+          .max(ENGINE_CONFIG.fiscal.worstCreditRatingScore),
         taxRates: z
           .object({
             income: share,

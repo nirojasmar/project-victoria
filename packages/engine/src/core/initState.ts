@@ -16,8 +16,7 @@ export const INITIAL_GLOBAL_ENVIRONMENT: GlobalEnvironmentState = {
 };
 
 /** Escala de `creditRatingScore` en los perfiles: 1 = AAA, 18 = CCC. */
-const BEST_CREDIT_SCORE = 1;
-const WORST_CREDIT_SCORE = 18;
+const { bestCreditRatingScore, worstCreditRatingScore } = ENGINE_CONFIG.fiscal;
 
 /** Índices normalizados del clima de inversión. */
 const { weights, corporateTaxScale, minIndex, maxIndex } = ENGINE_CONFIG.investmentClimate;
@@ -34,14 +33,14 @@ function initialInvestmentClimate(profile: CountryProfile): number {
       profile.infrastructure.telecom) /
     3;
   const corporateTaxIndex = clamp(
-    100 - profile.fiscal.taxRates.corporate * corporateTaxScale,
+    maxIndex - profile.fiscal.taxRates.corporate * corporateTaxScale,
     minIndex,
     maxIndex,
   );
   const creditRiskIndex = clamp(
-    ((WORST_CREDIT_SCORE - profile.fiscal.creditRatingScore) /
-      (WORST_CREDIT_SCORE - BEST_CREDIT_SCORE)) *
-      100,
+    ((worstCreditRatingScore - profile.fiscal.creditRatingScore) /
+      (worstCreditRatingScore - bestCreditRatingScore)) *
+      maxIndex,
     minIndex,
     maxIndex,
   );

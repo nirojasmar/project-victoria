@@ -119,6 +119,9 @@ export const ENGINE_CONFIG = {
     deficitPremiumCoefficient: 0.3,
     yieldSmoothing: 0.25,
     minDebtBillions: 0,
+    /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
+    bestCreditRatingScore: 1,
+    worstCreditRatingScore: 18,
   },
 
   trade: {

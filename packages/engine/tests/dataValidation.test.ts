@@ -79,4 +79,16 @@ describe("CountryProfileSchema", () => {
     };
     expect(CountryProfileSchema.safeParse(invalid).success).toBe(false);
   });
+
+  it("rechaza un creditRatingScore fuera de la escala 1-18", () => {
+    const tooLow = { ...argProfile, fiscal: { ...argProfile.fiscal, creditRatingScore: 0 } };
+    const tooHigh = { ...argProfile, fiscal: { ...argProfile.fiscal, creditRatingScore: 19 } };
+    expect(CountryProfileSchema.safeParse(tooLow).success).toBe(false);
+    expect(CountryProfileSchema.safeParse(tooHigh).success).toBe(false);
+  });
+
+  it("rechaza un startDate con mes fuera de 01-12", () => {
+    const invalidMonth = { ...argProfile, startDate: "2022-13" };
+    expect(CountryProfileSchema.safeParse(invalidMonth).success).toBe(false);
+  });
 });

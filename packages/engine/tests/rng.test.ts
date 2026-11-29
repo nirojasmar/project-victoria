@@ -11,8 +11,11 @@ describe("createRng", () => {
   });
 
   it("genera secuencias distintas con semillas distintas", () => {
-    const a = Array.from({ length: 100 }, () => createRng("alpha").next());
-    expect(a[0]).not.toBe(createRng("beta").next());
+    const a = createRng("alpha");
+    const b = createRng("beta");
+    const sequenceA = Array.from({ length: 100 }, () => a.next());
+    const sequenceB = Array.from({ length: 100 }, () => b.next());
+    expect(sequenceA).not.toEqual(sequenceB);
   });
 
   it("mantiene next() dentro de [0, 1)", () => {
