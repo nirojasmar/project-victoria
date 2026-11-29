@@ -8,7 +8,7 @@
     "test": "pnpm --filter @victoria/engine test",
     "sim": "pnpm --filter @victoria/cli start",
     "dev": "pnpm --filter @victoria/web dev",
-    "typecheck": "pnpm -r exec tsc --noEmit"
+    "typecheck": "pnpm -r --if-present typecheck"
   },
   "keywords": [],
   "author": "",
