@@ -35,6 +35,10 @@ export const ENGINE_CONFIG = {
     },
     /** corporateTax * scale maps a decimal rate onto the 0-100 index. */
     corporateTaxScale: 200,
+    /** bondYield10y * scale maps a decimal yield onto the 0-100 risk index. */
+    bondYieldScale: 500,
+    /** (education + researchAndDev) * scale maps annual % of GDP onto 0-100. */
+    educationAndRdScale: 1000,
     /** Share of the freshly computed target applied each month. */
     monthlyInertia: 0.25,
     minIndex: 0,
