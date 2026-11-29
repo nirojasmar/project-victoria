@@ -60,12 +60,20 @@ function initialInvestmentClimate(profile: CountryProfile): number {
 /** Convierte las participaciones sectoriales del perfil en PIB absoluto. */
 function initialSectorGdp(profile: CountryProfile): SectorGdpBillions {
   const { gdpBillionsUsd, sectors } = profile.economy;
+  // Normaliza participaciones (el esquema tolera 1e-4) para que el PIB sectorial sume gdpBillionsUsd.
+  const totalShare =
+    sectors.agriculture +
+    sectors.oilAndMining +
+    sectors.industry +
+    sectors.services +
+    sectors.technology;
+  const gdpPerShare = gdpBillionsUsd / totalShare;
   return {
-    agriculture: sectors.agriculture * gdpBillionsUsd,
-    oilAndMining: sectors.oilAndMining * gdpBillionsUsd,
-    industry: sectors.industry * gdpBillionsUsd,
-    services: sectors.services * gdpBillionsUsd,
-    technology: sectors.technology * gdpBillionsUsd,
+    agriculture: sectors.agriculture * gdpPerShare,
+    oilAndMining: sectors.oilAndMining * gdpPerShare,
+    industry: sectors.industry * gdpPerShare,
+    services: sectors.services * gdpPerShare,
+    technology: sectors.technology * gdpPerShare,
   };
 }
 
