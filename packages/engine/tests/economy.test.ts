@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import COL_FACTS from "../../data/countries/COL.json";
 import SAU_FACTS from "../../data/countries/SAU.json";
-import { ENGINE_CONFIG } from "../src/config/constants";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type {
@@ -28,16 +28,25 @@ function loadCountry(facts: unknown): CountryRuntimeState {
 function run(
   country: CountryRuntimeState,
   global: GlobalEnvironmentState = INITIAL_GLOBAL_ENVIRONMENT,
+  config: EngineConfig = ENGINE_CONFIG,
 ) {
-  const infraResult = stepInfrastructure(country, ENGINE_CONFIG);
-  const investmentResult = stepInvestmentClimate(infraResult.country, infraResult, ENGINE_CONFIG);
+  const infraResult = stepInfrastructure(country, config);
+  const investmentResult = stepInvestmentClimate(infraResult.country, infraResult, config);
   return stepEconomy(
     investmentResult.country,
     global,
     infraResult,
     investmentResult.metric,
-    ENGINE_CONFIG,
+    config,
   );
+}
+
+/** Copia de la config con límites de crecimiento estrechos para forzar el acotado. */
+function withGrowthBounds(min: number, max: number): EngineConfig {
+  return {
+    ...ENGINE_CONFIG,
+    economy: { ...ENGINE_CONFIG.economy, minMonthlyGrowth: min, maxMonthlyGrowth: max },
+  } as EngineConfig;
 }
 
 function withCentralBankRate(country: CountryRuntimeState, rate: number): CountryRuntimeState {
@@ -96,7 +105,7 @@ describe("stepEconomy", () => {
     );
   });
 
-  it("subir el índice de petróleo impulsa oilAndMining en SAU y COL", () => {
+  it("subir el índice de petróleo impulsa oilAndMining y frena industry en SAU y COL", () => {
     const expensiveOil = { ...INITIAL_GLOBAL_ENVIRONMENT, globalOilPriceIndex: 200 };
 
     for (const facts of [SAU_FACTS, COL_FACTS]) {
@@ -110,7 +119,30 @@ describe("stepEconomy", () => {
       expect(shocked.country.sectorGdpBillions.oilAndMining).toBeGreaterThan(
         reference.country.sectorGdpBillions.oilAndMining,
       );
+      expect(shocked.sectorGrowthRates.industry).toBeLessThan(
+        reference.sectorGrowthRates.industry,
+      );
     }
+  });
+
+  it("acota el crecimiento sectorial manteniendo PIB, drivers y métrica coherentes", () => {
+    // Límites muy estrechos: todos los sectores superan `growth` sin acotar.
+    const tightConfig = withGrowthBounds(-1e-4, 1e-4);
+    const result = run(baselineCountry, baselineGlobal, tightConfig);
+    const sectorSum = SECTOR_IDS.reduce(
+      (sum, id) => sum + result.country.sectorGdpBillions[id],
+      0,
+    );
+    const driverSum = result.gdpMetric.drivers.reduce((sum, driver) => sum + driver.delta, 0);
+
+    for (const id of SECTOR_IDS) {
+      expect(result.sectorGrowthRates[id]).toBe(tightConfig.economy.maxMonthlyGrowth);
+    }
+    expect(sectorSum).toBeCloseTo(result.country.economy.gdpBillionsUsd, 8);
+    expect(result.gdpMetric.value).toBeCloseTo(result.country.economy.gdpBillionsUsd, 8);
+    expect(driverSum).toBeCloseTo(result.gdpMetric.value - result.gdpMetric.previous, 6);
+    expect(result.gdpMetric.previous).toBeCloseTo(baselineGdp, 8);
+    expect(result.monthlyGdpGrowth).toBeCloseTo(sectorSum / baselineGdp - 1, 10);
   });
 
   it("es inmutable y determinista", () => {
