@@ -48,7 +48,7 @@ export const ENGINE_CONFIG = {
   economy: {
     /**
      * Monthly growth per unit of standardised driver: sector growth is
-     * `baseGrowthAnnual/12 + sensitivityScale * sum(beta_i * signal_i)`.
+     * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
      * Each signal is roughly in `[-1, 1]` around its neutral value.
      */
     sensitivityScale: 0.001,
@@ -113,7 +113,8 @@ export const ENGINE_CONFIG = {
         betaInvestment: 3.5,
         betaInfrastructure: 0.6,
         betaRealRate: 0.6,
-        betaOilPrice: 0.02,
+        /** El encarecimiento energético frena la industria. */
+        betaOilPrice: -0.02,
         betaInformality: 0,
         betaStability: 0,
         betaInflation: 0,

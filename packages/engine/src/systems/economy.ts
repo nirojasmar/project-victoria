@@ -84,7 +84,6 @@ export function stepEconomy(
   const economy = config.economy;
   const { neutral, span } = economy;
   const bound = economy.signalBound;
-  const monthsPerYear = config.time.monthsPerYear;
 
   const realRate = country.economy.centralBankRate - country.economy.inflationRate;
   const educationAndRd =
@@ -189,8 +188,20 @@ export function stepEconomy(
     `economy(${country.id}).previousGdp`,
   );
 
-  const sectorGdpBillions = {} as SectorGdpBillions;
-  const sectorGrowthRates = {} as Record<SectorId, number>;
+  const sectorGdpBillions: SectorGdpBillions = {
+    agriculture: 0,
+    oilAndMining: 0,
+    industry: 0,
+    services: 0,
+    technology: 0,
+  };
+  const sectorGrowthRates: Record<SectorId, number> = {
+    agriculture: 0,
+    oilAndMining: 0,
+    industry: 0,
+    services: 0,
+    technology: 0,
+  };
   const driverDeltas = new Map<string, { id: string; label: string; delta: number }>();
 
   const accumulate = (spec: Pick<DriverSpec, "id" | "label">, delta: number): void => {
@@ -230,15 +241,17 @@ export function stepEconomy(
       },
     ];
 
-    const baseGrowth = sectorConfig.baseGrowthAnnual / monthsPerYear;
+    const baseGrowth = annualToMonthlyRate(sectorConfig.baseGrowthAnnual);
     let growth = baseGrowth;
-    accumulate({ id: "base_growth", label: "Crecimiento base" }, previous * baseGrowth);
+    const sectorDeltas: Array<{ id: string; label: string; delta: number }> = [
+      { id: "base_growth", label: "Crecimiento base", delta: previous * baseGrowth },
+    ];
 
     for (const spec of specs) {
       const contribution =
         spec.sign * sectorConfig[spec.beta] * spec.signal * economy.sensitivityScale;
       growth += contribution;
-      accumulate(spec, previous * contribution);
+      sectorDeltas.push({ id: spec.id, label: spec.label, delta: previous * contribution });
     }
 
     const boundedGrowth = clamp(
@@ -254,6 +267,17 @@ export function stepEconomy(
     );
     sectorGdpBillions[id] = grown > 0 ? grown : previous > 0 ? previous : 1e-9;
     sectorGrowthRates[id] = boundedGrowth;
+
+    // Escala las contribuciones al delta realmente aplicado para que la suma de
+    // drivers cuadre con el PIB sectorial aunque el crecimiento haya sido acotado.
+    const rawDelta = previous * growth;
+    const actualDelta = sectorGdpBillions[id] - previous;
+    if (rawDelta !== 0) {
+      const scale = actualDelta / rawDelta;
+      for (const driver of sectorDeltas) accumulate(driver, driver.delta * scale);
+    } else {
+      accumulate({ id: "growth_cap", label: "Límite de crecimiento" }, actualDelta);
+    }
   }
 
   const total = assertFinite(
@@ -266,14 +290,20 @@ export function stepEconomy(
     (sum, id) => sum + sectorGdpBillions[id] / safeTotal,
     0,
   );
-  const sectors = {} as CountryRuntimeState["economy"]["sectors"];
+  const sectors: CountryRuntimeState["economy"]["sectors"] = {
+    agriculture: 0,
+    oilAndMining: 0,
+    industry: 0,
+    services: 0,
+    technology: 0,
+  };
   for (const id of SECTOR_IDS) {
     sectors[id] = sectorGdpBillions[id] / safeTotal / totalShare;
   }
 
   const gdpMetric = createTrackedMetric(previousTotal, Array.from(driverDeltas.values()));
   const monthlyGdpGrowth =
-    previousTotal > 0 ? assertFinite(gdpMetric.value / previousTotal - 1, "monthlyGdpGrowth") : 0;
+    previousTotal > 0 ? assertFinite(safeTotal / previousTotal - 1, "monthlyGdpGrowth") : 0;
 
   const populationMonthlyGrowth = annualToMonthlyRate(
     country.demographics.populationGrowthRate,
@@ -292,7 +322,7 @@ export function stepEconomy(
       lastMonthlyGdpGrowth: monthlyGdpGrowth,
       economy: {
         ...country.economy,
-        gdpBillionsUsd: gdpMetric.value,
+        gdpBillionsUsd: safeTotal,
         gdpPerCapitaPppUsd:
           gdpPerCapitaPppUsd > 0 ? gdpPerCapitaPppUsd : country.economy.gdpPerCapitaPppUsd,
         sectors,
