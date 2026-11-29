@@ -1,0 +1,117 @@
+import { z } from "zod";
+
+/** Tolerancia al comprobar que las participaciones sectoriales suman 1.0. */
+const SECTOR_SHARE_SUM_TOLERANCE = 1e-4;
+
+/** Número finito: descarta NaN e Infinity, que romperían los cálculos del motor. */
+const finiteNumber = z.number().finite();
+/** Proporción o tasa expresada en decimal y acotada a [0, 1]. */
+const share = finiteNumber.min(0).max(1);
+/** Índice normalizado en [0, 100]. */
+const index = finiteNumber.min(0).max(100);
+/** Magnitud monetaria en miles de millones USD. */
+const amount = finiteNumber.nonnegative();
+
+export const EconomySectorsSchema = z
+  .object({
+    agriculture: share,
+    oilAndMining: share,
+    industry: share,
+    services: share,
+    technology: share,
+  })
+  .strict()
+  .refine(
+    (sectors) =>
+      Math.abs(
+        sectors.agriculture +
+          sectors.oilAndMining +
+          sectors.industry +
+          sectors.services +
+          sectors.technology -
+          1,
+      ) <= SECTOR_SHARE_SUM_TOLERANCE,
+    { message: "Las participaciones sectoriales deben sumar 1.0 (tolerancia 1e-4)" },
+  );
+
+export const CountryProfileSchema = z
+  .object({
+    id: z.string().regex(/^[A-Z]{3}$/),
+    iso2: z.string().regex(/^[A-Z]{2}$/),
+    name: z.string().min(1),
+    region: z.string().min(1),
+    playable: z.boolean(),
+    baselineYear: z.number().int().positive(),
+    startDate: z.string().regex(/^\d{4}-\d{2}$/),
+    demographics: z
+      .object({
+        populationMillions: finiteNumber.positive(),
+        populationGrowthRate: finiteNumber,
+      })
+      .strict(),
+    economy: z
+      .object({
+        gdpBillionsUsd: amount.positive(),
+        gdpPerCapitaPppUsd: amount.positive(),
+        sectors: EconomySectorsSchema,
+        inflationRate: finiteNumber,
+        unemploymentRate: share,
+        informalityRate: share,
+        centralBankRate: finiteNumber,
+        exchangeRateIndex: finiteNumber.positive(),
+      })
+      .strict(),
+    fiscal: z
+      .object({
+        debtBillionsUsd: amount,
+        debtToGdpRatio: amount,
+        bondYield10y: finiteNumber,
+        reservesBillionsUsd: amount,
+        creditRating: z.string().min(1),
+        creditRatingScore: z.number().int().min(0).max(100),
+        taxRates: z
+          .object({
+            income: share,
+            corporate: share,
+            consumption: share,
+          })
+          .strict(),
+        budgetPctGdp: z
+          .object({
+            infrastructure: share,
+            education: share,
+            healthAndSocial: share,
+            researchAndDev: share,
+            defense: share,
+            adminAndJustice: share,
+          })
+          .strict(),
+      })
+      .strict(),
+    trade: z
+      .object({
+        exportsBillionsUsd: amount,
+        importsBillionsUsd: amount,
+        avgTariffRate: share,
+        oilMiningExportShare: share,
+      })
+      .strict(),
+    infrastructure: z
+      .object({
+        energy: index,
+        transport: index,
+        telecom: index,
+      })
+      .strict(),
+    politics: z
+      .object({
+        socialStability: index,
+        governmentApproval: index,
+        startingSituation: z.string().min(1),
+      })
+      .strict(),
+    dataNotes: z.array(z.string()),
+  })
+  .strict();
+
+export type CountryProfile = z.infer<typeof CountryProfileSchema>;
