@@ -40,7 +40,7 @@ function rowSum(matrix: BilateralTradeMatrix, id: string): number {
 
 function columnSum(matrix: BilateralTradeMatrix, id: string): number {
   let total = 0;
-  for (const exporter of countryIds) total += matrix[exporter]?.[id] ?? 0;
+  for (const exporter of Object.keys(matrix)) total += matrix[exporter]?.[id] ?? 0;
   return total;
 }
 

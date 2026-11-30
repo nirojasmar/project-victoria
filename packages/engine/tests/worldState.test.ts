@@ -94,6 +94,18 @@ describe("getBilateralValue", () => {
     expect(() => getBilateralValue(broken, "COL", "USA")).toThrow(/COL -> USA/);
     expect(() => getBilateralValue(infinite, "COL", "USA")).toThrow(RangeError);
   });
+
+  it("no confunde propiedades heredadas con claves propias", () => {
+    const matrix = createZeroBilateralMatrix(["COL"]);
+    expect(getBilateralValue(matrix, "COL", "toString")).toBe(0);
+    expect(getBilateralValue(matrix, "COL", "toString", 3)).toBe(3);
+    expect(getBilateralValue(matrix, "toString", "COL")).toBe(0);
+  });
+
+  it("rechaza un fallback no finito", () => {
+    const partial: BilateralTradeMatrix = { COL: { USA: 4 } };
+    expect(() => getBilateralValue(partial, "USA", "COL", Number.NaN)).toThrow(RangeError);
+  });
 });
 
 describe("validateBilateralMatrixKeys", () => {
@@ -134,6 +146,13 @@ describe("validateBilateralMatrixKeys", () => {
     const matrix = createZeroBilateralMatrix(["COL"]);
     expect(validateBilateralMatrixKeys(matrix, ["COL", "COL"])).toContainEqual(
       expect.stringMatching(/duplicados/),
+    );
+  });
+
+  it("no confunde propiedades heredadas con filas propias", () => {
+    const matrix = createZeroBilateralMatrix(["COL"]);
+    expect(validateBilateralMatrixKeys(matrix, ["COL", "toString"])).toContainEqual(
+      expect.stringMatching(/falta la fila "toString"/),
     );
   });
 });

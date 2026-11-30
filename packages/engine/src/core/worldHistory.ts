@@ -14,7 +14,7 @@ export interface WorldGlobalHistorySeries {
   worldInflation: number[];
   /** Volumen comercial mundial anualizado en miles de millones USD. */
   worldTrade: number[];
-  /** Índice global del precio del petróleo en [0, 100]. */
+  /** Índice global del precio del petróleo con base 100 (enero 2022 = 100). */
   oilPriceIndex: number[];
   /** Tasa libre de riesgo global en decimal. */
   riskFreeRate: number[];
@@ -72,6 +72,14 @@ export function appendWorldHistoryPoint(
   history: WorldHistorySeries,
   worldState: WorldState,
 ): WorldHistorySeries {
+  // Valida todos los países antes de mutar: un estado incompleto debe fallar
+  // sin dejar las series globales y por país desalineadas.
+  for (const id of worldState.countryOrder) {
+    if (!worldState.countries[id]) {
+      throw new RangeError(`worldState.countries no contiene el país "${id}".`);
+    }
+  }
+
   history.ticks.push(worldState.tick);
   history.dates.push(historyDate(worldState.year, worldState.month));
   history.global.worldGdp.push(worldState.global.worldGdpBillionsUsd);
@@ -81,6 +89,7 @@ export function appendWorldHistoryPoint(
   history.global.riskFreeRate.push(worldState.global.globalRiskFreeRate);
 
   for (const id of worldState.countryOrder) {
+    // Ya validado arriba; el chequeo mantiene el tipo estrecho.
     const country = worldState.countries[id];
     if (!country) {
       throw new RangeError(`worldState.countries no contiene el país "${id}".`);
