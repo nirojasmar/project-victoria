@@ -202,20 +202,27 @@ export function renderAnnualTable(rows: readonly AnnualRow[]): string {
   return [line(TABLE_HEADERS), ...body.map(line)].join("\n");
 }
 
-function renderDrivers(title: string, drivers: { label: string; delta: number }[], digits: number, unit: string): string[] {
+/** Renderiza los drivers escalando sus deltas (inflación viene en decimal, el resto ya en su unidad). */
+export function renderDrivers(
+  title: string,
+  drivers: { label: string; delta: number }[],
+  digits: number,
+  unit: string,
+  scale = 1,
+): string[] {
   const lines = [`${title} (último mes):`];
   if (drivers.length === 0) {
     lines.push("  (sin drivers)");
     return lines;
   }
   drivers.slice(0, 3).forEach((driver, index) => {
-    lines.push(`  ${index + 1}. ${driver.label}: ${signed(driver.delta, digits)} ${unit}`);
+    lines.push(`  ${index + 1}. ${driver.label}: ${signed(driver.delta * scale, digits)} ${unit}`);
   });
   return lines;
 }
 
 const CSV_HEADER =
-  "tick,date,gdp_billions_usd,inflation,unemployment,informality,debt_to_gdp,bond_yield_10y,approval";
+  "tick,date,gdp_billions_usd,inflation,unemployment,informality,debt_to_gdp,bond_yield_10y,energy_infra,transport_infra,telecom_infra,investment_climate,approval,stability";
 
 /** Serializa el historial mensual completo a CSV. */
 export function buildCsv(history: HistorySeries): string {
@@ -231,7 +238,12 @@ export function buildCsv(history: HistorySeries): string {
         String(history.informality[index] ?? ""),
         String(history.debtToGdp[index] ?? ""),
         String(history.bondYield[index] ?? ""),
+        String(history.energyInfra[index] ?? ""),
+        String(history.transportInfra[index] ?? ""),
+        String(history.telecomInfra[index] ?? ""),
+        String(history.investmentClimate[index] ?? ""),
         String(history.approval[index] ?? ""),
+        String(history.stability[index] ?? ""),
       ].join(","),
     );
   });
@@ -259,7 +271,7 @@ function printSummary(profile: CountryProfile, options: CliOptions, result: Simu
   console.log(`Drivers del último mes (${result.history.dates.at(-1) ?? ""}):`);
   console.log("");
   console.log(
-    renderDrivers("Top inflación", lastReport.inflationRate.drivers, 2, "pp").join("\n"),
+    renderDrivers("Top inflación", lastReport.inflationRate.drivers, 2, "pp", 100).join("\n"),
   );
   console.log("");
   console.log(renderDrivers("Top PIB", lastReport.gdp.drivers, 2, "MM USD").join("\n"));
