@@ -1,0 +1,278 @@
+import type { EngineConfig } from "../config/constants";
+import { assertFinite, clamp } from "../core/math";
+import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
+import type {
+  CountryRuntimeState,
+  GlobalEnvironmentState,
+} from "../schema/simulationState";
+
+/** Entrada mínima del sistema comercial que consume finanzas públicas. */
+export interface FiscalTradeInput {
+  /** Aranceles recaudados en el mes, en miles de millones USD. */
+  tariffRevenueMonthly: number;
+}
+
+/** Resultado del paso mensual de finanzas públicas y deuda soberana. */
+export interface FiscalStepResult {
+  /** País actualizado (nuevo objeto, la entrada no se muta). */
+  country: CountryRuntimeState;
+  fiscalBalanceMetric: TrackedMetric;
+  debtToGdpRatioMetric: TrackedMetric;
+  bondYield10yMetric: TrackedMetric;
+}
+
+/**
+ * Escala de calificación soberana del motor: índice 0 = AAA (mejor) y
+ * 17 = CCC (peor), monótona de mejor a peor. Coincide con
+ * `creditRatingScore` de los perfiles (1-18).
+ */
+const CREDIT_RATING_LABELS = [
+  "AAA",
+  "AA+",
+  "AA",
+  "AA-",
+  "A+",
+  "A",
+  "A-",
+  "BBB+",
+  "BBB",
+  "BBB-",
+  "BB+",
+  "BB",
+  "BB-",
+  "B+",
+  "B",
+  "B-",
+  "CCC+",
+  "CCC",
+] as const;
+
+/**
+ * Prima de riesgo (rendimiento menos tasa libre de riesgo global) que separa
+ * cada nota de la anterior. La última nota (CCC) absorbe el resto.
+ */
+const CREDIT_RATING_SPREAD_BOUNDS = [
+  0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.05, 0.065, 0.08, 0.1, 0.125, 0.15, 0.18, 0.22, 0.27,
+  0.33, 0.4,
+] as const;
+
+/**
+ * Cota de seguridad del rendimiento anual: por encima del 100% el interés
+ * compondría la deuda más rápido de lo que el modelo puede representar.
+ */
+const MAX_ANNUAL_BOND_YIELD = 1;
+
+/** Traduce una prima de riesgo a la escala 1-18 de `creditRatingScore`. */
+function creditRatingFromSpread(spread: number): { score: number; label: string } {
+  const safeSpread = Math.max(0, spread);
+  const boundIndex = CREDIT_RATING_SPREAD_BOUNDS.findIndex((bound) => safeSpread <= bound);
+  const score =
+    boundIndex === -1 ? CREDIT_RATING_LABELS.length : boundIndex + 1;
+  const label =
+    CREDIT_RATING_LABELS[score - 1] ?? "CCC";
+  return { score, label };
+}
+
+/**
+ * Recalcula ingresos, gastos, deuda, rendimiento y calificación soberana del
+ * mes. Función pura: no muta `country` ni `global`. Ver plan Fase 1, Tarea 3.3
+ * y `docs/outline_tecnico_y_esquema_de_datos.md` §7.5.
+ *
+ * Unidades: PIB, deuda y flujos en miles de millones USD; tasas en decimales
+ * anuales. Los flujos fiscales son mensuales y el rendimiento es anual.
+ */
+export function stepFiscal(
+  country: CountryRuntimeState,
+  global: GlobalEnvironmentState,
+  tradeResult: FiscalTradeInput,
+  config: EngineConfig,
+): FiscalStepResult {
+  const { fiscal, time } = config;
+  const monthsPerYear = time.monthsPerYear;
+
+  const gdp = assertFinite(
+    country.economy.gdpBillionsUsd,
+    `stepFiscal(${country.id}).gdp`,
+  );
+  // Un PIB no positivo no permite ratios: se usa un denominador mínimo.
+  const safeGdp = gdp > 0 ? gdp : 1e-9;
+  const previousDebt = Math.max(
+    fiscal.minDebtBillions,
+    assertFinite(country.fiscal.debtBillionsUsd, `stepFiscal(${country.id}).debt`),
+  );
+  const previousRatio = assertFinite(
+    country.fiscal.debtToGdpRatio,
+    `stepFiscal(${country.id}).debtToGdpRatio`,
+  );
+  const previousYield = assertFinite(
+    country.fiscal.bondYield10y,
+    `stepFiscal(${country.id}).bondYield10y`,
+  );
+  const inflationRate = assertFinite(
+    country.economy.inflationRate,
+    `stepFiscal(${country.id}).inflationRate`,
+  );
+  const informalityRate = clamp(
+    assertFinite(
+      country.economy.informalityRate,
+      `stepFiscal(${country.id}).informalityRate`,
+    ),
+    0,
+    1,
+  );
+  const riskFreeRate = assertFinite(
+    global.globalRiskFreeRate,
+    `stepFiscal(${country.id}).globalRiskFreeRate`,
+  );
+  // Un arancel negativo sería una subvención: la recaudación nunca resta.
+  const tariffRevenue = Math.max(
+    0,
+    assertFinite(
+      tradeResult.tariffRevenueMonthly,
+      `stepFiscal(${country.id}).tariffRevenueMonthly`,
+    ),
+  );
+
+  // Base imponible formal: la informalidad reduce la base, no las tasas.
+  const formalBase =
+    safeGdp * clamp(1 - fiscal.formalBaseInformalityDiscount * informalityRate, 0, 1);
+
+  const { income, corporate, consumption } = country.fiscal.taxRates;
+  assertFinite(income, `stepFiscal(${country.id}).taxRates.income`);
+  assertFinite(corporate, `stepFiscal(${country.id}).taxRates.corporate`);
+  assertFinite(consumption, `stepFiscal(${country.id}).taxRates.consumption`);
+  const extractiveGdp = assertFinite(
+    country.sectorGdpBillions.oilAndMining,
+    `stepFiscal(${country.id}).extractiveGdp`,
+  );
+
+  const incomeTaxMonthly =
+    (formalBase * income * fiscal.revenueWeights.income) / monthsPerYear;
+  const corporateTaxMonthly =
+    (formalBase * corporate * fiscal.revenueWeights.corporate) / monthsPerYear;
+  const consumptionTaxMonthly =
+    (safeGdp * consumption * fiscal.revenueWeights.consumption) / monthsPerYear;
+  const extractiveRevenueMonthly =
+    (extractiveGdp * fiscal.extractiveRevenueRate) / monthsPerYear;
+  const revenueMonthly =
+    incomeTaxMonthly +
+    corporateTaxMonthly +
+    consumptionTaxMonthly +
+    extractiveRevenueMonthly +
+    tariffRevenue;
+
+  let budgetShare = 0;
+  for (const share of Object.values(country.fiscal.budgetPctGdp)) {
+    budgetShare += assertFinite(share, `stepFiscal(${country.id}).budgetPctGdp`);
+  }
+  const spendingMonthly = (safeGdp * budgetShare) / monthsPerYear;
+  const interestMonthly = (previousDebt * previousYield) / monthsPerYear;
+  const expensesMonthly = spendingMonthly + interestMonthly;
+
+  // El saldo es un flujo mensual: se traza contra una base neutral de 0.
+  const fiscalBalanceMetric = createTrackedMetric(0, [
+    { id: "income_tax", label: "Impuesto a la renta", delta: incomeTaxMonthly },
+    {
+      id: "corporate_tax",
+      label: "Impuesto a las sociedades",
+      delta: corporateTaxMonthly,
+    },
+    {
+      id: "consumption_tax",
+      label: "IVA y consumo",
+      delta: consumptionTaxMonthly,
+    },
+    {
+      id: "extractive_revenue",
+      label: "Rentas extractivas",
+      delta: extractiveRevenueMonthly,
+    },
+    { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
+    { id: "public_spending", label: "Gasto público", delta: -spendingMonthly },
+    { id: "interest_service", label: "Servicio de la deuda", delta: -interestMonthly },
+  ]);
+
+  // Un superávit amortiza deuda; el piso impide valores negativos.
+  const deficit = expensesMonthly - revenueMonthly;
+  const rawDebt = previousDebt + deficit;
+  const debtBillionsUsd = Math.max(fiscal.minDebtBillions, rawDebt);
+  const rawRatio = rawDebt / safeGdp;
+  const debtRatio = debtBillionsUsd / safeGdp;
+
+  const debtToGdpRatioMetric = createTrackedMetric(previousRatio, [
+    {
+      id: "gdp_denominator",
+      label: "Efecto del PIB",
+      delta: previousDebt / safeGdp - previousRatio,
+    },
+    { id: "fiscal_deficit", label: "Déficit del mes", delta: deficit / safeGdp },
+    { id: "debt_floor", label: "Piso de deuda", delta: debtRatio - rawRatio },
+  ]);
+
+  // Prima no lineal por deuda, más inflación y déficit anualizados.
+  const debtExcess = Math.max(0, debtRatio - fiscal.debtPremiumThreshold);
+  const debtPremium = Math.min(
+    MAX_ANNUAL_BOND_YIELD,
+    fiscal.debtPremiumCoefficient * debtExcess * debtExcess,
+  );
+  const inflationPremium = fiscal.inflationPassThrough * inflationRate;
+  const annualDeficitShare = (deficit * monthsPerYear) / safeGdp;
+  const deficitPremium = Math.min(
+    MAX_ANNUAL_BOND_YIELD,
+    fiscal.deficitPremiumCoefficient *
+      Math.max(0, annualDeficitShare - fiscal.deficitPremiumThreshold),
+  );
+  const rawTarget =
+    riskFreeRate + debtPremium + inflationPremium + deficitPremium;
+  const targetYield = Math.min(rawTarget, MAX_ANNUAL_BOND_YIELD);
+  const targetAdjustment = targetYield - rawTarget;
+  const smoothing = clamp(fiscal.yieldSmoothing, 0, 1);
+  const rawNextYield = previousYield + smoothing * (targetYield - previousYield);
+  const nextYield = Math.min(rawNextYield, MAX_ANNUAL_BOND_YIELD);
+  const boundAdjustment = nextYield - rawNextYield;
+
+  const bondYield10yMetric = createTrackedMetric(previousYield, [
+    {
+      id: "global_risk_free",
+      label: "Tasa libre de riesgo global",
+      delta: smoothing * (riskFreeRate - previousYield),
+    },
+    { id: "debt_premium", label: "Prima por deuda/PIB", delta: smoothing * debtPremium },
+    {
+      id: "inflation_premium",
+      label: "Prima de inflación",
+      delta: smoothing * inflationPremium,
+    },
+    {
+      id: "deficit_premium",
+      label: "Prima por déficit",
+      delta: smoothing * deficitPremium,
+    },
+    {
+      id: "yield_bound",
+      label: "Cota de rendimiento",
+      delta: smoothing * targetAdjustment + boundAdjustment,
+    },
+  ]);
+
+  const spread = Math.max(0, bondYield10yMetric.value - riskFreeRate);
+  const { score, label } = creditRatingFromSpread(spread);
+
+  return {
+    country: {
+      ...country,
+      fiscal: {
+        ...country.fiscal,
+        debtBillionsUsd,
+        debtToGdpRatio: debtToGdpRatioMetric.value,
+        bondYield10y: bondYield10yMetric.value,
+        creditRating: label,
+        creditRatingScore: score,
+      },
+      lastFiscalBalanceBillions: fiscalBalanceMetric.value,
+    },
+    fiscalBalanceMetric,
+    debtToGdpRatioMetric,
+    bondYield10yMetric,
+  };
+}
