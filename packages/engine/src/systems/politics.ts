@@ -110,8 +110,9 @@ function stepApproval(
 /**
  * Estabilidad social: se mueve con inercia respecto a la presión del mes.
  * Se deteriora con una aprobación por debajo del umbral, inflación o desempleo
- * extremos, y solo se recupera con estabilidad macroeconómica y gasto en
- * administración y justicia. Ver §7.7 del outline técnico.
+ * extremos, y se recupera con estabilidad macroeconómica, gasto público en
+ * administración/justicia y salud, y una aprobación saludable. Ver §7.7 del
+ * outline técnico.
  */
 function stepStability(
   country: CountryRuntimeState,
@@ -121,16 +122,23 @@ function stepStability(
   config: EngineConfig,
 ): TrackedMetric {
   const { approval: approvalConfig, stability, minIndex, maxIndex } = config.politics;
+  const monthsPerYear = config.time.monthsPerYear;
 
   const macroStable =
     inflationRate <= stability.inflationThreshold &&
     unemploymentRate <= stability.unemploymentThreshold;
 
+  const publicSpending =
+    country.fiscal.budgetPctGdp.adminAndJustice +
+    country.fiscal.budgetPctGdp.healthAndSocial;
+
   const pressures: Driver[] = [
     {
       id: "approval_shortfall",
       label: "Aprobación por debajo del umbral",
-      delta: -Math.max(0, stability.approvalThreshold - approval.value),
+      delta:
+        -stability.approvalShortfallWeight *
+        Math.max(0, stability.approvalThreshold - approval.value),
     },
     {
       id: "inflation_pressure",
@@ -148,10 +156,18 @@ function stepStability(
     },
     {
       id: "admin_and_justice_spending",
-      label: "Gasto en administración y justicia",
+      label: "Gasto en administración, justicia y salud",
       delta: macroStable
-        ? approvalConfig.socialSpendingWeight *
-          percentagePoints(country.fiscal.budgetPctGdp.adminAndJustice)
+        ? (stability.publicSpendingWeight * percentagePoints(publicSpending)) /
+          monthsPerYear
+        : 0,
+    },
+    {
+      id: "healthy_approval_recovery",
+      label: "Aprobación saludable",
+      delta: macroStable
+        ? stability.healthyApprovalRecoveryWeight *
+          Math.max(0, approval.value - stability.healthyApprovalThreshold)
         : 0,
     },
   ];

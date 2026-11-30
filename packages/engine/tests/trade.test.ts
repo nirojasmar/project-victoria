@@ -3,6 +3,8 @@ import COL from "../../data/countries/COL.json";
 import DEU from "../../data/countries/DEU.json";
 import JPN from "../../data/countries/JPN.json";
 import SAU from "../../data/countries/SAU.json";
+import ARG from "../../data/countries/ARG.json";
+import USA from "../../data/countries/USA.json";
 import { ENGINE_CONFIG } from "../src/config/constants";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
@@ -48,6 +50,10 @@ function withGlobal(
   overrides: Partial<GlobalEnvironmentState>,
 ): GlobalEnvironmentState {
   return { ...INITIAL_GLOBAL_ENVIRONMENT, ...overrides };
+}
+
+function withCentralBankRate(country: CountryRuntimeState, rate: number): CountryRuntimeState {
+  return { ...country, economy: { ...country.economy, centralBankRate: rate } };
 }
 
 const COL_COUNTRY = loadCountry(COL);
@@ -281,5 +287,63 @@ describe("stepTrade — tipo de cambio y reservas", () => {
     expect(Number.isFinite(result.tariffRevenueMonthly)).toBe(true);
     expect(result.country.economy.exchangeRateIndex).toBeGreaterThan(0);
     expect(result.country.fiscal.reservesBillionsUsd).toBeGreaterThanOrEqual(0);
+  });
+
+  it("una divisa de reserva con déficit persistente no deriva de su ancla", () => {
+    const usa = loadCountry(USA);
+    const result = runTrade(usa, INITIAL_GLOBAL_ENVIRONMENT, 120);
+
+    expect(result.country.economy.exchangeRateIndex).toBeGreaterThanOrEqual(75);
+    expect(result.country.economy.exchangeRateIndex).toBeLessThanOrEqual(130);
+    expect(
+      result.exchangeRateMetric.drivers.some(
+        (driver) => driver.id === "reserve_currency_buffer",
+      ),
+    ).toBe(true);
+  });
+
+  it("la reversión PPP empuja el índice hacia su paridad con traza propia", () => {
+    const pppDriver = (result: TradeStepResult): number | undefined =>
+      result.exchangeRateMetric.drivers.find((driver) => driver.id === "ppp_reversion")
+        ?.delta;
+
+    const overvalued = stepTrade(
+      withExchangeRate(COL_COUNTRY, 50),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+    const undervalued = stepTrade(
+      withExchangeRate(COL_COUNTRY, 500),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+
+    // Por debajo de la paridad el índice debe depreciarse; por encima, apreciarse.
+    expect(pppDriver(overvalued)).toBeGreaterThan(0);
+    expect(pppDriver(undervalued)).toBeLessThan(0);
+    expect(undervalued.country.economy.exchangeRateIndex).toBeLessThan(
+      withExchangeRate(COL_COUNTRY, 500).economy.exchangeRateIndex,
+    );
+    // En el ancla (100) no hay fuerza de reversión.
+    expect(
+      pppDriver(stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG)),
+    ).toBeUndefined();
+  });
+
+  it("el diferencial de tasa real atrae capital y sostiene las reservas", () => {
+    const highRate = stepTrade(
+      withCentralBankRate(loadCountry(ARG), 0.6),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+    const lowRate = stepTrade(
+      withCentralBankRate(loadCountry(ARG), 0.05),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+
+    expect(highRate.country.fiscal.reservesBillionsUsd).toBeGreaterThan(
+      lowRate.country.fiscal.reservesBillionsUsd,
+    );
   });
 });

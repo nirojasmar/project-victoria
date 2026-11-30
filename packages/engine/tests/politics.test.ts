@@ -236,8 +236,13 @@ describe("stepPolitics — estabilidad social", () => {
     expect(result.governmentApproval.value).toBeLessThan(30);
     expect(result.socialStability.value).toBeLessThan(50);
     expect(stabilityChange).toBeLessThan(approvalChange);
-    // Solo se aplica (1 - inercia) de la presión del mes.
-    expect(stabilityChange).toBeCloseTo(0.1 * (8 - 0.2 * 6.5), 8);
+    // Solo se aplica (1 - inercia) de la presión del mes; el déficit de
+    // aprobación pesa 0.5 y el gasto público estable (admin + salud, anual)
+    // aporta en doceavos.
+    expect(stabilityChange).toBeCloseTo(
+      0.1 * (0.5 * 8 - (1 * 6.5) / 12),
+      8,
+    );
   });
 
   it("una aprobación baja deteriora la estabilidad", () => {
@@ -248,7 +253,7 @@ describe("stepPolitics — estabilidad social", () => {
       result.socialStability.previous,
     );
     expect(driverDelta(result.socialStability, "approval_shortfall")).toBeCloseTo(
-      -1,
+      -0.5,
       10,
     );
   });
@@ -287,7 +292,27 @@ describe("stepPolitics — estabilidad social", () => {
       highResult.socialStability,
       "admin_and_justice_spending",
     );
-    expect(highDriver).toBeCloseTo(0.2, 10);
+    expect(highDriver).toBeCloseTo(
+      (0.1 * 1 * 100 * (0.1 + 0.1405)) / 12,
+      10,
+    );
+  });
+
+  it("un país con aprobación 25 y estabilidad 40 recupera estabilidad en 24 meses si la macro es estable y la aprobación supera 45", () => {
+    const improved = withSpending(withMacro(neutralCountry(), 0.03, 0.08), 0.3, 0.1);
+    const country: CountryRuntimeState = {
+      ...withApproval(improved, 25),
+      politics: { ...improved.politics, governmentApproval: 25, socialStability: 40 },
+    };
+
+    const result = runPolitics(
+      country,
+      { taxChangeDelta: 0, monthlyGdpPerCapitaGrowth: 0.005 },
+      24,
+    );
+
+    expect(result.governmentApproval.value).toBeGreaterThan(45);
+    expect(result.socialStability.value).toBeGreaterThan(45);
   });
 
   it("los drivers suman el cambio real de la métrica", () => {

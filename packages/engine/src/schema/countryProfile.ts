@@ -74,6 +74,13 @@ export const CountryProfileSchema = z
           .int()
           .min(ENGINE_CONFIG.fiscal.bestCreditRatingScore)
           .max(ENGINE_CONFIG.fiscal.worstCreditRatingScore),
+        /**
+         * Ingresos estructurales no modelados por IRPF/sociedades/IVA federal:
+         * contribuciones sociales, impuestos subnacionales y dividendos estatales.
+         */
+        otherRevenuePctGdp: share.default(0),
+        /** Emisor de la divisa de reserva global (amortiguador cambiario en Fase 2). */
+        isReserveCurrency: z.boolean().default(false),
         taxRates: z
           .object({
             income: share,

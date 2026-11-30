@@ -167,7 +167,7 @@ export const ENGINE_CONFIG = {
   fiscal: {
     /** Formal base = GDP * (1 - discount * informality). */
     formalBaseInformalityDiscount: 0.85,
-    revenueWeights: { income: 1.2, corporate: 1.0, consumption: 0.05 },
+    revenueWeights: { income: 0.85, corporate: 0.35, consumption: 0.35 },
     extractiveRevenueRate: 0.45,
     debtPremiumThreshold: 0.6,
     debtPremiumCoefficient: 0.0015,
@@ -190,26 +190,44 @@ export const ENGINE_CONFIG = {
     exchangeRateAdjustment: 1.5,
     reservesWarningThreshold: 0.1,
     depreciationAcceleration: 1.5,
+    /**
+     * Amortiguador del ajuste cambiario para divisas de reserva: multiplica la
+     * deriva de mercado (balanza + tasa real + reservas) para que el USD no se
+     * deprecie sin límite con un déficit comercial estructural.
+     */
+    reserveCurrencyAdjustmentBuffer: 0.05,
+    /**
+     * Velocidad anual de reversión del índice cambiario hacia su ancla base
+     * (100 = enero 2022). Suave para no impedir una depreciación real de mercado.
+     */
+    pppReversionRate: 0.6,
+    /** Inflación anual de referencia global para el diferencial nominal. */
+    globalInflationAnchor: 0.02,
+    /** Sensibilidad del índice al diferencial de inflación anual frente al ancla global. */
+    inflationDriftSensitivity: 0.5,
+    /** Influjo anual de capital como fracción del PIB por unidad de diferencial real. */
+    capitalAccountSensitivity: 0.05,
     /** Arancel promedio neutral: por encima frena importaciones, por debajo las impulsa. */
     tariffNeutralRate: 0.03,
   },
 
   inflation: {
     /**
-     * `inflationRate` es interanual, así que la inercia mensual debe ser alta:
-     * `0.998^12 ≈ 0.976` de persistencia anual. `inertiaWeight + pressureWeight`
-     * suma 1.0; los coeficientes de presión se calibran a esa escala.
+     * `inflationRate` es interanual, así que la inercia mensual es alta pero
+     * reacciona a las presiones: `0.997` mensual equivale a ~0.965 de
+     * persistencia anual. `inertiaWeight + pressureWeight` suma 1.0; el freno
+     * monetario usa su propio coeficiente para no anular la persistencia.
      */
-    inertiaWeight: 0.998,
-    pressureWeight: 0.002,
-    /** Tasa real negativa alimenta la inflación; positiva la frena con fuerza. */
-    monetaryBrake: 1,
-    demandGdpSensitivity: 0.4,
-    demandUnemploymentSensitivity: 0.2,
+    inertiaWeight: 0.997,
+    pressureWeight: 0.003,
+    /** Tasa real negativa alimenta la inflación; positiva la frena. */
+    monetaryBrake: 1.5,
+    demandGdpSensitivity: 1.2,
+    demandUnemploymentSensitivity: 0.4,
     energyBottleneckSensitivity: 0.03,
-    oilPricePassThrough: 0.02,
+    oilPricePassThrough: 0.8,
     /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
-    exchangePassThrough: 10,
+    exchangePassThrough: 0.5,
     minRate: -0.05,
     maxRate: 3,
   },
@@ -227,8 +245,16 @@ export const ENGINE_CONFIG = {
       /** Share of the previous month's value retained (high = strong inertia). */
       monthlyInertia: 0.9,
       approvalThreshold: 30,
+      /** Peso del déficit de aprobación; menor que 1 para recuperar sin saltos. */
+      approvalShortfallWeight: 0.5,
+      /** Aprobación desde la que la macro estable empieza a reconstruir estabilidad. */
+      healthyApprovalThreshold: 45,
+      /** Puntos de índice por punto de aprobación sobre el umbral saludable. */
+      healthyApprovalRecoveryWeight: 0.02,
       inflationThreshold: 0.15,
       unemploymentThreshold: 0.15,
+      /** Puntos de índice por punto porcentual de gasto público anual (en doceavos). */
+      publicSpendingWeight: 1,
     },
     minIndex: 0,
     maxIndex: 100,
