@@ -51,7 +51,7 @@ export const ENGINE_CONFIG = {
      * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
      * Each signal is roughly in `[-1, 1]` around its neutral value.
      */
-    sensitivityScale: 0.001,
+    sensitivityScale: 0.00024,
     /** Monthly growth bounds that keep sector GDP finite and positive. */
     minMonthlyGrowth: -0.15,
     maxMonthlyGrowth: 0.15,
@@ -167,11 +167,11 @@ export const ENGINE_CONFIG = {
   fiscal: {
     /** Formal base = GDP * (1 - discount * informality). */
     formalBaseInformalityDiscount: 0.85,
-    revenueWeights: { income: 0.35, corporate: 0.5, consumption: 0.65 },
+    revenueWeights: { income: 2.5, corporate: 0.5, consumption: 0.65 },
     extractiveRevenueRate: 0.35,
     debtPremiumThreshold: 0.6,
     debtPremiumCoefficient: 0.02,
-    inflationPassThrough: 0.5,
+    inflationPassThrough: 0.4,
     deficitPremiumThreshold: 0.03,
     deficitPremiumCoefficient: 0.3,
     yieldSmoothing: 0.25,
@@ -195,8 +195,9 @@ export const ENGINE_CONFIG = {
   },
 
   inflation: {
-    inertiaWeight: 0.7,
-    pressureWeight: 0.3,
+    /** Alta inercia: una inflación ya alta (ARG) tarda años en bajar sin un plan de estabilización. */
+    inertiaWeight: 0.999,
+    pressureWeight: 0.0015,
     monetaryBrake: 0.5,
     demandGdpSensitivity: 0.4,
     demandUnemploymentSensitivity: 0.2,
