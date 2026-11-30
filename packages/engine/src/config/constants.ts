@@ -190,6 +190,8 @@ export const ENGINE_CONFIG = {
     exchangeRateAdjustment: 1.5,
     reservesWarningThreshold: 0.1,
     depreciationAcceleration: 1.5,
+    /** Arancel promedio neutral: por encima frena importaciones, por debajo las impulsa. */
+    tariffNeutralRate: 0.03,
   },
 
   inflation: {

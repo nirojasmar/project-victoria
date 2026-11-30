@@ -1,0 +1,233 @@
+import { describe, expect, it } from "vitest";
+import COL from "../../data/countries/COL.json";
+import DEU from "../../data/countries/DEU.json";
+import JPN from "../../data/countries/JPN.json";
+import SAU from "../../data/countries/SAU.json";
+import { ENGINE_CONFIG } from "../src/config/constants";
+import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "../src/core/initState";
+import { CountryProfileSchema } from "../src/schema/countryProfile";
+import type {
+  CountryRuntimeState,
+  GlobalEnvironmentState,
+} from "../src/schema/simulationState";
+import { stepTrade, type TradeStepResult } from "../src/systems/trade";
+
+function loadCountry(facts: unknown): CountryRuntimeState {
+  return createInitialState(CountryProfileSchema.parse(facts)).country;
+}
+
+function runTrade(
+  country: CountryRuntimeState,
+  global: GlobalEnvironmentState = INITIAL_GLOBAL_ENVIRONMENT,
+  months = 1,
+): TradeStepResult {
+  let result = stepTrade(country, global, ENGINE_CONFIG);
+  for (let month = 1; month < months; month += 1) {
+    result = stepTrade(result.country, global, ENGINE_CONFIG);
+  }
+  return result;
+}
+
+function withTariffRate(country: CountryRuntimeState, rate: number): CountryRuntimeState {
+  return { ...country, trade: { ...country.trade, avgTariffRate: rate } };
+}
+
+function withExchangeRate(country: CountryRuntimeState, index: number): CountryRuntimeState {
+  return { ...country, economy: { ...country.economy, exchangeRateIndex: index } };
+}
+
+function withReserves(country: CountryRuntimeState, reserves: number): CountryRuntimeState {
+  return { ...country, fiscal: { ...country.fiscal, reservesBillionsUsd: reserves } };
+}
+
+function withGlobal(
+  overrides: Partial<GlobalEnvironmentState>,
+): GlobalEnvironmentState {
+  return { ...INITIAL_GLOBAL_ENVIRONMENT, ...overrides };
+}
+
+const COL_COUNTRY = loadCountry(COL);
+
+describe("stepTrade — flujos y trazabilidad", () => {
+  it("no muta el país, es determinista y actualiza el saldo del último tick", () => {
+    const snapshot = JSON.parse(JSON.stringify(COL_COUNTRY)) as CountryRuntimeState;
+
+    const first = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const second = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+
+    expect(COL_COUNTRY).toEqual(snapshot);
+    expect(first).toEqual(second);
+    expect(first.country).not.toBe(COL_COUNTRY);
+    expect(first.country.trade).not.toBe(COL_COUNTRY.trade);
+    expect(first.country.economy).not.toBe(COL_COUNTRY.economy);
+    expect(first.country.fiscal).not.toBe(COL_COUNTRY.fiscal);
+
+    expect(first.country.lastTradeBalanceBillions).toBe(first.tradeBalanceMonthly);
+    expect(first.country.trade.exportsBillionsUsd).toBeGreaterThanOrEqual(0);
+    expect(first.country.trade.importsBillionsUsd).toBeGreaterThanOrEqual(0);
+    expect(first.country.economy.exchangeRateIndex).toBeGreaterThan(0);
+  });
+
+  it("la recaudación arancelaria es el flujo importado mensual por el arancel", () => {
+    const result = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const expected =
+      (result.country.trade.importsBillionsUsd / ENGINE_CONFIG.time.monthsPerYear) *
+      COL_COUNTRY.trade.avgTariffRate;
+
+    expect(result.tariffRevenueMonthly).toBeCloseTo(expected, 12);
+  });
+
+  it("los drivers explican exactamente el cambio de las tres métricas", () => {
+    const result = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+
+    for (const metric of [
+      result.tradeBalanceMetric,
+      result.tariffRevenueMetric,
+      result.exchangeRateMetric,
+    ]) {
+      const sum = metric.drivers.reduce((total, driver) => total + driver.delta, 0);
+      expect(Math.abs(sum - (metric.value - metric.previous))).toBeLessThan(1e-9);
+    }
+  });
+});
+
+describe("stepTrade — exportaciones e importaciones", () => {
+  it("una subida del petróleo mejora las exportaciones de SAU y COL mucho más que las de JPN o DEU", () => {
+    const shock = withGlobal({ globalOilPriceIndex: 150 });
+    // Crecimiento exportador atribuible solo al petróleo, aislado del resto de drivers.
+    const oilGrowthFor = (facts: unknown): number => {
+      const country = loadCountry(facts);
+      const result = stepTrade(country, shock, ENGINE_CONFIG);
+      const driver = result.tradeBalanceMetric.drivers.find((entry) => entry.id === "oil_price");
+      return (driver?.delta ?? 0) / (country.trade.exportsBillionsUsd / 12);
+    };
+    const sau = oilGrowthFor(SAU);
+    const col = oilGrowthFor(COL);
+    const jpn = oilGrowthFor(JPN);
+    const deu = oilGrowthFor(DEU);
+
+    expect(sau).toBeGreaterThan(deu * 5);
+    expect(sau).toBeGreaterThan(jpn * 5);
+    expect(col).toBeGreaterThan(deu * 5);
+    expect(col).toBeGreaterThan(jpn * 5);
+    expect(sau).toBeGreaterThan(col);
+
+    for (const facts of [SAU, COL]) {
+      const baseline = stepTrade(loadCountry(facts), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+      const shocked = stepTrade(loadCountry(facts), shock, ENGINE_CONFIG);
+      expect(shocked.tradeBalanceMonthly).toBeGreaterThan(baseline.tradeBalanceMonthly);
+    }
+  });
+
+  it("un arancel alto reduce las importaciones y aumenta la recaudación arancelaria", () => {
+    const low = stepTrade(withTariffRate(COL_COUNTRY, 0.02), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const high = stepTrade(withTariffRate(COL_COUNTRY, 0.2), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+
+    expect(high.country.trade.importsBillionsUsd).toBeLessThan(
+      low.country.trade.importsBillionsUsd,
+    );
+    expect(high.tariffRevenueMonthly).toBeGreaterThan(low.tariffRevenueMonthly);
+
+    const lowDriver = low.tradeBalanceMetric.drivers.find((driver) => driver.id === "tariffs");
+    const highDriver = high.tradeBalanceMetric.drivers.find((driver) => driver.id === "tariffs");
+    expect(lowDriver?.delta).toBeLessThan(0);
+    expect(highDriver?.delta).toBeGreaterThan(0);
+  });
+
+  it("una moneda depreciada abarata las exportaciones y encarece las importaciones", () => {
+    const base = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const depreciated = stepTrade(
+      withExchangeRate(COL_COUNTRY, 150),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+
+    expect(depreciated.country.trade.exportsBillionsUsd).toBeGreaterThan(
+      base.country.trade.exportsBillionsUsd,
+    );
+    expect(depreciated.country.trade.importsBillionsUsd).toBeLessThan(
+      base.country.trade.importsBillionsUsd,
+    );
+    expect(depreciated.tradeBalanceMonthly).toBeGreaterThan(base.tradeBalanceMonthly);
+
+    const exchangeDriver = depreciated.tradeBalanceMetric.drivers.find(
+      (driver) => driver.id === "exchange_competitiveness",
+    );
+    expect(exchangeDriver?.delta).toBeGreaterThan(0);
+  });
+});
+
+describe("stepTrade — tipo de cambio y reservas", () => {
+  it("un déficit comercial persistente deprecia el índice mes a mes", () => {
+    let country = COL_COUNTRY;
+    const initialIndex = country.economy.exchangeRateIndex;
+    let result = stepTrade(country, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+
+    for (let month = 0; month < 24; month += 1) {
+      expect(result.tradeBalanceMonthly).toBeLessThan(0);
+      expect(result.exchangeRateDelta).toBeGreaterThan(0);
+      expect(result.exchangeRateMetric.value).toBeGreaterThan(
+        result.exchangeRateMetric.previous,
+      );
+
+      const balanceDriver = result.exchangeRateMetric.drivers.find(
+        (driver) => driver.id === "trade_balance",
+      );
+      expect(balanceDriver?.delta).toBeGreaterThan(0);
+
+      country = result.country;
+      result = stepTrade(country, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    }
+
+    expect(result.country.economy.exchangeRateIndex).toBeGreaterThan(initialIndex);
+  });
+
+  it("con reservas casi agotadas la depreciación se acelera y las reservas no son negativas", () => {
+    const scarce = stepTrade(withReserves(COL_COUNTRY, 0.05), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const ample = stepTrade(withReserves(COL_COUNTRY, 100), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+
+    expect(scarce.exchangeRateDelta).toBeGreaterThan(ample.exchangeRateDelta);
+    expect(scarce.country.fiscal.reservesBillionsUsd).toBe(0);
+    expect(scarce.country.fiscal.reservesBillionsUsd).toBeGreaterThanOrEqual(0);
+
+    const warning = scarce.exchangeRateMetric.drivers.find(
+      (driver) => driver.id === "reserves_warning",
+    );
+    expect(warning?.delta).toBeGreaterThan(0);
+    const ampleWarning = ample.exchangeRateMetric.drivers.find(
+      (driver) => driver.id === "reserves_warning",
+    );
+    expect(ampleWarning).toBeUndefined();
+  });
+
+  it("mantiene índices y flujos finitos y positivos con entradas extremas", () => {
+    let country = withReserves(
+      withExchangeRate(COL_COUNTRY, 1e6),
+      0,
+    );
+    country = { ...country, lastMonthlyGdpGrowth: 0.15 };
+
+    let result = stepTrade(
+      country,
+      withGlobal({ globalOilPriceIndex: 1e6, globalDemandGrowthAnnual: 5 }),
+      ENGINE_CONFIG,
+    );
+
+    for (let month = 0; month < 24; month += 1) {
+      result = stepTrade(
+        result.country,
+        withGlobal({ globalOilPriceIndex: 1e6, globalDemandGrowthAnnual: 5 }),
+        ENGINE_CONFIG,
+      );
+    }
+
+    expect(Number.isFinite(result.country.trade.exportsBillionsUsd)).toBe(true);
+    expect(Number.isFinite(result.country.trade.importsBillionsUsd)).toBe(true);
+    expect(Number.isFinite(result.country.economy.exchangeRateIndex)).toBe(true);
+    expect(Number.isFinite(result.country.fiscal.reservesBillionsUsd)).toBe(true);
+    expect(Number.isFinite(result.tradeBalanceMonthly)).toBe(true);
+    expect(Number.isFinite(result.tariffRevenueMonthly)).toBe(true);
+    expect(result.country.economy.exchangeRateIndex).toBeGreaterThan(0);
+    expect(result.country.fiscal.reservesBillionsUsd).toBeGreaterThanOrEqual(0);
+  });
+});
