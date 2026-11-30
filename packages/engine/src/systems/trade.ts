@@ -45,11 +45,6 @@ function saturatedDeviation(value: number, label: string): number {
   return (safeValue - INDEX_BASE) / (safeValue + INDEX_BASE);
 }
 
-/** Variación que aporta un componente de crecimiento al saldo mensual. */
-function balanceContribution(flowBillions: number, growthComponent: number, monthsPerYear: number): number {
-  return (flowBillions * growthComponent) / monthsPerYear;
-}
-
 /**
  * Recalcula exportaciones, importaciones, reservas y tipo de cambio del mes.
  *
@@ -60,8 +55,9 @@ function balanceContribution(flowBillions: number, growthComponent: number, mont
  *   frente a la tasa libre de riesgo global; con reservas casi agotadas la
  *   depreciación se acelera.
  *
- * Los efectos de nivel (tipo de cambio y petróleo) se aplican en doceavos para
- * que el flujo converja gradualmente al nivel implícito por la elasticidad.
+ * Los efectos de nivel (tipo de cambio y petróleo) se aplican en doceavos hacia
+ * un objetivo anclado a la participación inicial en el PIB, de modo que el flujo
+ * converja a un nivel finito en vez de crecer cada mes con la señal de nivel.
  * Función pura: no muta `country` ni `global`. Ver plan Fase 1, Tarea 3.1.
  */
 export function stepTrade(
@@ -81,6 +77,14 @@ export function stepTrade(
   assertFinite(country.economy.gdpBillionsUsd, `stepTrade(${country.id}).gdp`);
   assertFinite(country.fiscal.reservesBillionsUsd, `stepTrade(${country.id}).reserves`);
   assertFinite(country.lastMonthlyGdpGrowth, `stepTrade(${country.id}).lastMonthlyGdpGrowth`);
+  assertFinite(
+    country.baselineExportGdpShare,
+    `stepTrade(${country.id}).baselineExportGdpShare`,
+  );
+  assertFinite(
+    country.baselineImportGdpShare,
+    `stepTrade(${country.id}).baselineImportGdpShare`,
+  );
   assertFinite(global.globalDemandGrowthAnnual, "stepTrade.globalDemandGrowthAnnual");
   assertFinite(global.globalRiskFreeRate, "stepTrade.globalRiskFreeRate");
 
@@ -99,38 +103,55 @@ export function stepTrade(
     "stepTrade.globalOilPriceIndex",
   );
 
-  // Componentes del crecimiento de los flujos (decimales mensuales).
-  const exportGrowthComponents = {
-    global_demand: trade.exportDemandElasticity * globalDemandMonthly,
-    exchange_competitiveness:
-      (trade.exportExchangeRateElasticity * exchangeCompetitiveness) / monthsPerYear,
-    oil_price:
-      (trade.exportOilPriceElasticity * oilPriceSignal * country.trade.oilMiningExportShare) /
-      monthsPerYear,
-  };
-  const importGrowthComponents = {
-    // Fase 1 expone una sola elasticidad cambiaria; se reutiliza con signo
-    // negativo porque la depreciación encarece las importaciones.
-    exchange_competitiveness:
-      (-trade.exportExchangeRateElasticity * exchangeCompetitiveness) / monthsPerYear,
-    domestic_gdp: trade.importGdpElasticity * country.lastMonthlyGdpGrowth,
-    tariffs:
-      (-trade.importTariffElasticity *
-        (country.trade.avgTariffRate - trade.tariffNeutralRate)) /
-      monthsPerYear,
-  };
+  // Anclas de nivel: objetivo proporcional al PIB con la participación inicial.
+  // Si el PIB desaparece, se conserva el flujo previo para no colapsarlo.
+  const gdp = country.economy.gdpBillionsUsd;
+  const exportAnchor = gdp > 0 ? gdp * country.baselineExportGdpShare : previousExports;
+  const importAnchor = gdp > 0 ? gdp * country.baselineImportGdpShare : previousImports;
 
-  const exportGrowth =
-    exportGrowthComponents.global_demand +
-    exportGrowthComponents.exchange_competitiveness +
-    exportGrowthComponents.oil_price;
-  const importGrowth =
-    importGrowthComponents.domestic_gdp +
-    importGrowthComponents.tariffs +
-    importGrowthComponents.exchange_competitiveness;
+  // Cambios mensuales de cada flujo, en miles de millones USD anualizados.
+  // Demanda y PIB crecen sobre el flujo previo; los efectos de nivel convergen
+  // al objetivo anclado. En el primer tick ancla y flujo previo coinciden, así
+  // que el comportamiento de partida no cambia.
+  const exportDemandChange =
+    previousExports * trade.exportDemandElasticity * globalDemandMonthly;
+  const exportExchangeChange =
+    (exportAnchor * trade.exportExchangeRateElasticity * exchangeCompetitiveness) /
+    monthsPerYear;
+  const exportOilChange =
+    (exportAnchor *
+      trade.exportOilPriceElasticity *
+      oilPriceSignal *
+      country.trade.oilMiningExportShare) /
+    monthsPerYear;
+  const exportAnchorChange = (exportAnchor - previousExports) / monthsPerYear;
 
-  const unclampedExports = previousExports * (1 + exportGrowth);
-  const unclampedImports = previousImports * (1 + importGrowth);
+  const importDemandChange =
+    previousImports * trade.importGdpElasticity * country.lastMonthlyGdpGrowth;
+  // Fase 1 expone una sola elasticidad cambiaria; se reutiliza con signo
+  // negativo porque la depreciación encarece las importaciones.
+  const importExchangeChange =
+    (-importAnchor * trade.exportExchangeRateElasticity * exchangeCompetitiveness) /
+    monthsPerYear;
+  const importTariffChange =
+    (-importAnchor *
+      trade.importTariffElasticity *
+      (country.trade.avgTariffRate - trade.tariffNeutralRate)) /
+    monthsPerYear;
+  const importAnchorChange = (importAnchor - previousImports) / monthsPerYear;
+
+  const unclampedExports =
+    previousExports +
+    exportDemandChange +
+    exportExchangeChange +
+    exportOilChange +
+    exportAnchorChange;
+  const unclampedImports =
+    previousImports +
+    importDemandChange +
+    importExchangeChange +
+    importTariffChange +
+    importAnchorChange;
   const exportsBillionsUsd = assertFinite(
     Math.max(0, unclampedExports),
     `stepTrade(${country.id}).newExports`,
@@ -225,41 +246,32 @@ export function stepTrade(
     {
       id: "global_demand",
       label: "Demanda global",
-      delta: balanceContribution(previousExports, exportGrowthComponents.global_demand, monthsPerYear),
+      delta: exportDemandChange / monthsPerYear,
     },
     {
       id: "oil_price",
       label: "Precio del petróleo",
-      delta: balanceContribution(previousExports, exportGrowthComponents.oil_price, monthsPerYear),
+      delta: exportOilChange / monthsPerYear,
     },
     {
       id: "exchange_competitiveness",
       label: "Competitividad cambiaria",
-      delta:
-        balanceContribution(
-          previousExports,
-          exportGrowthComponents.exchange_competitiveness,
-          monthsPerYear,
-        ) -
-        balanceContribution(
-          previousImports,
-          importGrowthComponents.exchange_competitiveness,
-          monthsPerYear,
-        ),
+      delta: (exportExchangeChange - importExchangeChange) / monthsPerYear,
     },
     {
       id: "domestic_gdp",
       label: "Crecimiento del PIB interno",
-      delta: -balanceContribution(
-        previousImports,
-        importGrowthComponents.domestic_gdp,
-        monthsPerYear,
-      ),
+      delta: -importDemandChange / monthsPerYear,
     },
     {
       id: "tariffs",
       label: "Aranceles",
-      delta: -balanceContribution(previousImports, importGrowthComponents.tariffs, monthsPerYear),
+      delta: -importTariffChange / monthsPerYear,
+    },
+    {
+      id: "level_anchor",
+      label: "Convergencia al nivel de referencia",
+      delta: (exportAnchorChange - importAnchorChange) / monthsPerYear,
     },
   ];
   if (floorCapDelta !== 0) {

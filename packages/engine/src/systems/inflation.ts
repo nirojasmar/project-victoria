@@ -123,29 +123,26 @@ export function stepInflation(
     },
   ];
 
-  // Si el recorte de rango actúa, se registra como driver para que la traza
-  // siga cuadrando con el cambio efectivo.
-  const rawValue = assertFinite(
-    drivers.reduce((total, driver) => total + driver.delta, previous),
-    `stepInflation(${country.id}).rawValue`,
-  );
-  const boundedValue = clamp(rawValue, inflation.minRate, inflation.maxRate);
-  const boundedDrivers =
-    boundedValue === rawValue
-      ? drivers
-      : [
-          ...drivers,
-          {
-            id: "range_cap",
-            label: "Límite de rango",
-            delta: boundedValue - rawValue,
-          },
-        ];
-
-  const inflationMetric = createTrackedMetric(previous, boundedDrivers, [
-    inflation.minRate,
-    inflation.maxRate,
-  ]);
+  // Se calcula la métrica con los drivers de presión y el recorte de rango se
+  // aplica sobre el resultado: así el valor devuelto es exactamente el acotado
+  // en vez de re-sumar un driver de corrección.
+  const baseMetric = createTrackedMetric(previous, drivers);
+  const boundedValue = clamp(baseMetric.value, inflation.minRate, inflation.maxRate);
+  const inflationMetric: TrackedMetric =
+    boundedValue === baseMetric.value
+      ? baseMetric
+      : {
+          ...baseMetric,
+          value: boundedValue,
+          drivers: [
+            ...baseMetric.drivers,
+            {
+              id: "range_cap",
+              label: "Límite de rango",
+              delta: boundedValue - baseMetric.value,
+            },
+          ],
+        };
 
   return {
     country: {

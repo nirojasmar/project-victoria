@@ -103,6 +103,10 @@ export function createInitialState(profile: CountryProfile): SingleCountryWorldS
     lastFiscalBalanceBillions: 0,
     lastTradeBalanceBillions: 0,
     lastMonthlyGdpGrowth: 0,
+    baselineExportGdpShare:
+      profile.trade.exportsBillionsUsd / profile.economy.gdpBillionsUsd,
+    baselineImportGdpShare:
+      profile.trade.importsBillionsUsd / profile.economy.gdpBillionsUsd,
   };
 
   return {

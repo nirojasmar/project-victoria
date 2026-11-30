@@ -28,6 +28,13 @@ export interface CountryRuntimeState {
   lastTradeBalanceBillions: number;
   /** Crecimiento mensual del PIB del último tick, en decimal. */
   lastMonthlyGdpGrowth: number;
+  /**
+   * Participación de exportaciones e importaciones en el PIB fijada al inicio.
+   * Es el ancla de los efectos de nivel del comercio (petróleo y tipo de cambio),
+   * que convergen a un nivel proporcional al PIB en vez de crecer cada mes.
+   */
+  baselineExportGdpShare: number;
+  baselineImportGdpShare: number;
 }
 
 /** Variables externas mínimas de la Fase 1 (un solo país). */

@@ -123,6 +123,16 @@ describe("stepTrade — exportaciones e importaciones", () => {
     }
   });
 
+  it("un petróleo alto sostenido converge a un nivel finito en vez de crecer sin límite", () => {
+    const shock = withGlobal({ globalOilPriceIndex: 1000 });
+    const result = runTrade(COL_COUNTRY, shock, 240);
+    const anchor =
+      COL_COUNTRY.economy.gdpBillionsUsd * COL_COUNTRY.baselineExportGdpShare;
+
+    expect(Number.isFinite(result.country.trade.exportsBillionsUsd)).toBe(true);
+    expect(result.country.trade.exportsBillionsUsd).toBeLessThan(anchor * 1.6);
+  });
+
   it("un arancel alto reduce las importaciones y aumenta la recaudación arancelaria", () => {
     const low = stepTrade(withTariffRate(COL_COUNTRY, 0.02), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
     const high = stepTrade(withTariffRate(COL_COUNTRY, 0.2), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
