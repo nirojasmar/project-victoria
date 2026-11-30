@@ -23,7 +23,10 @@ const SECTOR_IDS = [
  * Tendencia mensual de crecimiento estructural: tasas base sectoriales
  * ponderadas por el peso de cada sector en el PIB.
  */
-function structuralMonthlyGrowth(country: CountryRuntimeState, config: EngineConfig): number {
+export function structuralMonthlyGrowth(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+): number {
   let annualTrend = 0;
   for (const id of SECTOR_IDS) {
     annualTrend += country.economy.sectors[id] * config.economy.sectors[id].baseGrowthAnnual;
