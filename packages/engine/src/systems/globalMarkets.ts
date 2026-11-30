@@ -35,9 +35,6 @@ export interface GlobalMarketsStepResult {
  */
 const MAX_SAFE_MONTHLY_GROWTH = 0.9;
 
-/** Índice base de demanda/oferta de petróleo y de su precio. */
-const OIL_INDEX_BASE = 100;
-
 /** Señal relativa saturada en `[-1, 1]`: 0 en el ancla. */
 function relativeSignal(value: number, anchor: number): number {
   if (anchor <= 0) return 0;
@@ -53,9 +50,10 @@ function relativeSignal(value: number, anchor: number): number {
  * - Demanda global: crecimiento mensual ponderado por PIB, anualizado y
  *   suavizado dentro de `[demandGrowthMinAnnual, demandGrowthMaxAnnual]`.
  * - Petróleo: demanda relativa (crecimiento mundial + peso de la industria)
- *   frente a oferta relativa (peso del sector `oilAndMining`), reversión hacia
- *   100, multiplicador de evento y shock estocástico opcional. El resultado se
- *   acota a `[oilPriceMin, oilPriceMax]`.
+ *   frente a oferta relativa (peso del sector `oilAndMining`), convergencia
+ *   mensual hacia el precio fundamental, reversión suave hacia
+ *   `oilPriceBase`, multiplicador de evento y shock estocástico opcional. El
+ *   resultado se acota a `[oilPriceMin, oilPriceMax]`.
  */
 export function stepGlobalMarkets(
   world: WorldState,
@@ -64,12 +62,25 @@ export function stepGlobalMarkets(
 ): GlobalMarketsStepResult {
   const { globalMarkets, time } = config;
   const { monthsPerYear } = time;
+  const oilIndexBase = assertFinite(
+    globalMarkets.oilPriceBase,
+    "stepGlobalMarkets.oilPriceBase",
+  );
+  if (oilIndexBase <= 0) {
+    throw new RangeError(
+      `stepGlobalMarkets.oilPriceBase debe ser mayor que 0, recibido ${oilIndexBase}.`,
+    );
+  }
 
   assertFinite(world.global.worldGdpBillionsUsd, "stepGlobalMarkets.worldGdp.previous");
   assertFinite(world.global.globalOilPriceIndex, "stepGlobalMarkets.oilPrice.previous");
   assertFinite(world.global.globalRiskFreeRate, "stepGlobalMarkets.riskFreeRate.previous");
   assertFinite(world.global.oilDemandIndex, "stepGlobalMarkets.oilDemand.previous");
   assertFinite(world.global.oilSupplyIndex, "stepGlobalMarkets.oilSupply.previous");
+  assertFinite(
+    world.global.globalDemandGrowthAnnual,
+    "stepGlobalMarkets.demandGrowth.previous",
+  );
 
   const countries: CountryRuntimeState[] = [];
   let worldGdp = 0;
@@ -123,7 +134,8 @@ export function stepGlobalMarkets(
     worldTrade += exports;
     industryGdp += Math.max(0, industry);
     oilMiningGdp += Math.max(0, oilMining);
-    totalSectorGdp += otherSectors + industry + oilMining;
+    totalSectorGdp +=
+      Math.max(0, otherSectors) + Math.max(0, industry) + Math.max(0, oilMining);
   }
 
   const worldGdpMetric = createTrackedMetric(world.global.worldGdpBillionsUsd, [
@@ -156,16 +168,6 @@ export function stepGlobalMarkets(
   }
 
   const previousRiskFreeRate = world.global.globalRiskFreeRate;
-  const riskFreeRateTarget =
-    yieldWeight > 0
-      ? rateCountries.reduce(
-          (total, country) =>
-            total +
-            (yieldByCountry.get(country.id) ?? 0) *
-              (Math.max(0, country.economy.gdpBillionsUsd) / yieldWeight),
-          0,
-        )
-      : previousRiskFreeRate;
 
   const riskFreeDrivers: Driver[] = [];
   if (yieldWeight > 0) {
@@ -216,7 +218,7 @@ export function stepGlobalMarkets(
   const oilMiningShare = totalSectorGdp > 0 ? oilMiningGdp / totalSectorGdp : 0;
 
   const oilDemandTarget = clamp(
-    OIL_INDEX_BASE *
+    oilIndexBase *
       (1 +
         globalMarkets.oilDemandGdpSensitivity * globalDemandGrowthAnnual +
         globalMarkets.oilDemandIndustrySensitivity *
@@ -233,7 +235,7 @@ export function stepGlobalMarkets(
   );
 
   const oilSupplyTarget = clamp(
-    OIL_INDEX_BASE *
+    oilIndexBase *
       (1 +
         globalMarkets.oilSupplyShareSensitivity *
           relativeSignal(oilMiningShare, globalMarkets.oilMiningShareAnchor)),
@@ -251,7 +253,7 @@ export function stepGlobalMarkets(
   // --- Precio del petróleo --------------------------------------------------
   const safeSupply = Math.max(oilSupplyIndex, 1e-9);
   const fundamentalPrice =
-    OIL_INDEX_BASE * (oilDemandIndex / safeSupply);
+    oilIndexBase * (oilDemandIndex / safeSupply);
   const shockMultiplier = clamp(
     assertFinite(
       inputs.oilPriceShockMultiplier ?? 1,
@@ -270,16 +272,15 @@ export function stepGlobalMarkets(
   );
 
   const previousOilPrice = world.global.globalOilPriceIndex;
+  // Convergencia mensual hacia el fundamental (no hacia la base fija).
   const balanceAdjustment =
     globalMarkets.oilPriceAdjustmentMonthly *
-    (fundamentalPrice - OIL_INDEX_BASE);
-  const eventAdjustment =
-    globalMarkets.oilPriceAdjustmentMonthly *
-    fundamentalPrice *
-    (shockMultiplier - 1);
+    (fundamentalPrice - previousOilPrice);
+  // El shock histórico se aplica una vez sobre el nivel previo, sin amortiguar.
+  const eventAdjustment = previousOilPrice * (shockMultiplier - 1);
   const reversionAdjustment =
     globalMarkets.oilPriceReversionMonthly *
-    (OIL_INDEX_BASE - previousOilPrice);
+    (oilIndexBase - previousOilPrice);
   const stochasticAdjustment = previousOilPrice * stochasticDelta;
 
   const globalOilPriceIndexMetric = createTrackedMetric(
