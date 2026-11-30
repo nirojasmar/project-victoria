@@ -8,3 +8,4 @@ export * from "./core/step";
 export * from "./core/tracked";
 export * from "./schema/countryProfile";
 export * from "./schema/simulationState";
+export * from "./schema/worldState";
