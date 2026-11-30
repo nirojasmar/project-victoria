@@ -11,4 +11,5 @@ export * from "./core/worldHistory";
 export * from "./schema/countryProfile";
 export * from "./schema/simulationState";
 export * from "./schema/worldState";
+export * from "./systems/worldTrade";
 export * from "./systems/worldTradeInit";
