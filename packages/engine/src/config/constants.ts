@@ -51,7 +51,7 @@ export const ENGINE_CONFIG = {
      * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
      * Each signal is roughly in `[-1, 1]` around its neutral value.
      */
-    sensitivityScale: 0.001,
+    sensitivityScale: 0.000235,
     /** Monthly growth bounds that keep sector GDP finite and positive. */
     minMonthlyGrowth: -0.15,
     maxMonthlyGrowth: 0.15,
@@ -167,13 +167,13 @@ export const ENGINE_CONFIG = {
   fiscal: {
     /** Formal base = GDP * (1 - discount * informality). */
     formalBaseInformalityDiscount: 0.85,
-    revenueWeights: { income: 0.35, corporate: 0.5, consumption: 0.65 },
-    extractiveRevenueRate: 0.35,
+    revenueWeights: { income: 1.2, corporate: 1.0, consumption: 0.05 },
+    extractiveRevenueRate: 0.45,
     debtPremiumThreshold: 0.6,
-    debtPremiumCoefficient: 0.02,
-    inflationPassThrough: 0.5,
-    deficitPremiumThreshold: 0.03,
-    deficitPremiumCoefficient: 0.3,
+    debtPremiumCoefficient: 0.0015,
+    inflationPassThrough: 0.1,
+    deficitPremiumThreshold: 0.06,
+    deficitPremiumCoefficient: 0.15,
     yieldSmoothing: 0.25,
     minDebtBillions: 0,
     /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
@@ -195,14 +195,21 @@ export const ENGINE_CONFIG = {
   },
 
   inflation: {
-    inertiaWeight: 0.7,
-    pressureWeight: 0.3,
-    monetaryBrake: 0.5,
+    /**
+     * `inflationRate` es interanual, así que la inercia mensual debe ser alta:
+     * `0.998^12 ≈ 0.976` de persistencia anual. `inertiaWeight + pressureWeight`
+     * suma 1.0; los coeficientes de presión se calibran a esa escala.
+     */
+    inertiaWeight: 0.998,
+    pressureWeight: 0.002,
+    /** Tasa real negativa alimenta la inflación; positiva la frena con fuerza. */
+    monetaryBrake: 1,
     demandGdpSensitivity: 0.4,
     demandUnemploymentSensitivity: 0.2,
     energyBottleneckSensitivity: 0.03,
     oilPricePassThrough: 0.02,
-    exchangePassThrough: 0.3,
+    /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
+    exchangePassThrough: 10,
     minRate: -0.05,
     maxRate: 3,
   },

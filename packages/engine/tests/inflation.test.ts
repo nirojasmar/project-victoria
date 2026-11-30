@@ -49,7 +49,7 @@ function runInflation(
 }
 
 describe("stepInflation — inercia", () => {
-  it("sin presiones, retiene el 70% de la inflación previa y lo explica como inercia", () => {
+  it("sin presiones, retiene la fracción de inercia configurada y la explica como inercia", () => {
     const country = withUnemployment(
       withCentralBankRate(withInflation(argCountry, 0.1), 0.1),
       neutral.unemploymentRate,
@@ -57,10 +57,13 @@ describe("stepInflation — inercia", () => {
 
     const { inflationMetric } = stepInflation(country, neutralInputs(country), ENGINE_CONFIG);
 
-    expect(inflationMetric.value).toBeCloseTo(0.7 * 0.1, 12);
+    expect(inflationMetric.value).toBeCloseTo(ENGINE_CONFIG.inflation.inertiaWeight * 0.1, 12);
     expect(inflationMetric.drivers).toHaveLength(1);
     expect(inflationMetric.drivers[0]?.id).toBe("inertia");
-    expect(inflationMetric.drivers[0]?.delta).toBeCloseTo(-0.3 * 0.1, 12);
+    expect(inflationMetric.drivers[0]?.delta).toBeCloseTo(
+      (ENGINE_CONFIG.inflation.inertiaWeight - 1) * 0.1,
+      12,
+    );
   });
 
   it("los drivers suman exactamente el cambio de la inflación", () => {
@@ -142,7 +145,10 @@ describe("stepInflation — presiones", () => {
       (driver) => driver.id === "exchange_pass_through",
     );
 
-    expect(exchangeDriver?.delta).toBeCloseTo(0.3 * 0.3 * 0.1, 12);
+    expect(exchangeDriver?.delta).toBeCloseTo(
+      ENGINE_CONFIG.inflation.exchangePassThrough * ENGINE_CONFIG.inflation.pressureWeight * 0.1,
+      12,
+    );
     expect(
       stepInflation(calm, { ...inputs, exchangeRateDelta: -0.05 }, ENGINE_CONFIG).inflationMetric
         .drivers.find((driver) => driver.id === "exchange_pass_through")?.delta,
@@ -197,7 +203,7 @@ describe("stepInflation — multi-tick con perfiles reales", () => {
 
 describe("stepInflation — rango y seguridad numérica", () => {
   it("acota la inflación a [minRate, maxRate] y registra el recorte", () => {
-    const deflating = withCentralBankRate(withInflation(braCountry, 0), 1);
+    const deflating = withCentralBankRate(withInflation(braCountry, -0.0499), 1);
     const floor = stepInflation(deflating, neutralInputs(deflating), ENGINE_CONFIG);
 
     expect(floor.inflationMetric.value).toBe(ENGINE_CONFIG.inflation.minRate);
