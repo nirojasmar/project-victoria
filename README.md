@@ -50,9 +50,9 @@ La hoja de ruta avanza por entregas incrementales:
 6. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
 7. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
 
-### Próximo hito detallado: Fase 1
+### Fase 1: motor headless (completada)
 
-La ejecución de la Fase 1 está organizada en cinco olas:
+La Fase 1 se ejecutó en cinco olas:
 
 1. **Contratos y cimientos:** utilidades matemáticas, métricas trazables, validación de los 13 perfiles, estado inicial y generador aleatorio determinista.
 2. **Economía real:** políticas, demografía, infraestructura, clima de inversión, producción sectorial y mercado laboral.
@@ -64,7 +64,26 @@ La ejecución de la Fase 1 está organizada en cinco olas:
 
 ## Estado actual
 
-El repositorio contiene la estructura del monorepo, los 13 perfiles JSON y documentos de diseño y ejecución. El código del motor y del corredor de consola aún está pendiente de implementación; la aplicación web también forma parte del plan, no de la entrega actual.
+La Fase 1 está completada: el motor headless y el corredor de consola simulan un país durante 120 meses y exportan tabla anual, CSV y JSON. El motor es TypeScript puro, determinista con semilla, valida los 13 perfiles con Zod y está cubierto por 204 pruebas (196 del motor y 8 del CLI), incluidas invariantes sobre los 12 países jugables, escenarios de estrés y calibración.
+
+La aplicación web todavía no existe: `apps/web` está vacío y el script `pnpm dev` apuntará a ese workspace en una fase posterior. El siguiente hito es la Fase 2 (mundo interconectado e IA básica).
+
+### Cómo ejecutarlo
+
+```bash
+pnpm install
+pnpm typecheck
+pnpm test
+
+# Simulación de 10 años (2022-2032)
+pnpm sim -- --country COL --months 120
+
+# Exportaciones
+pnpm sim -- --country ARG --csv > argentina.csv
+pnpm sim -- --country USA --json > usa.json
+```
+
+Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA. Flags: `--country`, `--months` (por defecto 120), `--seed` (por defecto 42), `--csv`, `--json` y `--help`.
 
 Los documentos de referencia son:
 
