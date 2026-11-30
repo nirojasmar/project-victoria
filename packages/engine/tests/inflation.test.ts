@@ -164,8 +164,33 @@ describe("stepInflation — presiones", () => {
   });
 });
 
-describe("stepInflation — multi-tick con perfiles reales", () => {
-  it("una tasa real positiva reduce progresivamente la inflación de ARG", () => {
+describe("stepInflation — choque de petróleo", () => {
+  it("un petróleo en 135 eleva la inflación entre 0.5 y 2.5 pp en doce meses", () => {
+    // Tasa neutral (real = 0) para aislar el canal energético del freno monetario.
+    const calm = withCentralBankRate(withInflation(braCountry, 0.05), 0.05);
+    const inputs = neutralInputs(calm);
+    const shock: InflationInputs = { ...inputs, globalOilPriceIndex: 135 };
+
+    let baseline = calm;
+    let shocked = calm;
+    for (let month = 0; month < 12; month += 1) {
+      baseline = stepInflation(baseline, inputs, ENGINE_CONFIG).country;
+      const result = stepInflation(shocked, shock, ENGINE_CONFIG);
+      shocked = result.country;
+
+      const energy = result.inflationMetric.drivers.find(
+        (driver) => driver.id === "energy_bottleneck",
+      );
+      expect(energy?.delta).toBeGreaterThan(0);
+    }
+
+    const impact = shocked.economy.inflationRate - baseline.economy.inflationRate;
+    expect(impact).toBeGreaterThanOrEqual(0.005);
+    expect(impact).toBeLessThanOrEqual(0.025);
+  });
+});
+
+describe("stepInflation — multi-tick con perfiles reales", () => {  it("una tasa real positiva reduce progresivamente la inflación de ARG", () => {
     const country = withCentralBankRate(argCountry, 0.6);
     const inputs = neutralInputs(country);
 

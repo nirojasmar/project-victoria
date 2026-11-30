@@ -32,10 +32,11 @@ export interface InflationStepResult {
 
 /**
  * Aplica la ecuación de inflación del outline §7.6:
- * `π_t = 0.70·π_{t-1} + 0.30·(demanda + energía + cambiaria + freno monetario)`,
- * con la inflación expresada como tasa interanual (la misma unidad que el
- * perfil). El freno es `-θ·(r_BC - π_{t-1})`: enfría solo con tasa real
- * positiva y presiona al alza cuando es negativa. Función pura.
+ * `π_t = w·π_{t-1} + (1-w)·(demanda + energía + cambiaria + freno monetario)`,
+ * con `w` y las sensibilidades en `ENGINE_CONFIG.inflation`. La inflación se
+ * expresa como tasa interanual (la misma unidad que el perfil). El freno es
+ * `-θ·(r_BC - π_{t-1})`: enfría solo con tasa real positiva y presiona al alza
+ * cuando es negativa. Función pura.
  */
 export function stepInflation(
   country: CountryRuntimeState,

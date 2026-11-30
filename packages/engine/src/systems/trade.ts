@@ -36,13 +36,35 @@ const MAX_MONTHLY_DEPRECIATION = 0.5;
 const MAX_MONTHLY_APPRECIATION = 0.5;
 
 /**
- * Desviación relativa saturada en `(-1, 1)`: 0 en la base, positiva cuando el
+ * Desviación relativa saturada en `(-1, 1)`: 0 en el ancla, positiva cuando el
  * valor la supera y acotada para que un shock extremo no dispare el flujo.
  */
-function saturatedDeviation(value: number, label: string): number {
+function saturatedDeviation(
+  value: number,
+  label: string,
+  anchor: number = INDEX_BASE,
+): number {
   assertFinite(value, label);
+  assertFinite(anchor, `${label}.anchor`);
   const safeValue = Math.max(0, value);
-  return (safeValue - INDEX_BASE) / (safeValue + INDEX_BASE);
+  const safeAnchor = Math.max(0, anchor);
+  return (safeValue - safeAnchor) / (safeValue + safeAnchor);
+}
+
+/**
+ * Nivel de PPP implícito en el perfil: relación entre el PIB per cápita en
+ * dólares PPP y el PIB per cápita nominal. Un valor >100 indica que el tipo de
+ * cambio de mercado está más depreciado que su paridad de poder adquisitivo.
+ */
+function pppTargetIndex(country: CountryRuntimeState): number {
+  const nominalPerCapita =
+    country.demographics.populationMillions > 0
+      ? (country.economy.gdpBillionsUsd / country.demographics.populationMillions) * 1000
+      : 0;
+  if (nominalPerCapita <= 0 || country.economy.gdpPerCapitaPppUsd <= 0) {
+    return INDEX_BASE;
+  }
+  return (INDEX_BASE * country.economy.gdpPerCapitaPppUsd) / nominalPerCapita;
 }
 
 /**
@@ -53,7 +75,10 @@ function saturatedDeviation(value: number, label: string): number {
  * - Importaciones: crecimiento del PIB interno, aranceles y tipo de cambio.
  * - Tipo de cambio: saldo comercial (% del PIB) y diferencial de tasa real
  *   frente a la tasa libre de riesgo global; con reservas casi agotadas la
- *   depreciación se acelera.
+ *   depreciación se acelera. Las divisas de reserva amortiguan la deriva de
+ *   mercado y todos los índices revierten suavemente hacia su nivel PPP.
+ * - Reservas: saldo comercial más la cuenta financiera, que responde al
+ *   diferencial de tasa real y al clima de inversión.
  *
  * Los efectos de nivel (tipo de cambio y petróleo) se aplican en doceavos hacia
  * un objetivo anclado a la participación inicial en el PIB, de modo que el flujo
@@ -77,6 +102,14 @@ export function stepTrade(
   assertFinite(country.economy.gdpBillionsUsd, `stepTrade(${country.id}).gdp`);
   assertFinite(country.fiscal.reservesBillionsUsd, `stepTrade(${country.id}).reserves`);
   assertFinite(country.lastMonthlyGdpGrowth, `stepTrade(${country.id}).lastMonthlyGdpGrowth`);
+  assertFinite(
+    country.demographics.populationMillions,
+    `stepTrade(${country.id}).population`,
+  );
+  assertFinite(
+    country.economy.gdpPerCapitaPppUsd,
+    `stepTrade(${country.id}).gdpPerCapitaPppUsd`,
+  );
   assertFinite(
     country.baselineExportGdpShare,
     `stepTrade(${country.id}).baselineExportGdpShare`,
@@ -183,8 +216,25 @@ export function stepTrade(
   const balanceDepreciation = monthlyAdjustment * -balancePctGdp;
   const rateContribution = monthlyAdjustment * -rateDifferential;
 
+  // Cuenta financiera: el diferencial de tasa real atrae (o expulsa) capital en
+  // proporción al tamaño de la economía y al clima de inversión.
+  const investmentClimateSignal = clamp(
+    assertFinite(country.investmentClimate, `stepTrade(${country.id}).investmentClimate`) /
+      INDEX_BASE,
+    0,
+    1,
+  );
+  const capitalAccountMonthly = assertFinite(
+    (gdp *
+      trade.capitalAccountSensitivity *
+      rateDifferential *
+      investmentClimateSignal) /
+      monthsPerYear,
+    `stepTrade(${country.id}).capitalAccount`,
+  );
+
   const reservesBillionsUsd = assertFinite(
-    Math.max(0, previousReserves + tradeBalanceMonthly),
+    Math.max(0, previousReserves + tradeBalanceMonthly + capitalAccountMonthly),
     `stepTrade(${country.id}).reserves`,
   );
   // Umbral relativo al tamaño comercial: reservas bajas respecto de un mes de
@@ -194,13 +244,34 @@ export function stepTrade(
       ? importsBillionsUsd * trade.reservesWarningThreshold
       : trade.reservesWarningThreshold;
   const reservesScarce = reservesBillionsUsd < warningLevel;
-  const baseDepreciation = balanceDepreciation + rateContribution;
+
+  // Amortiguador de divisa de reserva: suaviza la deriva de mercado para que un
+  // déficit estructural no deprecie el índice sin límite. Se traza aparte.
+  const reserveBuffer = country.fiscal.isReserveCurrency
+    ? trade.reserveCurrencyAdjustmentBuffer
+    : 1;
+  const unbufferedBase = balanceDepreciation + rateContribution;
+  const reserveBufferContribution = unbufferedBase * (reserveBuffer - 1);
+  const baseDepreciation = unbufferedBase + reserveBufferContribution;
   const accelerationContribution =
     reservesScarce && baseDepreciation > 0
       ? baseDepreciation * (trade.depreciationAcceleration - 1)
       : 0;
 
-  const rawDelta = baseDepreciation + accelerationContribution;
+  // Reversión suave hacia paridad de poder adquisitivo: un índice por encima
+  // de su nivel PPP está depreciado en términos reales y tiende a apreciarse, y
+  // viceversa. Evita que un país estabilizado colapse a un índice irreal.
+  const pppAnchor = pppTargetIndex(country);
+  const pppContribution =
+    (-trade.pppReversionRate *
+      saturatedDeviation(
+        previousExchangeRate,
+        `stepTrade(${country.id}).ppp`,
+        pppAnchor,
+      )) /
+    monthsPerYear;
+
+  const rawDelta = baseDepreciation + accelerationContribution + pppContribution;
   const exchangeRateDelta = clamp(
     rawDelta,
     -MAX_MONTHLY_APPRECIATION,
@@ -227,9 +298,19 @@ export function stepTrade(
       delta: rateContribution * driverScale * previousExchangeRate,
     },
     {
+      id: "reserve_currency_buffer",
+      label: "Amortiguador de divisa de reserva",
+      delta: reserveBufferContribution * driverScale * previousExchangeRate,
+    },
+    {
       id: "reserves_warning",
       label: "Reservas casi agotadas",
       delta: accelerationContribution * driverScale * previousExchangeRate,
+    },
+    {
+      id: "ppp_reversion",
+      label: "Reversión hacia paridad de poder adquisitivo",
+      delta: pppContribution * driverScale * previousExchangeRate,
     },
   ];
 
