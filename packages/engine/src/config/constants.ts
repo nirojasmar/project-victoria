@@ -211,6 +211,21 @@ export const ENGINE_CONFIG = {
     tariffNeutralRate: 0.03,
   },
 
+  worldTrade: {
+    /** Monthly pass-through of the importer's GDP growth to each bilateral flow. */
+    partnerDemandElasticity: 0.9,
+    /** Sensitivity of the flow to the relative exchange-rate competitiveness. */
+    exchangeCompetitivenessElasticity: 0.35,
+    /** Oil-price sensitivity weighted by the exporter's extractive export share. */
+    oilPriceElasticity: 0.2,
+    /** Monthly pass-through of the importer's tariff gap over the neutral rate. */
+    tariffBarrierElasticity: 0.5,
+    /** Monthly pass-through of the bilateral friction (sanctions, embargoes). */
+    frictionBarrierElasticity: 1,
+    /** Annual speed of convergence toward the structural gravity target. */
+    structuralAnchorRate: 0.25,
+  },
+
   inflation: {
     /**
      * `inflationRate` es interanual, así que la inercia mensual es alta pero
