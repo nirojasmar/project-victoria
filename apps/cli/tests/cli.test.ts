@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHistorySeries } from "@victoria/engine";
-import { buildAnnualRows, buildCsv, parseArgs, renderAnnualTable } from "../src/index";
+import { buildAnnualRows, buildCsv, parseArgs, renderAnnualTable, renderDrivers } from "../src/index";
 
 function sampleHistory() {
   const history = createHistorySeries();
@@ -15,7 +15,12 @@ function sampleHistory() {
     history.informality.push(0.5);
     history.debtToGdp.push(0.6);
     history.bondYield.push(0.09);
+    history.energyInfra.push(60);
+    history.transportInfra.push(55);
+    history.telecomInfra.push(70);
+    history.investmentClimate.push(65);
     history.approval.push(50);
+    history.stability.push(75);
   }
   return history;
 }
@@ -67,7 +72,21 @@ describe("buildCsv", () => {
   it("exporta el historial mensual con cabecera", () => {
     const lines = buildCsv(sampleHistory()).trimEnd().split("\n");
     expect(lines).toHaveLength(26);
-    expect(lines[0]).toContain("tick,date,gdp_billions_usd");
-    expect(lines[1]).toBe("0,2022-01,100,0.01,0.1,0.5,0.6,0.09,50");
+    expect(lines[0]).toBe(
+      "tick,date,gdp_billions_usd,inflation,unemployment,informality,debt_to_gdp,bond_yield_10y,energy_infra,transport_infra,telecom_infra,investment_climate,approval,stability",
+    );
+    expect(lines[1]).toBe("0,2022-01,100,0.01,0.1,0.5,0.6,0.09,60,55,70,65,50,75");
+  });
+});
+
+describe("renderDrivers", () => {
+  it("escala los deltas de inflación de decimal a puntos porcentuales", () => {
+    const lines = renderDrivers("Top inflación", [{ label: "monetario", delta: -0.0125 }], 2, "pp", 100);
+    expect(lines[1]).toBe("  1. monetario: -1.25 pp");
+  });
+
+  it("no escala los deltas de PIB", () => {
+    const lines = renderDrivers("Top PIB", [{ label: "consumo", delta: 0.5 }], 2, "MM USD");
+    expect(lines[1]).toBe("  1. consumo: +0.50 MM USD");
   });
 });
