@@ -145,6 +145,10 @@ export function stepFiscal(
     country.sectorGdpBillions.oilAndMining,
     `stepFiscal(${country.id}).extractiveGdp`,
   );
+  const otherRevenuePctGdp = assertFinite(
+    country.fiscal.otherRevenuePctGdp,
+    `stepFiscal(${country.id}).otherRevenuePctGdp`,
+  );
 
   const incomeTaxMonthly =
     (formalBase * income * fiscal.revenueWeights.income) / monthsPerYear;
@@ -154,11 +158,13 @@ export function stepFiscal(
     (safeGdp * consumption * fiscal.revenueWeights.consumption) / monthsPerYear;
   const extractiveRevenueMonthly =
     (extractiveGdp * fiscal.extractiveRevenueRate) / monthsPerYear;
+  const otherRevenueMonthly = (safeGdp * otherRevenuePctGdp) / monthsPerYear;
   const revenueMonthly =
     incomeTaxMonthly +
     corporateTaxMonthly +
     consumptionTaxMonthly +
     extractiveRevenueMonthly +
+    otherRevenueMonthly +
     tariffRevenue;
 
   let budgetShare = 0;
@@ -186,6 +192,11 @@ export function stepFiscal(
       id: "extractive_revenue",
       label: "Rentas extractivas",
       delta: extractiveRevenueMonthly,
+    },
+    {
+      id: "other_revenue",
+      label: "Contribuciones sociales y otros ingresos",
+      delta: otherRevenueMonthly,
     },
     { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
     { id: "public_spending", label: "Gasto público", delta: -spendingMonthly },

@@ -218,6 +218,7 @@ describe("stepFiscal — informalidad y riesgo", () => {
             driver.id === "corporate_tax" ||
             driver.id === "consumption_tax" ||
             driver.id === "extractive_revenue" ||
+            driver.id === "other_revenue" ||
             driver.id === "tariff_revenue",
         )
         .reduce((total, driver) => total + driver.delta, 0);
@@ -233,7 +234,7 @@ describe("stepFiscal — informalidad y riesgo", () => {
     const initialYield = stressed.fiscal.bondYield10y;
     const initialScore = stressed.fiscal.creditRatingScore;
 
-    const result = runFiscal(stressed, 36);
+    const result = runFiscal(stressed, 60);
     const { fiscal } = result.country;
 
     expect(fiscal.debtToGdpRatio).toBeGreaterThan(initialRatio);
@@ -263,7 +264,47 @@ describe("stepFiscal — informalidad y riesgo", () => {
 
     expect(result.country.fiscal.creditRatingScore).toBe(1);
     expect(result.country.fiscal.creditRating).toBe("AAA");
-    expect(result.country.fiscal.debtToGdpRatio).toBeLessThan(0.001);
+    // El stock arranca en 0; un solo mes de gasto deja un déficit pequeño.
+    expect(result.country.fiscal.debtToGdpRatio).toBeLessThan(0.01);
+  });
+});
+
+describe("stepFiscal — ingresos data-driven", () => {
+  it("suma los ingresos estructurales del perfil como driver other_revenue", () => {
+    const result = stepFiscal(baseCountry, baseGlobal, NO_TARIFFS, ENGINE_CONFIG);
+    const otherDriver = result.fiscalBalanceMetric.drivers.find(
+      (driver) => driver.id === "other_revenue",
+    );
+
+    expect(otherDriver?.delta).toBeCloseTo(
+      (baseCountry.economy.gdpBillionsUsd * baseCountry.fiscal.otherRevenuePctGdp) /
+        MONTHS_PER_YEAR,
+      9,
+    );
+    expect(otherDriver?.label).toBe("Contribuciones sociales y otros ingresos");
+  });
+
+  it("subir el IVA de 0.10 a 0.20 eleva de forma trazable la recaudación", () => {
+    const taxes = baseCountry.fiscal.taxRates;
+    const low = runFiscal(withTaxRates(baseCountry, taxes.income, taxes.corporate, 0.1), 1);
+    const high = runFiscal(withTaxRates(baseCountry, taxes.income, taxes.corporate, 0.2), 1);
+
+    const consumptionDelta = (metric: FiscalStepResult["fiscalBalanceMetric"]): number =>
+      metric.drivers.find((driver) => driver.id === "consumption_tax")?.delta ?? 0;
+
+    const expectedIncrease =
+      (baseCountry.economy.gdpBillionsUsd *
+        0.1 *
+        ENGINE_CONFIG.fiscal.revenueWeights.consumption) /
+      MONTHS_PER_YEAR;
+
+    expect(consumptionDelta(high.fiscalBalanceMetric)).toBeCloseTo(
+      consumptionDelta(low.fiscalBalanceMetric) + expectedIncrease,
+      9,
+    );
+    expect(high.fiscalBalanceMetric.value).toBeGreaterThan(
+      low.fiscalBalanceMetric.value + expectedIncrease * 0.99,
+    );
   });
 });
 

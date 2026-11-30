@@ -91,4 +91,28 @@ describe("CountryProfileSchema", () => {
     const invalidMonth = { ...argProfile, startDate: "2022-13" };
     expect(CountryProfileSchema.safeParse(invalidMonth).success).toBe(false);
   });
+
+  it("aplica los valores por defecto fiscales si faltan (retrocompatibilidad)", () => {
+    const { otherRevenuePctGdp: _other, isReserveCurrency: _reserve, ...legacyFiscal } =
+      argProfile.fiscal;
+    const legacy = { ...argProfile, fiscal: legacyFiscal };
+    const parsed = CountryProfileSchema.parse(legacy);
+
+    expect(parsed.fiscal.otherRevenuePctGdp).toBe(0);
+    expect(parsed.fiscal.isReserveCurrency).toBe(false);
+  });
+
+  it("solo USA es emisor de la divisa de reserva", () => {
+    for (const [id, profile] of Object.entries(REAL_PROFILES)) {
+      expect(CountryProfileSchema.parse(profile).fiscal.isReserveCurrency).toBe(id === "USA");
+    }
+  });
+
+  it("acepta los ingresos estructurales de los 13 perfiles dentro de [0, 1]", () => {
+    for (const profile of Object.values(REAL_PROFILES)) {
+      const other = CountryProfileSchema.parse(profile).fiscal.otherRevenuePctGdp;
+      expect(other).toBeGreaterThan(0);
+      expect(other).toBeLessThanOrEqual(1);
+    }
+  });
 });

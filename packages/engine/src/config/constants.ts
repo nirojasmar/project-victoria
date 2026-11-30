@@ -167,7 +167,7 @@ export const ENGINE_CONFIG = {
   fiscal: {
     /** Formal base = GDP * (1 - discount * informality). */
     formalBaseInformalityDiscount: 0.85,
-    revenueWeights: { income: 1.2, corporate: 1.0, consumption: 0.05 },
+    revenueWeights: { income: 0.85, corporate: 0.35, consumption: 0.35 },
     extractiveRevenueRate: 0.45,
     debtPremiumThreshold: 0.6,
     debtPremiumCoefficient: 0.0015,
