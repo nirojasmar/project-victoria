@@ -1,0 +1,77 @@
+import type { TrackedMetric } from "../core/tracked";
+import type { CountryProfile } from "./countryProfile";
+
+/** Identificadores de los cinco sectores productivos. */
+export type SectorId = keyof CountryProfile["economy"]["sectors"];
+
+/** PIB sectorial absoluto del mes en curso, en miles de millones USD. */
+export type SectorGdpBillions = Record<SectorId, number>;
+
+/**
+ * Fotografía mensual de un país: los bloques del perfil más las variables
+ * dinámicas que los sistemas recalculan en cada tick.
+ */
+export interface CountryRuntimeState {
+  id: string;
+  demographics: CountryProfile["demographics"];
+  economy: CountryProfile["economy"];
+  fiscal: CountryProfile["fiscal"];
+  trade: CountryProfile["trade"];
+  infrastructure: CountryProfile["infrastructure"];
+  politics: CountryProfile["politics"];
+  sectorGdpBillions: SectorGdpBillions;
+  /** Índice 0-100 de atractivo para la inversión privada. */
+  investmentClimate: number;
+  /** Saldo fiscal del último tick, en miles de millones USD. */
+  lastFiscalBalanceBillions: number;
+  /** Saldo comercial del último tick, en miles de millones USD. */
+  lastTradeBalanceBillions: number;
+  /** Crecimiento mensual del PIB del último tick, en decimal. */
+  lastMonthlyGdpGrowth: number;
+  /**
+   * Participación de exportaciones e importaciones en el PIB fijada al inicio.
+   * Es el ancla de los efectos de nivel del comercio (petróleo y tipo de cambio),
+   * que convergen a un nivel proporcional al PIB en vez de crecer cada mes.
+   */
+  baselineExportGdpShare: number;
+  baselineImportGdpShare: number;
+}
+
+/** Variables externas mínimas de la Fase 1 (un solo país). */
+export interface GlobalEnvironmentState {
+  globalOilPriceIndex: number;
+  globalRiskFreeRate: number;
+  globalDemandGrowthAnnual: number;
+}
+
+/** Estado completo de la simulación de un país en el mes en curso. */
+export interface SingleCountryWorldState {
+  tick: number;
+  year: number;
+  month: number;
+  country: CountryRuntimeState;
+  global: GlobalEnvironmentState;
+}
+
+/** Controles que el jugador o la IA ajustan; todo opcional para cambios parciales. */
+export interface PolicyDecisions {
+  taxRates?: Partial<CountryProfile["fiscal"]["taxRates"]>;
+  centralBankRate?: number;
+  budgetPctGdp?: Partial<CountryProfile["fiscal"]["budgetPctGdp"]>;
+  avgTariffRate?: number;
+}
+
+/** Métricas trazables que resume el tick mensual. */
+export interface MonthlyReport {
+  gdp: TrackedMetric;
+  inflationRate: TrackedMetric;
+  unemploymentRate: TrackedMetric;
+  informalityRate: TrackedMetric;
+  debtToGdpRatio: TrackedMetric;
+  investmentClimate: TrackedMetric;
+  governmentApproval: TrackedMetric;
+  socialStability: TrackedMetric;
+  fiscalBalance: TrackedMetric;
+  /** Promedio simple de los índices de energía, transporte y telecomunicaciones. */
+  infrastructure: TrackedMetric;
+}

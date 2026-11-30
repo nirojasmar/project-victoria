@@ -1,0 +1,238 @@
+/**
+ * Central registry of every calibratable coefficient used by the engine.
+ * Values are Phase 1 starting points and are tuned in Task 5.3; systems must
+ * read them from here instead of hardcoding numbers in formulas.
+ */
+export const ENGINE_CONFIG = {
+  time: {
+    monthsPerYear: 12,
+  },
+
+  infrastructure: {
+    /** Index points lost each month with zero public investment. */
+    monthlyDepreciation: { energy: 0.15, transport: 0.12, telecom: 0.18 },
+    /**
+     * Index points gained per unit of annual infrastructure spending as a
+     * share of GDP, before corruption and diminishing-returns penalties.
+     */
+    spendingEfficiency: { energy: 22, transport: 18, telecom: 15 },
+    corruptionPenaltyDivisor: 200,
+    diminishingReturnsScale: 120,
+    minIndex: 0,
+    maxIndex: 100,
+    /** Weighted infrastructure below this level signals a bottleneck. */
+    bottleneckThreshold: 50,
+  },
+
+  investmentClimate: {
+    /** Weights must sum to 1. */
+    weights: {
+      socialStability: 0.25,
+      infrastructure: 0.25,
+      corporateTax: 0.2,
+      countryRisk: 0.15,
+      educationAndRd: 0.15,
+    },
+    /** corporateTax * scale maps a decimal rate onto the 0-100 index. */
+    corporateTaxScale: 200,
+    /** bondYield10y * scale maps a decimal yield onto the 0-100 risk index. */
+    bondYieldScale: 500,
+    /** (education + researchAndDev) * scale maps annual % of GDP onto 0-100. */
+    educationAndRdScale: 1000,
+    /** Share of the freshly computed target applied each month. */
+    monthlyInertia: 0.25,
+    minIndex: 0,
+    maxIndex: 100,
+  },
+
+  economy: {
+    /**
+     * Monthly growth per unit of standardised driver: sector growth is
+     * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
+     * Each signal is roughly in `[-1, 1]` around its neutral value.
+     */
+    sensitivityScale: 0.000235,
+    /** Monthly growth bounds that keep sector GDP finite and positive. */
+    minMonthlyGrowth: -0.15,
+    maxMonthlyGrowth: 0.15,
+    /** Neutral value of each driver: the point that contributes zero growth. */
+    neutral: {
+      investmentClimate: 50,
+      infrastructure: 50,
+      realRate: 0,
+      oilPriceIndex: 100,
+      informalityRate: 0.3,
+      inflationRate: 0.03,
+      unemploymentRate: 0.08,
+      educationAndRd: 0.05,
+      socialStability: 50,
+    },
+    /** Driver units per standard signal (1 signal = span away from neutral). */
+    span: {
+      investmentClimate: 50,
+      infrastructure: 50,
+      realRate: 0.05,
+      oilPriceIndex: 100,
+      informalityRate: 0.3,
+      inflationRate: 0.03,
+      unemploymentRate: 0.08,
+      educationAndRd: 0.05,
+      socialStability: 50,
+    },
+    /** Signals are clamped to this many standard deviations. */
+    signalBound: 2,
+    sectors: {
+      agriculture: {
+        baseGrowthAnnual: 0.02,
+        betaInvestment: 2.5,
+        betaInfrastructure: 0.4,
+        betaRealRate: 0.15,
+        betaOilPrice: 0,
+        betaInformality: 0,
+        betaStability: 0.5,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 0,
+        infrastructureWeights: { energy: 0.2, transport: 0.7, telecom: 0.1 },
+      },
+      oilAndMining: {
+        baseGrowthAnnual: 0.015,
+        betaInvestment: 5,
+        betaInfrastructure: 0.7,
+        betaRealRate: 0.25,
+        betaOilPrice: 0.15,
+        betaInformality: 0,
+        betaStability: 0,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 0,
+        infrastructureWeights: { energy: 0.5, transport: 0.4, telecom: 0.1 },
+      },
+      industry: {
+        baseGrowthAnnual: 0.02,
+        betaInvestment: 3.5,
+        betaInfrastructure: 0.6,
+        betaRealRate: 0.6,
+        /** El encarecimiento energético frena la industria. */
+        betaOilPrice: -0.02,
+        betaInformality: 0,
+        betaStability: 0,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 0,
+        infrastructureWeights: { energy: 0.5, transport: 0.35, telecom: 0.15 },
+      },
+      services: {
+        baseGrowthAnnual: 0.025,
+        betaInvestment: 2,
+        betaInfrastructure: 0.35,
+        betaRealRate: 0.3,
+        betaOilPrice: 0,
+        betaInformality: 0.05,
+        betaStability: 0,
+        betaInflation: 0.3,
+        betaUnemployment: 0.3,
+        betaEducationAndRd: 0,
+        infrastructureWeights: { energy: 0.15, transport: 0.35, telecom: 0.5 },
+      },
+      technology: {
+        baseGrowthAnnual: 0.04,
+        betaInvestment: 4,
+        betaInfrastructure: 0.5,
+        betaRealRate: 0.2,
+        betaOilPrice: 0,
+        betaInformality: 0.4,
+        betaStability: 0,
+        betaInflation: 0,
+        betaUnemployment: 0,
+        betaEducationAndRd: 1,
+        infrastructureWeights: { energy: 0.2, transport: 0.1, telecom: 0.7 },
+      },
+    },
+  },
+
+  labor: {
+    okunCoefficient: 0.35,
+    unemploymentMin: 0.015,
+    unemploymentMax: 0.45,
+    informalityMin: 0.02,
+    informalityMax: 0.85,
+    /** Neutral direct-tax burden (income + corporate) for informality. */
+    directTaxNeutralThreshold: 0.3,
+    informalityTaxSensitivity: 0.02,
+    informalityFormalGrowthSensitivity: 0.3,
+    informalityInstitutionalSpendingSensitivity: 0.1,
+  },
+
+  fiscal: {
+    /** Formal base = GDP * (1 - discount * informality). */
+    formalBaseInformalityDiscount: 0.85,
+    revenueWeights: { income: 1.2, corporate: 1.0, consumption: 0.05 },
+    extractiveRevenueRate: 0.45,
+    debtPremiumThreshold: 0.6,
+    debtPremiumCoefficient: 0.0015,
+    inflationPassThrough: 0.1,
+    deficitPremiumThreshold: 0.06,
+    deficitPremiumCoefficient: 0.15,
+    yieldSmoothing: 0.25,
+    minDebtBillions: 0,
+    /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
+    bestCreditRatingScore: 1,
+    worstCreditRatingScore: 18,
+  },
+
+  trade: {
+    exportDemandElasticity: 0.8,
+    exportExchangeRateElasticity: 0.35,
+    exportOilPriceElasticity: 0.2,
+    importGdpElasticity: 0.9,
+    importTariffElasticity: 0.5,
+    exchangeRateAdjustment: 1.5,
+    reservesWarningThreshold: 0.1,
+    depreciationAcceleration: 1.5,
+    /** Arancel promedio neutral: por encima frena importaciones, por debajo las impulsa. */
+    tariffNeutralRate: 0.03,
+  },
+
+  inflation: {
+    /**
+     * `inflationRate` es interanual, así que la inercia mensual debe ser alta:
+     * `0.998^12 ≈ 0.976` de persistencia anual. `inertiaWeight + pressureWeight`
+     * suma 1.0; los coeficientes de presión se calibran a esa escala.
+     */
+    inertiaWeight: 0.998,
+    pressureWeight: 0.002,
+    /** Tasa real negativa alimenta la inflación; positiva la frena con fuerza. */
+    monetaryBrake: 1,
+    demandGdpSensitivity: 0.4,
+    demandUnemploymentSensitivity: 0.2,
+    energyBottleneckSensitivity: 0.03,
+    oilPricePassThrough: 0.02,
+    /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
+    exchangePassThrough: 10,
+    minRate: -0.05,
+    maxRate: 3,
+  },
+
+  politics: {
+    approval: {
+      gdpPerCapitaGrowthWeight: 0.5,
+      inflationThreshold: 0.03,
+      inflationWeight: 0.3,
+      unemploymentWeight: 0.4,
+      taxChangeWeight: 0.5,
+      socialSpendingWeight: 0.2,
+    },
+    stability: {
+      /** Share of the previous month's value retained (high = strong inertia). */
+      monthlyInertia: 0.9,
+      approvalThreshold: 30,
+      inflationThreshold: 0.15,
+      unemploymentThreshold: 0.15,
+    },
+    minIndex: 0,
+    maxIndex: 100,
+  },
+} as const;
+
+export type EngineConfig = typeof ENGINE_CONFIG;
