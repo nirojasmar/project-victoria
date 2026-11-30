@@ -54,6 +54,21 @@ function withGrowth(world: WorldState, id: string, growth: number): WorldState {
   };
 }
 
+function withGdp(world: WorldState, id: string, gdpBillionsUsd: number): WorldState {
+  const country = world.countries[id];
+  if (!country) throw new Error(`País ausente: ${id}`);
+  return {
+    ...world,
+    countries: {
+      ...world.countries,
+      [id]: {
+        ...country,
+        economy: { ...country.economy, gdpBillionsUsd },
+      },
+    },
+  };
+}
+
 function withOilPrice(world: WorldState, oilPriceIndex: number): WorldState {
   return {
     ...world,
@@ -143,7 +158,8 @@ describe("stepWorldTrade con los 13 países reales", () => {
     }
   });
 
-  it("permanece finito y conservado a 240 meses", () => {
+  it("permanece finito y conservado a 240 meses sin colapsar el comercio", () => {
+    const initialVolume = baseWorld.global.worldTradeBillionsUsd;
     let world = baseWorld;
     for (let tick = 0; tick < 240; tick += 1) {
       const result = stepWorldTrade(world);
@@ -160,6 +176,35 @@ describe("stepWorldTrade con los 13 países reales", () => {
       expect(Number.isFinite(result.worldTradeBillionsUsd)).toBe(true);
       world = applyResult(world, result);
     }
+
+    // El ancla estructural por PIB impide la fuga diagonal que colapsaba el
+    // volumen mundial (~48% a 240 meses).
+    expect(initialVolume).toBeGreaterThan(0);
+    expect(world.global.worldTradeBillionsUsd).toBeGreaterThan(0.8 * initialVolume);
+    expect(world.global.worldTradeBillionsUsd).toBeLessThan(1.2 * initialVolume);
+    // La afinidad regional inicial sobrevive: MEX sigue vendiendo mucho más a
+    // USA que a JPN.
+    expect(world.bilateralTrade.MEX?.USA ?? 0).toBeGreaterThan(
+      2 * (world.bilateralTrade.MEX?.JPN ?? 0),
+    );
+  });
+
+  it("el ancla estructural empuja las importaciones hacia PIB x baselineImportGdpShare", () => {
+    const bra = baseWorld.countries.BRA;
+    if (!bra) throw new Error("País ausente: BRA");
+    const initialImports = columnSum(baseWorld.bilateralTrade, "BRA", baseWorld.countryOrder);
+    let world = withGdp(baseWorld, "BRA", bra.economy.gdpBillionsUsd * 1.5);
+    for (let tick = 0; tick < 12; tick += 1) {
+      world = applyResult(world, stepWorldTrade(world));
+    }
+    const finalImports = columnSum(world.bilateralTrade, "BRA", baseWorld.countryOrder);
+    expect(finalImports).toBeGreaterThan(initialImports * 1.05);
+    // El desalineamiento se traza como driver estructural en el primer tick.
+    const detail = stepWorldTrade(withGdp(baseWorld, "BRA", bra.economy.gdpBillionsUsd * 1.5))
+      .details.BRA;
+    expect(detail?.tradeBalanceMetric.drivers.map((driver) => driver.id)).toContain(
+      "structural_anchor",
+    );
   });
 
   it("no muta el mundo de entrada y es determinista", () => {
@@ -260,6 +305,18 @@ describe("stepWorldTrade: transmisión de shocks", () => {
     expect(rowSum(sanctioned.bilateralTrade, "RUS", baseWorld.countryOrder)).toBeLessThan(
       rowSum(baseline.bilateralTrade, "RUS", baseWorld.countryOrder),
     );
+
+    // Una sanción severa debe morder en el primer mes (>= 3%) y converger en
+    // 12 meses, no quedarse en un ~1% anual.
+    const initialFlow = baseWorld.bilateralTrade.RUS?.DEU ?? 0;
+    expect(initialFlow).toBeGreaterThan(0);
+    expect((sanctioned.bilateralTrade.RUS?.DEU ?? 0) / initialFlow).toBeLessThan(0.97);
+
+    let world = withFriction(baseWorld, "RUS", "DEU", 0.5);
+    for (let tick = 0; tick < 12; tick += 1) {
+      world = applyResult(world, stepWorldTrade(world));
+    }
+    expect((world.bilateralTrade.RUS?.DEU ?? 0) / initialFlow).toBeLessThan(0.75);
   });
 
   it("subir el precio del petróleo beneficia relativamente más a los exportadores extractivos", () => {
