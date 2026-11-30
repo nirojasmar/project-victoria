@@ -12,13 +12,16 @@ import RDM from "../../data/countries/RDM.json";
 import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
-import { ENGINE_CONFIG } from "../src/config/constants";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { createInitialWorldState } from "../src/core/initWorldState";
 import type { TrackedMetric } from "../src/core/tracked";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import type { CountryRuntimeState } from "../src/schema/simulationState";
 import type { WorldState } from "../src/schema/worldState";
-import { stepGlobalMarkets } from "../src/index";
+import {
+  stepGlobalMarkets,
+  type GlobalMarketsStepInputs,
+} from "../src/index";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
 
@@ -52,6 +55,19 @@ function sumDrivers(metric: TrackedMetric): number {
 
 function expectExplained(metric: TrackedMetric): void {
   expect(sumDrivers(metric)).toBeCloseTo(metric.value - metric.previous, 9);
+}
+
+/** Encadena varios ticks usando el estado global devuelto por cada paso. */
+function advanceMonths(
+  state: WorldState,
+  months: number,
+  inputs: GlobalMarketsStepInputs = {},
+): WorldState {
+  let current = state;
+  for (let month = 0; month < months; month += 1) {
+    current = { ...current, global: stepGlobalMarkets(current, inputs).global };
+  }
+  return current;
 }
 
 describe("stepGlobalMarkets", () => {
@@ -264,5 +280,66 @@ describe("stepGlobalMarkets", () => {
     expect(() => stepGlobalMarkets(world, { stochasticOilDelta: Infinity })).toThrow(
       /finite/,
     );
+  });
+
+  it("converge de forma estable con crecimiento normal durante 120 meses", () => {
+    const after60 = advanceMonths(world, 60);
+    const after120 = advanceMonths(world, 120);
+
+    const price = after120.global.globalOilPriceIndex;
+    expect(price).toBeGreaterThan(95);
+    expect(price).toBeLessThan(115);
+    expect(after60.global.globalOilPriceIndex).toBeGreaterThan(95);
+    expect(after60.global.globalOilPriceIndex).toBeLessThan(115);
+    expect(Math.abs(price - after60.global.globalOilPriceIndex)).toBeLessThan(2);
+  });
+
+  it("aplica un shock de evento de un tick sobre el nivel previo y luego revierte", () => {
+    const shock = stepGlobalMarkets(world, { oilPriceShockMultiplier: 1.35 });
+    expect(shock.global.globalOilPriceIndex).toBeGreaterThan(130);
+    expect(shock.global.globalOilPriceIndex).toBeLessThan(140);
+
+    const afterShock = { ...world, global: shock.global };
+    const next = stepGlobalMarkets(afterShock);
+    expect(next.global.globalOilPriceIndex).toBeLessThan(
+      shock.global.globalOilPriceIndex,
+    );
+    expect(next.global.globalOilPriceIndex).toBeGreaterThan(100);
+
+    const afterTwelve = advanceMonths(afterShock, 12);
+    expect(afterTwelve.global.globalOilPriceIndex).toBeLessThan(
+      next.global.globalOilPriceIndex,
+    );
+    expect(afterTwelve.global.globalOilPriceIndex).toBeGreaterThanOrEqual(95);
+    expect(afterTwelve.global.globalOilPriceIndex).toBeLessThan(120);
+
+    const after120 = advanceMonths(afterShock, 120);
+    expect(after120.global.globalOilPriceIndex).toBeGreaterThan(95);
+    expect(after120.global.globalOilPriceIndex).toBeLessThan(115);
+  });
+
+  it("lanza si el crecimiento de demanda previo no es finito", () => {
+    const corrupted: WorldState = {
+      ...world,
+      global: { ...world.global, globalDemandGrowthAnnual: Number.NaN },
+    };
+    expect(() => stepGlobalMarkets(corrupted)).toThrow(/finite/);
+  });
+
+  it("usa config.globalMarkets.oilPriceBase en los cálculos y lo valida", () => {
+    const withOilPriceBase = (base: number): EngineConfig =>
+      ({
+        ...ENGINE_CONFIG,
+        globalMarkets: { ...globalMarkets, oilPriceBase: base },
+      }) as EngineConfig;
+
+    const base200 = withOilPriceBase(200);
+    const result = stepGlobalMarkets(world, {}, base200);
+    expect(result.global.globalOilPriceIndex).toBeGreaterThan(
+      baseline.global.globalOilPriceIndex,
+    );
+
+    const invalid = withOilPriceBase(0);
+    expect(() => stepGlobalMarkets(world, {}, invalid)).toThrow(/mayor que 0/);
   });
 });
