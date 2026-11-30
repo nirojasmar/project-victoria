@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import ARG from "../../data/countries/ARG.json";
+import BRA from "../../data/countries/BRA.json";
+import CHN from "../../data/countries/CHN.json";
 import COL from "../../data/countries/COL.json";
 import DEU from "../../data/countries/DEU.json";
+import ESP from "../../data/countries/ESP.json";
+import GBR from "../../data/countries/GBR.json";
+import JPN from "../../data/countries/JPN.json";
+import MEX from "../../data/countries/MEX.json";
+import RUS from "../../data/countries/RUS.json";
+import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 import { runSimulation } from "../src/core/runner";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
@@ -11,7 +19,7 @@ const MONTHS = 120;
 const SEED = 42;
 
 const profiles = new Map<string, CountryProfile>(
-  [USA, DEU, COL, ARG].map((raw) => {
+  [USA, DEU, COL, ARG, BRA, CHN, ESP, GBR, JPN, MEX, RUS, SAU].map((raw) => {
     const profile = CountryProfileSchema.parse(raw);
     return [profile.id, profile];
   }),
@@ -112,5 +120,15 @@ describe("calibración de arquetipos — Tarea 5.3", () => {
     expect(
       stabilized.result.finalState.country.fiscal.reservesBillionsUsd,
     ).toBeGreaterThan(0);
+  });
+
+  it("la estabilidad social evoluciona diferenciada sin saturar a casi todos los perfiles", () => {
+    const values = [...profiles.keys()].map(
+      (id) => run(id).result.finalState.country.politics.socialStability,
+    );
+    const saturated = values.filter((value) => value >= 99.999).length;
+
+    expect(saturated).toBeLessThanOrEqual(Math.floor(values.length / 2));
+    expect(Math.max(...values) - Math.min(...values)).toBeGreaterThan(30);
   });
 });

@@ -122,6 +122,7 @@ function stepStability(
   config: EngineConfig,
 ): TrackedMetric {
   const { approval: approvalConfig, stability, minIndex, maxIndex } = config.politics;
+  const monthsPerYear = config.time.monthsPerYear;
 
   const macroStable =
     inflationRate <= stability.inflationThreshold &&
@@ -157,7 +158,8 @@ function stepStability(
       id: "admin_and_justice_spending",
       label: "Gasto en administración, justicia y salud",
       delta: macroStable
-        ? approvalConfig.socialSpendingWeight * percentagePoints(publicSpending)
+        ? (stability.publicSpendingWeight * percentagePoints(publicSpending)) /
+          monthsPerYear
         : 0,
     },
     {
