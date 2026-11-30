@@ -90,11 +90,11 @@ export function applyPolicies(
         : budgetTotal;
 
   if (targetTotal !== budgetTotal) {
-    const scale = budgetTotal > 0 ? targetTotal / budgetTotal : 0;
     const evenShare = targetTotal / BUDGET_KEYS.length;
     for (const key of BUDGET_KEYS) {
       // Con suma cero no hay proporción que escalar: se reparte el piso por igual.
-      budget[key] = budgetTotal > 0 ? budget[key] * scale : evenShare;
+      budget[key] =
+        budgetTotal > 0 ? (budget[key] / budgetTotal) * targetTotal : evenShare;
     }
   }
 

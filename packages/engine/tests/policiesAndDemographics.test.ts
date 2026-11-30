@@ -67,6 +67,16 @@ describe("applyPolicies", () => {
     expect(Object.values(zeroed.fiscal.budgetPctGdp).every((value) => value >= 0)).toBe(true);
   });
 
+  it("escala partidas con suma positiva minúscula sin desbordar", () => {
+    const tiny = Object.fromEntries(
+      Object.keys(baseCountry.fiscal.budgetPctGdp).map((key) => [key, Number.MIN_VALUE]),
+    );
+    const { country } = applyPolicies(baseCountry, { budgetPctGdp: tiny });
+
+    expect(Object.values(country.fiscal.budgetPctGdp).every(Number.isFinite)).toBe(true);
+    expect(budgetTotal(country)).toBeCloseTo(POLICY_LIMITS.budgetTotalMin, 12);
+  });
+
   it("sin decisiones devuelve un país equivalente y delta 0", () => {
     const { country, taxChangeDelta } = applyPolicies(baseCountry);
     expect(country).toEqual(baseCountry);

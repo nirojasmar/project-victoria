@@ -79,8 +79,8 @@ pnpm test
 pnpm sim -- --country COL --months 120
 
 # Exportaciones
-pnpm sim -- --country ARG --csv > argentina.csv
-pnpm sim -- --country USA --json > usa.json
+pnpm sim -- --country ARG --csv argentina.csv
+pnpm sim -- --country USA --json usa.json
 ```
 
 Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA. Flags: `--country`, `--months` (por defecto 120), `--seed` (por defecto 42), `--csv`, `--json` y `--help`.

@@ -47,6 +47,11 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["--bogus", "x"])).toThrow(/desconocida/);
     expect(() => parseArgs(["--country", "CO"])).toThrow(/inválido/);
   });
+
+  it("no toma una opción como valor y conserva las seeds negativas", () => {
+    expect(() => parseArgs(["--csv", "--json"])).toThrow(/Falta el valor de --csv/);
+    expect(parseArgs(["--seed", "-5"]).seed).toBe(-5);
+  });
 });
 
 describe("buildAnnualRows", () => {

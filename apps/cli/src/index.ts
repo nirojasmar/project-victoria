@@ -57,7 +57,8 @@ export function parseArgs(argv: readonly string[]): CliOptions {
     }
 
     const value = argv[i + 1];
-    if (value === undefined) {
+    // Un guion inicial indica otra opción, salvo que sea un número negativo (seed).
+    if (value === undefined || (value.startsWith("-") && !Number.isFinite(Number(value)))) {
       throw new Error(`Falta el valor de ${flag}`);
     }
     i += 1;

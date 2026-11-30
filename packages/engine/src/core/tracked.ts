@@ -37,13 +37,22 @@ export function createTrackedMetric(
     value += driver.delta;
   }
 
+  const unclampedValue = value;
   if (clampRange) {
     assertFinite(clampRange[0], "createTrackedMetric(clampRange.min)");
     assertFinite(clampRange[1], "createTrackedMetric(clampRange.max)");
     value = clamp(value, clampRange[0], clampRange[1]);
   }
 
-  const meaningfulDrivers = drivers
+  const allDrivers =
+    value === unclampedValue
+      ? drivers
+      : [
+          ...drivers,
+          { id: "range_cap", label: "Límite de rango", delta: value - unclampedValue },
+        ];
+
+  const meaningfulDrivers = allDrivers
     .filter((driver) => Math.abs(driver.delta) >= DRIVER_EPSILON)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 

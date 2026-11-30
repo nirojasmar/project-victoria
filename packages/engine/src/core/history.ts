@@ -49,7 +49,7 @@ export function createHistorySeries(): HistorySeries {
 
 /** Fecha `YYYY-MM` a partir del año y el mes del estado. */
 export function historyDate(year: number, month: number): string {
-  return `${year}-${String(month).padStart(2, "0")}`;
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
 }
 
 /**

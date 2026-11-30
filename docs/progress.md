@@ -79,8 +79,8 @@ Flujo de un tick (`core/step.ts`), en orden estricto:
 pnpm typecheck                          # engine + cli, 0 errores
 pnpm test                               # 204 tests (196 engine + 8 cli)
 pnpm sim -- --country COL --months 120  # tabla anual 2022-2032
-pnpm sim -- --country ARG --months 120 --csv > arg.csv
-pnpm sim -- --country USA --months 120 --json > usa.json
+pnpm sim -- --country ARG --months 120 --csv arg.csv
+pnpm sim -- --country USA --months 120 --json usa.json
 ```
 
 Flags del CLI: `--country` (tres letras, por defecto `COL`), `--months` (por defecto `120`), `--seed` (por defecto `42`), `--csv`, `--json`, `--help`. La tabla muestra año, PIB, crecimiento anual, inflación, desempleo, informalidad, deuda/PIB, bono a 10 años y aprobación, más los tres drivers principales de inflación y PIB del último mes.

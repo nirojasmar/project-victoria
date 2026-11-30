@@ -75,10 +75,13 @@ describe("createTrackedMetric", () => {
     ]);
   });
 
-  it("clamps the resulting value when a range is provided", () => {
+  it("clamps the resulting value and records the correction as a driver", () => {
     const metric = createTrackedMetric(50, [{ id: "boom", label: "Boom", delta: 200 }], [0, 100]);
     expect(metric.value).toBe(100);
-    expect(metric.drivers).toHaveLength(1);
+    expect(metric.drivers).toHaveLength(2);
+    const sum = metric.drivers.reduce((total, driver) => total + driver.delta, 0);
+    expect(sum).toBeCloseTo(metric.value - metric.previous, 12);
+    expect(metric.drivers.find((driver) => driver.id === "range_cap")?.delta).toBe(-150);
   });
 
   it("does not mutate the input drivers array", () => {
