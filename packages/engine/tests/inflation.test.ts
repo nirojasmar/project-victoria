@@ -190,7 +190,8 @@ describe("stepInflation — choque de petróleo", () => {
   });
 });
 
-describe("stepInflation — multi-tick con perfiles reales", () => {  it("una tasa real positiva reduce progresivamente la inflación de ARG", () => {
+describe("stepInflation — multi-tick con perfiles reales", () => {
+  it("una tasa real positiva reduce progresivamente la inflación de ARG", () => {
     const country = withCentralBankRate(argCountry, 0.6);
     const inputs = neutralInputs(country);
 

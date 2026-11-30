@@ -196,8 +196,15 @@ export const ENGINE_CONFIG = {
      * deprecie sin límite con un déficit comercial estructural.
      */
     reserveCurrencyAdjustmentBuffer: 0.05,
-    /** Velocidad anual de reversión hacia el nivel de PPP implícito del perfil. */
-    pppReversionRate: 2,
+    /**
+     * Velocidad anual de reversión del índice cambiario hacia su ancla base
+     * (100 = enero 2022). Suave para no impedir una depreciación real de mercado.
+     */
+    pppReversionRate: 0.6,
+    /** Inflación anual de referencia global para el diferencial nominal. */
+    globalInflationAnchor: 0.02,
+    /** Sensibilidad del índice al diferencial de inflación anual frente al ancla global. */
+    inflationDriftSensitivity: 0.5,
     /** Influjo anual de capital como fracción del PIB por unidad de diferencial real. */
     capitalAccountSensitivity: 0.05,
     /** Arancel promedio neutral: por encima frena importaciones, por debajo las impulsa. */
@@ -243,9 +250,11 @@ export const ENGINE_CONFIG = {
       /** Aprobación desde la que la macro estable empieza a reconstruir estabilidad. */
       healthyApprovalThreshold: 45,
       /** Puntos de índice por punto de aprobación sobre el umbral saludable. */
-      healthyApprovalRecoveryWeight: 0.1,
+      healthyApprovalRecoveryWeight: 0.02,
       inflationThreshold: 0.15,
       unemploymentThreshold: 0.15,
+      /** Puntos de índice por punto porcentual de gasto público anual (en doceavos). */
+      publicSpendingWeight: 1,
     },
     minIndex: 0,
     maxIndex: 100,

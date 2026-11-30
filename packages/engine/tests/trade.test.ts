@@ -324,6 +324,10 @@ describe("stepTrade — tipo de cambio y reservas", () => {
     expect(undervalued.country.economy.exchangeRateIndex).toBeLessThan(
       withExchangeRate(COL_COUNTRY, 500).economy.exchangeRateIndex,
     );
+    // En el ancla (100) no hay fuerza de reversión.
+    expect(
+      pppDriver(stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG)),
+    ).toBeUndefined();
   });
 
   it("el diferencial de tasa real atrae capital y sostiene las reservas", () => {

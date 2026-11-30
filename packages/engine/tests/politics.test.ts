@@ -237,8 +237,12 @@ describe("stepPolitics — estabilidad social", () => {
     expect(result.socialStability.value).toBeLessThan(50);
     expect(stabilityChange).toBeLessThan(approvalChange);
     // Solo se aplica (1 - inercia) de la presión del mes; el déficit de
-    // aprobación pesa 0.5 y el gasto público estable (admin + salud) resta.
-    expect(stabilityChange).toBeCloseTo(0.1 * (0.5 * 8 - 0.2 * 6.5), 8);
+    // aprobación pesa 0.5 y el gasto público estable (admin + salud, anual)
+    // aporta en doceavos.
+    expect(stabilityChange).toBeCloseTo(
+      0.1 * (0.5 * 8 - (1 * 6.5) / 12),
+      8,
+    );
   });
 
   it("una aprobación baja deteriora la estabilidad", () => {
@@ -288,7 +292,10 @@ describe("stepPolitics — estabilidad social", () => {
       highResult.socialStability,
       "admin_and_justice_spending",
     );
-    expect(highDriver).toBeCloseTo(0.1 * 0.2 * 100 * (0.1 + 0.1405), 10);
+    expect(highDriver).toBeCloseTo(
+      (0.1 * 1 * 100 * (0.1 + 0.1405)) / 12,
+      10,
+    );
   });
 
   it("un país con aprobación 25 y estabilidad 40 recupera estabilidad en 24 meses si la macro es estable y la aprobación supera 45", () => {

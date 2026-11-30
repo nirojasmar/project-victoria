@@ -48,23 +48,10 @@ function saturatedDeviation(
   assertFinite(anchor, `${label}.anchor`);
   const safeValue = Math.max(0, value);
   const safeAnchor = Math.max(0, anchor);
-  return (safeValue - safeAnchor) / (safeValue + safeAnchor);
-}
-
-/**
- * Nivel de PPP implícito en el perfil: relación entre el PIB per cápita en
- * dólares PPP y el PIB per cápita nominal. Un valor >100 indica que el tipo de
- * cambio de mercado está más depreciado que su paridad de poder adquisitivo.
- */
-function pppTargetIndex(country: CountryRuntimeState): number {
-  const nominalPerCapita =
-    country.demographics.populationMillions > 0
-      ? (country.economy.gdpBillionsUsd / country.demographics.populationMillions) * 1000
-      : 0;
-  if (nominalPerCapita <= 0 || country.economy.gdpPerCapitaPppUsd <= 0) {
-    return INDEX_BASE;
+  if (safeValue + safeAnchor === 0) {
+    return 0;
   }
-  return (INDEX_BASE * country.economy.gdpPerCapitaPppUsd) / nominalPerCapita;
+  return (safeValue - safeAnchor) / (safeValue + safeAnchor);
 }
 
 /**
@@ -76,7 +63,7 @@ function pppTargetIndex(country: CountryRuntimeState): number {
  * - Tipo de cambio: saldo comercial (% del PIB) y diferencial de tasa real
  *   frente a la tasa libre de riesgo global; con reservas casi agotadas la
  *   depreciación se acelera. Las divisas de reserva amortiguan la deriva de
- *   mercado y todos los índices revierten suavemente hacia su nivel PPP.
+ *   mercado y el índice revierte suavemente hacia su ancla base (100).
  * - Reservas: saldo comercial más la cuenta financiera, que responde al
  *   diferencial de tasa real y al clima de inversión.
  *
@@ -105,10 +92,6 @@ export function stepTrade(
   assertFinite(
     country.demographics.populationMillions,
     `stepTrade(${country.id}).population`,
-  );
-  assertFinite(
-    country.economy.gdpPerCapitaPppUsd,
-    `stepTrade(${country.id}).gdpPerCapitaPppUsd`,
   );
   assertFinite(
     country.baselineExportGdpShare,
@@ -258,20 +241,24 @@ export function stepTrade(
       ? baseDepreciation * (trade.depreciationAcceleration - 1)
       : 0;
 
-  // Reversión suave hacia paridad de poder adquisitivo: un índice por encima
-  // de su nivel PPP está depreciado en términos reales y tiende a apreciarse, y
-  // viceversa. Evita que un país estabilizado colapse a un índice irreal.
-  const pppAnchor = pppTargetIndex(country);
+  // Reversión suave hacia el ancla cambiaria (100 = enero 2022): un índice por
+  // encima del ancla tiende a apreciarse y viceversa. La razón PPP/nominal no
+  // sirve como ancla del índice porque incorpora Balassa-Samuelson y es estática.
   const pppContribution =
     (-trade.pppReversionRate *
-      saturatedDeviation(
-        previousExchangeRate,
-        `stepTrade(${country.id}).ppp`,
-        pppAnchor,
-      )) /
+      saturatedDeviation(previousExchangeRate, `stepTrade(${country.id}).ppp`)) /
     monthsPerYear;
 
-  const rawDelta = baseDepreciation + accelerationContribution + pppContribution;
+  // Deriva nominal: el índice es relativo a enero 2022, así que una inflación
+  // por encima del ancla global debe depreciarlo. La reversión PPP acota la
+  // desviación resultante en vez de fijar el nivel.
+  const inflationDrift =
+    (trade.inflationDriftSensitivity *
+      (country.economy.inflationRate - trade.globalInflationAnchor)) /
+    monthsPerYear;
+
+  const rawDelta =
+    baseDepreciation + accelerationContribution + pppContribution + inflationDrift;
   const exchangeRateDelta = clamp(
     rawDelta,
     -MAX_MONTHLY_APPRECIATION,
@@ -311,6 +298,11 @@ export function stepTrade(
       id: "ppp_reversion",
       label: "Reversión hacia paridad de poder adquisitivo",
       delta: pppContribution * driverScale * previousExchangeRate,
+    },
+    {
+      id: "inflation_drift",
+      label: "Diferencial de inflación frente al ancla global",
+      delta: inflationDrift * driverScale * previousExchangeRate,
     },
   ];
 
