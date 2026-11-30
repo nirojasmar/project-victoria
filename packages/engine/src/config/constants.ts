@@ -267,6 +267,44 @@ export const ENGINE_CONFIG = {
     tolerance: 1e-8,
   },
 
+  globalMarkets: {
+    /** Peso mensual del objetivo en la tasa libre de riesgo. */
+    riskFreeRateSmoothingMonthly: 0.25,
+    riskFreeRateMin: 0,
+    riskFreeRateMax: 1,
+    /** Peso mensual del objetivo en el crecimiento de la demanda global. */
+    demandGrowthSmoothingMonthly: 0.35,
+    demandGrowthMinAnnual: -0.15,
+    demandGrowthMaxAnnual: 0.15,
+    /** Base de los índices de petróleo y cotas de seguridad. */
+    oilPriceBase: 100,
+    oilPriceMin: 35,
+    oilPriceMax: 300,
+    oilDemandMin: 25,
+    oilDemandMax: 400,
+    oilSupplyMin: 25,
+    oilSupplyMax: 400,
+    /** Participaciones sectoriales de referencia (media mundial aproximada). */
+    oilIndustryShareAnchor: 0.22,
+    oilMiningShareAnchor: 0.052,
+    /** Sensibilidad de la demanda al crecimiento del PIB y al peso industrial. */
+    oilDemandGdpSensitivity: 2,
+    oilDemandIndustrySensitivity: 0.5,
+    oilDemandSmoothingMonthly: 0.35,
+    /** Sensibilidad de la oferta al peso del sector extractivo. */
+    oilSupplyShareSensitivity: 0.8,
+    oilSupplySmoothingMonthly: 0.25,
+    /** Reversión mensual del precio hacia la base de capacidad. */
+    oilPriceReversionMonthly: 0.02,
+    /** Velocidad mensual con que el precio se acerca al equilibrio fundamental. */
+    oilPriceAdjustmentMonthly: 0.15,
+    /** Cota del multiplicador de shock de eventos (0 = desplome total). */
+    oilShockMultiplierMin: 0,
+    oilShockMultiplierMax: 10,
+    /** Amplitud máxima del shock estocástico mensual (10%). */
+    oilStochasticDeltaMax: 0.1,
+  },
+
   politics: {
     approval: {
       gdpPerCapitaGrowthWeight: 0.5,
