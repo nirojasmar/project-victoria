@@ -232,6 +232,41 @@ export const ENGINE_CONFIG = {
     maxRate: 3,
   },
 
+  worldTradeInit: {
+    /**
+     * Afinidad comercial entre regiones. La misma región y los vecinos
+     * geográficos comercian más que pares lejanos; "Global" y cualquier
+     * región desconocida usan `neutralAffinity`.
+     */
+    sameRegionAffinity: 1.8,
+    neutralAffinity: 1,
+    neutralRegion: "Global",
+    knownRegions: [
+      "Sudamérica",
+      "Norteamérica",
+      "Europa",
+      "Eurasia",
+      "Asia Oriental",
+      "Medio Oriente",
+    ],
+    regionalAffinities: [
+      { regionA: "Norteamérica", regionB: "Sudamérica", affinity: 1.4 },
+      { regionA: "Europa", regionB: "Eurasia", affinity: 1.5 },
+      { regionA: "Europa", regionB: "Medio Oriente", affinity: 1.3 },
+      { regionA: "Asia Oriental", regionB: "Eurasia", affinity: 1.3 },
+      { regionA: "Asia Oriental", regionB: "Medio Oriente", affinity: 1.15 },
+      { regionA: "Sudamérica", regionB: "Europa", affinity: 1.1 },
+    ],
+    /**
+     * Fracción del comercio jugable que se asigna a pares jugables. El resto
+     * pasa por las entidades no jugables (residuales), que absorben el
+     * desbalance y hacen factible la diagonal cero con los totales del mundo.
+     */
+    intraPlayableTradeShare: 0.5,
+    maxIterations: 200,
+    tolerance: 1e-8,
+  },
+
   politics: {
     approval: {
       gdpPerCapitaGrowthWeight: 0.5,
