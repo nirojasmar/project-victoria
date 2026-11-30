@@ -227,6 +227,12 @@ export const ENGINE_CONFIG = {
       /** Share of the previous month's value retained (high = strong inertia). */
       monthlyInertia: 0.9,
       approvalThreshold: 30,
+      /** Peso del déficit de aprobación; menor que 1 para recuperar sin saltos. */
+      approvalShortfallWeight: 0.5,
+      /** Aprobación desde la que la macro estable empieza a reconstruir estabilidad. */
+      healthyApprovalThreshold: 45,
+      /** Puntos de índice por punto de aprobación sobre el umbral saludable. */
+      healthyApprovalRecoveryWeight: 0.1,
       inflationThreshold: 0.15,
       unemploymentThreshold: 0.15,
     },

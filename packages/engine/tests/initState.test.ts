@@ -12,7 +12,11 @@ import RDM from "../../data/countries/RDM.json";
 import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
+import { ENGINE_CONFIG } from "../src/config/constants";
 import { createInitialState, INITIAL_GLOBAL_ENVIRONMENT } from "../src/core/initState";
+import { createRng } from "../src/core/rng";
+import { step } from "../src/core/step";
+import { computeInvestmentClimateTarget } from "../src/systems/investment";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
@@ -77,6 +81,30 @@ describe("createInitialState", () => {
     }
   });
 
+  it("usa los cinco pilares y no salta en el tick 1", () => {
+    const playable = profiles.filter(([, profile]) => profile.playable);
+
+    for (const [id, profile] of playable) {
+      const initial = createInitialState(profile);
+      const infrastructureAverage =
+        (profile.infrastructure.energy +
+          profile.infrastructure.transport +
+          profile.infrastructure.telecom) /
+        3;
+
+      expect(initial.country.investmentClimate, id).toBeCloseTo(
+        computeInvestmentClimateTarget(initial.country, infrastructureAverage, ENGINE_CONFIG),
+        10,
+      );
+
+      const { report } = step(initial, {}, createRng(`tick-1-${id}`));
+      expect(
+        Math.abs(report.investmentClimate.value - initial.country.investmentClimate),
+        id,
+      ).toBeLessThan(0.1);
+    }
+  });
+
   it("no produce NaN ni Infinity en ningún campo del estado", () => {
     for (const [id, profile] of profiles) {
       const state = createInitialState(profile);
@@ -118,6 +146,12 @@ describe("createInitialState", () => {
         ...argProfile.fiscal,
         taxRates: { ...argProfile.fiscal.taxRates, corporate: 1 },
         creditRatingScore: 18,
+        bondYield10y: 0.5,
+        budgetPctGdp: {
+          ...argProfile.fiscal.budgetPctGdp,
+          education: 0,
+          researchAndDev: 0,
+        },
       },
       infrastructure: { energy: 0, transport: 0, telecom: 0 },
       politics: { ...argProfile.politics, socialStability: 0 },
