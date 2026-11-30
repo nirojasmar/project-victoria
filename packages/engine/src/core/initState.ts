@@ -58,6 +58,8 @@ function initialSectorGdp(profile: CountryProfile): SectorGdpBillions {
 export function createInitialState(profile: CountryProfile): SingleCountryWorldState {
   const country: CountryRuntimeState = {
     id: profile.id,
+    region: profile.region,
+    playable: profile.playable,
     demographics: { ...profile.demographics },
     economy: {
       ...profile.economy,
