@@ -9,7 +9,7 @@ export interface HistorySeries {
   dates: string[];
   /** PIB en miles de millones USD. */
   gdp: number[];
-  /** Inflación mensual en decimal. */
+  /** Inflación interanual en decimal. */
   inflation: number[];
   unemployment: number[];
   informality: number[];

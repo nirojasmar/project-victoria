@@ -35,6 +35,7 @@ const INFRASTRUCTURE_IDS: readonly InfrastructureId[] = ["energy", "transport", 
 /** Promedio simple de los tres índices, conservando sus drivers agregados. */
 function averageInfrastructureMetric(
   metrics: InfrastructureStepResult["metrics"],
+  config: EngineConfig,
 ): TrackedMetric {
   const previous =
     INFRASTRUCTURE_IDS.reduce((total, id) => total + metrics[id].previous, 0) /
@@ -53,7 +54,10 @@ function averageInfrastructureMetric(
     }
   }
 
-  return createTrackedMetric(previous, Array.from(deltas.values()));
+  return createTrackedMetric(previous, Array.from(deltas.values()), [
+    config.infrastructure.minIndex,
+    config.infrastructure.maxIndex,
+  ]);
 }
 
 /**
@@ -149,7 +153,7 @@ export function step(
     governmentApproval: politics.governmentApproval,
     socialStability: politics.socialStability,
     fiscalBalance: fiscal.fiscalBalanceMetric,
-    infrastructure: averageInfrastructureMetric(infrastructure.metrics),
+    infrastructure: averageInfrastructureMetric(infrastructure.metrics, config),
   };
 
   const month = (state.month % config.time.monthsPerYear) + 1;
@@ -161,7 +165,7 @@ export function step(
       year,
       month,
       country: politics.country,
-      global: state.global,
+      global: { ...state.global },
     },
     report,
   };

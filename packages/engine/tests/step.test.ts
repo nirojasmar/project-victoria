@@ -63,6 +63,34 @@ describe("step", () => {
     expect(initial).toEqual(snapshot);
   });
 
+  it("clona el estado global en lugar de reutilizarlo por referencia", () => {
+    const initial = createInitialState(colProfile);
+    const { state } = step(initial, {}, createRng("global-clone"));
+
+    expect(state.global).not.toBe(initial.global);
+    expect(state.global).toEqual(initial.global);
+  });
+
+  it("mantiene acotado el índice agregado de infraestructura al saturar", () => {
+    const initial = createInitialState(colProfile);
+    const saturated: SingleCountryWorldState = {
+      ...initial,
+      country: {
+        ...initial.country,
+        infrastructure: { energy: 100, transport: 100, telecom: 100 },
+        fiscal: {
+          ...initial.country.fiscal,
+          budgetPctGdp: { ...initial.country.fiscal.budgetPctGdp, infrastructure: 0.2 },
+        },
+      },
+    };
+
+    const { report } = step(saturated, {}, createRng("infra-saturated"));
+
+    expect(report.infrastructure.value).toBeGreaterThanOrEqual(0);
+    expect(report.infrastructure.value).toBeLessThanOrEqual(100);
+  });
+
   it("es determinista para la misma semilla y decisiones", () => {
     const decisions = { avgTariffRate: 0.12, centralBankRate: 0.06 };
 
