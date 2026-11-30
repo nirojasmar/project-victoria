@@ -204,6 +204,27 @@ describe("createInitialWorldState: tasa libre de riesgo y validaciones", () => {
     expect(() => createInitialWorldState(invalidId)).toThrowError(/ISO3/);
   });
 
+  it("rechaza startDate inválido y PIB no positivo o no finito", () => {
+    const first = profiles[0] as CountryProfile;
+    const second = profiles[1] as CountryProfile;
+
+    for (const badDate of ["2022-13", "2022-00", "invalido"]) {
+      const invalidStart = [
+        { ...first, startDate: badDate },
+        { ...second, startDate: badDate },
+      ];
+      expect(() => createInitialWorldState(invalidStart)).toThrowError(/startDate/);
+    }
+
+    for (const badGdp of [0, -1, Number.NaN]) {
+      const invalidGdp = [
+        { ...first, economy: { ...first.economy, gdpBillionsUsd: badGdp } },
+        second,
+      ];
+      expect(() => createInitialWorldState(invalidGdp)).toThrowError(RangeError);
+    }
+  });
+
   it("no muta los perfiles de entrada", () => {
     const snapshot = structuredClone(profiles);
     createInitialWorldState(profiles);
@@ -275,5 +296,18 @@ describe("WorldHistorySeries", () => {
     for (const id of world.countryOrder) {
       expect(history.countries[id]?.ticks).toEqual([0]);
     }
+  });
+
+  it("lanza RangeError sin mutar el historial si falta un país del estado", () => {
+    const history = createWorldHistorySeries(world.countryOrder);
+    const snapshot = structuredClone(history);
+    const [missing] = world.countryOrder;
+    if (!missing) throw new Error("El mundo de prueba no tiene países.");
+
+    const broken = { ...world, countries: { ...world.countries } };
+    delete broken.countries[missing];
+
+    expect(() => appendWorldHistoryPoint(history, broken)).toThrowError(RangeError);
+    expect(history).toEqual(snapshot);
   });
 });

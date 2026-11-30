@@ -26,6 +26,9 @@ function compareIds(a: CountryProfile, b: CountryProfile): number {
   return 0;
 }
 
+/** Formato `YYYY-MM` con mes 01-12. */
+const START_DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 function sumRow(
   matrix: BilateralTradeMatrix,
   from: string,
@@ -74,6 +77,11 @@ export function createInitialWorldState(
   if (startDate === undefined) {
     throw new RangeError("createInitialWorldState requiere al menos 2 perfiles de país.");
   }
+  if (!START_DATE_PATTERN.test(startDate)) {
+    throw new RangeError(
+      `startDate inválido "${startDate}": se espera el formato YYYY-MM con mes 01-12.`,
+    );
+  }
 
   for (const profile of profiles) {
     assertCountryId(profile.id, "El id del perfil");
@@ -107,7 +115,10 @@ export function createInitialWorldState(
   const runtimeCountries: CountryRuntimeState[] = [];
   for (const state of initialStates) {
     const base = state.country;
-    const gdp = base.economy.gdpBillionsUsd;
+    const gdp = assertFinite(base.economy.gdpBillionsUsd, `PIB de "${base.id}"`);
+    if (gdp <= 0) {
+      throw new RangeError(`El PIB de "${base.id}" debe ser mayor que 0, recibido ${gdp}.`);
+    }
     const exportsBillionsUsd = assertFinite(
       sumRow(bilateralTrade, base.id, countryOrder),
       `Exportaciones de "${base.id}"`,
@@ -123,8 +134,14 @@ export function createInitialWorldState(
         exportsBillionsUsd,
         importsBillionsUsd,
       },
-      baselineExportGdpShare: exportsBillionsUsd / gdp,
-      baselineImportGdpShare: importsBillionsUsd / gdp,
+      baselineExportGdpShare: assertFinite(
+        exportsBillionsUsd / gdp,
+        `baselineExportGdpShare de "${base.id}"`,
+      ),
+      baselineImportGdpShare: assertFinite(
+        importsBillionsUsd / gdp,
+        `baselineImportGdpShare de "${base.id}"`,
+      ),
     };
     runtimeCountries.push(country);
     countries[base.id] = country;

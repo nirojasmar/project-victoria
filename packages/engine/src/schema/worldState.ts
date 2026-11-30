@@ -33,13 +33,13 @@ export const MAX_TRADE_FRICTION = 0.9;
 export interface GlobalMarketState extends GlobalEnvironmentState {
   /** PIB mundial del mes, en miles de millones USD. */
   worldGdpBillionsUsd: number;
-  /** Inflación mundial ponderada por PIB, en decimal mensual o anual según el sistema. */
+  /** Inflación interanual mundial ponderada por PIB, en decimal. */
   worldInflationWeighted: number;
   /** Volumen de comercio mundial anualizado, en miles de millones USD. */
   worldTradeBillionsUsd: number;
-  /** Índice 0-100 de oferta energética global. */
+  /** Índice de oferta energética global con base 100. */
   oilSupplyIndex: number;
-  /** Índice 0-100 de demanda energética global. */
+  /** Índice de demanda energética global con base 100. */
   oilDemandIndex: number;
   /** Trazabilidad del precio global del petróleo cuando la produce un sistema. */
   globalOilPriceMetric?: TrackedMetric;
@@ -154,8 +154,11 @@ export function getBilateralValue(
   to: CountryId,
   fallback = 0,
 ): number {
-  const value = matrix[from]?.[to];
-  if (value === undefined) return fallback;
+  const row = Object.hasOwn(matrix, from) ? matrix[from] : undefined;
+  const value = row !== undefined && Object.hasOwn(row, to) ? row[to] : undefined;
+  if (value === undefined) {
+    return assertFinite(fallback, `getBilateralValue(${from} -> ${to}) fallback`);
+  }
   return assertFinite(value, `getBilateralValue(${from} -> ${to})`);
 }
 
@@ -178,13 +181,13 @@ export function validateBilateralMatrixKeys(
   }
 
   for (const id of countryIds) {
-    const row = matrix[id];
+    const row = Object.hasOwn(matrix, id) ? matrix[id] : undefined;
     if (row === undefined) {
       errors.push(`falta la fila "${id}"`);
       continue;
     }
     for (const partner of countryIds) {
-      if (row[partner] === undefined) {
+      if (!Object.hasOwn(row, partner)) {
         errors.push(`falta la celda "${id}" -> "${partner}"`);
       }
     }
