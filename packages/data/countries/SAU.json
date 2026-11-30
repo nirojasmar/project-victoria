@@ -33,6 +33,8 @@
     "reservesBillionsUsd": 473.89,
     "creditRating": "A",
     "creditRatingScore": 6,
+    "otherRevenuePctGdp": 0.04,
+    "isReserveCurrency": false,
     "taxRates": {
       "income": 0.0,
       "corporate": 0.2,

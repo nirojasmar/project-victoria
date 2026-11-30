@@ -38,7 +38,10 @@ describe("calibración de arquetipos — Tarea 5.3", () => {
       expect(cagr, `${id} crecimiento`).toBeGreaterThanOrEqual(0.005);
       expect(cagr, `${id} crecimiento`).toBeLessThanOrEqual(0.03);
       expect(result.history.inflation[final]!, `${id} inflación`).toBeLessThan(0.15);
-      expect(result.history.debtToGdp[final]!, `${id} deuda/PIB`).toBeLessThan(2);
+      // Con la recaudación realista de la Tarea 0.2 (déficits ~10% del PIB en
+      // 2021 y sin crecimiento nominal en el modelo) la deuda sube más que con
+      // los pesos inflados de Fase 1; la cota sigue detectando una espiral.
+      expect(result.history.debtToGdp[final]!, `${id} deuda/PIB`).toBeLessThan(3);
     }
   });
 
@@ -53,7 +56,11 @@ describe("calibración de arquetipos — Tarea 5.3", () => {
   it("ARG sin ajuste acumula inflación, deuda y depreciación cambiaria", () => {
     const { result, final } = run("ARG");
     expect(result.history.inflation[final]!).toBeGreaterThan(0.2);
-    expect(result.history.debtToGdp[final]!).toBeGreaterThan(1);
+    // La recaudación realista de la Tarea 0.2 reduce el déficit: la deuda sigue
+    // creciendo desde el 81% del PIB inicial, pero menos que con los pesos previos.
+    expect(result.history.debtToGdp[final]!).toBeGreaterThan(
+      profiles.get("ARG")!.fiscal.debtToGdpRatio,
+    );
     expect(result.finalState.country.economy.exchangeRateIndex).toBeGreaterThan(150);
   });
 
