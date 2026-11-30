@@ -121,7 +121,7 @@ describe("stepPolitics — aprobación ciudadana", () => {
 
     expect(driverDelta(below.governmentApproval, "inflation_excess")).toBeUndefined();
     expect(driverDelta(above.governmentApproval, "inflation_excess")).toBeCloseTo(
-      -0.3 * 0.07 * 100,
+      (-0.3 * 0.07 * 100) / 12,
       10,
     );
     expect(above.governmentApproval.value).toBeLessThan(
@@ -140,7 +140,7 @@ describe("stepPolitics — aprobación ciudadana", () => {
 
     expect(driverDelta(structural.governmentApproval, "unemployment_gap")).toBeUndefined();
     expect(driverDelta(high.governmentApproval, "unemployment_gap")).toBeCloseTo(
-      -0.4 * 0.12 * 100,
+      (-0.4 * 0.12 * 100) / 12,
       10,
     );
     expect(high.governmentApproval.value).toBeLessThan(
@@ -160,7 +160,29 @@ describe("stepPolitics — aprobación ciudadana", () => {
     );
     expect(
       high.governmentApproval.value - low.governmentApproval.value,
-    ).toBeCloseTo(0.2 * 0.13 * 100, 10);
+    ).toBeCloseTo((0.2 * 0.13 * 100) / 12, 10);
+  });
+
+  it("los flujos anuales aportan un doceavo por mes, no la tasa anual completa", () => {
+    const country = withSpending(neutralCountry(), 0.1, 0.05);
+    const result = stepPolitics(
+      withMacro(country, 0.15, 0.14),
+      NEUTRAL_INPUTS,
+      ENGINE_CONFIG,
+    );
+
+    expect(driverDelta(result.governmentApproval, "inflation_excess")).toBeCloseTo(
+      (-0.3 * 0.12 * 100) / 12,
+      10,
+    );
+    expect(driverDelta(result.governmentApproval, "unemployment_gap")).toBeCloseTo(
+      (-0.4 * 0.06 * 100) / 12,
+      10,
+    );
+    expect(driverDelta(result.governmentApproval, "social_spending")).toBeCloseTo(
+      (0.2 * 0.15 * 100) / 12,
+      10,
+    );
   });
 
   it("el crecimiento del PIB per cápita suma aprobación", () => {

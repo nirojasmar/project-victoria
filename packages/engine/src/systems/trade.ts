@@ -129,12 +129,14 @@ export function stepTrade(
     importGrowthComponents.tariffs +
     importGrowthComponents.exchange_competitiveness;
 
+  const unclampedExports = previousExports * (1 + exportGrowth);
+  const unclampedImports = previousImports * (1 + importGrowth);
   const exportsBillionsUsd = assertFinite(
-    Math.max(0, previousExports * (1 + exportGrowth)),
+    Math.max(0, unclampedExports),
     `stepTrade(${country.id}).newExports`,
   );
   const importsBillionsUsd = assertFinite(
-    Math.max(0, previousImports * (1 + importGrowth)),
+    Math.max(0, unclampedImports),
     `stepTrade(${country.id}).newImports`,
   );
 
@@ -164,7 +166,13 @@ export function stepTrade(
     Math.max(0, previousReserves + tradeBalanceMonthly),
     `stepTrade(${country.id}).reserves`,
   );
-  const reservesScarce = reservesBillionsUsd < trade.reservesWarningThreshold;
+  // Umbral relativo al tamaño comercial: reservas bajas respecto de un mes de
+  // importaciones, no un monto absoluto igual para todas las economías.
+  const warningLevel =
+    importsBillionsUsd > 0
+      ? importsBillionsUsd * trade.reservesWarningThreshold
+      : trade.reservesWarningThreshold;
+  const reservesScarce = reservesBillionsUsd < warningLevel;
   const baseDepreciation = balanceDepreciation + rateContribution;
   const accelerationContribution =
     reservesScarce && baseDepreciation > 0
@@ -206,49 +214,65 @@ export function stepTrade(
 
   const exchangeRateMetric = createTrackedMetric(previousExchangeRate, exchangeDrivers);
 
-  const tradeBalanceMetric = createTrackedMetric(
-    (previousExports - previousImports) / monthsPerYear,
-    [
-      {
-        id: "global_demand",
-        label: "Demanda global",
-        delta: balanceContribution(previousExports, exportGrowthComponents.global_demand, monthsPerYear),
-      },
-      {
-        id: "oil_price",
-        label: "Precio del petróleo",
-        delta: balanceContribution(previousExports, exportGrowthComponents.oil_price, monthsPerYear),
-      },
-      {
-        id: "exchange_competitiveness",
-        label: "Competitividad cambiaria",
-        delta:
-          balanceContribution(
-            previousExports,
-            exportGrowthComponents.exchange_competitiveness,
-            monthsPerYear,
-          ) -
-          balanceContribution(
-            previousImports,
-            importGrowthComponents.exchange_competitiveness,
-            monthsPerYear,
-          ),
-      },
-      {
-        id: "domestic_gdp",
-        label: "Crecimiento del PIB interno",
-        delta: -balanceContribution(
+  // El piso en 0 recorta los flujos cuando el shock los haría negativos; la
+  // diferencia se traza como driver propio para que la suma siga explicando el
+  // saldo exacto.
+  const floorCapDelta =
+    (exportsBillionsUsd - unclampedExports) / monthsPerYear -
+    (importsBillionsUsd - unclampedImports) / monthsPerYear;
+
+  const tradeBalanceDrivers: Driver[] = [
+    {
+      id: "global_demand",
+      label: "Demanda global",
+      delta: balanceContribution(previousExports, exportGrowthComponents.global_demand, monthsPerYear),
+    },
+    {
+      id: "oil_price",
+      label: "Precio del petróleo",
+      delta: balanceContribution(previousExports, exportGrowthComponents.oil_price, monthsPerYear),
+    },
+    {
+      id: "exchange_competitiveness",
+      label: "Competitividad cambiaria",
+      delta:
+        balanceContribution(
+          previousExports,
+          exportGrowthComponents.exchange_competitiveness,
+          monthsPerYear,
+        ) -
+        balanceContribution(
           previousImports,
-          importGrowthComponents.domestic_gdp,
+          importGrowthComponents.exchange_competitiveness,
           monthsPerYear,
         ),
-      },
-      {
-        id: "tariffs",
-        label: "Aranceles",
-        delta: -balanceContribution(previousImports, importGrowthComponents.tariffs, monthsPerYear),
-      },
-    ],
+    },
+    {
+      id: "domestic_gdp",
+      label: "Crecimiento del PIB interno",
+      delta: -balanceContribution(
+        previousImports,
+        importGrowthComponents.domestic_gdp,
+        monthsPerYear,
+      ),
+    },
+    {
+      id: "tariffs",
+      label: "Aranceles",
+      delta: -balanceContribution(previousImports, importGrowthComponents.tariffs, monthsPerYear),
+    },
+  ];
+  if (floorCapDelta !== 0) {
+    tradeBalanceDrivers.push({
+      id: "floor_cap",
+      label: "Piso en cero de los flujos",
+      delta: floorCapDelta,
+    });
+  }
+
+  const tradeBalanceMetric = createTrackedMetric(
+    (previousExports - previousImports) / monthsPerYear,
+    tradeBalanceDrivers,
   );
 
   const tariffRevenueMetric = createTrackedMetric(

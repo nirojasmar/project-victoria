@@ -40,6 +40,10 @@ function withReserves(country: CountryRuntimeState, reserves: number): CountryRu
   return { ...country, fiscal: { ...country.fiscal, reservesBillionsUsd: reserves } };
 }
 
+function withImports(country: CountryRuntimeState, imports: number): CountryRuntimeState {
+  return { ...country, trade: { ...country.trade, importsBillionsUsd: imports } };
+}
+
 function withGlobal(
   overrides: Partial<GlobalEnvironmentState>,
 ): GlobalEnvironmentState {
@@ -155,6 +159,23 @@ describe("stepTrade — exportaciones e importaciones", () => {
     );
     expect(exchangeDriver?.delta).toBeGreaterThan(0);
   });
+  it("cuando el piso en 0 recorta un flujo, el saldo y sus drivers siguen cuadrando", () => {
+    const collapsed: CountryRuntimeState = { ...COL_COUNTRY, lastMonthlyGdpGrowth: -5 };
+    const result = stepTrade(collapsed, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+
+    expect(result.country.trade.importsBillionsUsd).toBe(0);
+    const floor = result.tradeBalanceMetric.drivers.find((driver) => driver.id === "floor_cap");
+    expect(floor).toBeDefined();
+    expect(result.tradeBalanceMetric.value).toBeCloseTo(result.tradeBalanceMonthly, 12);
+    const sum = result.tradeBalanceMetric.drivers.reduce(
+      (total, driver) => total + driver.delta,
+      0,
+    );
+    expect(
+      Math.abs(sum - (result.tradeBalanceMetric.value - result.tradeBalanceMetric.previous)),
+    ).toBeLessThan(1e-9);
+    expect(Number.isFinite(result.tradeBalanceMonthly)).toBe(true);
+  });
 });
 
 describe("stepTrade — tipo de cambio y reservas", () => {
@@ -198,6 +219,27 @@ describe("stepTrade — tipo de cambio y reservas", () => {
       (driver) => driver.id === "reserves_warning",
     );
     expect(ampleWarning).toBeUndefined();
+  });
+
+  it("el umbral de reservas escala con el tamaño de las importaciones", () => {
+    const small = stepTrade(
+      withImports(withReserves(COL_COUNTRY, 8), 60),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+    const large = stepTrade(
+      withImports(withReserves(COL_COUNTRY, 8), 100),
+      INITIAL_GLOBAL_ENVIRONMENT,
+      ENGINE_CONFIG,
+    );
+
+    expect(
+      small.exchangeRateMetric.drivers.find((driver) => driver.id === "reserves_warning"),
+    ).toBeUndefined();
+    const warning = large.exchangeRateMetric.drivers.find(
+      (driver) => driver.id === "reserves_warning",
+    );
+    expect(warning?.delta).toBeGreaterThan(0);
   });
 
   it("mantiene índices y flujos finitos y positivos con entradas extremas", () => {

@@ -56,9 +56,13 @@ function stepApproval(
 ): TrackedMetric {
   const { approval, minIndex, maxIndex } = config.politics;
   const neutralUnemployment = config.economy.neutral.unemploymentRate;
+  const monthsPerYear = config.time.monthsPerYear;
   const socialSpending =
     country.fiscal.budgetPctGdp.healthAndSocial + country.fiscal.budgetPctGdp.education;
 
+  // La inflación, la brecha de desempleo y el gasto social son tasas/flujos
+  // anuales: se aplican en doceavos. El crecimiento per cápita ya es mensual y
+  // el cambio de impuestos es un shock puntual del mes.
   const drivers: Driver[] = [
     {
       id: "gdp_per_capita_growth",
@@ -70,16 +74,18 @@ function stepApproval(
     {
       id: "inflation_excess",
       label: "Inflación por encima del umbral",
-      delta: -approval.inflationWeight * percentagePoints(
-        Math.max(0, inflationRate - approval.inflationThreshold),
-      ),
+      delta:
+        (-approval.inflationWeight *
+          percentagePoints(Math.max(0, inflationRate - approval.inflationThreshold))) /
+        monthsPerYear,
     },
     {
       id: "unemployment_gap",
       label: "Brecha de desempleo",
-      delta: -approval.unemploymentWeight * percentagePoints(
-        unemploymentRate - neutralUnemployment,
-      ),
+      delta:
+        (-approval.unemploymentWeight *
+          percentagePoints(unemploymentRate - neutralUnemployment)) /
+        monthsPerYear,
     },
     {
       id: "tax_change",
@@ -89,7 +95,8 @@ function stepApproval(
     {
       id: "social_spending",
       label: "Gasto en salud, educación y protección social",
-      delta: approval.socialSpendingWeight * percentagePoints(socialSpending),
+      delta:
+        (approval.socialSpendingWeight * percentagePoints(socialSpending)) / monthsPerYear,
     },
   ];
 

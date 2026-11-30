@@ -23,7 +23,8 @@ export interface FiscalStepResult {
 
 /**
  * Escala de calificación soberana del motor: índice 0 = AAA (mejor) y
- * 17 = CCC (peor). Coincide con `creditRatingScore` de los perfiles (1-18).
+ * 17 = CCC (peor), monótona de mejor a peor. Coincide con
+ * `creditRatingScore` de los perfiles (1-18).
  */
 const CREDIT_RATING_LABELS = [
   "AAA",
@@ -42,7 +43,7 @@ const CREDIT_RATING_LABELS = [
   "B+",
   "B",
   "B-",
-  "CC",
+  "CCC+",
   "CCC",
 ] as const;
 
