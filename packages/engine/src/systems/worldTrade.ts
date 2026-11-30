@@ -4,10 +4,12 @@ import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tr
 import type { CountryRuntimeState } from "../schema/simulationState";
 import {
   MAX_TRADE_FRICTION,
+  getBilateralValue,
   type BilateralTradeMatrix,
   type CountryId,
   type WorldState,
 } from "../schema/worldState";
+import { saturatedDeviation, stepReservesAndExchangeRate } from "./trade";
 
 /**
  * Resultado del comercio bilateral de un país en un tick.
@@ -39,32 +41,6 @@ export interface WorldTradeStepResult {
   details: Record<CountryId, WorldTradeCountryResult>;
 }
 
-/** Base del índice cambiario y de precios: 100 = enero de 2022. */
-const INDEX_BASE = 100;
-
-/** Cotas de seguridad para la variación mensual del índice cambiario. */
-const MAX_MONTHLY_DEPRECIATION = 0.5;
-const MAX_MONTHLY_APPRECIATION = 0.5;
-
-/**
- * Desviación relativa saturada en `(-1, 1)`: 0 en el ancla, positiva cuando el
- * valor la supera y acotada para que un shock extremo no dispare el flujo.
- */
-function saturatedDeviation(
-  value: number,
-  label: string,
-  anchor: number = INDEX_BASE,
-): number {
-  assertFinite(value, label);
-  assertFinite(anchor, `${label}.anchor`);
-  const safeValue = Math.max(0, value);
-  const safeAnchor = Math.max(0, anchor);
-  if (safeValue + safeAnchor === 0) {
-    return 0;
-  }
-  return (safeValue - safeAnchor) / (safeValue + safeAnchor);
-}
-
 /**
  * Competitividad cambiaria relativa entre exportador e importador, en `(-1, 1)`.
  * Positiva cuando el exportador está más depreciado que el importador (sus
@@ -87,6 +63,7 @@ function relativeExchangeCompetitiveness(
 
 /** Componentes aditivos del cambio de un flujo bilateral, anualizados. */
 interface FlowComponents {
+  anchor: number;
   demand: number;
   oil: number;
   exchange: number;
@@ -95,10 +72,11 @@ interface FlowComponents {
 }
 
 function zeroComponents(): FlowComponents {
-  return { demand: 0, oil: 0, exchange: 0, tariffs: 0, floor: 0 };
+  return { anchor: 0, demand: 0, oil: 0, exchange: 0, tariffs: 0, floor: 0 };
 }
 
 function addComponents(target: FlowComponents, source: FlowComponents, sign = 1): void {
+  target.anchor += sign * source.anchor;
   target.demand += sign * source.demand;
   target.oil += sign * source.oil;
   target.exchange += sign * source.exchange;
@@ -109,13 +87,18 @@ function addComponents(target: FlowComponents, source: FlowComponents, sign = 1)
 /**
  * Actualiza el comercio bilateral entre todos los países del mundo.
  *
- * Cada flujo `F(i -> j)` se mueve hacia un objetivo de gravedad estructural
- * (`X_i * M_j / T`, la cuota que le correspondería con los márgenes previos)
- * ajustado por un factor de nivel: competitividad cambiaria relativa,
- * precio del petróleo ponderado por la cuota extractiva del exportador,
- * aranceles del importador y fricción bilateral (sanciones). La demanda del
- * importador incide directamente sobre el flujo previo. La convergencia es
- * mensual y acotada, de modo que los efectos de nivel no derivan de forma
+ * Cada flujo `F(i -> j)` se mueve hacia un objetivo estructural que preserva
+ * la cuota bilateral previa dentro de la importación del país `j`:
+ * `M_j^ancla * (F_ij / M_j)`, con
+ * `M_j^ancla = PIB_j * baselineImportGdpShare`. Así
+ * `Σ_{i≠j} objetivo_ij = M_j^ancla` exactamente, sin fuga en la diagonal, y el
+ * comercio escala con el PIB del importador en vez de colapsar.
+ *
+ * Sobre ese objetivo se aplican efectos de nivel: competitividad cambiaria
+ * relativa, precio del petróleo ponderado por la cuota extractiva del
+ * exportador, aranceles del importador y fricción bilateral (sanciones). La
+ * demanda del importador incide sobre el flujo previo. Ambos ajustes convergen
+ * mensualmente con velocidades acotadas, de modo que no derivan de forma
  * exponencial a 240 meses. El piso en 0 y la diagonal 0 se garantizan al
  * construir la matriz.
  *
@@ -145,10 +128,10 @@ export function stepWorldTrade(
   for (const exporter of order) {
     let rowTotal = 0;
     for (const importer of order) {
-      rowTotal += assertFinite(
-        world.bilateralTrade[exporter]?.[importer] ?? 0,
-        `stepWorldTrade.previous(${exporter} -> ${importer})`,
-      );
+      if (importer === exporter) {
+        continue;
+      }
+      rowTotal += getBilateralValue(world.bilateralTrade, exporter, importer);
     }
     previousExports[exporter] = rowTotal;
     previousTotal += rowTotal;
@@ -156,10 +139,10 @@ export function stepWorldTrade(
   for (const importer of order) {
     let columnTotal = 0;
     for (const exporter of order) {
-      columnTotal += assertFinite(
-        world.bilateralTrade[exporter]?.[importer] ?? 0,
-        `stepWorldTrade.previous(${exporter} -> ${importer})`,
-      );
+      if (exporter === importer) {
+        continue;
+      }
+      columnTotal += getBilateralValue(world.bilateralTrade, exporter, importer);
     }
     previousImports[importer] = columnTotal;
   }
@@ -210,15 +193,13 @@ export function stepWorldTrade(
         `stepWorldTrade(${importer}).avgTariffRate`,
       );
 
-      const previousFlow = assertFinite(
-        world.bilateralTrade[exporter]?.[importer] ?? 0,
-        `stepWorldTrade.previous(${exporter} -> ${importer})`,
+      const previousFlow = getBilateralValue(
+        world.bilateralTrade,
+        exporter,
+        importer,
       );
       const friction = clamp(
-        assertFinite(
-          world.tradeFrictions[exporter]?.[importer] ?? 0,
-          `stepWorldTrade.friction(${exporter} -> ${importer})`,
-        ),
+        getBilateralValue(world.tradeFrictions, exporter, importer),
         0,
         MAX_TRADE_FRICTION,
       );
@@ -232,27 +213,31 @@ export function stepWorldTrade(
         worldTrade.exchangeCompetitivenessElasticity * relativeExchange;
       const oilTerm =
         worldTrade.oilPriceElasticity * oilPriceSignal * exporterOilShare;
-      const rawTariffTerm =
+      const tariffTerm =
         -worldTrade.tariffBarrierElasticity *
           (importerCountry.trade.avgTariffRate - trade.tariffNeutralRate) -
         worldTrade.frictionBarrierElasticity * friction;
-      // El factor de nivel no puede ser negativo: si las barreras lo llevarían
-      // por debajo de 0, se recorta y el recorte se atribuye a las barreras.
-      const rawFactor = 1 + exchangeTerm + oilTerm + rawTariffTerm;
-      const tariffTerm = rawTariffTerm + (rawFactor < 0 ? -rawFactor : 0);
 
-      // Gravedad estructural: con los márgenes previos, la cuota bilateral
-      // esperada es `X_i * M_j / T`. Es el ancla suave que evita la deriva.
-      const gravityTarget =
-        previousTotal > 0
-          ? ((previousExports[exporter] ?? 0) * (previousImports[importer] ?? 0)) /
-            previousTotal
-          : previousFlow;
+      // Ancla estructural: el importador conserva su cuota bilateral previa
+      // dentro de la importación que le asigna su PIB. Al sumar solo i ≠ j, el
+      // objetivo total del país `j` es exactamente su ancla, sin fuga diagonal.
+      const importerPreviousImports = previousImports[importer] ?? 0;
+      const importerAnchor =
+        importerCountry.economy.gdpBillionsUsd > 0
+          ? importerCountry.economy.gdpBillionsUsd *
+            importerCountry.baselineImportGdpShare
+          : importerPreviousImports;
+      const bilateralShare =
+        importerPreviousImports > 0 ? previousFlow / importerPreviousImports : 0;
+      const structuralTarget = importerAnchor * bilateralShare;
+      const levelTarget = structuralTarget > 0 ? structuralTarget : previousFlow;
+
       const convergence = worldTrade.structuralAnchorRate / monthsPerYear;
-      const anchorChange = (gravityTarget - previousFlow) * convergence;
-      const exchangeChange = gravityTarget * exchangeTerm * convergence;
-      const oilChange = gravityTarget * oilTerm * convergence;
-      const tariffChange = gravityTarget * tariffTerm * convergence;
+      const levelRate = worldTrade.levelEffectsRate / monthsPerYear;
+      const anchorChange = (structuralTarget - previousFlow) * convergence;
+      const exchangeChange = levelTarget * exchangeTerm * levelRate;
+      const oilChange = levelTarget * oilTerm * levelRate;
+      const tariffChange = levelTarget * tariffTerm * levelRate;
       const demandChange =
         previousFlow *
         worldTrade.partnerDemandElasticity *
@@ -272,6 +257,7 @@ export function stepWorldTrade(
       row[importer] = flow;
 
       const components: FlowComponents = {
+        anchor: anchorChange,
         demand: demandChange,
         oil: oilChange,
         exchange: exchangeChange,
@@ -347,125 +333,30 @@ export function stepWorldTrade(
       `stepWorldTrade(${id}).tariffRevenueMonthly`,
     );
 
-    // Misma economía cambiaria y de reservas que `stepTrade`, aplicada a los
-    // totales bilaterales del país.
-    const balancePctGdp =
-      country.economy.gdpBillionsUsd > 0
-        ? (exportsBillionsUsd - importsBillionsUsd) / country.economy.gdpBillionsUsd
-        : 0;
-    const realRate = country.economy.centralBankRate - country.economy.inflationRate;
-    const rateDifferential = realRate - world.global.globalRiskFreeRate;
-    const monthlyAdjustment = trade.exchangeRateAdjustment / monthsPerYear;
-
-    const balanceDepreciation = monthlyAdjustment * -balancePctGdp;
-    const rateContribution = monthlyAdjustment * -rateDifferential;
-
-    const investmentClimateSignal = clamp(
-      assertFinite(country.investmentClimate, `stepWorldTrade(${id}).investmentClimate`) /
-        INDEX_BASE,
-      0,
-      1,
-    );
-    const capitalAccountMonthly = assertFinite(
-      (country.economy.gdpBillionsUsd *
-        trade.capitalAccountSensitivity *
-        rateDifferential *
-        investmentClimateSignal) /
-        monthsPerYear,
-      `stepWorldTrade(${id}).capitalAccount`,
-    );
-
-    const reservesBillionsUsd = assertFinite(
-      Math.max(
-        0,
-        country.fiscal.reservesBillionsUsd +
-          tradeBalanceMonthly +
-          capitalAccountMonthly,
-      ),
-      `stepWorldTrade(${id}).reserves`,
-    );
-    const warningLevel =
-      importsBillionsUsd > 0
-        ? importsBillionsUsd * trade.reservesWarningThreshold
-        : trade.reservesWarningThreshold;
-    const reservesScarce = reservesBillionsUsd < warningLevel;
-
-    const reserveBuffer = country.fiscal.isReserveCurrency
-      ? trade.reserveCurrencyAdjustmentBuffer
-      : 1;
-    const unbufferedBase = balanceDepreciation + rateContribution;
-    const reserveBufferContribution = unbufferedBase * (reserveBuffer - 1);
-    const baseDepreciation = unbufferedBase + reserveBufferContribution;
-    const accelerationContribution =
-      reservesScarce && baseDepreciation > 0
-        ? baseDepreciation * (trade.depreciationAcceleration - 1)
-        : 0;
-
-    const previousExchangeRate = country.economy.exchangeRateIndex;
-    const pppContribution =
-      (-trade.pppReversionRate *
-        saturatedDeviation(previousExchangeRate, `stepWorldTrade(${id}).ppp`)) /
-      monthsPerYear;
-    const inflationDrift =
-      (trade.inflationDriftSensitivity *
-        (country.economy.inflationRate - trade.globalInflationAnchor)) /
-      monthsPerYear;
-
-    const rawDelta =
-      baseDepreciation + accelerationContribution + pppContribution + inflationDrift;
-    const exchangeRateDelta = clamp(
-      rawDelta,
-      -MAX_MONTHLY_APPRECIATION,
-      MAX_MONTHLY_DEPRECIATION,
-    );
-    const driverScale = rawDelta === 0 ? 0 : exchangeRateDelta / rawDelta;
-
-    const exchangeRateIndex = assertFinite(
-      previousExchangeRate * (1 + exchangeRateDelta),
-      `stepWorldTrade(${id}).exchangeRateIndex`,
-    );
-
-    const exchangeRateDrivers: Driver[] = [
-      {
-        id: "trade_balance",
-        label: "Balanza comercial",
-        delta: balanceDepreciation * driverScale * previousExchangeRate,
-      },
-      {
-        id: "real_rate_differential",
-        label: "Diferencial de tasa real",
-        delta: rateContribution * driverScale * previousExchangeRate,
-      },
-      {
-        id: "reserve_currency_buffer",
-        label: "Amortiguador de divisa de reserva",
-        delta: reserveBufferContribution * driverScale * previousExchangeRate,
-      },
-      {
-        id: "reserves_warning",
-        label: "Reservas casi agotadas",
-        delta: accelerationContribution * driverScale * previousExchangeRate,
-      },
-      {
-        id: "ppp_reversion",
-        label: "Reversión hacia paridad de poder adquisitivo",
-        delta: pppContribution * driverScale * previousExchangeRate,
-      },
-      {
-        id: "inflation_drift",
-        label: "Diferencial de inflación frente al ancla global",
-        delta: inflationDrift * driverScale * previousExchangeRate,
-      },
-    ];
+    // Misma economía cambiaria y de reservas que `stepTrade`, reutilizada.
+    const {
+      reservesBillionsUsd,
+      exchangeRateDelta,
+      exchangeRateIndex,
+      exchangeRateMetric,
+    } = stepReservesAndExchangeRate({
+      country,
+      exportsBillionsUsd,
+      importsBillionsUsd,
+      globalRiskFreeRate: world.global.globalRiskFreeRate,
+      config,
+      context: `stepWorldTrade(${id})`,
+    });
 
     const exportComponents = exportDeltas[id];
     const importComponents = importDeltas[id];
     if (!exportComponents || !importComponents) {
       throw new RangeError(`stepWorldTrade: acumuladores ausentes para "${id}"`);
     }
-    // El ancla de gravedad conserva los márgenes por construcción, así que su
-    // efecto neto sobre el saldo es cero y no se traza como driver.
+    // El ancla estructural ya no conserva los márgenes (ancla cada flujo al PIB
+    // del importador), así que su efecto neto sobre el saldo se traza aparte.
     const balanceComponents: FlowComponents = {
+      anchor: exportComponents.anchor + importComponents.anchor,
       demand: exportComponents.demand + importComponents.demand,
       oil: exportComponents.oil + importComponents.oil,
       exchange: exportComponents.exchange + importComponents.exchange,
@@ -494,6 +385,11 @@ export function stepWorldTrade(
         label: "Aranceles y sanciones",
         delta: balanceComponents.tariffs / monthsPerYear,
       },
+      {
+        id: "structural_anchor",
+        label: "Ancla estructural por PIB",
+        delta: balanceComponents.anchor / monthsPerYear,
+      },
     ];
     if (balanceComponents.floor !== 0) {
       tradeBalanceDrivers.push({
@@ -518,10 +414,6 @@ export function stepWorldTrade(
             country.trade.avgTariffRate,
         },
       ],
-    );
-    const exchangeRateMetric = createTrackedMetric(
-      previousExchangeRate,
-      exchangeRateDrivers,
     );
 
     const updatedCountry: CountryRuntimeState = {

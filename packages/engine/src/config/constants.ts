@@ -224,6 +224,8 @@ export const ENGINE_CONFIG = {
     frictionBarrierElasticity: 1,
     /** Annual speed of convergence toward the structural gravity target. */
     structuralAnchorRate: 0.25,
+    /** Annual speed at which level effects (exchange, oil, tariffs) converge. */
+    levelEffectsRate: 1,
   },
 
   inflation: {
