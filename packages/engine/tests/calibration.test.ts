@@ -57,20 +57,26 @@ describe("calibración de arquetipos — Tarea 5.3", () => {
     expect(result.finalState.country.economy.exchangeRateIndex).toBeGreaterThan(150);
   });
 
-  it("el plan de estabilización mejora deuda, tasa y tipo de cambio de ARG", () => {
+  it("el plan de estabilización mejora inflación, deuda, tasa y tipo de cambio de ARG", () => {
     const baseline = run("ARG");
+    const argBudget = profiles.get("ARG")!.fiscal.budgetPctGdp;
+    const cut = 0.9;
     const stabilized = run("ARG", () => ({
-      centralBankRate: 0.45,
+      // Tasa real positiva: 60% > inflación de partida (48%) y de régimen.
+      centralBankRate: 0.6,
       budgetPctGdp: {
-        infrastructure: 0.012 * 0.9,
-        education: 0.0465 * 0.9,
-        healthAndSocial: 0.1435 * 0.9,
-        researchAndDev: 0.002 * 0.9,
-        defense: 0.0063 * 0.9,
-        adminAndJustice: 0.055 * 0.9,
+        infrastructure: argBudget.infrastructure * cut,
+        education: argBudget.education * cut,
+        healthAndSocial: argBudget.healthAndSocial * cut,
+        researchAndDev: argBudget.researchAndDev * cut,
+        defense: argBudget.defense * cut,
+        adminAndJustice: argBudget.adminAndJustice * cut,
       },
     }));
 
+    expect(stabilized.result.history.inflation[stabilized.final]!).toBeLessThan(
+      baseline.result.history.inflation[baseline.final]! - 0.1,
+    );
     expect(stabilized.result.history.debtToGdp[stabilized.final]!).toBeLessThan(
       baseline.result.history.debtToGdp[baseline.final]!,
     );
