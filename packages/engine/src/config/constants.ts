@@ -190,26 +190,37 @@ export const ENGINE_CONFIG = {
     exchangeRateAdjustment: 1.5,
     reservesWarningThreshold: 0.1,
     depreciationAcceleration: 1.5,
+    /**
+     * Amortiguador del ajuste cambiario para divisas de reserva: multiplica la
+     * deriva de mercado (balanza + tasa real + reservas) para que el USD no se
+     * deprecie sin límite con un déficit comercial estructural.
+     */
+    reserveCurrencyAdjustmentBuffer: 0.05,
+    /** Velocidad anual de reversión hacia el nivel de PPP implícito del perfil. */
+    pppReversionRate: 2,
+    /** Influjo anual de capital como fracción del PIB por unidad de diferencial real. */
+    capitalAccountSensitivity: 0.05,
     /** Arancel promedio neutral: por encima frena importaciones, por debajo las impulsa. */
     tariffNeutralRate: 0.03,
   },
 
   inflation: {
     /**
-     * `inflationRate` es interanual, así que la inercia mensual debe ser alta:
-     * `0.998^12 ≈ 0.976` de persistencia anual. `inertiaWeight + pressureWeight`
-     * suma 1.0; los coeficientes de presión se calibran a esa escala.
+     * `inflationRate` es interanual, así que la inercia mensual es alta pero
+     * reacciona a las presiones: `0.997` mensual equivale a ~0.965 de
+     * persistencia anual. `inertiaWeight + pressureWeight` suma 1.0; el freno
+     * monetario usa su propio coeficiente para no anular la persistencia.
      */
-    inertiaWeight: 0.998,
-    pressureWeight: 0.002,
-    /** Tasa real negativa alimenta la inflación; positiva la frena con fuerza. */
-    monetaryBrake: 1,
-    demandGdpSensitivity: 0.4,
-    demandUnemploymentSensitivity: 0.2,
+    inertiaWeight: 0.997,
+    pressureWeight: 0.003,
+    /** Tasa real negativa alimenta la inflación; positiva la frena. */
+    monetaryBrake: 1.5,
+    demandGdpSensitivity: 1.2,
+    demandUnemploymentSensitivity: 0.4,
     energyBottleneckSensitivity: 0.03,
-    oilPricePassThrough: 0.02,
+    oilPricePassThrough: 0.8,
     /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
-    exchangePassThrough: 10,
+    exchangePassThrough: 0.5,
     minRate: -0.05,
     maxRate: 3,
   },

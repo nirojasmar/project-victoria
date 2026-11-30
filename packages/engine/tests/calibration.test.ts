@@ -44,6 +44,15 @@ describe("calibración de arquetipos — Tarea 5.3", () => {
       // 2021 y sin crecimiento nominal en el modelo) la deuda sube más que con
       // los pesos inflados de Fase 1; la cota sigue detectando una espiral.
       expect(result.history.debtToGdp[final]!, `${id} deuda/PIB`).toBeLessThan(3);
+      // Ancla cambiaria de la Tarea 0.3: ni deriva del USD ni apreciación extrema.
+      expect(
+        result.finalState.country.economy.exchangeRateIndex,
+        `${id} tipo de cambio`,
+      ).toBeGreaterThanOrEqual(75);
+      expect(
+        result.finalState.country.economy.exchangeRateIndex,
+        `${id} tipo de cambio`,
+      ).toBeLessThanOrEqual(130);
     }
   });
 
@@ -95,5 +104,13 @@ describe("calibración de arquetipos — Tarea 5.3", () => {
     expect(stabilized.result.finalState.country.economy.exchangeRateIndex).toBeLessThan(
       baseline.result.finalState.country.economy.exchangeRateIndex,
     );
+    // Ancla PPP + cuenta de capital de la Tarea 0.3: la estabilización no
+    // colapsa el índice a 6.4 ni deja las reservas en cero.
+    expect(
+      stabilized.result.finalState.country.economy.exchangeRateIndex,
+    ).toBeGreaterThan(35);
+    expect(
+      stabilized.result.finalState.country.fiscal.reservesBillionsUsd,
+    ).toBeGreaterThan(0);
   });
 });
