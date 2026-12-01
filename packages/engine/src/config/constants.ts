@@ -402,14 +402,20 @@ export const ENGINE_CONFIG = {
     highBondYieldThreshold: 0.12,
     /** Recorte por revisión de una partida de gasto no prioritaria (share del PIB). */
     nonPriorityBudgetCutStep: 0.002,
+    /** Piso del gasto no prioritario como share del PIB: la consolidación no lo rebaja. */
+    minNonPriorityBudgetPctGdp: 0.02,
     /** Subida por revisión de impuestos durante la consolidación (share). */
     taxHikeStep: 0.005,
+    /** Techo de la tasa impositiva que la IA alcanza por consolidación (decimal). */
+    maxConsolidationTaxRate: 0.35,
     /** Con informalidad superior a este umbral se evitan subidas de impuestos directos. */
     informalityTaxHikeThreshold: 0.45,
     /** Deuda/PIB por debajo de la cual cabe estímulo fiscal (decimal). */
     stimulusDebtThreshold: 0.45,
     /** Recorte por revisión del impuesto corporativo como estímulo (share). */
     stimulusCorporateTaxCutStep: 0.01,
+    /** Piso del impuesto corporativo que la IA respeta al aplicar estímulo (decimal). */
+    minStimulusCorporateTaxRate: 0.1,
     /** Desempleo (decimal) considerado alto para justificar estímulo. */
     highUnemploymentThreshold: 0.12,
     /** Índice de infraestructura por debajo del cual hay cuello de botella. */

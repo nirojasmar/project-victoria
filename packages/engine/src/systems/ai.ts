@@ -110,16 +110,21 @@ export function decideAiPolicies(
   );
 
   const monthlyImports = country.trade.importsBillionsUsd / monthsPerYear;
-  const reservesImportMonths =
-    monthlyImports > 0
-      ? country.fiscal.reservesBillionsUsd / monthlyImports
-      : Number.POSITIVE_INFINITY;
+  // Un emisor de la divisa de reserva no sufre crisis cambiaria por reservas bajas.
+  const reservesImportMonths = safeRatio(
+    country.fiscal.reservesBillionsUsd,
+    monthlyImports,
+  );
+  const reservesCritical =
+    !country.fiscal.isReserveCurrency &&
+    reservesImportMonths !== null &&
+    reservesImportMonths < ai.emergencyReservesImportMonths;
 
   const emergency =
     inflation > ai.emergencyInflationThreshold ||
     (fiscalDeficitShare !== null &&
       fiscalDeficitShare > ai.emergencyDeficitToGdpThreshold) ||
-    reservesImportMonths < ai.emergencyReservesImportMonths;
+    reservesCritical;
 
   const memory = world.aiMemory[countryId];
   const neverActed = memory === undefined || memory.lastActionTick < 0;
@@ -160,11 +165,19 @@ export function decideAiPolicies(
   );
   if (Math.abs(nextRate - currentRate) > CHANGE_EPSILON) {
     decisions.centralBankRate = nextRate;
-    reasons.push(
-      nextRate > currentRate
-        ? "Inflación sobre meta: sube tasa BC"
-        : "Desempleo alto y holgura de demanda: baja tasa BC",
-    );
+    if (nextRate > currentRate) {
+      reasons.push(
+        inflation > ai.inflationTarget
+          ? "Inflación sobre meta: sube tasa BC"
+          : "Normalización de tasa real: sube tasa BC",
+      );
+    } else {
+      reasons.push(
+        unemployment > ai.neutralUnemploymentRate
+          ? "Desempleo alto y holgura de demanda: baja tasa BC"
+          : "Inflación bajo meta y holgura monetaria: baja tasa BC",
+      );
+    }
   }
 
   // --- Regla fiscal ---------------------------------------------------------
@@ -181,60 +194,99 @@ export function decideAiPolicies(
   if (consolidation) {
     const budget = country.fiscal.budgetPctGdp;
     const cutPartida = "adminAndJustice" as const;
-    const nextCut = clamp(
-      budget[cutPartida] - ai.nonPriorityBudgetCutStep,
+    const currentNonPriority = budget[cutPartida];
+    // El recorte nunca deja la suma bajo `budgetTotalMin` ni la partida bajo el piso.
+    const roomAboveMin = Math.max(
       0,
-      POLICY_LIMITS.budgetTotalMax,
+      budgetTotal(budget) - POLICY_LIMITS.budgetTotalMin,
     );
-    if (Math.abs(nextCut - budget[cutPartida]) > CHANGE_EPSILON) {
-      decisions.budgetPctGdp = { [cutPartida]: nextCut };
+    const roomAboveFloor = Math.max(
+      0,
+      currentNonPriority - ai.minNonPriorityBudgetPctGdp,
+    );
+    const cutAmount = Math.min(
+      ai.nonPriorityBudgetCutStep,
+      roomAboveMin,
+      roomAboveFloor,
+    );
+    if (cutAmount > CHANGE_EPSILON) {
+      decisions.budgetPctGdp = {
+        [cutPartida]: currentNonPriority - cutAmount,
+      };
     }
 
     // Con alta informalidad, gravar el consumo es menos distorsivo que subir
     // impuestos directos, que empujarían más actividad hacia la informalidad.
     const taxKey = highInformality ? "consumption" : "income";
-    const nextTax = clamp(
-      country.fiscal.taxRates[taxKey] + ai.taxHikeStep,
-      POLICY_LIMITS.taxRateMin,
-      POLICY_LIMITS.taxRateMax,
-    );
-    if (Math.abs(nextTax - country.fiscal.taxRates[taxKey]) > CHANGE_EPSILON) {
-      decisions.taxRates = { [taxKey]: nextTax };
+    const currentTax = country.fiscal.taxRates[taxKey];
+    const ceiling = Math.min(ai.maxConsolidationTaxRate, POLICY_LIMITS.taxRateMax);
+    const hike = Math.max(0, Math.min(ai.taxHikeStep, ceiling - currentTax));
+    if (hike > CHANGE_EPSILON) {
+      decisions.taxRates = { [taxKey]: currentTax + hike };
     }
 
     if (decisions.taxRates !== undefined || decisions.budgetPctGdp !== undefined) {
-      reasons.push(
-        highInformality
-          ? "Deuda elevada: recorta gasto no prioritario y sube impuesto al consumo para no agravar la informalidad"
-          : "Deuda elevada: recorta gasto no prioritario y sube moderadamente el impuesto a la renta",
-      );
+      const debtElevated = country.fiscal.debtToGdpRatio > ai.solvencyDebtThreshold;
+      const financingStress =
+        fiscalDeficitShare !== null &&
+        fiscalDeficitShare > ai.solvencyDeficitThreshold &&
+        bondYieldHigh;
+      const cause =
+        debtElevated && financingStress
+          ? "Deuda elevada y déficit y costo de financiamiento altos"
+          : debtElevated
+            ? "Deuda elevada"
+            : "Déficit y costo de financiamiento elevados";
+
+      const instruments: string[] = [];
+      if (decisions.budgetPctGdp !== undefined) {
+        instruments.push("recorta gasto no prioritario");
+      }
+      if (decisions.taxRates !== undefined) {
+        instruments.push(
+          highInformality
+            ? "sube el impuesto al consumo para no agravar la informalidad"
+            : "sube moderadamente el impuesto a la renta",
+        );
+      }
+
+      reasons.push(`${cause}: ${instruments.join(" y ")}`);
     }
   }
 
+  const inRecession = country.lastMonthlyGdpGrowth < 0;
+  const highUnemployment = unemployment > ai.highUnemploymentThreshold;
   const stimulusWorthy =
     country.fiscal.debtToGdpRatio < ai.stimulusDebtThreshold &&
-    (country.lastMonthlyGdpGrowth < 0 ||
-      unemployment > ai.highUnemploymentThreshold);
+    (inRecession || highUnemployment);
 
   if (!consolidation && stimulusWorthy) {
     const currentCorporate = country.fiscal.taxRates.corporate;
-    const nextCorporate = clamp(
-      currentCorporate - ai.stimulusCorporateTaxCutStep,
-      POLICY_LIMITS.taxRateMin,
-      POLICY_LIMITS.taxRateMax,
+    const floor = Math.max(ai.minStimulusCorporateTaxRate, POLICY_LIMITS.taxRateMin);
+    const cut = Math.max(
+      0,
+      Math.min(ai.stimulusCorporateTaxCutStep, currentCorporate - floor),
     );
-    if (Math.abs(nextCorporate - currentCorporate) > CHANGE_EPSILON) {
-      decisions.taxRates = { corporate: nextCorporate };
+    if (cut > CHANGE_EPSILON) {
+      decisions.taxRates = { corporate: currentCorporate - cut };
+      const cause =
+        inRecession && highUnemployment
+          ? "Deuda baja, recesión y desempleo alto"
+          : inRecession
+            ? "Deuda baja y recesión"
+            : "Deuda baja y desempleo alto";
       reasons.push(
-        "Deuda baja y recesión: alivia el impuesto corporativo como estímulo",
+        `${cause}: alivia el impuesto corporativo como estímulo`,
       );
     }
   }
 
   // --- Regla de infraestructura --------------------------------------------
-  const bottleneck =
-    country.infrastructure.energy < ai.infrastructureBottleneckThreshold ||
+  const energyBottleneck =
+    country.infrastructure.energy < ai.infrastructureBottleneckThreshold;
+  const transportBottleneck =
     country.infrastructure.transport < ai.infrastructureBottleneckThreshold;
+  const bottleneck = energyBottleneck || transportBottleneck;
   const deficitControlled =
     fiscalDeficitShare !== null &&
     fiscalDeficitShare <= ai.deficitControlledThreshold;
@@ -257,9 +309,13 @@ export function decideAiPolicies(
         ...decisions.budgetPctGdp,
         infrastructure: currentInfrastructure + increment,
       };
-      reasons.push(
-        "Cuello de botella logístico: aumenta gasto en infraestructura",
-      );
+      const cause =
+        energyBottleneck && transportBottleneck
+          ? "Cuellos de botella energético y logístico"
+          : energyBottleneck
+            ? "Cuello de botella energético"
+            : "Cuello de botella logístico";
+      reasons.push(`${cause}: aumenta gasto en infraestructura`);
     }
   }
 
@@ -268,7 +324,8 @@ export function decideAiPolicies(
   if (
     tradeDeficitShare !== null &&
     tradeDeficitShare > ai.tradeDeficitToGdpThreshold &&
-    currentTariff < ai.lowTariffThreshold
+    currentTariff < ai.lowTariffThreshold &&
+    inflation <= ai.highInflationTariffCutThreshold
   ) {
     const nextTariff = clamp(
       currentTariff + ai.tariffStep,
