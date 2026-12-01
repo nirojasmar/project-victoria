@@ -12,6 +12,7 @@ export * from "./schema/countryProfile";
 export * from "./schema/simulationState";
 export * from "./schema/worldEvents";
 export * from "./schema/worldState";
+export * from "./systems/ai";
 export * from "./systems/events";
 export * from "./systems/globalMarkets";
 export * from "./systems/stochastic";
