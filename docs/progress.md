@@ -31,7 +31,7 @@ Documentos de diseño:
 | --- | --- | --- |
 | 0. Cimientos, Diseño Matemático y Datos | Terminada | Monorepo configurado, perfiles de datos inicializados y fórmulas matemáticas definidas. |
 | 1. Motor headless de un país | Terminada | Motor determinista + CLI de 10 años con tabla, CSV y JSON. Verificado con 204 tests. Falta fusionar `fase-1` a `main`. |
-| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 396 tests y calibración global a 120 y 240 meses. |
+| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 397 tests y calibración global a 120 y 240 meses. |
 | 3--6 | No iniciadas | Dashboard jugable MVP, profundidad socioeconómica, I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -166,7 +166,7 @@ disparados en modo histórico.
 ### 2.8. Evidencia de cierre de Fase 2 (2026-12-01)
 
 - `pnpm typecheck`: correcto en engine y CLI, 0 errores.
-- `pnpm test`: 396 tests pasados (374 engine + 22 CLI).
+- `pnpm test`: 397 tests pasados (374 engine + 23 CLI).
 - `tests/worldCalibration.test.ts`: 15 tests deterministas que cubren `sandbox` e
   `historical_2022` durante 120 meses y un horizonte de 240 meses: CAGR mundial 1.5 %–3.5 %, comercio
   proporcional al PIB, tasa libre de riesgo 0.5 %–10 %, petróleo y bonos en rango, desarrollados sin
@@ -266,7 +266,7 @@ Limitaciones aceptadas para Fase 2 (no bloqueantes, diferidas a Fase 3/4):
 ### 2026-12-01 --- Cierre verificado de Fase 2
 
 -   `pnpm typecheck`: correcto en engine y CLI, 0 errores.
--   `pnpm test`: 396 tests pasados (374 engine + 22 CLI), incluidos `worldCalibration`,
+-   `pnpm test`: 397 tests pasados (374 engine + 23 CLI), incluidos `worldCalibration`,
     `worldInvariants`, `worldContagion`, `stepWorld` y los 15 tests de calibración global
     (incluida la estabilidad de la tasa libre a 240 meses).
 -   `pnpm sim -- --world --months 120 --seed 42` y la variante `--mode historical_2022`: ambas

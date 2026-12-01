@@ -187,6 +187,6 @@ Lectura por arquetipo:
 - `packages/engine/tests/fiscal.test.ts` incorpora un caso de no-espiral del emisor de reserva y
   `packages/engine/tests/stepWorld.test.ts` verifica los drivers de la tasa libre por emisor.
 - `pnpm typecheck`: correcto en engine y CLI.
-- `pnpm test`: 374 tests del motor y 22 del CLI, todos pasados.
+- `pnpm test`: 374 tests del motor y 23 del CLI, todos pasados.
 - Las corridas del CLI mundial (120 meses, seed 42, `sandbox` e `historical_2022`; 240 meses en
   `sandbox`) terminan con 0 errores y métricas dentro de los rangos anteriores.
