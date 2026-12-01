@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RAW_COUNTRY_PROFILES, RAW_EVENTS_2022 } from "@victoria/data";
 import ARG from "../../data/countries/ARG.json";
 import BRA from "../../data/countries/BRA.json";
 import CHN from "../../data/countries/CHN.json";
@@ -13,6 +14,9 @@ import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
+import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
+
+type IsReadonlyArray<T> = T extends readonly unknown[] ? (T extends unknown[] ? false : true) : false;
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
 
@@ -114,5 +118,30 @@ describe("CountryProfileSchema", () => {
       expect(other).toBeGreaterThan(0);
       expect(other).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("@victoria/data manifest", () => {
+  it("expone los 13 perfiles reales sin duplicados ni faltantes", () => {
+    const manifestIds = RAW_COUNTRY_PROFILES.map((profile) => profile.id);
+    expect(manifestIds).toHaveLength(13);
+    expect(new Set(manifestIds).size).toBe(13);
+    expect([...manifestIds].sort()).toEqual(Object.keys(REAL_PROFILES).sort());
+  });
+
+  it("valida cada perfil crudo con CountryProfileSchema", () => {
+    for (const profile of RAW_COUNTRY_PROFILES) {
+      expect(CountryProfileSchema.parse(profile).id).toBe(profile.id);
+    }
+  });
+
+  it("expone el catálogo crudo de 8 eventos válido", () => {
+    expect(WorldEventCatalogSchema.parse(RAW_EVENTS_2022).events).toHaveLength(8);
+  });
+
+  it("es inmutable en tipo y en tiempo de ejecución", () => {
+    expect(Object.isFrozen(RAW_COUNTRY_PROFILES)).toBe(true);
+    const readonlyCheck: IsReadonlyArray<typeof RAW_COUNTRY_PROFILES> = true;
+    expect(readonlyCheck).toBe(true);
   });
 });
