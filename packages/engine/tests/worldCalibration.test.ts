@@ -1,0 +1,210 @@
+import { describe, expect, it } from "vitest";
+import ARG from "../../data/countries/ARG.json";
+import BRA from "../../data/countries/BRA.json";
+import CHN from "../../data/countries/CHN.json";
+import COL from "../../data/countries/COL.json";
+import DEU from "../../data/countries/DEU.json";
+import ESP from "../../data/countries/ESP.json";
+import GBR from "../../data/countries/GBR.json";
+import JPN from "../../data/countries/JPN.json";
+import MEX from "../../data/countries/MEX.json";
+import RDM from "../../data/countries/RDM.json";
+import RUS from "../../data/countries/RUS.json";
+import SAU from "../../data/countries/SAU.json";
+import USA from "../../data/countries/USA.json";
+import EVENTS from "../../data/events_2022.json";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
+import { createRng } from "../src/core/rng";
+import { createInitialWorldState } from "../src/core/initWorldState";
+import { stepWorld } from "../src/core/stepWorld";
+import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
+import {
+  WorldEventCatalogSchema,
+  type WorldEventCatalog,
+} from "../src/schema/worldEvents";
+import type { WorldState } from "../src/schema/worldState";
+
+const PROFILES: CountryProfile[] = [
+  ARG,
+  BRA,
+  CHN,
+  COL,
+  DEU,
+  ESP,
+  GBR,
+  JPN,
+  MEX,
+  RDM,
+  RUS,
+  SAU,
+  USA,
+].map((raw) => CountryProfileSchema.parse(raw));
+const HISTORICAL_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(EVENTS);
+
+const MONTHS = 120;
+const DEVELOPED = ["USA", "DEU", "GBR", "JPN", "ESP"] as const;
+const EMERGING = ["COL", "MEX", "BRA", "SAU", "CHN", "RUS"] as const;
+
+/** Desactiva la estocasticidad para que las cotas se evalúen sobre la calibración, no sobre un shock. */
+function deterministicConfig(): EngineConfig {
+  return {
+    ...structuredClone(ENGINE_CONFIG),
+    stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+  } as unknown as EngineConfig;
+}
+
+interface Scenario {
+  initial: WorldState;
+  final: WorldState;
+}
+
+function run(mode: WorldState["mode"]): Scenario {
+  const config = deterministicConfig();
+  const initial = createInitialWorldState(PROFILES, { mode, config });
+  const rng = createRng(`world-calibration-${mode}`);
+  let world = initial;
+  for (let month = 0; month < MONTHS; month += 1) {
+    world = stepWorld(world, {}, rng, {
+      config,
+      eventCatalog: mode === "historical_2022" ? HISTORICAL_CATALOG : undefined,
+    }).world;
+  }
+  return { initial, final: world };
+}
+
+function annualCagr(initial: number, final: number): number {
+  return Math.pow(final / initial, 1 / (MONTHS / 12)) - 1;
+}
+
+function country(scenario: Scenario, id: string) {
+  const value = scenario.final.countries[id];
+  if (!value) throw new Error(`País ausente en el estado final: ${id}`);
+  return value;
+}
+
+describe.each(["sandbox", "historical_2022"] as const)(
+  "calibración mundial · %s",
+  (mode) => {
+    const scenario = run(mode);
+
+    it("mantiene un crecimiento mundial y comercial realista", () => {
+      const { initial, final } = scenario;
+      const gdpCagr = annualCagr(
+        initial.global.worldGdpBillionsUsd,
+        final.global.worldGdpBillionsUsd,
+      );
+      const tradeCagr = annualCagr(
+        initial.global.worldTradeBillionsUsd,
+        final.global.worldTradeBillionsUsd,
+      );
+
+      expect(gdpCagr).toBeGreaterThan(0.015);
+      expect(gdpCagr).toBeLessThan(0.035);
+      expect(tradeCagr).toBeGreaterThan(0.01);
+      expect(tradeCagr).toBeLessThan(0.04);
+
+      // El comercio acompaña al PIB: no explota ni colapsa a cero.
+      const initialRatio =
+        initial.global.worldTradeBillionsUsd / initial.global.worldGdpBillionsUsd;
+      const finalRatio =
+        final.global.worldTradeBillionsUsd / final.global.worldGdpBillionsUsd;
+      expect(finalRatio).toBeGreaterThan(initialRatio * 0.8);
+      expect(finalRatio).toBeLessThan(initialRatio * 1.2);
+      expect(final.global.worldGdpBillionsUsd).toBeGreaterThan(0);
+      expect(final.global.worldTradeBillionsUsd).toBeGreaterThan(0);
+    });
+
+    it("mantiene una tasa libre de riesgo y bonos globales realistas", () => {
+      const { final } = scenario;
+      expect(final.global.globalRiskFreeRate).toBeGreaterThan(0.005);
+      expect(final.global.globalRiskFreeRate).toBeLessThan(0.1);
+      expect(final.global.globalOilPriceIndex).toBeGreaterThan(35);
+      expect(final.global.globalOilPriceIndex).toBeLessThan(300);
+
+      for (const id of [...DEVELOPED, ...EMERGING, "ARG", "RDM"]) {
+        const value = country(scenario, id);
+        expect(Number.isFinite(value.fiscal.bondYield10y)).toBe(true);
+        expect(value.fiscal.bondYield10y).toBeGreaterThanOrEqual(0);
+        expect(value.fiscal.bondYield10y).toBeLessThan(0.15);
+      }
+    });
+
+    it("evita hiperinflación, colapso cambiario y quiebra en países desarrollados", () => {
+      for (const id of DEVELOPED) {
+        const value = country(scenario, id);
+        expect(value.economy.gdpBillionsUsd).toBeGreaterThan(0);
+        expect(value.economy.inflationRate).toBeGreaterThan(-0.05);
+        expect(value.economy.inflationRate).toBeLessThan(0.15);
+        expect(value.fiscal.debtToGdpRatio).toBeLessThanOrEqual(3);
+        expect(value.economy.exchangeRateIndex).toBeGreaterThan(60);
+        expect(value.economy.exchangeRateIndex).toBeLessThan(200);
+      }
+    });
+
+    it("contiene la espiral argentina sin agotar reservas ni deflactar", () => {
+      const initial = scenario.initial.countries.ARG;
+      const final = country(scenario, "ARG");
+      if (!initial) throw new Error("ARG ausente en el estado inicial");
+
+      expect(final.economy.inflationRate).toBeLessThan(initial.economy.inflationRate);
+      expect(final.economy.inflationRate).toBeGreaterThan(0);
+      expect(final.fiscal.reservesBillionsUsd).toBeGreaterThan(0);
+      expect(final.economy.exchangeRateIndex).toBeGreaterThan(50);
+      expect(final.fiscal.debtToGdpRatio).toBeLessThan(3);
+    });
+
+    it("distingue trayectorias según estructura sectorial e infraestructura", () => {
+      const cagrs = EMERGING.map((id) => {
+        const value = country(scenario, id);
+        expect(value.economy.gdpBillionsUsd).toBeGreaterThan(0);
+        expect(value.economy.inflationRate).toBeLessThan(0.15);
+        return annualCagr(
+          scenario.initial.countries[id]?.economy.gdpBillionsUsd ?? 0,
+          value.economy.gdpBillionsUsd,
+        );
+      });
+      for (const cagr of cagrs) {
+        expect(cagr).toBeGreaterThan(0.005);
+        expect(cagr).toBeLessThan(0.04);
+      }
+
+      // La estructura inicial debe seguir pesando en el resultado.
+      expect(country(scenario, "CHN").economy.gdpBillionsUsd).toBeGreaterThan(
+        scenario.initial.countries.CHN?.economy.gdpBillionsUsd ?? Infinity,
+      );
+      expect(country(scenario, "COL").economy.informalityRate).toBeGreaterThan(0.5);
+      expect(country(scenario, "COL").infrastructure.transport).toBeLessThan(70);
+      expect(country(scenario, "MEX").economy.informalityRate).toBeGreaterThan(0.5);
+      expect(country(scenario, "RUS").fiscal.debtToGdpRatio).toBeLessThan(0.5);
+
+      const distinctGrowth = new Set(cagrs.map((value) => value.toFixed(3))).size;
+      expect(distinctGrowth).toBeGreaterThanOrEqual(3);
+    });
+
+    it("mantiene al resto del mundo dentro de la dinámica global", () => {
+      const initial = scenario.initial.countries.RDM;
+      const final = country(scenario, "RDM");
+      if (!initial) throw new Error("RDM ausente en el estado inicial");
+      const cagr = annualCagr(
+        initial.economy.gdpBillionsUsd,
+        final.economy.gdpBillionsUsd,
+      );
+      expect(cagr).toBeGreaterThan(0.015);
+      expect(cagr).toBeLessThan(0.035);
+      expect(final.fiscal.reservesBillionsUsd).toBeGreaterThan(0);
+    });
+
+    it("es determinista y numéricamente segura", () => {
+      const repeat = run(mode);
+      expect(repeat.final.global.worldGdpBillionsUsd).toBe(
+        scenario.final.global.worldGdpBillionsUsd,
+      );
+      for (const id of scenario.final.countryOrder) {
+        const value = country(scenario, id);
+        expect(Number.isFinite(value.economy.gdpBillionsUsd)).toBe(true);
+        expect(Number.isFinite(value.economy.inflationRate)).toBe(true);
+        expect(Number.isFinite(value.fiscal.debtToGdpRatio)).toBe(true);
+      }
+    });
+  },
+);

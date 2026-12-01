@@ -426,7 +426,9 @@ export function renderWorldSummary(
     `PIB mundial: ${summary.initialGdp.toFixed(1)} → ${summary.finalGdp.toFixed(1)} MM USD · CAGR ${cagr}`,
     `Comercio mundial: ${summary.initialTrade.toFixed(1)} → ${summary.finalTrade.toFixed(1)} MM USD`,
     `Petróleo (índice): ${summary.oilPriceIndex.toFixed(1)} · Tasa libre de riesgo: ${percent(summary.riskFreeRate)}`,
-    `Suma de balanzas comerciales netas: ${summary.netTradeBalance.toFixed(2)} MM USD`,
+    `Suma de balanzas comerciales netas: ${(
+      Math.abs(summary.netTradeBalance) < 0.005 ? 0 : summary.netTradeBalance
+    ).toFixed(2)} MM USD`,
   ];
 }
 

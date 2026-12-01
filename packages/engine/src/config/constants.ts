@@ -174,7 +174,7 @@ export const ENGINE_CONFIG = {
     inflationPassThrough: 0.1,
     deficitPremiumThreshold: 0.06,
     deficitPremiumCoefficient: 0.15,
-    yieldSmoothing: 0.25,
+    yieldSmoothing: 0.06,
     minDebtBillions: 0,
     /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
     bestCreditRatingScore: 1,
@@ -381,11 +381,11 @@ export const ENGINE_CONFIG = {
     /** Reservas por debajo de estos meses de importaciones son críticas. */
     emergencyReservesImportMonths: 2,
     /** Tasa real neutral de largo plazo (decimal). */
-    neutralRealRate: 0.02,
+    neutralRealRate: 0.005,
     /** Meta de inflación (decimal). */
     inflationTarget: 0.03,
     /** Peso de la brecha de inflación en la regla de Taylor. */
-    taylorInflationWeight: 1.5,
+    taylorInflationWeight: 0.5,
     /** Peso de la brecha de desempleo en la regla de Taylor. */
     taylorUnemploymentWeight: 0.5,
     /** Tasa de desempleo neutral (decimal). */
