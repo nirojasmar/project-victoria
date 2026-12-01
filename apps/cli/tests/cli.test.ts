@@ -3,6 +3,7 @@ import {
   createHistorySeries,
   runWorldSimulation,
   type ActiveEventRecord,
+  type WorldSimulationResult,
 } from "@victoria/engine";
 import {
   assertPlayerCountry,
@@ -180,6 +181,10 @@ describe("modo mundial", () => {
   });
 });
 
+function isWorldResult(value: ReturnType<typeof main>): value is WorldSimulationResult {
+  return value !== null && "countryOrder" in value.finalState;
+}
+
 describe("main", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -202,6 +207,23 @@ describe("main", () => {
         "countryOrder" in result.finalState &&
         result.finalState.countryOrder.length,
     ).toBe(13);
+  });
+
+  it("simula el mundo histórico con jugador COL y eventos de febrero 2022", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const result = main([
+      "--world", "--mode", "historical_2022", "--player", "COL", "--months", "2", "--seed", "42",
+    ]);
+    if (!isWorldResult(result)) {
+      throw new Error("se esperaba un WorldSimulationResult");
+    }
+    expect(result.finalState.mode).toBe("historical_2022");
+    expect(result.finalState.triggeredEvents.length).toBeGreaterThan(0);
+    expect(result.finalState.triggeredEvents.map((event) => event.date)).toContain("2022-02");
+    expect(result.lastReport?.aiActions.COL?.applied).toBe(false);
+    expect(log.mock.calls.map((call) => call.join(" ")).join("\n")).toContain(
+      "Eventos históricos disparados:",
+    );
   });
 
   it("falla con un jugador no jugable", () => {
