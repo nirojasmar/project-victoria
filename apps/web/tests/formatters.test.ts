@@ -125,10 +125,18 @@ describe("formatMetricDelta", () => {
   });
 
   it("usa value - previous y no la suma de drivers", () => {
-    const tracked = metric(120, 100);
+    // value - previous = 5, pero los drivers suman 12 (p. ej. un clamp).
+    const tracked: TrackedMetric = {
+      value: 100,
+      previous: 95,
+      drivers: [
+        { id: "base", label: "Base", delta: 8 },
+        { id: "clamp", label: "Recorte", delta: 4 },
+      ],
+    };
     const driversTotal = tracked.drivers.reduce((sum, driver) => sum + driver.delta, 0);
-    expect(driversTotal).toBe(20);
-    expect(normalize(formatMetricDelta(tracked, "billionsUsd"))).toBe("+20,0 MM US$");
+    expect(driversTotal).toBe(12);
+    expect(normalize(formatMetricDelta(tracked, "index"))).toBe("+5,0 pts");
   });
 
   it("protege métricas no finitas", () => {
