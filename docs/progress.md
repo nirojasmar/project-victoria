@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-11-29
+**Última actualización:** 2026-12-01
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -31,7 +31,7 @@ Documentos de diseño:
 | --- | --- | --- |
 | 0. Cimientos, Diseño Matemático y Datos | Terminada | Monorepo configurado, perfiles de datos inicializados y fórmulas matemáticas definidas. |
 | 1. Motor headless de un país | Terminada | Motor determinista + CLI de 10 años con tabla, CSV y JSON. Verificado con 204 tests. Falta fusionar `fase-1` a `main`. |
-| 2. Mundo interconectado e IA básica | No iniciada | Siguiente fase: comercio bilateral entre 13 entidades, choques globales, IA por reglas y calibración global. |
+| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 393 tests y calibración global a 120 meses. |
 | 3--6 | No iniciadas | Dashboard jugable MVP, profundidad socioeconómica, I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -113,6 +113,104 @@ Limitaciones aceptadas para Fase 1 (no son fallos de los tests, sino resultados 
 -   El comercio es unilateral (un país contra un entorno global), no bilateral; el módulo está preparado para extenderse en Fase 2.
 -   `apps/web` está vacío: el script raíz `pnpm dev` apunta a `@victoria/web`, que aún no existe.
 
+### 2.6. Qué quedó implementado en Fase 2
+
+La Fase 2 siguió el plan de ejecución en cinco olas (0 a 4) más las tareas de integración 5.1 a
+5.4, todas cerradas:
+
+0. Cierre de deudas técnicas de Fase 1: semilla inyectada y estocasticidad determinista.
+1. Contratos mundiales (`WorldState`, `CountryRuntimeState`, decisiones y reportes), matriz de
+   comercio inicial e historial global columnar.
+2. Mercados globales endógenos (tasa libre de riesgo, demanda y precio del petróleo) y comercio
+   bilateral conservativo entre las 13 entidades.
+3. Estocasticidad determinista por RNG y catálogo de eventos históricos de 2022.
+4. IA económica v1 por reglas: regla de Taylor, consolidación fiscal, estímulo, aranceles e
+   inversión en infraestructura.
+5. Orquestador `stepWorld`, ejecutor `runWorldSimulation`, modo `--world` del CLI, invariantes y
+   contagio mundial, y calibración global.
+
+Puntos de entrada nuevos:
+
+| Ruta | Contenido |
+| --- | --- |
+| `packages/engine/src/core/initWorldState.ts` | Construcción del estado mundial de 13 entidades. |
+| `packages/engine/src/core/stepWorld.ts` | Tick mundial: eventos, IA, bloques internos, mercados y comercio. |
+| `packages/engine/src/core/worldRunner.ts` | `runWorldSimulation(profiles, opciones)`. |
+| `packages/engine/src/core/worldHistory.ts` | Historial global y por país. |
+| `packages/engine/src/systems/globalMarkets.ts` | Tasa libre de riesgo, demanda agregada y petróleo. |
+| `packages/engine/src/systems/worldTrade.ts` | Flujos bilaterales, aranceles y competitividad. |
+| `packages/engine/src/systems/events.ts` | Eventos históricos y shocks sectoriales. |
+| `packages/engine/src/systems/ai.ts` | Política monetaria, fiscal, arancelaria y de infraestructura. |
+| `packages/engine/src/schema/worldState.ts` | Contratos Zod del mundo y sus decisiones. |
+| `apps/cli/src/index.ts` | Modo `--world` con tabla, CSV, JSON y eventos. |
+
+### 2.7. Comandos verificados de Fase 2
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm sim -- --world --months 120 --seed 42
+pnpm sim -- --world --months 120 --seed 42 --mode historical_2022
+pnpm sim -- --world --months 120 --seed 42 --json world.json
+```
+
+El modo mundial acepta además `--player <ID>` para ceder un país al jugador, `--csv` y `--json`.
+La tabla muestra PIB inicial y final, CAGR, inflación, desempleo, informalidad, deuda/PIB, bono a
+10 años, tipo de cambio y aprobación de los 12 países jugables, más el resumen global y los eventos
+disparados en modo histórico.
+
+### 2.8. Evidencia de cierre de Fase 2 (2026-12-01)
+
+- `pnpm typecheck`: correcto en engine y CLI, 0 errores.
+- `pnpm test`: 393 tests pasados (371 engine + 22 CLI).
+- `tests/worldCalibration.test.ts`: 14 tests deterministas que cubren `sandbox` e
+  `historical_2022` durante 120 meses: CAGR mundial 1.5 %–3.5 %, comercio proporcional al PIB,
+  tasa libre de riesgo 0.5 %–10 %, petróleo y bonos en rango, desarrollados sin hiperinflación ni
+  deuda explosiva, `ARG` con inflación contenida y reservas positivas, emergentes diferenciados,
+  `RDM` estable, determinismo y finitud numérica.
+- `tests/worldInvariants.test.ts` y `tests/worldContagion.test.ts` verifican invariantes de las 13
+  entidades, conservación del comercio, contagio comercial y financiero, y los eventos de 2022.
+- Corridas de referencia (120 meses, seed 42):
+
+| Métrica | `sandbox` | `historical_2022` |
+| --- | ---: | ---: |
+| PIB mundial | 97 100.0 → 128 246.4 | 97 100.0 → 127 790.2 |
+| CAGR mundial | 2.82 % | 2.78 % |
+| Comercio mundial | 18 203.2 → 23 740.6 | 18 203.2 → 23 579.4 |
+| Tasa libre de riesgo | 5.2 % | 5.4 % |
+
+### 2.9. Calibración global y límites conocidos
+
+Se ajustaron solo tres constantes de `ENGINE_CONFIG` (detalle y justificación en
+[`docs/calibracion_fase2.md`](calibracion_fase2.md)):
+
+| Constante | Antes | Después | Efecto |
+| --- | ---: | ---: | --- |
+| `fiscal.yieldSmoothing` | 0.25 | 0.06 | Rompe la espiral tasa libre ↔ bono; la tasa global baja de 37 %–43 % a ~5 %. |
+| `ai.taylorInflationWeight` | 1.5 | 0.5 | Evita que `ARG` suba la tasa por encima del 100 %, aprecie extremadamente y agote reservas. |
+| `ai.neutralRealRate` | 0.02 | 0.005 | Permite recortes de tasa coherentes en economías de baja inflación como `JPN`. |
+
+Resultados de referencia a 120 meses con seed 42:
+
+| País | PIB inicial → final (`sandbox`) | CAGR | Inflación final | Deuda/PIB | Bono 10a |
+| --- | --- | ---: | ---: | ---: | ---: |
+| USA | 23 725.7 → 31 859.1 | 2.99 % | 4.9 % | 100.6 % | 5.24 % |
+| JPN | 5 225.9 → 7 027.8 | 3.01 % | 2.6 % | 195.6 % | 5.25 % |
+| DEU | 4 355.3 → 5 866.1 | 3.02 % | 4.3 % | 76.2 % | 5.14 % |
+| ARG | 486.6 → 595.2 | 2.04 % | 28.7 % | 86.4 % | 7.81 % |
+| RDM | 34 331.5 → 44 869.7 | 2.71 % | — | — | — |
+
+Limitaciones aceptadas para Fase 2 (no bloqueantes, diferidas a Fase 3/4):
+
+- El canal directo aranceles → PIB sectorial no existe; `worldContagion.test.ts` lo documenta con
+  `test.fails`. Los aranceles sí reducen exportaciones y balanza comercial.
+- USA termina con reservas en cero por su déficit comercial estructural; solo `ARG` exige reservas
+  positivas y las conserva.
+- `RUS` no acumula deuda por superávit extractivo persistente; no hay oferta exógena de bonos.
+- `ARG` mantiene aprobación cero tras una década de inflación cercana al 29 %.
+- Persisten el vector único de `revenueWeights`, la tasa libre de riesgo única, los eventos
+  limitados a 2022 y el comercio agregado sin composición sectorial.
+
 ## 3. Bitácora
 
 ### 2026-11-29 --- Fase 1 completada (motor headless + CLI)
@@ -134,3 +232,17 @@ Limitaciones aceptadas para Fase 1 (no son fallos de los tests, sino resultados 
 -   `pnpm test`: 204 tests pasados (196 engine + 8 cli), incluidos invariantes sobre 12 países, estrés, causalidad y calibración.
 -   `pnpm sim -- --country COL --months 120`: tabla anual correcta de 2022 a 2032 con drivers explicados.
 -   Pendiente no bloqueante: fusionar `fase-1` a `main`, actualizar el README y decidir si se eliminan las ramas de trabajo `f1-ola-4`, `f1-ola-5` y `t3/*`.
+
+### 2026-12-01 --- Calibración global de Fase 2 (12 países + RDM)
+
+-   Se ejecutaron ambos modos del CLI mundial durante 120 meses con seed 42 y se ajustaron solo tres constantes de `ENGINE_CONFIG`: `fiscal.yieldSmoothing` 0.25 → 0.06, `ai.taylorInflationWeight` 1.5 → 0.5 y `ai.neutralRealRate` 0.02 → 0.005. El detalle y las tablas están en `docs/calibracion_fase2.md`.
+-   Antes de calibrar, la tasa libre de riesgo terminaba en 37 %–43 % y los índices cambiarios de casi todos los países superaban 190 por una espiral entre la tasa libre y los bonos. Después, la tasa libre queda en 5.2 % (`sandbox`) y 5.4 % (`historical_2022`), el PIB mundial crece 2.82 % y 2.78 % anual, y el comercio acompaña al PIB sin explotar ni caer a cero.
+-   Verificado: los cinco desarrollados no entran en hiperinflación ni superan 300 % de deuda/PIB; `ARG` baja la inflación de 48.4 % a ~29 %, conserva reservas positivas y no colapsa el tipo de cambio; los seis emergentes restantes muestran CAGR diferenciados entre 2.3 % y 2.8 %; el `RDM` crece 2.71 % en ambos modos.
+-   Limitaciones registradas para Fase 3/4: canal directo aranceles → PIB sectorial ausente (ya documentado con `test.fails` en `worldContagion.test.ts`), reservas de USA en cero, deuda de `RUS` en cero, aprobación de `ARG` en cero, vector fiscal único, tasa libre única, eventos solo de 2022 y comercio sin composición sectorial.
+
+### 2026-12-01 --- Cierre verificado de Fase 2
+
+-   `pnpm typecheck`: correcto en engine y CLI, 0 errores.
+-   `pnpm test`: 393 tests pasados (371 engine + 22 CLI), incluidos `worldCalibration`, `worldInvariants`, `worldContagion`, `stepWorld` y los 14 tests nuevos de calibración global.
+-   `pnpm sim -- --world --months 120 --seed 42` y la variante `--mode historical_2022`: ambas terminan sin errores, con tabla de 12 países, resumen global coherente y los ocho eventos históricos de 2022 disparados en el modo histórico.
+-   La Fase 2 queda formalmente cerrada. Pendiente no bloqueante heredado: fusionar la rama de trabajo a `main`, actualizar el README y limpiar ramas `f1-*`/`t3/*`.
