@@ -18,6 +18,8 @@ export interface GlobalMarketsStepInputs {
   oilPriceShockMultiplier?: number;
   /** Perturbación mensual del precio del petróleo (decimal, 0.02 = +2%). */
   stochasticOilDelta?: number;
+  /** Perturbación del crecimiento anual de la demanda global (decimal). */
+  stochasticDemandDelta?: number;
 }
 
 /** Resultado del paso global con la trazabilidad de los tres agregados. */
@@ -208,7 +210,11 @@ export function stepGlobalMarkets(
   const globalDemandGrowthAnnual = clamp(
     world.global.globalDemandGrowthAnnual +
       globalMarkets.demandGrowthSmoothingMonthly *
-        (annualGrowthTarget - world.global.globalDemandGrowthAnnual),
+        (annualGrowthTarget - world.global.globalDemandGrowthAnnual) +
+      assertFinite(
+        inputs.stochasticDemandDelta ?? 0,
+        "stepGlobalMarkets.stochasticDemandDelta",
+      ),
     globalMarkets.demandGrowthMinAnnual,
     globalMarkets.demandGrowthMaxAnnual,
   );
