@@ -370,6 +370,69 @@ export const ENGINE_CONFIG = {
     minIndex: 0,
     maxIndex: 100,
   },
+
+  ai: {
+    /** Meses entre revisiones ordinarias de política de cada país. */
+    reviewIntervalMonths: 3,
+    /** Umbral de inflación (decimal) que dispara revisión mensual de emergencia. */
+    emergencyInflationThreshold: 0.2,
+    /** Déficit anualizado (share del PIB) que dispara revisión de emergencia. */
+    emergencyDeficitToGdpThreshold: 0.08,
+    /** Reservas por debajo de estos meses de importaciones son críticas. */
+    emergencyReservesImportMonths: 2,
+    /** Tasa real neutral de largo plazo (decimal). */
+    neutralRealRate: 0.02,
+    /** Meta de inflación (decimal). */
+    inflationTarget: 0.03,
+    /** Peso de la brecha de inflación en la regla de Taylor. */
+    taylorInflationWeight: 1.5,
+    /** Peso de la brecha de desempleo en la regla de Taylor. */
+    taylorUnemploymentWeight: 0.5,
+    /** Tasa de desempleo neutral (decimal). */
+    neutralUnemploymentRate: 0.06,
+    /** Ajuste máximo de la tasa de política por revisión ordinaria (decimal). */
+    maxRateStepPerReview: 0.015,
+    /** Ajuste máximo de la tasa de política por revisión de emergencia (decimal). */
+    maxRateStepEmergency: 0.03,
+    /** Deuda/PIB a partir de la cual se aplica consolidación fiscal (decimal). */
+    solvencyDebtThreshold: 0.9,
+    /** Déficit anualizado (share del PIB) que exige consolidación si el bono paga alto. */
+    solvencyDeficitThreshold: 0.05,
+    /** Rendimiento del bono a 10 años considerado alto (decimal anual). */
+    highBondYieldThreshold: 0.12,
+    /** Recorte por revisión de una partida de gasto no prioritaria (share del PIB). */
+    nonPriorityBudgetCutStep: 0.002,
+    /** Subida por revisión de impuestos durante la consolidación (share). */
+    taxHikeStep: 0.005,
+    /** Con informalidad superior a este umbral se evitan subidas de impuestos directos. */
+    informalityTaxHikeThreshold: 0.45,
+    /** Deuda/PIB por debajo de la cual cabe estímulo fiscal (decimal). */
+    stimulusDebtThreshold: 0.45,
+    /** Recorte por revisión del impuesto corporativo como estímulo (share). */
+    stimulusCorporateTaxCutStep: 0.01,
+    /** Desempleo (decimal) considerado alto para justificar estímulo. */
+    highUnemploymentThreshold: 0.12,
+    /** Índice de infraestructura por debajo del cual hay cuello de botella. */
+    infrastructureBottleneckThreshold: 55,
+    /** Aumento por revisión del gasto en infraestructura (share del PIB). */
+    infrastructureBudgetStep: 0.002,
+    /** Tope del gasto en infraestructura como share del PIB. */
+    maxInfrastructureBudgetPctGdp: 0.1,
+    /** Déficit anualizado (share del PIB) máximo para considerar el gasto controlado. */
+    deficitControlledThreshold: 0.03,
+    /** Déficit comercial anualizado (share del PIB) considerado crónico y elevado. */
+    tradeDeficitToGdpThreshold: 0.02,
+    /** Arancel (decimal) por debajo del cual se considera bajo. */
+    lowTariffThreshold: 0.05,
+    /** Arancel (decimal) por encima del cual se considera alto. */
+    highTariffThreshold: 0.1,
+    /** Inflación (decimal) desde la que se recortan aranceles altos. */
+    highInflationTariffCutThreshold: 0.15,
+    /** Subida por revisión del arancel medio (decimal). */
+    tariffStep: 0.005,
+    /** Recorte por revisión del arancel medio (decimal). */
+    tariffCutStep: 0.01,
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
