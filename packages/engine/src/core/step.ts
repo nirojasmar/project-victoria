@@ -154,6 +154,14 @@ export function step(
     socialStability: politics.socialStability,
     fiscalBalance: fiscal.fiscalBalanceMetric,
     infrastructure: averageInfrastructureMetric(infrastructure.metrics, config),
+    infrastructureBreakdown: {
+      energy: infrastructure.metrics.energy,
+      transport: infrastructure.metrics.transport,
+      telecom: infrastructure.metrics.telecom,
+    },
+    tradeBalance: trade.tradeBalanceMetric,
+    exchangeRateIndex: trade.exchangeRateMetric,
+    bondYield10y: fiscal.bondYield10yMetric,
   };
 
   const month = (state.month % config.time.monthsPerYear) + 1;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createRng } from "../src/core/rng";
+import { createRng, restoreRng } from "../src/core/rng";
+import type { RngState } from "../src/core/rng";
 
 describe("createRng", () => {
   it("reproduce la misma secuencia de 100 valores con la misma semilla", () => {
@@ -43,5 +44,92 @@ describe("createRng", () => {
     expect([rng.next(), rng.next(), rng.next()]).toEqual([
       0.9024698083132915, 0.7040287352001159, 0.41061816934331996,
     ]);
+  });
+});
+
+describe("getState / restoreRng", () => {
+  it("restaura la misma secuencia tras un round-trip JSON a 0 pasos", () => {
+    const rng = createRng("fresh-save");
+    const restored = restoreRng(JSON.parse(JSON.stringify(rng.getState())) as RngState);
+
+    const expected = Array.from({ length: 10 }, () => rng.next());
+    const actual = Array.from({ length: 10 }, () => restored.next());
+    expect(actual).toEqual(expected);
+  });
+
+  it("restaura la misma secuencia tras un round-trip JSON", () => {
+    const rng = createRng("save-test");
+    for (let i = 0; i < 50; i += 1) rng.next();
+    const saved = rng.getState();
+    const restored = restoreRng(JSON.parse(JSON.stringify(saved)) as RngState);
+
+    const expected = Array.from({ length: 100 }, () => rng.next());
+    const actual = Array.from({ length: 100 }, () => restored.next());
+    expect(actual).toEqual(expected);
+  });
+
+  it("el snapshot no comparte memoria con el generador en ejecución", () => {
+    const rng = createRng("snapshot-isolation");
+    const control = createRng("snapshot-isolation");
+    for (let i = 0; i < 50; i += 1) {
+      rng.next();
+      control.next();
+    }
+
+    const saved = rng.getState();
+    const mutable = saved.S as number[];
+    const [first] = mutable;
+    if (first === undefined) throw new Error("snapshot sin S");
+    mutable[0] = (first + 1) % 256;
+
+    expect(rng.next()).toBe(control.next());
+  });
+
+  it("mutar el estado deserializado no afecta a un RNG ya restaurado", () => {
+    const rng = createRng("restore-isolation");
+    for (let i = 0; i < 50; i += 1) rng.next();
+    const copy = JSON.parse(JSON.stringify(rng.getState())) as { i: number; j: number; S: number[] };
+    const restored = restoreRng(copy);
+
+    copy.i = (copy.i + 1) % 256;
+    const [first] = copy.S;
+    if (first === undefined) throw new Error("snapshot sin S");
+    copy.S[0] = (first + 1) % 256;
+
+    const expected = rng.next();
+    expect(restored.next()).toBe(expected);
+  });
+
+  it("dos RNGs restaurados desde el mismo snapshot avanzan de forma independiente", () => {
+    const rng = createRng("independent");
+    for (let i = 0; i < 20; i += 1) rng.next();
+    const saved = JSON.parse(JSON.stringify(rng.getState())) as RngState;
+
+    const a = restoreRng(saved);
+    const b = restoreRng(saved);
+    const bFirst = b.next();
+    for (let i = 0; i < 100; i += 1) a.next();
+
+    const fresh = restoreRng(saved);
+    expect(fresh.next()).toBe(bFirst);
+  });
+
+  it("rechaza estados inválidos", () => {
+    const validS = (): number[] => Array.from({ length: 256 }, (_, index) => index);
+    const invalidStates = [
+      null,
+      { i: 0, j: 0, S: [] },
+      { i: 256, j: 0, S: [] },
+      { i: 0, j: -1, S: validS() },
+      { i: 0, j: 256, S: validS() },
+      { i: 0, j: 0, S: [...validS().slice(1), NaN] },
+      { i: 0, j: 0, S: [...validS().slice(1), -1] },
+      { i: 0, j: 0, S: [...validS().slice(1), 256] },
+      { i: 0, j: 0, S: [...validS().slice(1), 1.5] },
+      { i: 0, j: 0, S: new Array<number>(256) },
+    ];
+    for (const state of invalidStates) {
+      expect(() => restoreRng(state as unknown as RngState)).toThrow(TypeError);
+    }
   });
 });

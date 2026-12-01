@@ -240,6 +240,14 @@ export function stepWorld(
       socialStability: politics.socialStability,
       fiscalBalance: fiscal.fiscalBalanceMetric,
       infrastructure: averageInfrastructureMetric(stage.infrastructure.metrics, config),
+      infrastructureBreakdown: {
+        energy: stage.infrastructure.metrics.energy,
+        transport: stage.infrastructure.metrics.transport,
+        telecom: stage.infrastructure.metrics.telecom,
+      },
+      tradeBalance: detail.tradeBalanceMetric,
+      exchangeRateIndex: detail.exchangeRateMetric,
+      bondYield10y: fiscal.bondYield10yMetric,
     };
   }
 
