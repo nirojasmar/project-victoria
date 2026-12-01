@@ -8,6 +8,15 @@ export const ENGINE_CONFIG = {
     monthsPerYear: 12,
   },
 
+  global: {
+    /**
+     * Ancla neutral de la tasa libre de riesgo. El emisor de divisa de reserva
+     * calcula su bono contra esta base fija (más sus primas), no contra la tasa
+     * global, para que la retroalimentación bono → tasa global no diverja.
+     */
+    defaultRiskFreeRate: 0.015,
+  },
+
   infrastructure: {
     /** Index points lost each month with zero public investment. */
     monthlyDepreciation: { energy: 0.15, transport: 0.12, telecom: 0.18 },
@@ -167,7 +176,7 @@ export const ENGINE_CONFIG = {
   fiscal: {
     /** Formal base = GDP * (1 - discount * informality). */
     formalBaseInformalityDiscount: 0.85,
-    revenueWeights: { income: 1.2, corporate: 1.0, consumption: 0.05 },
+    revenueWeights: { income: 0.85, corporate: 0.35, consumption: 0.35 },
     extractiveRevenueRate: 0.45,
     debtPremiumThreshold: 0.6,
     debtPremiumCoefficient: 0.0015,
@@ -190,28 +199,157 @@ export const ENGINE_CONFIG = {
     exchangeRateAdjustment: 1.5,
     reservesWarningThreshold: 0.1,
     depreciationAcceleration: 1.5,
+    /**
+     * Amortiguador del ajuste cambiario para divisas de reserva: multiplica la
+     * deriva de mercado (balanza + tasa real + reservas) para que el USD no se
+     * deprecie sin límite con un déficit comercial estructural.
+     */
+    reserveCurrencyAdjustmentBuffer: 0.05,
+    /**
+     * Velocidad anual de reversión del índice cambiario hacia su ancla base
+     * (100 = enero 2022). Suave para no impedir una depreciación real de mercado.
+     */
+    pppReversionRate: 0.6,
+    /** Inflación anual de referencia global para el diferencial nominal. */
+    globalInflationAnchor: 0.02,
+    /** Sensibilidad del índice al diferencial de inflación anual frente al ancla global. */
+    inflationDriftSensitivity: 0.5,
+    /** Influjo anual de capital como fracción del PIB por unidad de diferencial real. */
+    capitalAccountSensitivity: 0.05,
     /** Arancel promedio neutral: por encima frena importaciones, por debajo las impulsa. */
     tariffNeutralRate: 0.03,
   },
 
+  worldTrade: {
+    /** Monthly pass-through of the importer's GDP growth to each bilateral flow. */
+    partnerDemandElasticity: 0.9,
+    /** Sensitivity of the flow to the relative exchange-rate competitiveness. */
+    exchangeCompetitivenessElasticity: 0.35,
+    /** Oil-price sensitivity weighted by the exporter's extractive export share. */
+    oilPriceElasticity: 0.2,
+    /** Monthly pass-through of the importer's tariff gap over the neutral rate. */
+    tariffBarrierElasticity: 0.5,
+    /** Monthly pass-through of the bilateral friction (sanctions, embargoes). */
+    frictionBarrierElasticity: 1,
+    /** Annual speed of convergence toward the structural gravity target. */
+    structuralAnchorRate: 0.25,
+    /** Annual speed at which level effects (exchange, oil, tariffs) converge. */
+    levelEffectsRate: 1,
+  },
+
   inflation: {
     /**
-     * `inflationRate` es interanual, así que la inercia mensual debe ser alta:
-     * `0.998^12 ≈ 0.976` de persistencia anual. `inertiaWeight + pressureWeight`
-     * suma 1.0; los coeficientes de presión se calibran a esa escala.
+     * `inflationRate` es interanual, así que la inercia mensual es alta pero
+     * reacciona a las presiones: `0.997` mensual equivale a ~0.965 de
+     * persistencia anual. `inertiaWeight + pressureWeight` suma 1.0; el freno
+     * monetario usa su propio coeficiente para no anular la persistencia.
      */
-    inertiaWeight: 0.998,
-    pressureWeight: 0.002,
-    /** Tasa real negativa alimenta la inflación; positiva la frena con fuerza. */
-    monetaryBrake: 1,
-    demandGdpSensitivity: 0.4,
-    demandUnemploymentSensitivity: 0.2,
+    inertiaWeight: 0.997,
+    pressureWeight: 0.003,
+    /** Tasa real negativa alimenta la inflación; positiva la frena. */
+    monetaryBrake: 1.5,
+    demandGdpSensitivity: 1.2,
+    demandUnemploymentSensitivity: 0.4,
     energyBottleneckSensitivity: 0.03,
-    oilPricePassThrough: 0.02,
+    oilPricePassThrough: 0.8,
     /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
-    exchangePassThrough: 10,
+    exchangePassThrough: 0.5,
     minRate: -0.05,
     maxRate: 3,
+  },
+
+  worldTradeInit: {
+    /**
+     * Afinidad comercial entre regiones. La misma región y los vecinos
+     * geográficos comercian más que pares lejanos; "Global" y cualquier
+     * región desconocida usan `neutralAffinity`.
+     */
+    sameRegionAffinity: 1.8,
+    neutralAffinity: 1,
+    neutralRegion: "Global",
+    knownRegions: [
+      "Sudamérica",
+      "Norteamérica",
+      "Europa",
+      "Eurasia",
+      "Asia Oriental",
+      "Medio Oriente",
+    ],
+    regionalAffinities: [
+      { regionA: "Norteamérica", regionB: "Sudamérica", affinity: 1.4 },
+      { regionA: "Europa", regionB: "Eurasia", affinity: 1.5 },
+      { regionA: "Europa", regionB: "Medio Oriente", affinity: 1.3 },
+      { regionA: "Asia Oriental", regionB: "Eurasia", affinity: 1.3 },
+      { regionA: "Asia Oriental", regionB: "Medio Oriente", affinity: 1.15 },
+      { regionA: "Sudamérica", regionB: "Europa", affinity: 1.1 },
+    ],
+    /**
+     * Fracción del comercio jugable que se asigna a pares jugables. El resto
+     * pasa por las entidades no jugables (residuales), que absorben el
+     * desbalance y hacen factible la diagonal cero con los totales del mundo.
+     */
+    intraPlayableTradeShare: 0.5,
+    maxIterations: 200,
+    tolerance: 1e-8,
+  },
+
+  globalMarkets: {
+    /** Peso mensual del objetivo en la tasa libre de riesgo. */
+    riskFreeRateSmoothingMonthly: 0.25,
+    riskFreeRateMin: 0,
+    riskFreeRateMax: 1,
+    /** Peso mensual del objetivo en el crecimiento de la demanda global. */
+    demandGrowthSmoothingMonthly: 0.35,
+    demandGrowthMinAnnual: -0.15,
+    demandGrowthMaxAnnual: 0.15,
+    /** Base de los índices de petróleo y cotas de seguridad. */
+    oilPriceBase: 100,
+    oilPriceMin: 35,
+    oilPriceMax: 300,
+    oilDemandMin: 25,
+    oilDemandMax: 400,
+    oilSupplyMin: 25,
+    oilSupplyMax: 400,
+    /** Participaciones sectoriales de referencia (media mundial aproximada). */
+    oilIndustryShareAnchor: 0.22,
+    oilMiningShareAnchor: 0.052,
+    /** Sensibilidad de la demanda al crecimiento del PIB y al peso industrial. */
+    oilDemandGdpSensitivity: 2,
+    oilDemandIndustrySensitivity: 0.5,
+    oilDemandSmoothingMonthly: 0.35,
+    /** Sensibilidad de la oferta al peso del sector extractivo. */
+    oilSupplyShareSensitivity: 0.8,
+    oilSupplySmoothingMonthly: 0.25,
+    /** Reversión mensual del precio hacia la base de capacidad. */
+    oilPriceReversionMonthly: 0.02,
+    /** Velocidad mensual con que el precio se acerca al equilibrio fundamental. */
+    oilPriceAdjustmentMonthly: 0.15,
+    /** Cota del multiplicador de shock de eventos (0 = desplome total). */
+    oilShockMultiplierMin: 0,
+    oilShockMultiplierMax: 10,
+    /** Amplitud máxima del shock estocástico mensual (10%). */
+    oilStochasticDeltaMax: 0.1,
+  },
+
+  events: {
+    /** Participaciones del PIB (p. ej. gasto en defensa) en [0, 1]. */
+    minShare: 0,
+    maxShare: 1,
+    /** El índice de tipo de cambio debe permanecer positivo. */
+    exchangeRateIndexMin: 0.01,
+    /** El rendimiento del bono a 10 años no puede ser negativo. */
+    minBondYield: 0,
+  },
+
+  stochastic: {
+    /** Interruptor global de los micro-shocks pseudoaleatorios. */
+    enabled: true,
+    /** Amplitud mensual del shock uniforme del precio del petróleo (decimal). */
+    oilPriceAmplitude: 0.03,
+    /** Amplitud del micro-shock mensual de crecimiento por sector (decimal). */
+    sectorGrowthAmplitude: 0.002,
+    /** Amplitud del shock anual del crecimiento de la demanda global (decimal). */
+    demandGrowthAmplitude: 0.005,
   },
 
   politics: {
@@ -227,11 +365,88 @@ export const ENGINE_CONFIG = {
       /** Share of the previous month's value retained (high = strong inertia). */
       monthlyInertia: 0.9,
       approvalThreshold: 30,
+      /** Peso del déficit de aprobación; menor que 1 para recuperar sin saltos. */
+      approvalShortfallWeight: 0.5,
+      /** Aprobación desde la que la macro estable empieza a reconstruir estabilidad. */
+      healthyApprovalThreshold: 45,
+      /** Puntos de índice por punto de aprobación sobre el umbral saludable. */
+      healthyApprovalRecoveryWeight: 0.02,
       inflationThreshold: 0.15,
       unemploymentThreshold: 0.15,
+      /** Puntos de índice por punto porcentual de gasto público anual (en doceavos). */
+      publicSpendingWeight: 1,
     },
     minIndex: 0,
     maxIndex: 100,
+  },
+
+  ai: {
+    /** Meses entre revisiones ordinarias de política de cada país. */
+    reviewIntervalMonths: 3,
+    /** Umbral de inflación (decimal) que dispara revisión mensual de emergencia. */
+    emergencyInflationThreshold: 0.2,
+    /** Déficit anualizado (share del PIB) que dispara revisión de emergencia. */
+    emergencyDeficitToGdpThreshold: 0.08,
+    /** Reservas por debajo de estos meses de importaciones son críticas. */
+    emergencyReservesImportMonths: 2,
+    /** Tasa real neutral de largo plazo (decimal). */
+    neutralRealRate: 0.005,
+    /** Meta de inflación (decimal). */
+    inflationTarget: 0.03,
+    /** Peso de la brecha de inflación en la regla de Taylor. */
+    taylorInflationWeight: 0.5,
+    /** Peso de la brecha de desempleo en la regla de Taylor. */
+    taylorUnemploymentWeight: 0.5,
+    /** Tasa de desempleo neutral (decimal). */
+    neutralUnemploymentRate: 0.06,
+    /** Ajuste máximo de la tasa de política por revisión ordinaria (decimal). */
+    maxRateStepPerReview: 0.015,
+    /** Ajuste máximo de la tasa de política por revisión de emergencia (decimal). */
+    maxRateStepEmergency: 0.03,
+    /** Deuda/PIB a partir de la cual se aplica consolidación fiscal (decimal). */
+    solvencyDebtThreshold: 0.9,
+    /** Déficit anualizado (share del PIB) que exige consolidación si el bono paga alto. */
+    solvencyDeficitThreshold: 0.05,
+    /** Rendimiento del bono a 10 años considerado alto (decimal anual). */
+    highBondYieldThreshold: 0.12,
+    /** Recorte por revisión de una partida de gasto no prioritaria (share del PIB). */
+    nonPriorityBudgetCutStep: 0.002,
+    /** Piso del gasto no prioritario como share del PIB: la consolidación no lo rebaja. */
+    minNonPriorityBudgetPctGdp: 0.02,
+    /** Subida por revisión de impuestos durante la consolidación (share). */
+    taxHikeStep: 0.005,
+    /** Techo de la tasa impositiva que la IA alcanza por consolidación (decimal). */
+    maxConsolidationTaxRate: 0.35,
+    /** Con informalidad superior a este umbral se evitan subidas de impuestos directos. */
+    informalityTaxHikeThreshold: 0.45,
+    /** Deuda/PIB por debajo de la cual cabe estímulo fiscal (decimal). */
+    stimulusDebtThreshold: 0.45,
+    /** Recorte por revisión del impuesto corporativo como estímulo (share). */
+    stimulusCorporateTaxCutStep: 0.01,
+    /** Piso del impuesto corporativo que la IA respeta al aplicar estímulo (decimal). */
+    minStimulusCorporateTaxRate: 0.1,
+    /** Desempleo (decimal) considerado alto para justificar estímulo. */
+    highUnemploymentThreshold: 0.12,
+    /** Índice de infraestructura por debajo del cual hay cuello de botella. */
+    infrastructureBottleneckThreshold: 55,
+    /** Aumento por revisión del gasto en infraestructura (share del PIB). */
+    infrastructureBudgetStep: 0.002,
+    /** Tope del gasto en infraestructura como share del PIB. */
+    maxInfrastructureBudgetPctGdp: 0.1,
+    /** Déficit anualizado (share del PIB) máximo para considerar el gasto controlado. */
+    deficitControlledThreshold: 0.03,
+    /** Déficit comercial anualizado (share del PIB) considerado crónico y elevado. */
+    tradeDeficitToGdpThreshold: 0.02,
+    /** Arancel (decimal) por debajo del cual se considera bajo. */
+    lowTariffThreshold: 0.05,
+    /** Arancel (decimal) por encima del cual se considera alto. */
+    highTariffThreshold: 0.1,
+    /** Inflación (decimal) desde la que se recortan aranceles altos. */
+    highInflationTariffCutThreshold: 0.15,
+    /** Subida por revisión del arancel medio (decimal). */
+    tariffStep: 0.005,
+    /** Recorte por revisión del arancel medio (decimal). */
+    tariffCutStep: 0.01,
   },
 } as const;
 

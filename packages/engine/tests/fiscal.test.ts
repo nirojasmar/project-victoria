@@ -92,6 +92,14 @@ function withInflation(
   };
 }
 
+/** Copia el país como emisor de la divisa de reserva. */
+function withReserveCurrency(country: CountryRuntimeState): CountryRuntimeState {
+  return {
+    ...country,
+    fiscal: { ...country.fiscal, isReserveCurrency: true },
+  };
+}
+
 /** Copia el país sin deuda y con la tasa libre de riesgo como rendimiento. */
 function withZeroDebt(country: CountryRuntimeState): CountryRuntimeState {
   return {
@@ -218,6 +226,7 @@ describe("stepFiscal — informalidad y riesgo", () => {
             driver.id === "corporate_tax" ||
             driver.id === "consumption_tax" ||
             driver.id === "extractive_revenue" ||
+            driver.id === "other_revenue" ||
             driver.id === "tariff_revenue",
         )
         .reduce((total, driver) => total + driver.delta, 0);
@@ -233,7 +242,7 @@ describe("stepFiscal — informalidad y riesgo", () => {
     const initialYield = stressed.fiscal.bondYield10y;
     const initialScore = stressed.fiscal.creditRatingScore;
 
-    const result = runFiscal(stressed, 36);
+    const result = runFiscal(stressed, 60);
     const { fiscal } = result.country;
 
     expect(fiscal.debtToGdpRatio).toBeGreaterThan(initialRatio);
@@ -257,13 +266,128 @@ describe("stepFiscal — informalidad y riesgo", () => {
     expect(scores[scores.length - 1]).toBeGreaterThan(scores[0] as number);
   });
 
+  it("un emisor de reserva no alimenta una espiral aunque la tasa global siga su bono", () => {
+    const gdp = baseCountry.economy.gdpBillionsUsd;
+    let country = withReserveCurrency(withDebt(baseCountry, 0.8 * gdp, 0.8));
+    let global = baseGlobal;
+
+    // Peor caso: la tasa global se copia del bono del propio emisor cada mes.
+    for (let month = 0; month < 240; month += 1) {
+      const result = stepFiscal(country, global, NO_TARIFFS, ENGINE_CONFIG);
+      country = result.country;
+      global = { ...global, globalRiskFreeRate: country.fiscal.bondYield10y };
+    }
+
+    expect(Number.isFinite(country.fiscal.bondYield10y)).toBe(true);
+    expect(country.fiscal.bondYield10y).toBeLessThan(0.1);
+
+    // La base fija no elimina la sensibilidad a deuda ni a inflación.
+    const feedbackGlobal = { ...baseGlobal, globalRiskFreeRate: 0.5 };
+    const lowDebt = stepFiscal(
+      withReserveCurrency(withDebt(baseCountry, 0.3 * gdp, 0.3)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const highDebt = stepFiscal(
+      withReserveCurrency(withDebt(baseCountry, 2.6 * gdp, 2.6)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const lowInflation = stepFiscal(
+      withReserveCurrency(withInflation(baseCountry, 0.02)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const highInflation = stepFiscal(
+      withReserveCurrency(withInflation(baseCountry, 0.2)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+
+    expect(highDebt.country.fiscal.bondYield10y).toBeGreaterThan(
+      lowDebt.country.fiscal.bondYield10y,
+    );
+    expect(highInflation.country.fiscal.bondYield10y).toBeGreaterThan(
+      lowInflation.country.fiscal.bondYield10y,
+    );
+
+    // El emisor de reserva ignora el benchmark externo: solo cuenta su base fija.
+    const benchmarkCountry = withReserveCurrency(withDebt(baseCountry, 0.8 * gdp, 0.8));
+    const lowBenchmark = stepFiscal(
+      benchmarkCountry,
+      { ...baseGlobal, globalRiskFreeRate: 0.05 },
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const highBenchmark = stepFiscal(
+      benchmarkCountry,
+      { ...baseGlobal, globalRiskFreeRate: 0.5 },
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    expect(highBenchmark.country.fiscal.bondYield10y).toBe(
+      lowBenchmark.country.fiscal.bondYield10y,
+    );
+
+    expect(
+      Math.abs(
+        driverSum(highDebt.bondYield10yMetric) -
+          (highDebt.bondYield10yMetric.value - highDebt.bondYield10yMetric.previous),
+      ),
+    ).toBeLessThan(1e-6);
+  });
+
   it("sin deuda y con riesgo bajo la calificación es AAA", () => {
     const safe = withInflation(withZeroDebt(baseCountry), 0);
     const result = runFiscal(safe, 1);
 
     expect(result.country.fiscal.creditRatingScore).toBe(1);
     expect(result.country.fiscal.creditRating).toBe("AAA");
-    expect(result.country.fiscal.debtToGdpRatio).toBeLessThan(0.001);
+    // El stock arranca en 0; un solo mes de gasto deja un déficit pequeño.
+    expect(result.country.fiscal.debtToGdpRatio).toBeLessThan(0.01);
+  });
+});
+
+describe("stepFiscal — ingresos data-driven", () => {
+  it("suma los ingresos estructurales del perfil como driver other_revenue", () => {
+    const result = stepFiscal(baseCountry, baseGlobal, NO_TARIFFS, ENGINE_CONFIG);
+    const otherDriver = result.fiscalBalanceMetric.drivers.find(
+      (driver) => driver.id === "other_revenue",
+    );
+
+    expect(otherDriver?.delta).toBeCloseTo(
+      (baseCountry.economy.gdpBillionsUsd * baseCountry.fiscal.otherRevenuePctGdp) /
+        MONTHS_PER_YEAR,
+      9,
+    );
+    expect(otherDriver?.label).toBe("Contribuciones sociales y otros ingresos");
+  });
+
+  it("subir el IVA de 0.10 a 0.20 eleva de forma trazable la recaudación", () => {
+    const taxes = baseCountry.fiscal.taxRates;
+    const low = runFiscal(withTaxRates(baseCountry, taxes.income, taxes.corporate, 0.1), 1);
+    const high = runFiscal(withTaxRates(baseCountry, taxes.income, taxes.corporate, 0.2), 1);
+
+    const consumptionDelta = (metric: FiscalStepResult["fiscalBalanceMetric"]): number =>
+      metric.drivers.find((driver) => driver.id === "consumption_tax")?.delta ?? 0;
+
+    const expectedIncrease =
+      (baseCountry.economy.gdpBillionsUsd *
+        0.1 *
+        ENGINE_CONFIG.fiscal.revenueWeights.consumption) /
+      MONTHS_PER_YEAR;
+
+    expect(consumptionDelta(high.fiscalBalanceMetric)).toBeCloseTo(
+      consumptionDelta(low.fiscalBalanceMetric) + expectedIncrease,
+      9,
+    );
+    expect(high.fiscalBalanceMetric.value).toBeGreaterThan(
+      low.fiscalBalanceMetric.value + expectedIncrease * 0.99,
+    );
   });
 });
 

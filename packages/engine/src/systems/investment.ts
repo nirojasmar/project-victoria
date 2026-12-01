@@ -4,6 +4,18 @@ import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tr
 import type { CountryRuntimeState } from "../schema/simulationState";
 import type { InfrastructureStepResult } from "./infrastructure";
 
+/** Campos del país que alimentan el clima de inversión. */
+type InvestmentClimateCountry = Pick<CountryRuntimeState, "id" | "fiscal" | "politics">;
+
+/** Los cinco pilares ya normalizados a [0, 100]. */
+interface ClimatePillars {
+  socialStability: number;
+  infrastructure: number;
+  corporateTax: number;
+  countryRisk: number;
+  educationAndRd: number;
+}
+
 /** Resultado del paso mensual de clima de inversión. */
 export interface InvestmentClimateStepResult {
   /** País actualizado (nuevo objeto, la entrada no se muta). */
@@ -11,30 +23,16 @@ export interface InvestmentClimateStepResult {
   metric: TrackedMetric;
 }
 
-/**
- * Recalcula el clima de inversión con inercia mensual: el valor nuevo avanza
- * sólo una fracción (`monthlyInertia`) hacia el objetivo ponderado, evitando
- * saltos bruscos. Ver `docs/outline_tecnico_y_esquema_de_datos.md` §7.2.
- */
-export function stepInvestmentClimate(
-  country: CountryRuntimeState,
-  infraResult: InfrastructureStepResult,
+function computePillars(
+  country: InvestmentClimateCountry,
+  infrastructureAverage: number,
   config: EngineConfig,
-): InvestmentClimateStepResult {
-  const { weights, corporateTaxScale, bondYieldScale, educationAndRdScale, monthlyInertia } =
+): ClimatePillars {
+  const { corporateTaxScale, bondYieldScale, educationAndRdScale, minIndex, maxIndex } =
     config.investmentClimate;
-  const { minIndex, maxIndex } = config.investmentClimate;
   const { bestCreditRatingScore, worstCreditRatingScore } = config.fiscal;
 
-  const previous = country.investmentClimate;
-
-  const infrastructureAverage =
-    (infraResult.metrics.energy.value +
-      infraResult.metrics.transport.value +
-      infraResult.metrics.telecom.value) /
-    3;
-
-  const corporateTaxIndex = clamp(
+  const corporateTax = clamp(
     maxIndex - country.fiscal.taxRates.corporate * corporateTaxScale,
     minIndex,
     maxIndex,
@@ -53,24 +51,73 @@ export function stepInvestmentClimate(
     minIndex,
     maxIndex,
   );
-  const countryRiskIndex = (creditRiskIndex + bondRiskIndex) / 2;
 
-  const educationAndRdIndex = clamp(
-    (country.fiscal.budgetPctGdp.education + country.fiscal.budgetPctGdp.researchAndDev) *
-      educationAndRdScale,
-    minIndex,
-    maxIndex,
-  );
+  return {
+    socialStability: country.politics.socialStability,
+    infrastructure: infrastructureAverage,
+    corporateTax,
+    countryRisk: (creditRiskIndex + bondRiskIndex) / 2,
+    educationAndRd: clamp(
+      (country.fiscal.budgetPctGdp.education + country.fiscal.budgetPctGdp.researchAndDev) *
+        educationAndRdScale,
+      minIndex,
+      maxIndex,
+    ),
+  };
+}
 
-  // Valida que todos los pilares son finitos antes de descomponerlos.
-  assertFinite(
-    weights.socialStability * country.politics.socialStability +
-      weights.infrastructure * infrastructureAverage +
-      weights.corporateTax * corporateTaxIndex +
-      weights.countryRisk * countryRiskIndex +
-      weights.educationAndRd * educationAndRdIndex,
-    `investmentClimate(${country.id}).target`,
+function weightedTarget(
+  pillars: ClimatePillars,
+  id: string,
+  config: EngineConfig,
+): number {
+  const { weights, minIndex, maxIndex } = config.investmentClimate;
+  const target =
+    weights.socialStability * pillars.socialStability +
+    weights.infrastructure * pillars.infrastructure +
+    weights.corporateTax * pillars.corporateTax +
+    weights.countryRisk * pillars.countryRisk +
+    weights.educationAndRd * pillars.educationAndRd;
+
+  return assertFinite(
+    clamp(target, minIndex, maxIndex),
+    `investmentClimate(${id}).target`,
   );
+}
+
+/**
+ * Objetivo de clima de inversión de los cinco pilares. Es la misma fórmula que
+ * usa el paso mensual, para que el estado inicial no salte en el primer tick.
+ */
+export function computeInvestmentClimateTarget(
+  country: InvestmentClimateCountry,
+  infrastructureAverage: number,
+  config: EngineConfig,
+): number {
+  return weightedTarget(computePillars(country, infrastructureAverage, config), country.id, config);
+}
+
+/**
+ * Recalcula el clima de inversión con inercia mensual: el valor nuevo avanza
+ * sólo una fracción (`monthlyInertia`) hacia el objetivo ponderado, evitando
+ * saltos bruscos. Ver `docs/outline_tecnico_y_esquema_de_datos.md` §7.2.
+ */
+export function stepInvestmentClimate(
+  country: CountryRuntimeState,
+  infraResult: InfrastructureStepResult,
+  config: EngineConfig,
+): InvestmentClimateStepResult {
+  const { weights, monthlyInertia, minIndex, maxIndex } = config.investmentClimate;
+
+  const previous = country.investmentClimate;
+
+  const infrastructureAverage =
+    (infraResult.metrics.energy.value +
+      infraResult.metrics.transport.value +
+      infraResult.metrics.telecom.value) /
+    3;
+
+  const pillars = computePillars(country, infrastructureAverage, config);
 
   // Cada driver es la porción de la brecha contra `previous` que aporta su
   // pilar; los pesos suman 1, así que los deltas suman el cambio total.
@@ -81,27 +128,27 @@ export function stepInvestmentClimate(
     {
       id: "social_stability",
       label: "Estabilidad social",
-      delta: contribution(weights.socialStability, country.politics.socialStability),
+      delta: contribution(weights.socialStability, pillars.socialStability),
     },
     {
       id: "infrastructure",
       label: "Infraestructura",
-      delta: contribution(weights.infrastructure, infrastructureAverage),
+      delta: contribution(weights.infrastructure, pillars.infrastructure),
     },
     {
       id: "corporate_tax",
       label: "Impuesto corporativo",
-      delta: contribution(weights.corporateTax, corporateTaxIndex),
+      delta: contribution(weights.corporateTax, pillars.corporateTax),
     },
     {
       id: "country_risk",
       label: "Riesgo país",
-      delta: contribution(weights.countryRisk, countryRiskIndex),
+      delta: contribution(weights.countryRisk, pillars.countryRisk),
     },
     {
       id: "education_and_rd",
       label: "Educación e I+D",
-      delta: contribution(weights.educationAndRd, educationAndRdIndex),
+      delta: contribution(weights.educationAndRd, pillars.educationAndRd),
     },
   ];
 

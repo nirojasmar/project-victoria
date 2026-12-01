@@ -1,0 +1,210 @@
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import type { CountryProfile } from "../schema/countryProfile";
+import type { CountryRuntimeState } from "../schema/simulationState";
+import {
+  assertCountryId,
+  createZeroBilateralMatrix,
+  validateBilateralTradeMatrix,
+  type BilateralTradeMatrix,
+  type GlobalMarketState,
+  type SimulationMode,
+  type WorldState,
+} from "../schema/worldState";
+import { buildInitialBilateralTradeMatrix } from "../systems/worldTradeInit";
+import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "./initState";
+import { assertFinite } from "./math";
+
+export interface WorldInitOptions {
+  mode?: SimulationMode;
+  config?: EngineConfig;
+}
+
+function compareIds(a: CountryProfile, b: CountryProfile): number {
+  // Comparación ASCII directa: `localeCompare` variaría según la plataforma.
+  if (a.id < b.id) return -1;
+  if (a.id > b.id) return 1;
+  return 0;
+}
+
+/** Formato `YYYY-MM` con mes 01-12. */
+const START_DATE_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function sumRow(
+  matrix: BilateralTradeMatrix,
+  from: string,
+  countryOrder: readonly string[],
+): number {
+  const row = matrix[from];
+  if (!row) throw new Error(`La matriz bilateral no contiene la fila "${from}".`);
+  let total = 0;
+  for (const to of countryOrder) total += row[to] ?? 0;
+  return total;
+}
+
+function sumColumn(
+  matrix: BilateralTradeMatrix,
+  to: string,
+  countryOrder: readonly string[],
+): number {
+  let total = 0;
+  for (const from of countryOrder) total += matrix[from]?.[to] ?? 0;
+  return total;
+}
+
+/**
+ * Construye el estado inicial del mundo acoplado a partir de los perfiles
+ * nacionales. El orden de entrada no afecta al resultado: `countryOrder` se
+ * ordena por ISO3 y los agregados se calculan en ese orden canónico.
+ *
+ * Tras generar la matriz bilateral, los totales comerciales de cada país se
+ * re-sincronizan con las sumas reales de la matriz. Las entidades no jugables
+ * absorben el residual, así que sin esta sincronización su comercio declarado
+ * y el flujo efectivo no cuadrarían y la conservación mundial fallaría en el
+ * tick 0.
+ */
+export function createInitialWorldState(
+  profiles: readonly CountryProfile[],
+  options?: WorldInitOptions,
+): WorldState {
+  if (profiles.length < 2) {
+    throw new RangeError(
+      "createInitialWorldState requiere al menos 2 perfiles de país.",
+    );
+  }
+
+  const seen = new Set<string>();
+  const startDate = profiles[0]?.startDate;
+  if (startDate === undefined) {
+    throw new RangeError("createInitialWorldState requiere al menos 2 perfiles de país.");
+  }
+  if (!START_DATE_PATTERN.test(startDate)) {
+    throw new RangeError(
+      `startDate inválido "${startDate}": se espera el formato YYYY-MM con mes 01-12.`,
+    );
+  }
+
+  for (const profile of profiles) {
+    assertCountryId(profile.id, "El id del perfil");
+    if (seen.has(profile.id)) {
+      throw new RangeError(`Los perfiles contienen el ID duplicado "${profile.id}".`);
+    }
+    seen.add(profile.id);
+    if (profile.startDate !== startDate) {
+      throw new RangeError(
+        `Todos los perfiles deben compartir el mismo startDate (recibidos "${startDate}" y "${profile.startDate}").`,
+      );
+    }
+  }
+
+  const config = options?.config ?? ENGINE_CONFIG;
+  const orderedProfiles = [...profiles].sort(compareIds);
+  const initialStates = orderedProfiles.map((profile) => createInitialState(profile, config));
+  const countryOrder = orderedProfiles.map((profile) => profile.id);
+
+  const bilateralTrade = buildInitialBilateralTradeMatrix(
+    initialStates.map((state) => state.country),
+    config,
+  );
+
+  const matrixErrors = validateBilateralTradeMatrix(bilateralTrade, countryOrder);
+  if (matrixErrors.length > 0) {
+    throw new Error(`Matriz bilateral inicial inválida: ${matrixErrors.join("; ")}.`);
+  }
+
+  const countries: Record<string, CountryRuntimeState> = {};
+  const runtimeCountries: CountryRuntimeState[] = [];
+  for (const state of initialStates) {
+    const base = state.country;
+    const gdp = assertFinite(base.economy.gdpBillionsUsd, `PIB de "${base.id}"`);
+    if (gdp <= 0) {
+      throw new RangeError(`El PIB de "${base.id}" debe ser mayor que 0, recibido ${gdp}.`);
+    }
+    const exportsBillionsUsd = assertFinite(
+      sumRow(bilateralTrade, base.id, countryOrder),
+      `Exportaciones de "${base.id}"`,
+    );
+    const importsBillionsUsd = assertFinite(
+      sumColumn(bilateralTrade, base.id, countryOrder),
+      `Importaciones de "${base.id}"`,
+    );
+    const country: CountryRuntimeState = {
+      ...base,
+      trade: {
+        ...base.trade,
+        exportsBillionsUsd,
+        importsBillionsUsd,
+      },
+      baselineExportGdpShare: assertFinite(
+        exportsBillionsUsd / gdp,
+        `baselineExportGdpShare de "${base.id}"`,
+      ),
+      baselineImportGdpShare: assertFinite(
+        importsBillionsUsd / gdp,
+        `baselineImportGdpShare de "${base.id}"`,
+      ),
+    };
+    runtimeCountries.push(country);
+    countries[base.id] = country;
+  }
+
+  let worldGdpBillionsUsd = 0;
+  let weightedInflation = 0;
+  let worldTradeBillionsUsd = 0;
+  for (const country of runtimeCountries) {
+    const gdp = country.economy.gdpBillionsUsd;
+    worldGdpBillionsUsd += gdp;
+    weightedInflation += country.economy.inflationRate * gdp;
+    worldTradeBillionsUsd += country.trade.exportsBillionsUsd;
+  }
+
+  const reserveCountries = runtimeCountries.filter(
+    (country) => country.fiscal.isReserveCurrency,
+  );
+  const rateCountries =
+    reserveCountries.length > 0 ? reserveCountries : runtimeCountries;
+  let weightedYield = 0;
+  let yieldWeight = 0;
+  for (const country of rateCountries) {
+    const gdp = country.economy.gdpBillionsUsd;
+    weightedYield += country.fiscal.bondYield10y * gdp;
+    yieldWeight += gdp;
+  }
+
+  const global: GlobalMarketState = {
+    worldGdpBillionsUsd: assertFinite(worldGdpBillionsUsd, "worldGdpBillionsUsd"),
+    worldInflationWeighted: assertFinite(
+      worldGdpBillionsUsd > 0 ? weightedInflation / worldGdpBillionsUsd : 0,
+      "worldInflationWeighted",
+    ),
+    worldTradeBillionsUsd: assertFinite(worldTradeBillionsUsd, "worldTradeBillionsUsd"),
+    globalOilPriceIndex: INITIAL_GLOBAL_ENVIRONMENT.globalOilPriceIndex,
+    globalRiskFreeRate: assertFinite(
+      yieldWeight > 0
+        ? weightedYield / yieldWeight
+        : INITIAL_GLOBAL_ENVIRONMENT.globalRiskFreeRate,
+      "globalRiskFreeRate",
+    ),
+    globalDemandGrowthAnnual: INITIAL_GLOBAL_ENVIRONMENT.globalDemandGrowthAnnual,
+    oilSupplyIndex: 100,
+    oilDemandIndex: 100,
+  };
+
+  const aiMemory: WorldState["aiMemory"] = {};
+  for (const id of countryOrder) {
+    aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
+  }
+
+  return {
+    tick: 0,
+    year: Number(startDate.slice(0, 4)),
+    month: Number(startDate.slice(5, 7)),
+    mode: options?.mode ?? "sandbox",
+    countryOrder,
+    countries,
+    global,
+    bilateralTrade,
+    tradeFrictions: createZeroBilateralMatrix(countryOrder),
+    aiMemory,
+    triggeredEvents: [],
+  };
+}

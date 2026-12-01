@@ -1,4 +1,4 @@
-import { ENGINE_CONFIG } from "../config/constants";
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import type { CountryProfile } from "../schema/countryProfile";
 import type {
   CountryRuntimeState,
@@ -6,7 +6,7 @@ import type {
   SectorGdpBillions,
   SingleCountryWorldState,
 } from "../schema/simulationState";
-import { assertFinite, clamp } from "./math";
+import { computeInvestmentClimateTarget } from "../systems/investment";
 
 /** Valores de partida de las variables externas de la Fase 1. */
 export const INITIAL_GLOBAL_ENVIRONMENT: GlobalEnvironmentState = {
@@ -15,46 +15,19 @@ export const INITIAL_GLOBAL_ENVIRONMENT: GlobalEnvironmentState = {
   globalDemandGrowthAnnual: 0.025,
 };
 
-/** Escala de `creditRatingScore` en los perfiles: 1 = AAA, 18 = CCC. */
-const { bestCreditRatingScore, worstCreditRatingScore } = ENGINE_CONFIG.fiscal;
-
-/** Índices normalizados del clima de inversión. */
-const { weights, corporateTaxScale, minIndex, maxIndex } = ENGINE_CONFIG.investmentClimate;
-
 /**
- * Clima de inversión inicial con los cuatro drivers del perfil (estabilidad,
- * infraestructura, impuesto corporativo y riesgo país), usando los pesos del
- * motor normalizados sobre esos cuatro. La tarea 2.2 añade educación + I+D.
+ * Clima de inversión inicial con los cinco pilares del motor (estabilidad,
+ * infraestructura, impuesto corporativo, riesgo país y educación + I+D), para
+ * que el primer tick no introduzca un salto estructural.
  */
-function initialInvestmentClimate(profile: CountryProfile): number {
+function initialInvestmentClimate(profile: CountryProfile, config: EngineConfig): number {
   const infrastructureAverage =
     (profile.infrastructure.energy +
       profile.infrastructure.transport +
       profile.infrastructure.telecom) /
     3;
-  const corporateTaxIndex = clamp(
-    maxIndex - profile.fiscal.taxRates.corporate * corporateTaxScale,
-    minIndex,
-    maxIndex,
-  );
-  const creditRiskIndex = clamp(
-    ((worstCreditRatingScore - profile.fiscal.creditRatingScore) /
-      (worstCreditRatingScore - bestCreditRatingScore)) *
-      maxIndex,
-    minIndex,
-    maxIndex,
-  );
 
-  const usedWeight =
-    weights.socialStability + weights.infrastructure + weights.corporateTax + weights.countryRisk;
-  const target =
-    (weights.socialStability * profile.politics.socialStability +
-      weights.infrastructure * infrastructureAverage +
-      weights.corporateTax * corporateTaxIndex +
-      weights.countryRisk * creditRiskIndex) /
-    usedWeight;
-
-  return assertFinite(clamp(target, minIndex, maxIndex), `investmentClimate(${profile.id})`);
+  return computeInvestmentClimateTarget(profile, infrastructureAverage, config);
 }
 
 /** Convierte las participaciones sectoriales del perfil en PIB absoluto. */
@@ -82,9 +55,14 @@ function initialSectorGdp(profile: CountryProfile): SectorGdpBillions {
  * Los saldos y el crecimiento del "último tick" arrancan en 0: aún no hay
  * mes anterior.
  */
-export function createInitialState(profile: CountryProfile): SingleCountryWorldState {
+export function createInitialState(
+  profile: CountryProfile,
+  config: EngineConfig = ENGINE_CONFIG,
+): SingleCountryWorldState {
   const country: CountryRuntimeState = {
     id: profile.id,
+    region: profile.region,
+    playable: profile.playable,
     demographics: { ...profile.demographics },
     economy: {
       ...profile.economy,
@@ -99,7 +77,7 @@ export function createInitialState(profile: CountryProfile): SingleCountryWorldS
     infrastructure: { ...profile.infrastructure },
     politics: { ...profile.politics },
     sectorGdpBillions: initialSectorGdp(profile),
-    investmentClimate: initialInvestmentClimate(profile),
+    investmentClimate: initialInvestmentClimate(profile, config),
     lastFiscalBalanceBillions: 0,
     lastTradeBalanceBillions: 0,
     lastMonthlyGdpGrowth: 0,

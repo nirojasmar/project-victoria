@@ -13,6 +13,10 @@ export type SectorGdpBillions = Record<SectorId, number>;
  */
 export interface CountryRuntimeState {
   id: string;
+  /** Región geográfica/económica declarada en el perfil (ej. "Europa", "Global"). */
+  region: string;
+  /** Si el país es jugable o queda bajo control de la IA. */
+  playable: boolean;
   demographics: CountryProfile["demographics"];
   economy: CountryProfile["economy"];
   fiscal: CountryProfile["fiscal"];
