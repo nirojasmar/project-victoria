@@ -5,9 +5,10 @@ import { createRng } from "../src/core/rng";
 import { step } from "../src/core/step";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type { MonthlyReport, SingleCountryWorldState } from "../src/schema/simulationState";
+import type { TrackedMetric } from "../src/core/tracked";
 
 const colProfile = CountryProfileSchema.parse(COL);
-const REPORT_KEYS: readonly (keyof MonthlyReport)[] = [
+const REPORT_KEYS = [
   "gdp",
   "inflationRate",
   "unemploymentRate",
@@ -18,7 +19,19 @@ const REPORT_KEYS: readonly (keyof MonthlyReport)[] = [
   "socialStability",
   "fiscalBalance",
   "infrastructure",
-];
+  "tradeBalance",
+  "exchangeRateIndex",
+  "bondYield10y",
+] as const satisfies readonly Exclude<keyof MonthlyReport, "infrastructureBreakdown">[];
+
+function expectDriversExplain(metric: TrackedMetric, label: string): void {
+  expect(Number.isFinite(metric.value), `${label}.value`).toBe(true);
+  expect(Number.isFinite(metric.previous), `${label}.previous`).toBe(true);
+  const driverSum = metric.drivers.reduce((total, driver) => total + driver.delta, 0);
+  expect(Math.abs(driverSum - (metric.value - metric.previous)), `${label}.drivers`).toBeLessThan(
+    1e-6,
+  );
+}
 
 function sectorTotal(state: SingleCountryWorldState): number {
   const sectors = state.country.sectorGdpBillions;
@@ -52,6 +65,33 @@ describe("step", () => {
 
     expect(report.gdp.drivers.length).toBeGreaterThan(0);
     expect(report.infrastructure.drivers.length).toBeGreaterThan(0);
+  });
+
+  it("expone métricas trazables adicionales que explican su cambio", () => {
+    const initial = createInitialState(colProfile);
+    const { state, report } = step(initial, {}, createRng("step-traceable"));
+
+    expectDriversExplain(report.tradeBalance, "tradeBalance");
+    expectDriversExplain(report.exchangeRateIndex, "exchangeRateIndex");
+    expectDriversExplain(report.bondYield10y, "bondYield10y");
+
+    for (const id of ["energy", "transport", "telecom"] as const) {
+      const metric = report.infrastructureBreakdown[id];
+      expectDriversExplain(metric, `infrastructureBreakdown.${id}`);
+      expect(metric.value).toBeCloseTo(state.country.infrastructure[id], 9);
+      expect(metric.value).toBeGreaterThanOrEqual(0);
+      expect(metric.value).toBeLessThanOrEqual(100);
+    }
+
+    expect(report.tradeBalance.value).toBeCloseTo(
+      state.country.lastTradeBalanceBillions,
+      9,
+    );
+    expect(report.exchangeRateIndex.value).toBeCloseTo(
+      state.country.economy.exchangeRateIndex,
+      9,
+    );
+    expect(report.bondYield10y.value).toBeCloseTo(state.country.fiscal.bondYield10y, 9);
   });
 
   it("no muta el estado de entrada", () => {
