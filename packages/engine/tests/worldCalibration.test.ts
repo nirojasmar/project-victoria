@@ -58,12 +58,12 @@ interface Scenario {
   final: WorldState;
 }
 
-function run(mode: WorldState["mode"]): Scenario {
+function run(mode: WorldState["mode"], months = MONTHS): Scenario {
   const config = deterministicConfig();
   const initial = createInitialWorldState(PROFILES, { mode, config });
   const rng = createRng(`world-calibration-${mode}`);
   let world = initial;
-  for (let month = 0; month < MONTHS; month += 1) {
+  for (let month = 0; month < months; month += 1) {
     world = stepWorld(world, {}, rng, {
       config,
       eventCatalog: mode === "historical_2022" ? HISTORICAL_CATALOG : undefined,
@@ -208,3 +208,17 @@ describe.each(["sandbox", "historical_2022"] as const)(
     });
   },
 );
+
+describe("calibración mundial · largo horizonte", () => {
+  it("mantiene acotada la tasa libre de riesgo a 240 meses en sandbox", () => {
+    const { initial, final } = run("sandbox", 240);
+
+    expect(Number.isFinite(final.global.globalRiskFreeRate)).toBe(true);
+    expect(final.global.globalRiskFreeRate).toBeGreaterThanOrEqual(0.005);
+    expect(final.global.globalRiskFreeRate).toBeLessThanOrEqual(0.05);
+    // Sin punto fijo el lazo derivaba muy por encima de su nivel inicial.
+    expect(final.global.globalRiskFreeRate).toBeLessThan(
+      initial.global.globalRiskFreeRate + 0.02,
+    );
+  });
+});

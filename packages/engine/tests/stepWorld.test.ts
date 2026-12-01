@@ -139,6 +139,27 @@ describe("stepWorld", () => {
     expect(Math.abs(next.global.worldInflationWeighted - weightedInflation / gdpSum)).toBeLessThan(1e-6);
   });
 
+  it("traza la tasa libre de riesgo por emisor de reserva y explica su cambio", () => {
+    const world = createWorld();
+    const { report } = stepWorld(world, {}, createRng("step-rfr-drivers"));
+    const metric = report.global.globalRiskFreeRate;
+    const reserveIds = world.countryOrder.filter(
+      (id) => world.countries[id]?.fiscal.isReserveCurrency,
+    );
+
+    expect(reserveIds.length).toBeGreaterThan(0);
+    const driverIds = metric.drivers.map((driver) => driver.id);
+    for (const id of reserveIds) {
+      expect(driverIds).toContain(id);
+    }
+    expect(driverIds.every((id) => reserveIds.includes(id))).toBe(true);
+
+    const sum = metric.drivers.reduce((total, driver) => total + driver.delta, 0);
+    expect(Math.abs(sum - (metric.value - metric.previous))).toBeLessThan(1e-6);
+    expect(metric.value).toBeGreaterThanOrEqual(0);
+    expect(metric.value).toBeLessThanOrEqual(1);
+  });
+
   it("registra la decisión del jugador sin ejecutar la IA de ese país", () => {
     const world = createWorld();
     const { report } = stepWorld(

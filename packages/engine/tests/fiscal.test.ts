@@ -92,6 +92,14 @@ function withInflation(
   };
 }
 
+/** Copia el país como emisor de la divisa de reserva. */
+function withReserveCurrency(country: CountryRuntimeState): CountryRuntimeState {
+  return {
+    ...country,
+    fiscal: { ...country.fiscal, isReserveCurrency: true },
+  };
+}
+
 /** Copia el país sin deuda y con la tasa libre de riesgo como rendimiento. */
 function withZeroDebt(country: CountryRuntimeState): CountryRuntimeState {
   return {
@@ -256,6 +264,62 @@ describe("stepFiscal — informalidad y riesgo", () => {
       expect(scores[index]).toBeGreaterThanOrEqual(scores[index - 1] as number);
     }
     expect(scores[scores.length - 1]).toBeGreaterThan(scores[0] as number);
+  });
+
+  it("un emisor de reserva no alimenta una espiral aunque la tasa global siga su bono", () => {
+    const gdp = baseCountry.economy.gdpBillionsUsd;
+    let country = withReserveCurrency(withDebt(baseCountry, 0.8 * gdp, 0.8));
+    let global = baseGlobal;
+
+    // Peor caso: la tasa global se copia del bono del propio emisor cada mes.
+    for (let month = 0; month < 240; month += 1) {
+      const result = stepFiscal(country, global, NO_TARIFFS, ENGINE_CONFIG);
+      country = result.country;
+      global = { ...global, globalRiskFreeRate: country.fiscal.bondYield10y };
+    }
+
+    expect(Number.isFinite(country.fiscal.bondYield10y)).toBe(true);
+    expect(country.fiscal.bondYield10y).toBeLessThan(0.1);
+
+    // La base fija no elimina la sensibilidad a deuda ni a inflación.
+    const feedbackGlobal = { ...baseGlobal, globalRiskFreeRate: 0.5 };
+    const lowDebt = stepFiscal(
+      withReserveCurrency(withDebt(baseCountry, 0.3 * gdp, 0.3)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const highDebt = stepFiscal(
+      withReserveCurrency(withDebt(baseCountry, 2.6 * gdp, 2.6)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const lowInflation = stepFiscal(
+      withReserveCurrency(withInflation(baseCountry, 0.02)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const highInflation = stepFiscal(
+      withReserveCurrency(withInflation(baseCountry, 0.2)),
+      feedbackGlobal,
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+
+    expect(highDebt.country.fiscal.bondYield10y).toBeGreaterThan(
+      lowDebt.country.fiscal.bondYield10y,
+    );
+    expect(highInflation.country.fiscal.bondYield10y).toBeGreaterThan(
+      lowInflation.country.fiscal.bondYield10y,
+    );
+    expect(
+      Math.abs(
+        driverSum(highDebt.bondYield10yMetric) -
+          (highDebt.bondYield10yMetric.value - highDebt.bondYield10yMetric.previous),
+      ),
+    ).toBeLessThan(1e-6);
   });
 
   it("sin deuda y con riesgo bajo la calificación es AAA", () => {

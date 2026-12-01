@@ -8,6 +8,15 @@ export const ENGINE_CONFIG = {
     monthsPerYear: 12,
   },
 
+  global: {
+    /**
+     * Ancla neutral de la tasa libre de riesgo. El emisor de divisa de reserva
+     * calcula su bono contra esta base fija (más sus primas), no contra la tasa
+     * global, para que la retroalimentación bono → tasa global no diverja.
+     */
+    defaultRiskFreeRate: 0.015,
+  },
+
   infrastructure: {
     /** Index points lost each month with zero public investment. */
     monthlyDepreciation: { energy: 0.15, transport: 0.12, telecom: 0.18 },
@@ -174,7 +183,7 @@ export const ENGINE_CONFIG = {
     inflationPassThrough: 0.1,
     deficitPremiumThreshold: 0.06,
     deficitPremiumCoefficient: 0.15,
-    yieldSmoothing: 0.06,
+    yieldSmoothing: 0.25,
     minDebtBillions: 0,
     /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
     bestCreditRatingScore: 1,
