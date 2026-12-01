@@ -20,6 +20,11 @@ const DEFAULT_MONTHS = 120;
 const DEFAULT_SEED = 42;
 const COUNTRY_ID_PATTERN = /^[A-Za-z]{3}$/;
 const WORLD_MODES = ["sandbox", "historical_2022"] as const;
+
+/** `true` si `value` es un modo de simulación soportado por el motor. */
+function isSimulationMode(value: string): value is SimulationMode {
+  return WORLD_MODES.some((mode) => mode === value);
+}
 const COUNTRIES_URL = new URL("../../../packages/data/countries/", import.meta.url);
 const EVENTS_URL = new URL("../../../packages/data/events_2022.json", import.meta.url);
 
@@ -106,10 +111,10 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         break;
       }
       case "--mode": {
-        if (!WORLD_MODES.includes(value as (typeof WORLD_MODES)[number])) {
+        if (!isSimulationMode(value)) {
           throw new Error(`--mode inválido "${value}": usa sandbox o historical_2022`);
         }
-        options.mode = value as SimulationMode;
+        options.mode = value;
         break;
       }
       case "--player": {
