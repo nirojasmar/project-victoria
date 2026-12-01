@@ -1,0 +1,220 @@
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  SimulationClientError,
+  createSimulationClient,
+  type SimulationClient,
+} from "../src/worker/simulationClient";
+
+const SEED = "victoria-fase-3";
+const PLAYER = "ARG";
+
+let clients: SimulationClient[] = [];
+
+function makeClient(): SimulationClient {
+  const client = createSimulationClient({ inMemory: true });
+  clients.push(client);
+  return client;
+}
+
+afterEach(() => {
+  for (const client of clients) {
+    client.dispose();
+  }
+  clients = [];
+});
+
+async function expectError(promise: Promise<unknown>, code: string): Promise<void> {
+  await expect(promise).rejects.toMatchObject({ code });
+}
+
+describe("protocolo de simulación y cliente", () => {
+  it("completa INIT_WORLD → STEP_MONTHS → GET_SAVE_SNAPSHOT → LOAD_SAVE", async () => {
+    const client = makeClient();
+
+    const initial = await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    expect(initial.world.tick).toBe(0);
+    expect(initial.world.mode).toBe("sandbox");
+    expect(initial.history.ticks).toEqual([0]);
+    expect(initial.lastReport).toBeNull();
+    expect(initial.causalLog).toEqual([]);
+
+    const stepped = await client.stepMonths({ count: 3 });
+    expect(stepped.world.tick).toBe(3);
+    expect(stepped.history.ticks).toEqual([0, 1, 2, 3]);
+    expect(stepped.history.dates).toHaveLength(4);
+    expect(stepped.causalLog).toHaveLength(3);
+    expect(stepped.lastReport).toBe(stepped.causalLog.at(-1));
+
+    const snapshot = await client.getSaveSnapshot();
+    expect(snapshot.world).toEqual(stepped.world);
+    expect(snapshot.history).toEqual(stepped.history);
+    expect(snapshot.causalLog).toEqual(stepped.causalLog);
+    expect(snapshot.rngState.S).toHaveLength(256);
+
+    const loaded = await client.loadSave(snapshot);
+    expect(loaded.world).toEqual(stepped.world);
+    expect(loaded.history).toEqual(stepped.history);
+    expect(loaded.lastReport).toEqual(stepped.lastReport);
+    expect(loaded.causalLog).toEqual(stepped.causalLog);
+  });
+
+  it("reanuda con determinismo exacto desde un guardado", async () => {
+    const reference = makeClient();
+    await reference.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await reference.stepMonths({ count: 14 });
+    const referenceFinal = await reference.stepMonths({ count: 5 });
+
+    const checkpoint = makeClient();
+    await checkpoint.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await checkpoint.stepMonths({ count: 14 });
+    const snapshot = await checkpoint.getSaveSnapshot();
+
+    const resumed = makeClient();
+    await resumed.loadSave(snapshot);
+    const resumedFinal = await resumed.stepMonths({ count: 5 });
+
+    expect(resumedFinal.world).toEqual(referenceFinal.world);
+    expect(resumedFinal.history).toEqual(referenceFinal.history);
+    expect(resumedFinal.lastReport).toEqual(referenceFinal.lastReport);
+    expect(resumedFinal.causalLog).toEqual(referenceFinal.causalLog);
+  });
+
+  it("conserva solo los últimos 12 informes en el causalLog", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+
+    const state = await client.stepMonths({ count: 14 });
+
+    expect(state.causalLog).toHaveLength(12);
+    expect(state.causalLog.map((report) => report.tick)).toEqual([
+      2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+    ]);
+    expect(state.lastReport?.tick).toBe(13);
+  });
+
+  it("aplica las decisiones del jugador y las registra en el informe", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+
+    const state = await client.stepMonths({
+      count: 1,
+      playerDecisions: { [PLAYER]: { centralBankRate: 0.42 } },
+    });
+
+    expect(state.lastReport?.aiActions[PLAYER]).toEqual({
+      applied: false,
+      decisions: { centralBankRate: 0.42 },
+      reasons: ["Decisión del jugador"],
+    });
+  });
+
+  it("aplica el parche de política solo en el primer mes de un avance múltiple", async () => {
+    const batched = makeClient();
+    await batched.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const batchedState = await batched.stepMonths({
+      count: 3,
+      playerDecisions: { [PLAYER]: { budgetPctGdp: { infrastructure: 0.7 } } },
+    });
+
+    const sequential = makeClient();
+    await sequential.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await sequential.stepMonths({
+      count: 1,
+      playerDecisions: { [PLAYER]: { budgetPctGdp: { infrastructure: 0.7 } } },
+    });
+    await sequential.stepMonths({ count: 1, playerDecisions: { [PLAYER]: {} } });
+    const sequentialState = await sequential.stepMonths({
+      count: 1,
+      playerDecisions: { [PLAYER]: {} },
+    });
+
+    expect(batchedState.world).toEqual(sequentialState.world);
+    expect(batchedState.history).toEqual(sequentialState.history);
+    expect(batchedState.causalLog).toEqual(sequentialState.causalLog);
+
+    for (const report of batchedState.causalLog.slice(1)) {
+      expect(report?.aiActions[PLAYER]).toEqual({
+        applied: false,
+        decisions: {},
+        reasons: ["Decisión del jugador"],
+      });
+    }
+  });
+
+  it("dispara eventos solo en modo histórico", async () => {
+    const historical = makeClient();
+    await historical.initWorld({
+      seed: SEED,
+      mode: "historical_2022",
+      playerCountryId: PLAYER,
+    });
+    const historicalState = await historical.stepMonths({ count: 2 });
+
+    const sandbox = makeClient();
+    await sandbox.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const sandboxState = await sandbox.stepMonths({ count: 2 });
+
+    expect(historicalState.world.triggeredEvents.length).toBeGreaterThan(0);
+    expect(historicalState.lastReport?.eventsTriggered.length).toBeGreaterThan(0);
+    expect(sandboxState.world.triggeredEvents).toEqual([]);
+    expect(sandboxState.lastReport?.eventsTriggered).toEqual([]);
+  });
+
+  it("devuelve errores controlados sin corromper el estado activo", async () => {
+    const client = makeClient();
+
+    await expectError(client.stepMonths({ count: 1 }), "NOT_INITIALIZED");
+    await expectError(
+      client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: "RDM" }),
+      "INVALID_REQUEST",
+    );
+
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await expectError(client.stepMonths({ count: 0 }), "INVALID_REQUEST");
+    await expectError(client.stepMonths({ count: -2 }), "INVALID_REQUEST");
+
+    const snapshot = await client.getSaveSnapshot();
+    const invalidSave = { ...snapshot, rngState: { ...snapshot.rngState, S: [] } };
+    await expectError(client.loadSave(invalidSave), "LOAD_FAILED");
+
+    const recovered = await client.stepMonths({ count: 1 });
+    expect(recovered.world.tick).toBe(1);
+    expect(recovered.causalLog).toHaveLength(1);
+
+    const reference = makeClient();
+    await reference.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const referenceState = await reference.stepMonths({ count: 1 });
+    expect(recovered.world).toEqual(referenceState.world);
+    expect(recovered.history).toEqual(referenceState.history);
+  });
+
+  it("rechaza un guardado con historial por país incompleto", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await client.stepMonths({ count: 1 });
+    const before = await client.getSaveSnapshot();
+
+    await expectError(
+      client.loadSave({ ...before, history: { ...before.history, countries: {} } }),
+      "LOAD_FAILED",
+    );
+
+    const after = await client.getSaveSnapshot();
+    expect(after.world).toEqual(before.world);
+    expect(after.history).toEqual(before.history);
+    expect(after.causalLog).toEqual(before.causalLog);
+
+    const recovered = await client.stepMonths({ count: 1 });
+    expect(recovered.world.tick).toBe(2);
+  });
+
+  it("rechaza peticiones tras dispose", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    client.dispose();
+    clients = clients.filter((candidate) => candidate !== client);
+
+    await expect(client.stepMonths({ count: 1 })).rejects.toBeInstanceOf(SimulationClientError);
+    await expect(client.getSaveSnapshot()).rejects.toMatchObject({ code: "DISPOSED" });
+  });
+});
