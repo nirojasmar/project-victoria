@@ -78,4 +78,16 @@ export interface MonthlyReport {
   fiscalBalance: TrackedMetric;
   /** Promedio simple de los índices de energía, transporte y telecomunicaciones. */
   infrastructure: TrackedMetric;
+  /** Los tres índices físicos de infraestructura, en `[0, 100]`. */
+  infrastructureBreakdown: {
+    energy: TrackedMetric;
+    transport: TrackedMetric;
+    telecom: TrackedMetric;
+  };
+  /** Saldo comercial del mes, en miles de millones USD. */
+  tradeBalance: TrackedMetric;
+  /** Índice cambiario relativo a enero de 2022 (100 = base). */
+  exchangeRateIndex: TrackedMetric;
+  /** Rendimiento anual del bono soberano a 10 años, en decimal. */
+  bondYield10y: TrackedMetric;
 }
