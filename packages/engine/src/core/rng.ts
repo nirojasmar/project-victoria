@@ -45,8 +45,14 @@ function assertValidState(state: unknown): asserts state is RngState {
   if (!isByte(i) || !isByte(j)) {
     throw new TypeError("RngState inválido: i y j deben ser enteros en [0, 255]");
   }
-  if (!Array.isArray(S) || S.length !== ARC4_STATE_SIZE || !S.every(isByte)) {
+  if (!Array.isArray(S) || S.length !== ARC4_STATE_SIZE) {
     throw new TypeError(`RngState inválido: S debe contener ${ARC4_STATE_SIZE} enteros en [0, 255]`);
+  }
+  // Indexado a propósito: every() omite los huecos de un arreglo disperso y los deja pasar.
+  for (let index = 0; index < ARC4_STATE_SIZE; index += 1) {
+    if (!isByte(S[index])) {
+      throw new TypeError(`RngState inválido: S debe contener ${ARC4_STATE_SIZE} enteros en [0, 255]`);
+    }
   }
 }
 

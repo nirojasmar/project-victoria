@@ -48,6 +48,15 @@ describe("createRng", () => {
 });
 
 describe("getState / restoreRng", () => {
+  it("restaura la misma secuencia tras un round-trip JSON a 0 pasos", () => {
+    const rng = createRng("fresh-save");
+    const restored = restoreRng(JSON.parse(JSON.stringify(rng.getState())) as RngState);
+
+    const expected = Array.from({ length: 10 }, () => rng.next());
+    const actual = Array.from({ length: 10 }, () => restored.next());
+    expect(actual).toEqual(expected);
+  });
+
   it("restaura la misma secuencia tras un round-trip JSON", () => {
     const rng = createRng("save-test");
     for (let i = 0; i < 50; i += 1) rng.next();
@@ -83,7 +92,9 @@ describe("getState / restoreRng", () => {
     const restored = restoreRng(copy);
 
     copy.i = (copy.i + 1) % 256;
-    copy.S[0] = (copy.S[0]! + 1) % 256;
+    const [first] = copy.S;
+    if (first === undefined) throw new Error("snapshot sin S");
+    copy.S[0] = (first + 1) % 256;
 
     const expected = rng.next();
     expect(restored.next()).toBe(expected);
@@ -104,8 +115,21 @@ describe("getState / restoreRng", () => {
   });
 
   it("rechaza estados inválidos", () => {
-    expect(() => restoreRng(null as unknown as RngState)).toThrow(TypeError);
-    expect(() => restoreRng({ i: 0, j: 0, S: [] } as unknown as RngState)).toThrow(TypeError);
-    expect(() => restoreRng({ i: 256, j: 0, S: [] } as unknown as RngState)).toThrow(TypeError);
+    const validS = (): number[] => Array.from({ length: 256 }, (_, index) => index);
+    const invalidStates = [
+      null,
+      { i: 0, j: 0, S: [] },
+      { i: 256, j: 0, S: [] },
+      { i: 0, j: -1, S: validS() },
+      { i: 0, j: 256, S: validS() },
+      { i: 0, j: 0, S: [...validS().slice(1), NaN] },
+      { i: 0, j: 0, S: [...validS().slice(1), -1] },
+      { i: 0, j: 0, S: [...validS().slice(1), 256] },
+      { i: 0, j: 0, S: [...validS().slice(1), 1.5] },
+      { i: 0, j: 0, S: new Array<number>(256) },
+    ];
+    for (const state of invalidStates) {
+      expect(() => restoreRng(state as unknown as RngState)).toThrow(TypeError);
+    }
   });
 });
