@@ -1,6 +1,27 @@
-import { describe, expect, it } from "vitest";
-import { createHistorySeries } from "@victoria/engine";
-import { buildAnnualRows, buildCsv, parseArgs, renderAnnualTable, renderDrivers } from "../src/index";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createHistorySeries,
+  runWorldSimulation,
+  type ActiveEventRecord,
+} from "@victoria/engine";
+import {
+  assertPlayerCountry,
+  buildAnnualRows,
+  buildCsv,
+  buildWorldCountryRows,
+  buildWorldCsv,
+  buildWorldJson,
+  buildWorldSummary,
+  loadEventCatalog,
+  loadWorldProfiles,
+  main,
+  parseArgs,
+  renderAnnualTable,
+  renderDrivers,
+  renderWorldEvents,
+  renderWorldSummary,
+  renderWorldTable,
+} from "../src/index";
 
 function sampleHistory() {
   const history = createHistorySeries();
@@ -27,7 +48,14 @@ function sampleHistory() {
 
 describe("parseArgs", () => {
   it("usa defaults sin argumentos", () => {
-    expect(parseArgs([])).toEqual({ country: "COL", months: 120, seed: 42, help: false });
+    expect(parseArgs([])).toEqual({
+      country: "COL",
+      months: 120,
+      seed: 42,
+      world: false,
+      mode: "sandbox",
+      help: false,
+    });
   });
 
   it("normaliza el país y convierte seed numérica", () => {
@@ -51,6 +79,133 @@ describe("parseArgs", () => {
   it("no toma una opción como valor y conserva las seeds negativas", () => {
     expect(() => parseArgs(["--csv", "--json"])).toThrow(/Falta el valor de --csv/);
     expect(parseArgs(["--seed", "-5"]).seed).toBe(-5);
+  });
+
+  it("parsea el modo mundial y normaliza el jugador", () => {
+    const options = parseArgs([
+      "--world", "--mode", "historical_2022", "--player", "col", "--months", "24",
+    ]);
+    expect(options.world).toBe(true);
+    expect(options.mode).toBe("historical_2022");
+    expect(options.player).toBe("COL");
+    expect(options.months).toBe(24);
+  });
+
+  it("no consume la siguiente opción como valor de --world", () => {
+    const options = parseArgs(["--world", "--seed", "7"]);
+    expect(options.world).toBe(true);
+    expect(options.seed).toBe(7);
+  });
+
+  it("rechaza modo y jugador inválidos", () => {
+    expect(() => parseArgs(["--mode", "futuro"])).toThrow(/--mode inválido/);
+    expect(() => parseArgs(["--player", "CO"])).toThrow(/inválido/);
+  });
+});
+
+describe("modo mundial", () => {
+  const profiles = loadWorldProfiles();
+  const result = runWorldSimulation(profiles, { months: 2, seed: 42 });
+
+  it("carga 13 perfiles y el catálogo de eventos", () => {
+    expect(profiles).toHaveLength(13);
+    expect(profiles.filter((profile) => profile.playable)).toHaveLength(12);
+    expect(loadEventCatalog().events).toHaveLength(8);
+  });
+
+  it("valida que el jugador exista y sea jugable", () => {
+    expect(() => assertPlayerCountry(profiles, "COL")).not.toThrow();
+    expect(() => assertPlayerCountry(profiles, "RDM")).toThrow(/no es jugable/);
+    expect(() => assertPlayerCountry(profiles, "XXX")).toThrow(/no existe/);
+  });
+
+  it("resume el mundo con balanzas netas cercanas a cero", () => {
+    const summary = buildWorldSummary(result);
+    expect(summary.netTradeBalance).toBeCloseTo(0, 6);
+    expect(summary.initialGdp).toBeGreaterThan(0);
+    expect(summary.cagr).not.toBeNull();
+  });
+
+  it("ordena los 12 jugables por PIB final y renderiza la tabla", () => {
+    const rows = buildWorldCountryRows(result, profiles);
+    expect(rows).toHaveLength(12);
+    expect(rows.every((row) => !row.id.includes("RDM"))).toBe(true);
+    for (let i = 1; i < rows.length; i += 1) {
+      expect((rows[i - 1]?.finalGdp ?? 0) >= (rows[i]?.finalGdp ?? 0)).toBe(true);
+    }
+    const lines = renderWorldTable(rows).split("\n");
+    expect(lines).toHaveLength(13);
+    expect(lines[0]).toMatch(/País.*PIB ini.*PIB fin.*CAGR.*T\. Cambio.*Aprobación/);
+    expect(lines[1]).toMatch(/\(\w{3}\)/);
+  });
+
+  it("renderiza el resumen y los eventos históricos", () => {
+    const summary = renderWorldSummary(buildWorldSummary(result), {
+      months: 2,
+      mode: "sandbox",
+      seed: 42,
+    });
+    expect(summary[0]).toMatch(/Simulación mundial · 2 meses · modo sandbox/);
+    expect(summary.join("\n")).toMatch(/Suma de balanzas comerciales netas: 0\.00/);
+
+    const event: ActiveEventRecord = {
+      id: "demo",
+      date: "2022-02",
+      title: "Evento de prueba",
+      affectedCountries: ["COL"],
+    };
+    expect(renderWorldEvents([event])[1]).toContain("2022-02 · demo · Evento de prueba");
+    expect(renderWorldEvents([])[1]).toBe("  (ninguno)");
+  });
+
+  it("exporta CSV mundial con fila WORLD y filas por país", () => {
+    const lines = buildWorldCsv(result).trimEnd().split("\n");
+    expect(lines).toHaveLength(1 + 3 * (1 + 13));
+    expect(lines[0]).toContain("country_id");
+    expect(lines[0]).toContain("world_trade_billions_usd");
+    expect(lines[1]?.startsWith("0,2022-01,WORLD,")).toBe(true);
+    expect(lines[2]?.startsWith("0,2022-01,")).toBe(true);
+  });
+
+  it("exporta JSON mundial estructurado", () => {
+    const payload = buildWorldJson(
+      result,
+      { months: 2, mode: "sandbox", seed: 42 },
+      profiles,
+    );
+    expect(payload.world).toBe(true);
+    expect(payload.player).toBeNull();
+    expect(payload.countries).toHaveLength(12);
+    expect(JSON.parse(JSON.stringify(payload)).world).toBe(true);
+  });
+});
+
+describe("main", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("conserva el modo de un solo país", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const result = main(["--country", "COL", "--months", "0"]);
+    expect(result).not.toBeNull();
+    expect(result && "history" in result && result.history.ticks).toHaveLength(1);
+    expect(log).toHaveBeenCalled();
+  });
+
+  it("ejecuta el modo mundial sin meses", () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const result = main(["--world", "--months", "0"]);
+    expect(
+      result !== null &&
+        "finalState" in result &&
+        "countryOrder" in result.finalState &&
+        result.finalState.countryOrder.length,
+    ).toBe(13);
+  });
+
+  it("falla con un jugador no jugable", () => {
+    expect(() => main(["--world", "--player", "RDM"])).toThrow(/no es jugable/);
   });
 });
 
