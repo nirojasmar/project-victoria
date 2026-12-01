@@ -322,6 +322,30 @@ export const ENGINE_CONFIG = {
     oilStochasticDeltaMax: 0.1,
   },
 
+  events: {
+    /** Límites de seguridad al aplicar efectos de eventos sobre índices. */
+    minIndex: 0,
+    maxIndex: 100,
+    /** Participaciones del PIB (p. ej. gasto en defensa) en [0, 1]. */
+    minShare: 0,
+    maxShare: 1,
+    /** El índice de tipo de cambio debe permanecer positivo. */
+    exchangeRateIndexMin: 0.01,
+    /** El rendimiento del bono a 10 años no puede ser negativo. */
+    minBondYield: 0,
+  },
+
+  stochastic: {
+    /** Interruptor global de los micro-shocks pseudoaleatorios. */
+    enabled: true,
+    /** Amplitud mensual del shock uniforme del precio del petróleo (decimal). */
+    oilPriceAmplitude: 0.03,
+    /** Amplitud del micro-shock mensual de crecimiento por sector (decimal). */
+    sectorGrowthAmplitude: 0.002,
+    /** Amplitud del shock anual del crecimiento de la demanda global (decimal). */
+    demandGrowthAmplitude: 0.005,
+  },
+
   politics: {
     approval: {
       gdpPerCapitaGrowthWeight: 0.5,

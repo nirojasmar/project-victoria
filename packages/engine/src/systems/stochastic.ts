@@ -1,0 +1,64 @@
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { assertFinite } from "../core/math";
+import type { Rng } from "../core/rng";
+import type { SectorId } from "../schema/simulationState";
+
+/** Shocks aleatorios globales de un tick, en decimal y con media cero. */
+export interface GlobalStochasticSample {
+  /** Variación del precio del petróleo, en `[-amplitud, +amplitud]`. */
+  oilPriceDelta: number;
+  /** Variación del crecimiento anual de la demanda global. */
+  globalDemandGrowthDelta: number;
+  /** Micro-shock de crecimiento mensual aplicable a cada sector. */
+  sectorGrowthDeltas: Record<SectorId, number>;
+}
+
+/** Sectores del motor, en el orden estable del perfil económico. */
+function sectorIds(config: EngineConfig): readonly SectorId[] {
+  return Object.keys(config.economy.sectors) as readonly SectorId[];
+}
+
+function zeroSample(config: EngineConfig): GlobalStochasticSample {
+  const sectorGrowthDeltas = {} as Record<SectorId, number>;
+  for (const sector of sectorIds(config)) {
+    sectorGrowthDeltas[sector] = 0;
+  }
+  return { oilPriceDelta: 0, globalDemandGrowthDelta: 0, sectorGrowthDeltas };
+}
+
+/**
+ * Muestrea las perturbaciones estocásticas globales del tick con el `rng`
+ * inyectado. Cada valor es uniforme y centrado en cero dentro de su amplitud
+ * configurada, de modo que la media esperada es nula y el determinismo depende
+ * solo de la semilla. Con `config.stochastic.enabled = false` devuelve ceros
+ * sin consumir el generador.
+ */
+export function sampleGlobalStochastics(
+  rng: Rng,
+  config: EngineConfig = ENGINE_CONFIG,
+): GlobalStochasticSample {
+  const { enabled, oilPriceAmplitude, sectorGrowthAmplitude, demandGrowthAmplitude } =
+    config.stochastic;
+  if (!enabled) {
+    return zeroSample(config);
+  }
+
+  const oilAmplitude = assertFinite(oilPriceAmplitude, "stochastic.oilPriceAmplitude");
+  const sectorAmplitude = assertFinite(
+    sectorGrowthAmplitude,
+    "stochastic.sectorGrowthAmplitude",
+  );
+  const demandAmplitude = assertFinite(
+    demandGrowthAmplitude,
+    "stochastic.demandGrowthAmplitude",
+  );
+
+  const oilPriceDelta = rng.range(-oilAmplitude, oilAmplitude);
+  const globalDemandGrowthDelta = rng.range(-demandAmplitude, demandAmplitude);
+  const sectorGrowthDeltas = {} as Record<SectorId, number>;
+  for (const sector of sectorIds(config)) {
+    sectorGrowthDeltas[sector] = rng.range(-sectorAmplitude, sectorAmplitude);
+  }
+
+  return { oilPriceDelta, globalDemandGrowthDelta, sectorGrowthDeltas };
+}
