@@ -124,6 +124,11 @@ export function stepFiscal(
     global.globalRiskFreeRate,
     `stepFiscal(${country.id}).globalRiskFreeRate`,
   );
+  // El emisor de la divisa de reserva no puede usar su propia tasa global como
+  // base: la tasa global persigue su bono y el lazo realimentaría sin punto fijo.
+  const baseRate = country.fiscal.isReserveCurrency
+    ? assertFinite(config.global.defaultRiskFreeRate, "stepFiscal.defaultRiskFreeRate")
+    : riskFreeRate;
   // Un arancel negativo sería una subvención: la recaudación nunca resta.
   const tariffRevenue = Math.max(
     0,
@@ -234,7 +239,7 @@ export function stepFiscal(
       Math.max(0, annualDeficitShare - fiscal.deficitPremiumThreshold),
   );
   const rawTarget =
-    riskFreeRate + debtPremium + inflationPremium + deficitPremium;
+    baseRate + debtPremium + inflationPremium + deficitPremium;
   const targetYield = Math.min(rawTarget, MAX_ANNUAL_BOND_YIELD);
   const targetAdjustment = targetYield - rawTarget;
   const smoothing = clamp(fiscal.yieldSmoothing, 0, 1);
@@ -246,7 +251,7 @@ export function stepFiscal(
     {
       id: "global_risk_free",
       label: "Tasa libre de riesgo global",
-      delta: smoothing * (riskFreeRate - previousYield),
+      delta: smoothing * (baseRate - previousYield),
     },
     { id: "debt_premium", label: "Prima por deuda/PIB", delta: smoothing * debtPremium },
     {
@@ -266,7 +271,7 @@ export function stepFiscal(
     },
   ]);
 
-  const spread = Math.max(0, bondYield10yMetric.value - riskFreeRate);
+  const spread = Math.max(0, bondYield10yMetric.value - baseRate);
   const { score, label } = creditRatingFromSpread(spread);
 
   return {

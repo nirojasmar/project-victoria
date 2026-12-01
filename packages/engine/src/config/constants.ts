@@ -8,6 +8,15 @@ export const ENGINE_CONFIG = {
     monthsPerYear: 12,
   },
 
+  global: {
+    /**
+     * Ancla neutral de la tasa libre de riesgo. El emisor de divisa de reserva
+     * calcula su bono contra esta base fija (más sus primas), no contra la tasa
+     * global, para que la retroalimentación bono → tasa global no diverja.
+     */
+    defaultRiskFreeRate: 0.015,
+  },
+
   infrastructure: {
     /** Index points lost each month with zero public investment. */
     monthlyDepreciation: { energy: 0.15, transport: 0.12, telecom: 0.18 },
@@ -381,11 +390,11 @@ export const ENGINE_CONFIG = {
     /** Reservas por debajo de estos meses de importaciones son críticas. */
     emergencyReservesImportMonths: 2,
     /** Tasa real neutral de largo plazo (decimal). */
-    neutralRealRate: 0.02,
+    neutralRealRate: 0.005,
     /** Meta de inflación (decimal). */
     inflationTarget: 0.03,
     /** Peso de la brecha de inflación en la regla de Taylor. */
-    taylorInflationWeight: 1.5,
+    taylorInflationWeight: 0.5,
     /** Peso de la brecha de desempleo en la regla de Taylor. */
     taylorUnemploymentWeight: 0.5,
     /** Tasa de desempleo neutral (decimal). */

@@ -1,0 +1,330 @@
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import type { CountryRuntimeState, MonthlyReport, PolicyDecisions, SectorId } from "../schema/simulationState";
+import type { WorldEventCatalog } from "../schema/worldEvents";
+import type {
+  CountryId,
+  WorldDecisions,
+  WorldMonthlyReport,
+  WorldState,
+} from "../schema/worldState";
+import { decideAiPolicies } from "../systems/ai";
+import { stepDemographics } from "../systems/demographics";
+import { stepEconomy, type EconomyStepResult } from "../systems/economy";
+import { stepEvents, type SectorGrowthShocks } from "../systems/events";
+import { stepFiscal } from "../systems/fiscal";
+import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/globalMarkets";
+import { stepInflation } from "../systems/inflation";
+import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
+import { stepInvestmentClimate } from "../systems/investment";
+import { stepLabor, type LaborStepResult } from "../systems/labor";
+import { applyPolicies } from "../systems/policies";
+import { stepPolitics } from "../systems/politics";
+import { sampleGlobalStochastics } from "../systems/stochastic";
+import { stepWorldTrade } from "../systems/worldTrade";
+import { annualToMonthlyRate, assertFinite } from "./math";
+import type { Rng } from "./rng";
+import { averageInfrastructureMetric } from "./step";
+import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
+
+/** Opciones de `stepWorld`: catálogo de eventos y configuración del motor. */
+export interface WorldStepOptions {
+  config?: EngineConfig;
+  /** Catálogo de eventos; sólo se aplica en modo `historical_2022`. */
+  eventCatalog?: WorldEventCatalog;
+}
+
+/** Resultado de un tick mundial. */
+export interface WorldStepResult {
+  /** Estado del mundo al cierre del tick (nuevo objeto, la entrada no se muta). */
+  world: WorldState;
+  /** Informe del mes recién simulado. */
+  report: WorldMonthlyReport;
+}
+
+const SECTOR_IDS: readonly SectorId[] = [
+  "agriculture",
+  "oilAndMining",
+  "industry",
+  "services",
+  "technology",
+];
+
+/** Suma los shocks estocásticos y de eventos por sector, descartando los nulos. */
+function combineSectorShocks(
+  stochastic: Record<SectorId, number>,
+  eventShocks: Partial<Record<SectorId, number>> | undefined,
+): Partial<Record<SectorId, number>> {
+  const combined: Partial<Record<SectorId, number>> = {};
+  for (const id of SECTOR_IDS) {
+    const total = assertFinite(
+      stochastic[id] + (eventShocks?.[id] ?? 0),
+      `stepWorld.sectorShock.${id}`,
+    );
+    if (total !== 0) {
+      combined[id] = total;
+    }
+  }
+  return combined;
+}
+
+/** Formatea año y mes como `YYYY-MM`. */
+function dateKey(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+interface PreTradeStage {
+  infrastructure: InfrastructureStepResult;
+  investmentClimate: TrackedMetric;
+  economy: EconomyStepResult;
+  labor: LaborStepResult;
+  taxChangeDelta: number;
+}
+
+/**
+ * Avanza el mundo un mes completo con el orden estricto del plan de Fase 2:
+ * eventos y estocasticidad, decisiones, bloques internos por país, mercados
+ * globales y comercio, bloques posteriores y cierre de tick.
+ */
+export function stepWorld(
+  world: WorldState,
+  playerDecisions: WorldDecisions = {},
+  rng: Rng,
+  options: WorldStepOptions = {},
+): WorldStepResult {
+  const config = options.config ?? ENGINE_CONFIG;
+
+  // 1. Eventos históricos y estocasticidad global.
+  const events = options.eventCatalog
+    ? stepEvents(world, options.eventCatalog, config)
+    : {
+        world,
+        triggered: [] as WorldMonthlyReport["eventsTriggered"],
+        oilPriceShockMultiplier: 1,
+        sectorGrowthShocks: {} as SectorGrowthShocks,
+      };
+  const stochastic = sampleGlobalStochastics(rng, config);
+
+  // 2. Decisiones: jugador, IA o ninguna (país no jugable).
+  const decisions: Record<CountryId, PolicyDecisions> = {};
+  const aiActions: WorldMonthlyReport["aiActions"] = {};
+  const aiMemory = { ...world.aiMemory };
+
+  for (const id of events.world.countryOrder) {
+    const playerDecision = playerDecisions[id];
+    if (playerDecision !== undefined) {
+      decisions[id] = playerDecision;
+      aiActions[id] = {
+        applied: false,
+        decisions: playerDecision,
+        reasons: ["Decisión del jugador"],
+      };
+      continue;
+    }
+
+    const country = events.world.countries[id];
+    if (country?.playable) {
+      const ai = decideAiPolicies(events.world, id, config);
+      decisions[id] = ai.decisions;
+      aiActions[id] = ai;
+      if (ai.applied) {
+        aiMemory[id] = { lastActionTick: events.world.tick, lastReasons: ai.reasons };
+      }
+    } else {
+      decisions[id] = {};
+      aiActions[id] = { applied: false, decisions: {}, reasons: [] };
+    }
+  }
+
+  // 3. Bloque interno por país antes del comercio.
+  const staged: Record<CountryId, CountryRuntimeState> = {};
+  const preTrade: Record<CountryId, PreTradeStage> = {};
+
+  for (const id of events.world.countryOrder) {
+    const country = events.world.countries[id];
+    if (!country) {
+      throw new RangeError(`stepWorld: país desconocido "${id}"`);
+    }
+
+    const policy = applyPolicies(country, decisions[id]);
+    const demographics = stepDemographics(policy.country);
+    const infrastructure = stepInfrastructure(demographics, config);
+    const investment = stepInvestmentClimate(infrastructure.country, infrastructure, config);
+    const economy = stepEconomy(
+      investment.country,
+      events.world.global,
+      infrastructure,
+      investment.metric,
+      config,
+      combineSectorShocks(stochastic.sectorGrowthDeltas, events.sectorGrowthShocks[id]),
+    );
+    const labor = stepLabor(economy.country, economy.monthlyGdpGrowth, config);
+
+    staged[id] = labor.country;
+    preTrade[id] = {
+      infrastructure,
+      investmentClimate: investment.metric,
+      economy,
+      labor,
+      taxChangeDelta: policy.taxChangeDelta,
+    };
+  }
+
+  // 4. Mercados globales y comercio bilateral.
+  const preTradeWorld: WorldState = { ...events.world, countries: staged, aiMemory };
+  const markets = stepGlobalMarkets(
+    preTradeWorld,
+    {
+      oilPriceShockMultiplier: events.oilPriceShockMultiplier,
+      stochasticOilDelta: stochastic.oilPriceDelta,
+      stochasticDemandDelta: stochastic.globalDemandGrowthDelta,
+    },
+    config,
+  );
+  const tradedWorld: WorldState = { ...preTradeWorld, global: markets.global };
+  const trade = stepWorldTrade(tradedWorld, config);
+  const postTradeWorld: WorldState = {
+    ...tradedWorld,
+    countries: trade.countries,
+    bilateralTrade: trade.bilateralTrade,
+  };
+
+  // 5. Bloque posterior al comercio y armado de informes por país.
+  const finalCountries: Record<CountryId, CountryRuntimeState> = {};
+  const countryReports: Record<CountryId, MonthlyReport> = {};
+
+  for (const id of events.world.countryOrder) {
+    const country = trade.countries[id];
+    const detail = trade.details[id];
+    const stage = preTrade[id];
+    if (!country || !detail || !stage) {
+      throw new RangeError(`stepWorld: faltan resultados para "${id}"`);
+    }
+
+    const inflation = stepInflation(
+      country,
+      {
+        monthlyGdpGrowth: stage.economy.monthlyGdpGrowth,
+        energyBottleneck: stage.infrastructure.bottlenecks.energy,
+        globalOilPriceIndex: markets.global.globalOilPriceIndex,
+        exchangeRateDelta: detail.exchangeRateDelta,
+      },
+      config,
+    );
+    const fiscal = stepFiscal(
+      inflation.country,
+      markets.global,
+      { tariffRevenueMonthly: detail.tariffRevenueMonthly },
+      config,
+    );
+    const populationMonthlyGrowth = annualToMonthlyRate(
+      fiscal.country.demographics.populationGrowthRate,
+    );
+    const monthlyGdpPerCapitaGrowth =
+      (1 + stage.economy.monthlyGdpGrowth) / Math.max(1 + populationMonthlyGrowth, 1e-9) - 1;
+    const politics = stepPolitics(
+      fiscal.country,
+      {
+        taxChangeDelta: stage.taxChangeDelta,
+        monthlyGdpPerCapitaGrowth,
+        inflationRate: fiscal.country.economy.inflationRate,
+        unemploymentRate: fiscal.country.economy.unemploymentRate,
+      },
+      config,
+    );
+
+    finalCountries[id] = politics.country;
+    countryReports[id] = {
+      gdp: stage.economy.gdpMetric,
+      inflationRate: inflation.inflationMetric,
+      unemploymentRate: stage.labor.unemploymentMetric,
+      informalityRate: stage.labor.informalityMetric,
+      debtToGdpRatio: fiscal.debtToGdpRatioMetric,
+      investmentClimate: stage.investmentClimate,
+      governmentApproval: politics.governmentApproval,
+      socialStability: politics.socialStability,
+      fiscalBalance: fiscal.fiscalBalanceMetric,
+      infrastructure: averageInfrastructureMetric(stage.infrastructure.metrics, config),
+    };
+  }
+
+  // 6. Cierre de tick: agregados del mundo con el estado final del mes.
+  let worldGdp = 0;
+  let weightedInflation = 0;
+  let worldTrade = 0;
+  const finalCountryList: CountryRuntimeState[] = [];
+
+  for (const id of events.world.countryOrder) {
+    const country = finalCountries[id];
+    if (!country) {
+      throw new RangeError(`stepWorld: falta el estado final de "${id}"`);
+    }
+    const gdp = assertFinite(country.economy.gdpBillionsUsd, `stepWorld(${id}).gdp`);
+    const inflation = assertFinite(country.economy.inflationRate, `stepWorld(${id}).inflation`);
+    const exports = assertFinite(country.trade.exportsBillionsUsd, `stepWorld(${id}).exports`);
+    worldGdp += gdp;
+    weightedInflation += gdp * inflation;
+    worldTrade += exports;
+    finalCountryList.push(country);
+  }
+
+  const previousGlobal = world.global;
+  const worldInflation = worldGdp > 0 ? weightedInflation / worldGdp : previousGlobal.worldInflationWeighted;
+  // Misma función que `stepGlobalMarkets`: drivers por país emisor y cotas.
+  const riskFreeMetric = computeGlobalRiskFreeRateMetric(
+    finalCountryList,
+    previousGlobal.globalRiskFreeRate,
+    config,
+  );
+
+  const global = {
+    ...markets.global,
+    worldGdpBillionsUsd: worldGdp,
+    worldInflationWeighted: worldInflation,
+    worldTradeBillionsUsd: worldTrade,
+    globalRiskFreeRate: riskFreeMetric.value,
+  };
+
+  const aggregateDriver = (id: string, label: string, delta: number): Driver => ({
+    id,
+    label,
+    delta,
+  });
+  const worldGdpMetric = createTrackedMetric(previousGlobal.worldGdpBillionsUsd, [
+    aggregateDriver(
+      "country_gdp_aggregate",
+      "Suma del PIB de los países",
+      worldGdp - previousGlobal.worldGdpBillionsUsd,
+    ),
+  ]);
+
+  const report: WorldMonthlyReport = {
+    tick: world.tick,
+    date: dateKey(world.year, world.month),
+    global: {
+      worldGdp: worldGdpMetric,
+      globalOilPriceIndex: markets.globalOilPriceIndex,
+      globalRiskFreeRate: riskFreeMetric,
+      worldTradeVolume: trade.worldTradeVolumeMetric,
+    },
+    countries: countryReports,
+    aiActions,
+    eventsTriggered: events.triggered,
+  };
+
+  const monthsPerYear = config.time.monthsPerYear;
+  const month = (world.month % monthsPerYear) + 1;
+  const year = world.month === monthsPerYear ? world.year + 1 : world.year;
+
+  return {
+    world: {
+      ...postTradeWorld,
+      global,
+      countries: finalCountries,
+      aiMemory,
+      tick: world.tick + 1,
+      year,
+      month,
+    },
+    report,
+  };
+}

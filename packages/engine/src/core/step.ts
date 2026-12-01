@@ -33,7 +33,7 @@ export interface StepResult {
 const INFRASTRUCTURE_IDS: readonly InfrastructureId[] = ["energy", "transport", "telecom"];
 
 /** Promedio simple de los tres índices, conservando sus drivers agregados. */
-function averageInfrastructureMetric(
+export function averageInfrastructureMetric(
   metrics: InfrastructureStepResult["metrics"],
   config: EngineConfig,
 ): TrackedMetric {
