@@ -12,7 +12,7 @@ import { stepDemographics } from "../systems/demographics";
 import { stepEconomy, type EconomyStepResult } from "../systems/economy";
 import { stepEvents, type SectorGrowthShocks } from "../systems/events";
 import { stepFiscal } from "../systems/fiscal";
-import { stepGlobalMarkets } from "../systems/globalMarkets";
+import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/globalMarkets";
 import { stepInflation } from "../systems/inflation";
 import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
 import { stepInvestmentClimate } from "../systems/investment";
@@ -21,7 +21,7 @@ import { applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
 import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldTrade } from "../systems/worldTrade";
-import { annualToMonthlyRate, assertFinite, clamp } from "./math";
+import { annualToMonthlyRate, assertFinite } from "./math";
 import type { Rng } from "./rng";
 import { averageInfrastructureMetric } from "./step";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
@@ -251,9 +251,7 @@ export function stepWorld(
   let worldGdp = 0;
   let weightedInflation = 0;
   let worldTrade = 0;
-  let rateWeight = 0;
-  let weightedYield = 0;
-  let reserveCount = 0;
+  const finalCountryList: CountryRuntimeState[] = [];
 
   for (const id of events.world.countryOrder) {
     const country = finalCountries[id];
@@ -266,34 +264,16 @@ export function stepWorld(
     worldGdp += gdp;
     weightedInflation += gdp * inflation;
     worldTrade += exports;
-
-    if (country.fiscal.isReserveCurrency) {
-      reserveCount += 1;
-      rateWeight += Math.max(0, gdp);
-      weightedYield += Math.max(0, gdp) * country.fiscal.bondYield10y;
-    }
-  }
-
-  // Sin emisores de moneda de reserva se usa el rendimiento de todos los países.
-  if (reserveCount === 0) {
-    for (const id of events.world.countryOrder) {
-      const country = finalCountries[id];
-      if (!country) continue;
-      const gdp = Math.max(0, country.economy.gdpBillionsUsd);
-      rateWeight += gdp;
-      weightedYield += gdp * country.fiscal.bondYield10y;
-    }
+    finalCountryList.push(country);
   }
 
   const previousGlobal = world.global;
   const worldInflation = worldGdp > 0 ? weightedInflation / worldGdp : previousGlobal.worldInflationWeighted;
-  const yieldTarget = rateWeight > 0 ? weightedYield / rateWeight : previousGlobal.globalRiskFreeRate;
-  const globalRiskFreeRate = clamp(
-    previousGlobal.globalRiskFreeRate +
-      config.globalMarkets.riskFreeRateSmoothingMonthly *
-        (yieldTarget - previousGlobal.globalRiskFreeRate),
-    config.globalMarkets.riskFreeRateMin,
-    config.globalMarkets.riskFreeRateMax,
+  // Misma función que `stepGlobalMarkets`: drivers por país emisor y cotas.
+  const riskFreeMetric = computeGlobalRiskFreeRateMetric(
+    finalCountryList,
+    previousGlobal.globalRiskFreeRate,
+    config,
   );
 
   const global = {
@@ -301,7 +281,7 @@ export function stepWorld(
     worldGdpBillionsUsd: worldGdp,
     worldInflationWeighted: worldInflation,
     worldTradeBillionsUsd: worldTrade,
-    globalRiskFreeRate,
+    globalRiskFreeRate: riskFreeMetric.value,
   };
 
   const aggregateDriver = (id: string, label: string, delta: number): Driver => ({
@@ -314,20 +294,6 @@ export function stepWorld(
       "country_gdp_aggregate",
       "Suma del PIB de los países",
       worldGdp - previousGlobal.worldGdpBillionsUsd,
-    ),
-  ]);
-  const worldTradeMetric = createTrackedMetric(previousGlobal.worldTradeBillionsUsd, [
-    aggregateDriver(
-      "country_exports_aggregate",
-      "Suma de exportaciones",
-      worldTrade - previousGlobal.worldTradeBillionsUsd,
-    ),
-  ]);
-  const riskFreeMetric = createTrackedMetric(previousGlobal.globalRiskFreeRate, [
-    aggregateDriver(
-      "reserve_currency_yields",
-      "Rendimiento medio ponderado",
-      globalRiskFreeRate - previousGlobal.globalRiskFreeRate,
     ),
   ]);
 

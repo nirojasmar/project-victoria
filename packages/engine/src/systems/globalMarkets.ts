@@ -44,6 +44,61 @@ function relativeSignal(value: number, anchor: number): number {
 }
 
 /**
+ * Construye la métrica de la tasa libre de riesgo global: media ponderada por
+ * PIB del bono a 10 años de los emisores de divisa de reserva (o de todos los
+ * países si no hay ninguno), suavizada con `riskFreeRateSmoothingMonthly` y
+ * acotada a `[riskFreeRateMin, riskFreeRateMax]`. Los drivers son trazables por
+ * país emisor. Función pura reutilizada por `stepGlobalMarkets` y por el cierre
+ * de tick de `stepWorld`.
+ */
+export function computeGlobalRiskFreeRateMetric(
+  countries: readonly CountryRuntimeState[],
+  previousRiskFreeRate: number,
+  config: EngineConfig,
+): TrackedMetric {
+  const { globalMarkets } = config;
+  const reserveCountries = countries.filter(
+    (country) => country.fiscal.isReserveCurrency,
+  );
+  const rateCountries = reserveCountries.length > 0 ? reserveCountries : countries;
+
+  let yieldWeight = 0;
+  const yieldByCountry = new Map<string, number>();
+  for (const country of rateCountries) {
+    const gdp = assertFinite(
+      country.economy.gdpBillionsUsd,
+      `computeGlobalRiskFreeRateMetric(${country.id}).gdp`,
+    );
+    const bondYield = assertFinite(
+      country.fiscal.bondYield10y,
+      `computeGlobalRiskFreeRateMetric(${country.id}).bondYield10y`,
+    );
+    yieldByCountry.set(country.id, bondYield);
+    yieldWeight += Math.max(0, gdp);
+  }
+
+  const riskFreeDrivers: Driver[] = [];
+  if (yieldWeight > 0) {
+    for (const country of rateCountries) {
+      const weight = Math.max(0, country.economy.gdpBillionsUsd) / yieldWeight;
+      riskFreeDrivers.push({
+        id: country.id,
+        label: `Bono 10a de ${country.id} ponderado por PIB`,
+        delta:
+          globalMarkets.riskFreeRateSmoothingMonthly *
+          weight *
+          ((yieldByCountry.get(country.id) ?? 0) - previousRiskFreeRate),
+      });
+    }
+  }
+
+  return createTrackedMetric(previousRiskFreeRate, riskFreeDrivers, [
+    globalMarkets.riskFreeRateMin,
+    globalMarkets.riskFreeRateMax,
+  ]);
+}
+
+/**
  * Avanza un mes los mercados globales.
  *
  * - Tasa libre de riesgo: media ponderada por PIB del bono a 10 años de los
@@ -149,47 +204,11 @@ export function stepGlobalMarkets(
   ]);
 
   // --- Tasa libre de riesgo -------------------------------------------------
-  const reserveCountries = countries.filter(
-    (country) => country.fiscal.isReserveCurrency,
-  );
-  const rateCountries = reserveCountries.length > 0 ? reserveCountries : countries;
-
-  let yieldWeight = 0;
-  const yieldByCountry = new Map<string, number>();
-  for (const country of rateCountries) {
-    const gdp = assertFinite(
-      country.economy.gdpBillionsUsd,
-      `stepGlobalMarkets(${country.id}).gdp`,
-    );
-    const bondYield = assertFinite(
-      country.fiscal.bondYield10y,
-      `stepGlobalMarkets(${country.id}).bondYield10y`,
-    );
-    yieldByCountry.set(country.id, bondYield);
-    yieldWeight += Math.max(0, gdp);
-  }
-
   const previousRiskFreeRate = world.global.globalRiskFreeRate;
-
-  const riskFreeDrivers: Driver[] = [];
-  if (yieldWeight > 0) {
-    for (const country of rateCountries) {
-      const weight = Math.max(0, country.economy.gdpBillionsUsd) / yieldWeight;
-      riskFreeDrivers.push({
-        id: country.id,
-        label: `Bono 10a de ${country.id} ponderado por PIB`,
-        delta:
-          globalMarkets.riskFreeRateSmoothingMonthly *
-          weight *
-          ((yieldByCountry.get(country.id) ?? 0) - previousRiskFreeRate),
-      });
-    }
-  }
-
-  const globalRiskFreeRateMetric = createTrackedMetric(
+  const globalRiskFreeRateMetric = computeGlobalRiskFreeRateMetric(
+    countries,
     previousRiskFreeRate,
-    riskFreeDrivers,
-    [globalMarkets.riskFreeRateMin, globalMarkets.riskFreeRateMax],
+    config,
   );
 
   // --- Demanda global -------------------------------------------------------
