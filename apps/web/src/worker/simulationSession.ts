@@ -9,6 +9,7 @@ import {
   restoreRng,
   stepWorld,
   type Rng,
+  type WorldDecisions,
   type WorldEventCatalog,
   type WorldHistorySeries,
   type WorldMonthlyReport,
@@ -75,6 +76,35 @@ function toStatePayload(active: ActiveSimulation): SimulationStatePayload {
 }
 
 /**
+ * Claves de las series globales y por país que deben existir en un guardado.
+ * Deben coincidir con `createWorldHistorySeries` y `createHistorySeries`.
+ */
+const GLOBAL_HISTORY_KEYS = [
+  "worldGdp",
+  "worldInflation",
+  "worldTrade",
+  "oilPriceIndex",
+  "riskFreeRate",
+] as const;
+
+const COUNTRY_HISTORY_KEYS = [
+  "ticks",
+  "dates",
+  "gdp",
+  "inflation",
+  "unemployment",
+  "informality",
+  "debtToGdp",
+  "bondYield",
+  "energyInfra",
+  "transportInfra",
+  "telecomInfra",
+  "investmentClimate",
+  "approval",
+  "stability",
+] as const;
+
+/**
  * Valida la estructura de un guardado antes de reemplazar el estado activo.
  *
  * shortcut: comprobación estructural, no un esquema Zod completo de WorldState;
@@ -111,6 +141,26 @@ function assertValidSave(payload: SimulationSavePayload): void {
     history.ticks[history.ticks.length - 1] !== world.tick
   ) {
     throw loadFailed("Guardado inválido: history no coincide con el tick del mundo");
+  }
+
+  const expectedPoints = history.ticks.length;
+  for (const key of GLOBAL_HISTORY_KEYS) {
+    const series = history.global[key];
+    if (!Array.isArray(series) || series.length !== expectedPoints) {
+      throw loadFailed(`Guardado inválido: serie global "${key}" incompleta`);
+    }
+  }
+  for (const id of world.countryOrder) {
+    const series = history.countries[id];
+    if (!isRecord(series)) {
+      throw loadFailed(`Guardado inválido: falta el historial del país "${id}"`);
+    }
+    for (const key of COUNTRY_HISTORY_KEYS) {
+      const values = series[key];
+      if (!Array.isArray(values) || values.length !== expectedPoints) {
+        throw loadFailed(`Guardado inválido: serie "${key}" incompleta para "${id}"`);
+      }
+    }
   }
 
   if (!Array.isArray(causalLog)) {
@@ -192,10 +242,22 @@ export class SimulationSession {
     }
 
     const playerDecisions = payload.playerDecisions ?? {};
+    // El parche de política solo se aplica en el primer mes: en los meses
+    // siguientes el jugador conserva el control (la IA no actúa) sin repetir
+    // decisiones que `applyPolicies` volvería a reescalar mes tras mes.
+    const holdDecisions: WorldDecisions = {};
+    for (const id of Object.keys(playerDecisions)) {
+      holdDecisions[id] = {};
+    }
     for (let index = 0; index < payload.count; index += 1) {
-      const result = stepWorld(active.world, playerDecisions, active.rng, {
-        eventCatalog: EVENT_CATALOG,
-      });
+      const result = stepWorld(
+        active.world,
+        index === 0 ? playerDecisions : holdDecisions,
+        active.rng,
+        {
+          eventCatalog: EVENT_CATALOG,
+        },
+      );
       // Se confirma cada mes completo: un fallo del motor deja el estado en el
       // último mes cerrado, nunca a medio actualizar.
       appendWorldHistoryPoint(active.history, result.world);

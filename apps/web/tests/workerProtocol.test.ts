@@ -108,6 +108,39 @@ describe("protocolo de simulación y cliente", () => {
     });
   });
 
+  it("aplica el parche de política solo en el primer mes de un avance múltiple", async () => {
+    const batched = makeClient();
+    await batched.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const batchedState = await batched.stepMonths({
+      count: 3,
+      playerDecisions: { [PLAYER]: { budgetPctGdp: { infrastructure: 0.7 } } },
+    });
+
+    const sequential = makeClient();
+    await sequential.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await sequential.stepMonths({
+      count: 1,
+      playerDecisions: { [PLAYER]: { budgetPctGdp: { infrastructure: 0.7 } } },
+    });
+    await sequential.stepMonths({ count: 1, playerDecisions: { [PLAYER]: {} } });
+    const sequentialState = await sequential.stepMonths({
+      count: 1,
+      playerDecisions: { [PLAYER]: {} },
+    });
+
+    expect(batchedState.world).toEqual(sequentialState.world);
+    expect(batchedState.history).toEqual(sequentialState.history);
+    expect(batchedState.causalLog).toEqual(sequentialState.causalLog);
+
+    for (const report of batchedState.causalLog.slice(1)) {
+      expect(report?.aiActions[PLAYER]).toEqual({
+        applied: false,
+        decisions: {},
+        reasons: ["Decisión del jugador"],
+      });
+    }
+  });
+
   it("dispara eventos solo en modo histórico", async () => {
     const historical = makeClient();
     await historical.initWorld({
@@ -153,6 +186,26 @@ describe("protocolo de simulación y cliente", () => {
     const referenceState = await reference.stepMonths({ count: 1 });
     expect(recovered.world).toEqual(referenceState.world);
     expect(recovered.history).toEqual(referenceState.history);
+  });
+
+  it("rechaza un guardado con historial por país incompleto", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await client.stepMonths({ count: 1 });
+    const before = await client.getSaveSnapshot();
+
+    await expectError(
+      client.loadSave({ ...before, history: { ...before.history, countries: {} } }),
+      "LOAD_FAILED",
+    );
+
+    const after = await client.getSaveSnapshot();
+    expect(after.world).toEqual(before.world);
+    expect(after.history).toEqual(before.history);
+    expect(after.causalLog).toEqual(before.causalLog);
+
+    const recovered = await client.stepMonths({ count: 1 });
+    expect(recovered.world.tick).toBe(2);
   });
 
   it("rechaza peticiones tras dispose", async () => {
