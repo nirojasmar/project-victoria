@@ -13,14 +13,22 @@ export interface GlobalStochasticSample {
   sectorGrowthDeltas: Record<SectorId, number>;
 }
 
-/** Sectores del motor, en el orden estable del perfil económico. */
-function sectorIds(config: EngineConfig): readonly SectorId[] {
-  return Object.keys(config.economy.sectors) as readonly SectorId[];
-}
+/**
+ * Sectores en orden canónico, idéntico al orden de `ENGINE_CONFIG.economy.sectors`.
+ * Fijarlo evita que el orden de inserción de claves de un `EngineConfig` altere
+ * a qué sector va cada draw sembrado. Si se añade un sector, actualizar ambos.
+ */
+const SECTOR_IDS: readonly SectorId[] = [
+  "agriculture",
+  "oilAndMining",
+  "industry",
+  "services",
+  "technology",
+];
 
-function zeroSample(config: EngineConfig): GlobalStochasticSample {
+function zeroSample(): GlobalStochasticSample {
   const sectorGrowthDeltas = {} as Record<SectorId, number>;
-  for (const sector of sectorIds(config)) {
+  for (const sector of SECTOR_IDS) {
     sectorGrowthDeltas[sector] = 0;
   }
   return { oilPriceDelta: 0, globalDemandGrowthDelta: 0, sectorGrowthDeltas };
@@ -48,7 +56,7 @@ export function sampleGlobalStochastics(
   const { enabled, oilPriceAmplitude, sectorGrowthAmplitude, demandGrowthAmplitude } =
     config.stochastic;
   if (!enabled) {
-    return zeroSample(config);
+    return zeroSample();
   }
 
   const oilAmplitude = nonNegativeAmplitude(
@@ -67,7 +75,7 @@ export function sampleGlobalStochastics(
   const oilPriceDelta = rng.range(-oilAmplitude, oilAmplitude);
   const globalDemandGrowthDelta = rng.range(-demandAmplitude, demandAmplitude);
   const sectorGrowthDeltas = {} as Record<SectorId, number>;
-  for (const sector of sectorIds(config)) {
+  for (const sector of SECTOR_IDS) {
     sectorGrowthDeltas[sector] = rng.range(-sectorAmplitude, sectorAmplitude);
   }
 

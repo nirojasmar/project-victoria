@@ -13,6 +13,7 @@ import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 import { createInitialWorldState } from "../src/core/initWorldState";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { appendWorldHistoryPoint, createWorldHistorySeries } from "../src/core/worldHistory";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import {
@@ -229,6 +230,19 @@ describe("createInitialWorldState: tasa libre de riesgo y validaciones", () => {
     const snapshot = structuredClone(profiles);
     createInitialWorldState(profiles);
     expect(profiles).toEqual(snapshot);
+  });
+
+  it("aplica el rango de investmentClimate de la configuración en el tick 0", () => {
+    const config = {
+      ...ENGINE_CONFIG,
+      investmentClimate: { ...ENGINE_CONFIG.investmentClimate, minIndex: 0, maxIndex: 0 },
+    } as unknown as EngineConfig;
+
+    const world = createInitialWorldState(profiles, { config });
+
+    for (const id of world.countryOrder) {
+      expect(world.countries[id]?.investmentClimate, id).toBe(0);
+    }
   });
 });
 

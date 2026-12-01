@@ -192,7 +192,9 @@ export function stepReservesAndExchangeRate(
   );
   // Si las cotas recortan el ajuste, se escala cada driver en la misma
   // proporción para que su suma siga explicando el cambio exacto del índice.
-  const driverScale = rawDelta === 0 ? 0 : exchangeRateDelta / rawDelta;
+  // Con drivers que se anulan (rawDelta = 0) se conservan sus contribuciones
+  // para que la traza siga explicando el cambio neto nulo.
+  const driverScale = rawDelta === 0 ? 1 : exchangeRateDelta / rawDelta;
 
   const exchangeRateIndex = assertFinite(
     previousExchangeRate * (1 + exchangeRateDelta),

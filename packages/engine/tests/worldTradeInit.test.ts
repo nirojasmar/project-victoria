@@ -184,6 +184,25 @@ describe("buildInitialBilateralTradeMatrix: desbalances y casos borde", () => {
     expect(() => buildInitialBilateralTradeMatrix(duplicated)).toThrowError(/duplicado/);
   });
 
+  it("resuelve el intercambio límite sin dejar márgenes jugables fuera de tolerancia", () => {
+    const scenario = [
+      country("USA", 100, 100),
+      country("COL", 1, 1),
+      country("RDM", 20, 10),
+    ];
+
+    const matrix = buildInitialBilateralTradeMatrix(scenario);
+
+    expect(validateBilateralTradeMatrix(matrix, ["USA", "COL", "RDM"])).toEqual([]);
+    expect(Math.abs(rowSum(matrix, "USA") - 100)).toBeLessThan(1e-6);
+    expect(Math.abs(columnSum(matrix, "USA") - 100)).toBeLessThan(1e-6);
+    expect(Math.abs(rowSum(matrix, "COL") - 1)).toBeLessThan(1e-6);
+    expect(Math.abs(columnSum(matrix, "COL") - 1)).toBeLessThan(1e-6);
+    expect(matrix.COL?.RDM).toBe(0);
+    expect(matrix.RDM?.COL).toBe(0);
+    expectBalanced(matrix, ["USA", "COL", "RDM"]);
+  });
+
   it("rechaza totales de comercio negativos o no finitos", () => {
     expect(() =>
       buildInitialBilateralTradeMatrix([country("USA", -1, 10), country("DEU", 10, 10)]),

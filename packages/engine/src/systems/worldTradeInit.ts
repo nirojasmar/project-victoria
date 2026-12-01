@@ -366,6 +366,34 @@ function fitWithIpf(
   return flows;
 }
 
+function maxMarginError(
+  flows: readonly number[][],
+  exportTargets: readonly number[],
+  importTargets: readonly number[],
+  indices: readonly number[],
+): number {
+  let maxError = 0;
+  for (const i of indices) {
+    let rowSum = 0;
+    for (let j = 0; j < flows.length; j += 1) rowSum += flows[i]?.[j] ?? 0;
+    maxError = Math.max(
+      maxError,
+      Math.abs(rowSum - (exportTargets[i] ?? 0)),
+    );
+  }
+  for (const j of indices) {
+    let columnSum = 0;
+    for (let i = 0; i < flows.length; i += 1) {
+      columnSum += flows[i]?.[j] ?? 0;
+    }
+    maxError = Math.max(
+      maxError,
+      Math.abs(columnSum - (importTargets[j] ?? 0)),
+    );
+  }
+  return maxError;
+}
+
 export function buildInitialBilateralTradeMatrix(
   countries: readonly CountryRuntimeState[],
   config: EngineConfig = ENGINE_CONFIG,
@@ -395,6 +423,32 @@ export function buildInitialBilateralTradeMatrix(
   });
 
   const tradeConfig = config.worldTradeInit;
+
+  // Si un país agota el comercio total (exportaciones + importaciones), ningún
+  // par de los demás países puede intercambiar entre sí. Fijar esos flujos a 0
+  // evita que IPF persiga un límite que solo alcanzaría en infinitas iteraciones.
+  const totalTrade = margins.exports.reduce((sum, value) => sum + value, 0);
+  if (totalTrade > 0) {
+    const structuralSlack = Math.max(
+      tradeConfig.tolerance,
+      totalTrade * 1e-12,
+    );
+    const tight = countries.map(
+      (_, i) =>
+        (margins.exports[i] ?? 0) + (margins.imports[i] ?? 0) >=
+        totalTrade - structuralSlack,
+    );
+    if (tight.some(Boolean)) {
+      for (let i = 0; i < countries.length; i += 1) {
+        for (let j = 0; j < countries.length; j += 1) {
+          if (i === j || tight[i] || tight[j]) continue;
+          const row = weights[i];
+          if (row) row[j] = 0;
+        }
+      }
+    }
+  }
+
   const flows = fitWithIpf(
     weights,
     margins.exports,
@@ -403,9 +457,34 @@ export function buildInitialBilateralTradeMatrix(
     tradeConfig.tolerance,
   );
 
+  const playableIndices: number[] = [];
+  for (let i = 0; i < countries.length; i += 1) {
+    if (countries[i]?.playable) playableIndices.push(i);
+  }
+  const marginError = maxMarginError(
+    flows,
+    margins.exports,
+    margins.imports,
+    playableIndices,
+  );
+  if (marginError > tradeConfig.tolerance) {
+    throw new RangeError(
+      `El ajuste de comercio bilateral no converge para los países jugables: ` +
+        `error máximo de margen ${marginError} frente a la tolerancia ${tradeConfig.tolerance}.`,
+    );
+  }
+
   for (let i = 0; i < countries.length; i += 1) {
     const exporter = countries[i];
     if (!exporter) continue;
+    if (
+      exporter.id === "__proto__" ||
+      exporter.id === "constructor" ||
+      exporter.id === "prototype" ||
+      !Object.prototype.hasOwnProperty.call(matrix, exporter.id)
+    ) {
+      throw new RangeError(`ID de país inválido para la matriz comercial: "${exporter.id}".`);
+    }
     const exporterRow = matrix[exporter.id];
     if (!exporterRow) {
       throw new Error(`No se pudo crear la fila comercial de "${exporter.id}".`);
@@ -414,13 +493,25 @@ export function buildInitialBilateralTradeMatrix(
     for (let j = 0; j < countries.length; j += 1) {
       const importer = countries[j];
       if (!importer) continue;
+      if (
+        importer.id === "__proto__" ||
+        importer.id === "constructor" ||
+        importer.id === "prototype"
+      ) {
+        throw new RangeError(`ID de país inválido para la matriz comercial: "${importer.id}".`);
+      }
       const value = Math.max(0, flows[i]?.[j] ?? 0);
       if (!Number.isFinite(value)) {
         throw new RangeError(
           `Flujo comercial no finito entre "${exporter.id}" y "${importer.id}".`,
         );
       }
-      exporterRow[importer.id] = value;
+      Object.defineProperty(exporterRow, importer.id, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
   }
 

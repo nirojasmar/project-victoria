@@ -21,6 +21,7 @@ import { applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
 import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldTrade } from "../systems/worldTrade";
+import { historyDate } from "./history";
 import { annualToMonthlyRate, assertFinite } from "./math";
 import type { Rng } from "./rng";
 import { averageInfrastructureMetric } from "./step";
@@ -65,11 +66,6 @@ function combineSectorShocks(
     }
   }
   return combined;
-}
-
-/** Formatea año y mes como `YYYY-MM`. */
-function dateKey(year: number, month: number): string {
-  return `${year}-${String(month).padStart(2, "0")}`;
 }
 
 interface PreTradeStage {
@@ -299,7 +295,7 @@ export function stepWorld(
 
   const report: WorldMonthlyReport = {
     tick: world.tick,
-    date: dateKey(world.year, world.month),
+    date: historyDate(world.year, world.month),
     global: {
       worldGdp: worldGdpMetric,
       globalOilPriceIndex: markets.globalOilPriceIndex,

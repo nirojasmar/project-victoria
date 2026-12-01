@@ -12,7 +12,11 @@ import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
 } from "../src/schema/simulationState";
-import { stepTrade, type TradeStepResult } from "../src/systems/trade";
+import {
+  stepReservesAndExchangeRate,
+  stepTrade,
+  type TradeStepResult,
+} from "../src/systems/trade";
 
 function loadCountry(facts: unknown): CountryRuntimeState {
   return createInitialState(CountryProfileSchema.parse(facts)).country;
@@ -328,6 +332,45 @@ describe("stepTrade — tipo de cambio y reservas", () => {
     expect(
       pppDriver(stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG)),
     ).toBeUndefined();
+  });
+
+  it("conserva la traza de drivers cuando el ajuste neto es cero", () => {
+    const base = withExchangeRate(COL_COUNTRY, 100);
+    const inflationRate = ENGINE_CONFIG.trade.globalInflationAnchor;
+    const country: CountryRuntimeState = {
+      ...base,
+      economy: {
+        ...base.economy,
+        gdpBillionsUsd: 1,
+        inflationRate,
+        centralBankRate: inflationRate + 0.5,
+      },
+    };
+
+    const result = stepReservesAndExchangeRate({
+      country,
+      exportsBillionsUsd: 0,
+      importsBillionsUsd: 0.5,
+      globalRiskFreeRate: 0,
+      config: ENGINE_CONFIG,
+      context: "prueba.offsettingDrivers",
+    });
+
+    expect(result.exchangeRateDelta).toBe(0);
+    expect(result.exchangeRateIndex).toBe(100);
+
+    const tradeBalance = result.exchangeRateDrivers.find(
+      (driver) => driver.id === "trade_balance",
+    );
+    const rateDifferential = result.exchangeRateDrivers.find(
+      (driver) => driver.id === "real_rate_differential",
+    );
+    expect(tradeBalance?.delta).not.toBe(0);
+    expect(rateDifferential?.delta).not.toBe(0);
+    expect((tradeBalance?.delta ?? 0) + (rateDifferential?.delta ?? 0)).toBeCloseTo(
+      0,
+      10,
+    );
   });
 
   it("el diferencial de tasa real atrae capital y sostiene las reservas", () => {

@@ -176,6 +176,17 @@ describe("stepWorld", () => {
     expect(report.aiActions.USA).toBeDefined();
   });
 
+  it("formatea el año del informe con cuatro dígitos", () => {
+    const earlyProfiles = profiles.map((profile) => ({ ...profile, startDate: "0001-01" }));
+    const early = createInitialWorldState(earlyProfiles);
+    const { report } = stepWorld(early, {}, createRng("step-year-padding"));
+
+    expect(report.date).toBe("0001-01");
+
+    const regular = stepWorld(createWorld(), {}, createRng("step-year-regular"));
+    expect(regular.report.date).toBe("2022-01");
+  });
+
   it("sólo dispara eventos históricos en modo historical_2022", () => {
     const sandbox = stepWorld(createWorld("sandbox"), {}, createRng("step-events-a"), {
       eventCatalog: HISTORICAL_CATALOG,

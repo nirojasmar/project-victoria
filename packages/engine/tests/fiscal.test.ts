@@ -314,6 +314,25 @@ describe("stepFiscal — informalidad y riesgo", () => {
     expect(highInflation.country.fiscal.bondYield10y).toBeGreaterThan(
       lowInflation.country.fiscal.bondYield10y,
     );
+
+    // El emisor de reserva ignora el benchmark externo: solo cuenta su base fija.
+    const benchmarkCountry = withReserveCurrency(withDebt(baseCountry, 0.8 * gdp, 0.8));
+    const lowBenchmark = stepFiscal(
+      benchmarkCountry,
+      { ...baseGlobal, globalRiskFreeRate: 0.05 },
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    const highBenchmark = stepFiscal(
+      benchmarkCountry,
+      { ...baseGlobal, globalRiskFreeRate: 0.5 },
+      NO_TARIFFS,
+      ENGINE_CONFIG,
+    );
+    expect(highBenchmark.country.fiscal.bondYield10y).toBe(
+      lowBenchmark.country.fiscal.bondYield10y,
+    );
+
     expect(
       Math.abs(
         driverSum(highDebt.bondYield10yMetric) -

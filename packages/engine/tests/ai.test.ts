@@ -89,7 +89,23 @@ describe("decideAiPolicies — regla monetaria", () => {
     const country = getCountry(world, "CHN");
     const next = result.decisions.centralBankRate;
     expect(next).toBeDefined();
-    expect(Math.abs(next! - country.economy.centralBankRate)).toBeLessThanOrEqual(
+
+    const ai = ENGINE_CONFIG.ai;
+    const inflation = country.economy.inflationRate;
+    const unemploymentGap = Math.max(
+      0,
+      country.economy.unemploymentRate - ai.neutralUnemploymentRate,
+    );
+    const taylorTarget =
+      ai.neutralRealRate +
+      inflation +
+      ai.taylorInflationWeight * (inflation - ai.inflationTarget) -
+      ai.taylorUnemploymentWeight * unemploymentGap;
+
+    const current = country.economy.centralBankRate;
+    // El signo del ajuste apunta al objetivo de Taylor.
+    expect(Math.sign(next! - current)).toBe(Math.sign(taylorTarget - current));
+    expect(Math.abs(next! - current)).toBeLessThanOrEqual(
       ENGINE_CONFIG.ai.maxRateStepPerReview + 1e-12,
     );
   });

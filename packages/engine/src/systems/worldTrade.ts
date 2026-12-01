@@ -227,9 +227,17 @@ export function stepWorldTrade(
           ? importerCountry.economy.gdpBillionsUsd *
             importerCountry.baselineImportGdpShare
           : importerPreviousImports;
-      const bilateralShare =
-        importerPreviousImports > 0 ? previousFlow / importerPreviousImports : 0;
-      const structuralTarget = importerAnchor * bilateralShare;
+      let structuralTarget: number;
+      if (importerPreviousImports > 0) {
+        structuralTarget =
+          importerAnchor * (previousFlow / importerPreviousImports);
+      } else if (importerAnchor > 0 && order.length > 1) {
+        // Sin histórico bilateral, reparte el ancla entre todos los socios
+        // elegibles (i ≠ j) para que la columna no quede atrapada en 0.
+        structuralTarget = importerAnchor / (order.length - 1);
+      } else {
+        structuralTarget = 0;
+      }
       const levelTarget = structuralTarget > 0 ? structuralTarget : previousFlow;
 
       const convergence = worldTrade.structuralAnchorRate / monthsPerYear;

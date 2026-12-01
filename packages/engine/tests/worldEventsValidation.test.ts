@@ -100,6 +100,19 @@ describe("WorldEventCatalogSchema", () => {
     expect(WorldEventCatalogSchema.safeParse(invalid).success).toBe(false);
   });
 
+  it("rechaza un evento con países afectados duplicados", () => {
+    const invalid = catalogWithFirstEvent((event) => ({
+      ...event,
+      affectedCountries: [event.affectedCountries[0], event.affectedCountries[0]],
+    }));
+    const result = WorldEventCatalogSchema.safeParse(invalid);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(["events", 0, "affectedCountries"]);
+    }
+  });
+
   it("rechaza un catálogo con IDs de evento duplicados", () => {
     const [first] = catalog.events;
     if (!first) throw new Error("el catálogo de prueba está vacío");

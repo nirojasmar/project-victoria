@@ -207,6 +207,30 @@ describe("stepWorldTrade con los 13 países reales", () => {
     );
   });
 
+  it("reconstruye las importaciones cuando la columna bilateral queda en cero", () => {
+    const importer = "COL";
+    const bilateralTrade = Object.fromEntries(
+      baseWorld.countryOrder.map((exporter) => [
+        exporter,
+        { ...baseWorld.bilateralTrade[exporter], [importer]: 0 },
+      ]),
+    ) as BilateralTradeMatrix;
+    const world: WorldState = { ...baseWorld, bilateralTrade };
+
+    const result = stepWorldTrade(world);
+    const imports = result.countries[importer]?.trade.importsBillionsUsd ?? 0;
+    const anchor =
+      (world.countries[importer]?.economy.gdpBillionsUsd ?? 0) *
+      (world.countries[importer]?.baselineImportGdpShare ?? 0);
+
+    expect(imports).toBeGreaterThan(0);
+    expect(imports).toBeLessThan(anchor);
+    expect(columnSum(result.bilateralTrade, importer, world.countryOrder)).toBeCloseTo(
+      imports,
+      6,
+    );
+  });
+
   it("no muta el mundo de entrada y es determinista", () => {
     const snapshot = structuredClone(baseWorld);
     const first = stepWorldTrade(baseWorld);

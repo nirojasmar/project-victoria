@@ -143,29 +143,66 @@ describe("stepGlobalMarkets", () => {
       (driver) => driver.id === "USA",
     );
     expect(usaDriver?.delta).toBeGreaterThan(0);
+    expect(
+      result.globalRiskFreeRate.drivers.some(
+        (driver) => driver.id === "default_risk_free_anchor",
+      ),
+    ).toBe(false);
     expectExplained(result.globalRiskFreeRate);
   });
 
-  it("usa el promedio mundial ponderado por PIB si ningún país es divisa de reserva", () => {
+  it("ancla la tasa al valor neutral y no realimenta bonos si no hay divisa de reserva", () => {
     const noReserve = mapCountries(world, (country) => ({
       ...country,
       fiscal: { ...country.fiscal, isReserveCurrency: false },
     }));
+    const far: WorldState = {
+      ...noReserve,
+      global: { ...noReserve.global, globalRiskFreeRate: 0.5 },
+    };
+    const previous = far.global.globalRiskFreeRate;
+    const expected =
+      previous +
+      globalMarkets.riskFreeRateSmoothingMonthly *
+        (ENGINE_CONFIG.global.defaultRiskFreeRate - previous);
 
-    let weightedYield = 0;
-    let weight = 0;
-    for (const id of noReserve.countryOrder) {
-      const country = getCountry(noReserve, id);
-      weightedYield += country.fiscal.bondYield10y * country.economy.gdpBillionsUsd;
-      weight += country.economy.gdpBillionsUsd;
-    }
-    const target = weightedYield / weight;
-    const previous = noReserve.global.globalRiskFreeRate;
-    const expected = previous + globalMarkets.riskFreeRateSmoothingMonthly * (target - previous);
-
-    const result = stepGlobalMarkets(noReserve);
+    const result = stepGlobalMarkets(far);
     expect(result.global.globalRiskFreeRate).toBeCloseTo(expected, 10);
+    expect(result.global.globalRiskFreeRate).toBeLessThan(previous);
+    expect(
+      result.globalRiskFreeRate.drivers.some(
+        (driver) => driver.id === "default_risk_free_anchor",
+      ),
+    ).toBe(true);
     expectExplained(result.globalRiskFreeRate);
+  });
+
+  it("no escala la tasa sin emisor de reserva aunque los bonos no reserva suban", () => {
+    const noReserve = mapCountries(world, (country) => ({
+      ...country,
+      fiscal: { ...country.fiscal, isReserveCurrency: false, bondYield10y: 0.2 },
+    }));
+    const highYields: WorldState = {
+      ...noReserve,
+      global: { ...noReserve.global, globalRiskFreeRate: 0.5 },
+    };
+    const lowYields = mapCountries(highYields, (country) => ({
+      ...country,
+      fiscal: { ...country.fiscal, bondYield10y: 0.001 },
+    }));
+
+    const high = stepGlobalMarkets(highYields);
+    const low = stepGlobalMarkets(lowYields);
+    expect(high.global.globalRiskFreeRate).toBe(low.global.globalRiskFreeRate);
+    expect(high.global.globalRiskFreeRate).toBeLessThanOrEqual(
+      highYields.global.globalRiskFreeRate,
+    );
+
+    const after120 = advanceMonths(highYields, 120);
+    expect(after120.global.globalRiskFreeRate).toBeCloseTo(
+      ENGINE_CONFIG.global.defaultRiskFreeRate,
+      6,
+    );
   });
 
   it("un auge industrial con oferta extractiva estancada sube el petróleo y una recesión lo baja", () => {

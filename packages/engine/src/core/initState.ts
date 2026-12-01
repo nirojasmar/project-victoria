@@ -1,4 +1,4 @@
-import { ENGINE_CONFIG } from "../config/constants";
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import type { CountryProfile } from "../schema/countryProfile";
 import type {
   CountryRuntimeState,
@@ -20,14 +20,14 @@ export const INITIAL_GLOBAL_ENVIRONMENT: GlobalEnvironmentState = {
  * infraestructura, impuesto corporativo, riesgo país y educación + I+D), para
  * que el primer tick no introduzca un salto estructural.
  */
-function initialInvestmentClimate(profile: CountryProfile): number {
+function initialInvestmentClimate(profile: CountryProfile, config: EngineConfig): number {
   const infrastructureAverage =
     (profile.infrastructure.energy +
       profile.infrastructure.transport +
       profile.infrastructure.telecom) /
     3;
 
-  return computeInvestmentClimateTarget(profile, infrastructureAverage, ENGINE_CONFIG);
+  return computeInvestmentClimateTarget(profile, infrastructureAverage, config);
 }
 
 /** Convierte las participaciones sectoriales del perfil en PIB absoluto. */
@@ -55,7 +55,10 @@ function initialSectorGdp(profile: CountryProfile): SectorGdpBillions {
  * Los saldos y el crecimiento del "último tick" arrancan en 0: aún no hay
  * mes anterior.
  */
-export function createInitialState(profile: CountryProfile): SingleCountryWorldState {
+export function createInitialState(
+  profile: CountryProfile,
+  config: EngineConfig = ENGINE_CONFIG,
+): SingleCountryWorldState {
   const country: CountryRuntimeState = {
     id: profile.id,
     region: profile.region,
@@ -74,7 +77,7 @@ export function createInitialState(profile: CountryProfile): SingleCountryWorldS
     infrastructure: { ...profile.infrastructure },
     politics: { ...profile.politics },
     sectorGdpBillions: initialSectorGdp(profile),
-    investmentClimate: initialInvestmentClimate(profile),
+    investmentClimate: initialInvestmentClimate(profile, config),
     lastFiscalBalanceBillions: 0,
     lastTradeBalanceBillions: 0,
     lastMonthlyGdpGrowth: 0,

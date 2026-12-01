@@ -76,7 +76,11 @@ export interface WorldState {
   triggeredEvents: readonly ActiveEventRecord[];
 }
 
-/** Decisiones de política por país; ausente significa sin cambios ese mes. */
+/**
+ * Decisiones de política por país. Omitir un país deja que `stepWorld` invoque
+ * `decideAiPolicies` para él; una entrada `{}` explícita salta la selección de
+ * políticas de IA de ese país ese mes.
+ */
 export type WorldDecisions = Partial<Record<CountryId, PolicyDecisions>>;
 
 /** Informe mensual del mundo: métricas globales, por país y acciones de la IA. */

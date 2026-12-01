@@ -44,23 +44,46 @@ function relativeSignal(value: number, anchor: number): number {
 }
 
 /**
- * Construye la métrica de la tasa libre de riesgo global: media ponderada por
- * PIB del bono a 10 años de los emisores de divisa de reserva (o de todos los
- * países si no hay ninguno), suavizada con `riskFreeRateSmoothingMonthly` y
- * acotada a `[riskFreeRateMin, riskFreeRateMax]`. Los drivers son trazables por
- * país emisor. Función pura reutilizada por `stepGlobalMarkets` y por el cierre
- * de tick de `stepWorld`.
+ * Construye la métrica de la tasa libre de riesgo global.
+ *
+ * - Con emisores de divisa de reserva: media ponderada por PIB de su bono a
+ *   10 años, suavizada con `riskFreeRateSmoothingMonthly` y acotada a
+ *   `[riskFreeRateMin, riskFreeRateMax]`. Los drivers son trazables por país.
+ * - Sin emisores de reserva: la tasa converge hacia el ancla neutral
+ *   `config.global.defaultRiskFreeRate` en lugar de retroalimentar los bonos de
+ *   países no reserva (que se calculan a partir de esta misma tasa y la harían
+ *   escalar sin límite).
+ *
+ * Función pura reutilizada por `stepGlobalMarkets` y por el cierre de tick de
+ * `stepWorld`.
  */
 export function computeGlobalRiskFreeRateMetric(
   countries: readonly CountryRuntimeState[],
   previousRiskFreeRate: number,
   config: EngineConfig,
 ): TrackedMetric {
-  const { globalMarkets } = config;
+  const { globalMarkets, global } = config;
   const reserveCountries = countries.filter(
     (country) => country.fiscal.isReserveCurrency,
   );
-  const rateCountries = reserveCountries.length > 0 ? reserveCountries : countries;
+
+  if (reserveCountries.length === 0) {
+    return createTrackedMetric(
+      previousRiskFreeRate,
+      [
+        {
+          id: "default_risk_free_anchor",
+          label: "Convergencia hacia la tasa libre de riesgo neutral",
+          delta:
+            globalMarkets.riskFreeRateSmoothingMonthly *
+            (global.defaultRiskFreeRate - previousRiskFreeRate),
+        },
+      ],
+      [globalMarkets.riskFreeRateMin, globalMarkets.riskFreeRateMax],
+    );
+  }
+
+  const rateCountries = reserveCountries;
 
   let yieldWeight = 0;
   const yieldByCountry = new Map<string, number>();
@@ -102,8 +125,9 @@ export function computeGlobalRiskFreeRateMetric(
  * Avanza un mes los mercados globales.
  *
  * - Tasa libre de riesgo: media ponderada por PIB del bono a 10 años de los
- *   emisores de divisa de reserva (o de todos los países si no hay ninguno),
- *   suavizada con `riskFreeRateSmoothingMonthly`.
+ *   emisores de divisa de reserva, suavizada con
+ *   `riskFreeRateSmoothingMonthly`; sin emisores, converge hacia
+ *   `config.global.defaultRiskFreeRate`.
  * - Demanda global: crecimiento mensual ponderado por PIB, anualizado y
  *   suavizado dentro de `[demandGrowthMinAnnual, demandGrowthMaxAnnual]`.
  * - Petróleo: demanda relativa (crecimiento mundial + peso de la industria)

@@ -89,7 +89,16 @@ export const WorldEventSchema = z
     affectedCountries: z.array(z.string().regex(ISO3_PATTERN)).min(1),
     suggestedEffects: SuggestedEffectsSchema,
   })
-  .strict();
+  .strict()
+  .superRefine((event, ctx) => {
+    if (new Set(event.affectedCountries).size !== event.affectedCountries.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "affectedCountries no debe repetir códigos ISO3",
+        path: ["affectedCountries"],
+      });
+    }
+  });
 
 /** Catálogo completo de eventos históricos, p. ej. `events_2022.json`. */
 export const WorldEventCatalogSchema = z

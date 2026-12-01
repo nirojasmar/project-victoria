@@ -96,10 +96,10 @@ export function createInitialWorldState(
     }
   }
 
-  const orderedProfiles = [...profiles].sort(compareIds);
-  const initialStates = orderedProfiles.map((profile) => createInitialState(profile));
-  const countryOrder = orderedProfiles.map((profile) => profile.id);
   const config = options?.config ?? ENGINE_CONFIG;
+  const orderedProfiles = [...profiles].sort(compareIds);
+  const initialStates = orderedProfiles.map((profile) => createInitialState(profile, config));
+  const countryOrder = orderedProfiles.map((profile) => profile.id);
 
   const bilateralTrade = buildInitialBilateralTradeMatrix(
     initialStates.map((state) => state.country),

@@ -173,7 +173,8 @@ Lectura por arquetipo:
    segmentación por moneda; los bonos nacionales solo difieren por prima de deuda, inflación y
    déficit.
 7. **Eventos limitados al catálogo de 2022.** No hay choques endógenos posteriores ni eventos
-   aleatorios específicos por país; la estocasticidad solo afecta petróleo y crecimiento sectorial.
+   aleatorios específicos por país; la estocasticidad afecta petróleo, crecimiento sectorial y
+   demanda global (`globalDemandGrowthDelta` / `stochasticDemandDelta`).
 8. **Comercio agregado, no por sector.** El comercio bilateral usa participaciones agregadas; no
    modela composición sectorial de exportaciones e importaciones, lo que impide explicar por qué
    un arancel golpea más a un socio que a otro.
