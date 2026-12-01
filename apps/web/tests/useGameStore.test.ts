@@ -95,6 +95,31 @@ function createFailingClient(): SimulationClient {
   };
 }
 
+function createInitFailingClient(): SimulationClient {
+  return {
+    initWorld: async () => {
+      throw new Error("init fallido");
+    },
+    stepMonths: async () => syntheticState(0),
+    loadSave: async () => syntheticState(0),
+    getSaveSnapshot: async () => {
+      throw new Error("init fallido");
+    },
+    dispose: () => undefined,
+  };
+}
+
+function savePayloadWithCountries(
+  countries: Record<string, { playable: boolean }>,
+): SimulationSavePayload {
+  return {
+    world: { tick: 12, mode: "sandbox", countries } as unknown as WorldState,
+    history: {} as WorldHistorySeries,
+    causalLog: [],
+    rngState: {} as RngState,
+  };
+}
+
 function disposeClients(clients: SimulationClient[]): void {
   for (const client of clients) {
     client.dispose();
@@ -231,6 +256,108 @@ describe("continuidad de partida", () => {
     expect(state().causalLog).toEqual(causalSix);
 
     disposeClients(clients);
+  });
+});
+
+describe("robustez de sesión", () => {
+  it("conserva la partida activa si startNewGame falla al inicializar", async () => {
+    setSimulationClient(createSyntheticClient());
+    await state().startNewGame(NEW_GAME);
+    await state().advanceMonths(2);
+    state().stagePolicyChange({ avgTariffRate: 0.2 });
+
+    const worldBefore = state().world;
+    const playerBefore = state().playerCountryId;
+    const modeBefore = state().mode;
+    const seedBefore = state().seed;
+    const stagedBefore = state().stagedPolicies;
+
+    setSimulationClient(createInitFailingClient());
+    await state().startNewGame({ playerCountryId: "MEX", mode: "historical_2022", seed: "otra" });
+
+    expect(state().world).toBe(worldBefore);
+    expect(state().playerCountryId).toBe(playerBefore);
+    expect(state().mode).toBe(modeBefore);
+    expect(state().seed).toBe(seedBefore);
+    expect(state().stagedPolicies).toBe(stagedBefore);
+    expect(state().isSimulating).toBe(false);
+    expect(state().error).toContain("init fallido");
+  });
+
+  it("descarta una respuesta tardía de advanceMonths tras resetGame", async () => {
+    const synthetic = createSyntheticClient();
+    let resolvePending: (payload: SimulationStatePayload) => void = () => undefined;
+    setSimulationClient({
+      initWorld: synthetic.initWorld,
+      stepMonths: () =>
+        new Promise((resolve) => {
+          resolvePending = resolve;
+        }),
+      loadSave: synthetic.loadSave,
+      getSaveSnapshot: synthetic.getSaveSnapshot,
+      dispose: () => undefined,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    const pending = state().advanceMonths(1);
+    expect(state().isSimulating).toBe(true);
+
+    state().resetGame();
+    expect(state().screen).toBe("select_country");
+    expect(state().world).toBeNull();
+
+    resolvePending(syntheticState(1));
+    await pending;
+
+    expect(state().screen).toBe("select_country");
+    expect(state().world).toBeNull();
+    expect(state().isSimulating).toBe(false);
+  });
+
+  it.each(["RDM", "XXX"])(
+    "rechaza loadFromSave con un país no jugable o inexistente (%s)",
+    async (countryId) => {
+      const loadSave = vi.fn(async () => syntheticState(0));
+      setSimulationClient({
+        initWorld: async () => syntheticState(0),
+        stepMonths: async () => syntheticState(0),
+        loadSave,
+        getSaveSnapshot: async () => savePayloadWithCountries({ COL: { playable: true } }),
+        dispose: () => undefined,
+      });
+
+      await state().loadFromSave(savePayloadWithCountries({ COL: { playable: true } }), {
+        playerCountryId: countryId,
+      });
+
+      expect(state().error).toContain(countryId);
+      expect(state().world).toBeNull();
+      expect(state().screen).toBe("select_country");
+      expect(loadSave).not.toHaveBeenCalled();
+    },
+  );
+
+  it("acknowledgeMvpGoal permite seguir avanzando sin volver a pausar", async () => {
+    const client = createSyntheticClient(MVP_GOAL_MONTHS - 1);
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    await state().advanceMonths(1);
+
+    expect(state().world?.tick).toBe(MVP_GOAL_MONTHS);
+    expect(state().mvpGoalReached).toBe(true);
+    expect(state().mvpGoalAcknowledged).toBe(false);
+    expect(state().isPlaying).toBe(false);
+
+    state().acknowledgeMvpGoal();
+    expect(state().mvpGoalAcknowledged).toBe(true);
+
+    state().setPlaying(true);
+    expect(state().isPlaying).toBe(true);
+
+    await state().advanceMonths(1);
+    expect(state().world?.tick).toBe(MVP_GOAL_MONTHS + 1);
+    expect(state().mvpGoalReached).toBe(true);
+    expect(state().isPlaying).toBe(true);
   });
 });
 

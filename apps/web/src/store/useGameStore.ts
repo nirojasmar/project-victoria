@@ -61,6 +61,8 @@ export interface GameActions {
   setActiveTab: (tab: DashboardTab) => void;
   loadFromSave: (payload: SimulationSavePayload, meta?: LoadGameMeta) => Promise<void>;
   exportSaveSnapshot: () => Promise<SimulationSavePayload | null>;
+  /** Reconoce el aviso del mes 120 y permite seguir avanzando manualmente. */
+  acknowledgeMvpGoal: () => void;
   /** Devuelve el store a la selección de país y libera el cliente propio. */
   resetGame: () => void;
 }
@@ -87,6 +89,8 @@ const INITIAL_DATA: GameData = {
 
 let activeClient: SimulationClient | null = null;
 let ownsActiveClient = false;
+/** Generación de sesión: descarta respuestas tardías de partidas anteriores. */
+let sessionEpoch = 0;
 
 /**
  * Inyecta el cliente que usará el store (tests, integraciones) o lo libera con
@@ -117,6 +121,20 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Valida de forma segura que el país del guardado exista y sea jugable. */
+function isPlayableSavedCountry(payload: SimulationSavePayload, countryId: CountryId): boolean {
+  const countries = (payload as { world?: { countries?: unknown } } | null)?.world?.countries;
+  if (!isRecord(countries)) {
+    return false;
+  }
+  const country = countries[countryId];
+  return isRecord(country) && country.playable === true;
+}
+
 function stateData(payload: SimulationStatePayload): Pick<GameData, "world" | "history" | "causalLog"> {
   return { world: payload.world, history: payload.history, causalLog: payload.causalLog };
 }
@@ -143,25 +161,28 @@ export const useGameStore = create<GameState>()((set, get) => ({
   ...INITIAL_DATA,
 
   startNewGame: async ({ playerCountryId, mode, seed }) => {
-    set({
-      playerCountryId,
-      mode,
-      seed,
-      isPlaying: false,
-      isSimulating: true,
-      error: null,
-      stagedPolicies: {},
-      mvpGoalReached: false,
-      mvpGoalAcknowledged: false,
-    });
+    const epoch = ++sessionEpoch;
+    set({ isSimulating: true, isPlaying: false, error: null });
     try {
       const payload = await requireClient().initWorld({ playerCountryId, mode, seed });
+      if (epoch !== sessionEpoch) {
+        return;
+      }
       set({
         screen: "dashboard",
+        playerCountryId,
+        mode,
+        seed,
         ...stateData(payload),
+        stagedPolicies: {},
         isSimulating: false,
+        mvpGoalReached: false,
+        mvpGoalAcknowledged: false,
       });
     } catch (error) {
+      if (epoch !== sessionEpoch) {
+        return;
+      }
       set({ isSimulating: false, error: describeError(error) });
     }
   },
@@ -185,11 +206,15 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
     set({ isSimulating: true, error: null });
     const staged = state.stagedPolicies;
+    const epoch = sessionEpoch;
     try {
       const payload = await requireClient().stepMonths({
         count,
         playerDecisions: { [state.playerCountryId]: staged },
       });
+      if (epoch !== sessionEpoch) {
+        return;
+      }
       set((current) => {
         const reachedGoal =
           !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_MONTHS;
@@ -202,6 +227,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
         };
       });
     } catch (error) {
+      if (epoch !== sessionEpoch) {
+        return;
+      }
       set({ isSimulating: false, isPlaying: false, error: describeError(error) });
     }
   },
@@ -232,10 +260,20 @@ export const useGameStore = create<GameState>()((set, get) => ({
       set({ error: "No se puede cargar una partida sin país de jugador" });
       return;
     }
+    if (!isPlayableSavedCountry(payload, playerCountryId)) {
+      set({
+        error: `No se puede cargar la partida: el país ${playerCountryId} no existe en el guardado o no es jugable`,
+      });
+      return;
+    }
 
+    const epoch = ++sessionEpoch;
     set({ isSimulating: true, isPlaying: false, error: null });
     try {
       const result = await requireClient().loadSave(payload);
+      if (epoch !== sessionEpoch) {
+        return;
+      }
       const goalReached = result.world.tick >= MVP_GOAL_MONTHS;
       set({
         screen: "dashboard",
@@ -250,6 +288,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
         mvpGoalAcknowledged: goalReached,
       });
     } catch (error) {
+      if (epoch !== sessionEpoch) {
+        return;
+      }
       set({ isSimulating: false, error: describeError(error) });
     }
   },
@@ -263,7 +304,12 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }
   },
 
+  acknowledgeMvpGoal: () => {
+    set({ mvpGoalAcknowledged: true });
+  },
+
   resetGame: () => {
+    sessionEpoch += 1;
     releaseOwnedClient();
     set({ ...INITIAL_DATA });
   },
