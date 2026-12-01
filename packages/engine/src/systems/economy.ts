@@ -80,6 +80,7 @@ export function stepEconomy(
   infraResult: InfrastructureStepResult,
   investmentMetric: TrackedMetric,
   config: EngineConfig,
+  sectorGrowthShocks: Partial<Record<SectorId, number>> = {},
 ): EconomyStepResult {
   const economy = config.economy;
   const { neutral, span } = economy;
@@ -252,6 +253,15 @@ export function stepEconomy(
         spec.sign * sectorConfig[spec.beta] * spec.signal * economy.sensitivityScale;
       growth += contribution;
       sectorDeltas.push({ id: spec.id, label: spec.label, delta: previous * contribution });
+    }
+
+    const shock = assertFinite(
+      sectorGrowthShocks[id] ?? 0,
+      `economy(${country.id}).${id}.shock`,
+    );
+    if (shock !== 0) {
+      growth += shock;
+      sectorDeltas.push({ id: "sector_shock", label: "Shock exógeno", delta: previous * shock });
     }
 
     const boundedGrowth = clamp(
