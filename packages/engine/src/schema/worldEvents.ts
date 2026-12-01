@@ -97,7 +97,20 @@ export const WorldEventCatalogSchema = z
     description: z.string().min(1),
     events: z.array(WorldEventSchema).min(1),
   })
-  .strict();
+  .strict()
+  .superRefine((catalog, ctx) => {
+    const seen = new Set<string>();
+    catalog.events.forEach((event, index) => {
+      if (seen.has(event.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `El ID de evento "${event.id}" está duplicado`,
+          path: ["events", index, "id"],
+        });
+      }
+      seen.add(event.id);
+    });
+  });
 
 export type CountryEventEffect = z.infer<typeof CountryEventEffectSchema>;
 export type WorldEvent = z.infer<typeof WorldEventSchema>;

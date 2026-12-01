@@ -100,6 +100,18 @@ describe("WorldEventCatalogSchema", () => {
     expect(WorldEventCatalogSchema.safeParse(invalid).success).toBe(false);
   });
 
+  it("rechaza un catálogo con IDs de evento duplicados", () => {
+    const [first] = catalog.events;
+    if (!first) throw new Error("el catálogo de prueba está vacío");
+    const duplicated = { ...catalog, events: [...catalog.events, first] };
+    const result = WorldEventCatalogSchema.safeParse(duplicated);
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues[0]?.path).toEqual(["events", catalog.events.length, "id"]);
+    }
+  });
+
   it("no muta el catálogo original al validarlo", () => {
     const snapshot = JSON.stringify(EVENTS);
     WorldEventCatalogSchema.parse(EVENTS);

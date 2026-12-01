@@ -26,6 +26,14 @@ function zeroSample(config: EngineConfig): GlobalStochasticSample {
   return { oilPriceDelta: 0, globalDemandGrowthDelta: 0, sectorGrowthDeltas };
 }
 
+function nonNegativeAmplitude(value: number, label: string): number {
+  const amplitude = assertFinite(value, label);
+  if (amplitude < 0) {
+    throw new RangeError(`${label} must be >= 0, received ${amplitude}`);
+  }
+  return amplitude;
+}
+
 /**
  * Muestrea las perturbaciones estocásticas globales del tick con el `rng`
  * inyectado. Cada valor es uniforme y centrado en cero dentro de su amplitud
@@ -43,12 +51,15 @@ export function sampleGlobalStochastics(
     return zeroSample(config);
   }
 
-  const oilAmplitude = assertFinite(oilPriceAmplitude, "stochastic.oilPriceAmplitude");
-  const sectorAmplitude = assertFinite(
+  const oilAmplitude = nonNegativeAmplitude(
+    oilPriceAmplitude,
+    "stochastic.oilPriceAmplitude",
+  );
+  const sectorAmplitude = nonNegativeAmplitude(
     sectorGrowthAmplitude,
     "stochastic.sectorGrowthAmplitude",
   );
-  const demandAmplitude = assertFinite(
+  const demandAmplitude = nonNegativeAmplitude(
     demandGrowthAmplitude,
     "stochastic.demandGrowthAmplitude",
   );

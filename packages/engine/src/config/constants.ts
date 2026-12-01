@@ -323,9 +323,6 @@ export const ENGINE_CONFIG = {
   },
 
   events: {
-    /** Límites de seguridad al aplicar efectos de eventos sobre índices. */
-    minIndex: 0,
-    maxIndex: 100,
     /** Participaciones del PIB (p. ej. gasto en defensa) en [0, 1]. */
     minShare: 0,
     maxShare: 1,

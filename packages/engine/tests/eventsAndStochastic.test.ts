@@ -116,6 +116,20 @@ describe("stepEvents", () => {
     expect(JSON.stringify(base)).toBe(snapshot);
   });
 
+  it("no crea filas fantasma al sancionar un país ausente del mundo parcial", () => {
+    const partialProfiles = profiles.filter((profile) => profile.id !== "RUS");
+    const partial = at(
+      createInitialWorldState(partialProfiles, { mode: "historical_2022" }),
+      2022,
+      2,
+    );
+    const result = stepEvents(partial, catalog);
+
+    expect(validateTradeFrictionMatrix(result.world.tradeFrictions, partial.countryOrder)).toEqual(
+      [],
+    );
+  });
+
   it("traduce los shocks sectoriales y electorales de otros meses", () => {
     const april = stepEvents(at(worldAt("historical_2022"), 2022, 4), catalog);
     expect(april.triggered.map((event) => event.id)).toEqual(["chn_covid_zero_2022"]);
@@ -182,6 +196,22 @@ describe("sampleGlobalStochastics", () => {
     }
     expect(maxAbs).toBeGreaterThan(ENGINE_CONFIG.stochastic.oilPriceAmplitude);
     expect(maxAbs).toBeLessThanOrEqual(0.1);
+  });
+
+  it("rechaza amplitudes negativas", () => {
+    for (const key of [
+      "oilPriceAmplitude",
+      "sectorGrowthAmplitude",
+      "demandGrowthAmplitude",
+    ] as const) {
+      const negative = {
+        ...ENGINE_CONFIG,
+        stochastic: { ...ENGINE_CONFIG.stochastic, [key]: -0.01 },
+      } as unknown as EngineConfig;
+      expect(() => sampleGlobalStochastics(createRng("amplitud-negativa"), negative)).toThrow(
+        RangeError,
+      );
+    }
   });
 
   it("devuelve ceros y no consume el rng cuando está desactivado", () => {

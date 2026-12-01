@@ -31,11 +31,14 @@ export interface EventsStepResult {
   sectorGrowthShocks: SectorGrowthShocks;
 }
 
-const NEUTRAL_RESULT: Omit<EventsStepResult, "world"> = {
-  triggered: [],
-  oilPriceShockMultiplier: 1,
-  sectorGrowthShocks: {},
-};
+function neutralResult(world: WorldState): EventsStepResult {
+  return {
+    world,
+    triggered: [],
+    oilPriceShockMultiplier: 1,
+    sectorGrowthShocks: {},
+  };
+}
 
 function dateKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, "0")}`;
@@ -296,7 +299,14 @@ function applySanctionPenalty(
   affected: readonly string[],
   penalty: number,
 ): void {
-  const value = clamp(penalty, 0, MAX_TRADE_FRICTION);
+  if (world.countries[id] === undefined) {
+    return;
+  }
+  const value = clamp(
+    assertFinite(penalty, `${id}.tariffAndSanctionPenalty`),
+    0,
+    MAX_TRADE_FRICTION,
+  );
   for (const other of affected) {
     if (other === id || world.countries[other] === undefined) {
       continue;
@@ -330,7 +340,7 @@ export function stepEvents(
   config: EngineConfig = ENGINE_CONFIG,
 ): EventsStepResult {
   if (world.mode !== "historical_2022") {
-    return { world, ...NEUTRAL_RESULT };
+    return neutralResult(world);
   }
 
   const date = dateKey(world.year, world.month);
@@ -339,7 +349,7 @@ export function stepEvents(
     (event) => event.date === date && !alreadyFired.has(event.id),
   );
   if (due.length === 0) {
-    return { world, ...NEUTRAL_RESULT };
+    return neutralResult(world);
   }
 
   const drafts: Record<CountryId, CountryRuntimeState> = {};
@@ -349,6 +359,12 @@ export function stepEvents(
   let oilPriceShockMultiplier = 1;
 
   for (const event of due) {
+    // Defensa en profundidad: un catálogo no validado podría repetir el mismo ID.
+    if (alreadyFired.has(event.id)) {
+      continue;
+    }
+    alreadyFired.add(event.id);
+
     if (event.suggestedEffects.globalOilPriceMultiplier !== undefined) {
       oilPriceShockMultiplier *= assertFinite(
         event.suggestedEffects.globalOilPriceMultiplier,
