@@ -1,0 +1,367 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RngState, WorldHistorySeries, WorldMonthlyReport, WorldState } from "@victoria/engine";
+import { useSimulationClock } from "../src/hooks/useSimulationClock";
+import {
+  MVP_GOAL_MONTHS,
+  setSimulationClient,
+  useGameStore,
+} from "../src/store/useGameStore";
+import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
+import type {
+  SimulationSavePayload,
+  SimulationStatePayload,
+  StepMonthsPayload,
+} from "../src/worker/protocol";
+
+const state = () => useGameStore.getState();
+
+const NEW_GAME = { playerCountryId: "COL", mode: "sandbox", seed: "prueba" } as const;
+
+function syntheticState(tick: number): SimulationStatePayload {
+  return {
+    world: { tick, mode: "sandbox" } as WorldState,
+    history: {} as WorldHistorySeries,
+    lastReport: null,
+    causalLog: [] as WorldMonthlyReport[],
+  };
+}
+
+interface RecordingClient extends SimulationClient {
+  readonly stepCalls: StepMonthsPayload[];
+}
+
+/** Cliente sintético determinista: solo incrementa el tick. */
+function createSyntheticClient(startTick = 0): RecordingClient {
+  let tick = startTick;
+  const stepCalls: StepMonthsPayload[] = [];
+  return {
+    stepCalls,
+    initWorld: async () => {
+      tick = startTick;
+      return syntheticState(tick);
+    },
+    stepMonths: async (payload) => {
+      stepCalls.push(payload);
+      tick += payload.count;
+      return syntheticState(tick);
+    },
+    loadSave: async (payload) => {
+      tick = payload.world.tick;
+      return {
+        world: payload.world,
+        history: payload.history,
+        lastReport: null,
+        causalLog: payload.causalLog,
+      };
+    },
+    getSaveSnapshot: async (): Promise<SimulationSavePayload> => ({
+      world: syntheticState(tick).world,
+      history: {} as WorldHistorySeries,
+      causalLog: [],
+      rngState: {} as RngState,
+    }),
+    dispose: () => undefined,
+  };
+}
+
+/** Envuelve un cliente real para observar exactamente qué se le envía. */
+function createRecordingClient(inner: SimulationClient): RecordingClient {
+  const stepCalls: StepMonthsPayload[] = [];
+  return {
+    stepCalls,
+    initWorld: (payload) => inner.initWorld(payload),
+    stepMonths: (payload) => {
+      stepCalls.push(payload);
+      return inner.stepMonths(payload);
+    },
+    loadSave: (payload) => inner.loadSave(payload),
+    getSaveSnapshot: () => inner.getSaveSnapshot(),
+    dispose: () => inner.dispose(),
+  };
+}
+
+function createFailingClient(): SimulationClient {
+  return {
+    initWorld: async () => syntheticState(0),
+    stepMonths: async () => {
+      throw new Error("fallo simulado");
+    },
+    loadSave: async () => syntheticState(0),
+    getSaveSnapshot: async () => {
+      throw new Error("fallo simulado");
+    },
+    dispose: () => undefined,
+  };
+}
+
+function disposeClients(clients: SimulationClient[]): void {
+  for (const client of clients) {
+    client.dispose();
+  }
+}
+
+beforeEach(() => {
+  state().resetGame();
+  setSimulationClient(null);
+});
+
+afterEach(() => {
+  cleanup();
+  state().resetGame();
+  setSimulationClient(null);
+});
+
+describe("stagePolicyChange", () => {
+  it("fusiona parches parciales de tasas y presupuesto sin mutar el mundo", async () => {
+    setSimulationClient(createSyntheticClient());
+    await state().startNewGame(NEW_GAME);
+
+    const worldBefore = state().world;
+    const serializedBefore = JSON.stringify(worldBefore);
+
+    state().stagePolicyChange({ taxRates: { income: 0.31 } });
+    state().stagePolicyChange({
+      taxRates: { corporate: 0.27 },
+      budgetPctGdp: { healthAndSocial: 0.09 },
+      centralBankRate: 0.08,
+    });
+
+    expect(state().stagedPolicies).toEqual({
+      taxRates: { income: 0.31, corporate: 0.27 },
+      budgetPctGdp: { healthAndSocial: 0.09 },
+      centralBankRate: 0.08,
+    });
+    expect(state().world).toBe(worldBefore);
+    expect(JSON.stringify(state().world)).toBe(serializedBefore);
+  });
+
+  it("descarta el borrador con resetStagedPolicies", () => {
+    state().stagePolicyChange({ avgTariffRate: 0.2 });
+    state().resetStagedPolicies();
+    expect(state().stagedPolicies).toEqual({});
+  });
+});
+
+describe("advanceMonths", () => {
+  it("envía las políticas preparadas y limpia el borrador al aplicar el mes", async () => {
+    const client = createRecordingClient(createSimulationClient({ inMemory: true }));
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+
+    state().stagePolicyChange({ centralBankRate: 0.1, taxRates: { income: 0.3 } });
+    await state().advanceMonths(1);
+
+    expect(client.stepCalls).toEqual([
+      {
+        count: 1,
+        playerDecisions: {
+          COL: { centralBankRate: 0.1, taxRates: { income: 0.3 } },
+        },
+      },
+    ]);
+    expect(state().stagedPolicies).toEqual({});
+    expect(state().isSimulating).toBe(false);
+    expect(state().world?.tick).toBe(1);
+  });
+
+  it("conserva el estado y desbloquea isSimulating si el motor falla", async () => {
+    setSimulationClient(createFailingClient());
+    await state().startNewGame(NEW_GAME);
+    state().setPlaying(true);
+    state().stagePolicyChange({ avgTariffRate: 0.2 });
+
+    const worldBefore = state().world;
+    await state().advanceMonths(1);
+
+    expect(state().error).toContain("fallo simulado");
+    expect(state().isSimulating).toBe(false);
+    expect(state().isPlaying).toBe(false);
+    expect(state().stagedPolicies).toEqual({ avgTariffRate: 0.2 });
+    expect(state().world).toBe(worldBefore);
+  });
+
+  it("ignora avances solapados mientras isSimulating está activo", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    state().setPlaying(true);
+
+    const first = state().advanceMonths(1);
+    await state().advanceMonths(1);
+    await first;
+
+    expect(client.stepCalls).toHaveLength(1);
+    expect(state().isSimulating).toBe(false);
+  });
+});
+
+describe("continuidad de partida", () => {
+  it("mantiene el mismo mundo al exportar, cargar y continuar", async () => {
+    const clients: SimulationClient[] = [];
+    const inject = (client: SimulationClient): void => {
+      clients.push(client);
+      setSimulationClient(client);
+    };
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().startNewGame(NEW_GAME);
+    await state().advanceMonths(6);
+    const worldSix = state().world;
+    const historySix = state().history;
+    const causalSix = state().causalLog;
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().startNewGame(NEW_GAME);
+    await state().advanceMonths(3);
+    const snapshot = await state().exportSaveSnapshot();
+    expect(snapshot).not.toBeNull();
+    if (!snapshot) {
+      throw new Error("No se pudo exportar el guardado de prueba");
+    }
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().loadFromSave(snapshot, { playerCountryId: NEW_GAME.playerCountryId });
+    expect(state().world).toEqual(snapshot.world);
+    expect(await state().exportSaveSnapshot()).toEqual(snapshot);
+
+    await state().advanceMonths(3);
+    expect(state().world).toEqual(worldSix);
+    expect(state().history).toEqual(historySix);
+    expect(state().causalLog).toEqual(causalSix);
+
+    disposeClients(clients);
+  });
+});
+
+describe("useSimulationClock", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [1, 1200],
+    [2, 600],
+    [4, 250],
+  ] as const)("avanza al ritmo de %ix (%ims)", async (speed, interval) => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    state().setSpeed(speed);
+    state().setPlaying(true);
+
+    const { unmount } = renderHook(() => useSimulationClock());
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(interval);
+      });
+    }
+
+    expect(client.stepCalls).toHaveLength(3);
+    unmount();
+  });
+
+  it("no solapa avances mientras isSimulating está activo", async () => {
+    const synthetic = createSyntheticClient();
+    const stepCalls: StepMonthsPayload[] = [];
+    let resolvePending: ((payload: SimulationStatePayload) => void) | null = null;
+    let gated = true;
+    let tick = 0;
+    setSimulationClient({
+      initWorld: synthetic.initWorld,
+      stepMonths: (payload) => {
+        stepCalls.push(payload);
+        if (gated) {
+          gated = false;
+          return new Promise((resolve) => {
+            resolvePending = resolve;
+          });
+        }
+        tick += payload.count;
+        return Promise.resolve(syntheticState(tick));
+      },
+      loadSave: synthetic.loadSave,
+      getSaveSnapshot: synthetic.getSaveSnapshot,
+      dispose: () => undefined,
+    });
+
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    state().setPlaying(true);
+    const { unmount } = renderHook(() => useSimulationClock());
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200);
+    });
+    expect(stepCalls).toHaveLength(1);
+    expect(state().isSimulating).toBe(true);
+
+    expect(resolvePending).not.toBeNull();
+    await act(async () => {
+      tick = 1;
+      resolvePending?.(syntheticState(tick));
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(stepCalls).toHaveLength(1);
+    expect(state().world?.tick).toBe(1);
+
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1200);
+      });
+    }
+    expect(stepCalls.length).toBeGreaterThan(1);
+    expect(state().world?.tick).toBeGreaterThan(1);
+    unmount();
+  });
+
+  it("pausa al mes 120 y permite continuar en modo libre", async () => {
+    const client = createSyntheticClient(MVP_GOAL_MONTHS - 1);
+    setSimulationClient(client);
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    expect(state().world?.tick).toBe(119);
+    state().setPlaying(true);
+
+    const { unmount } = renderHook(() => useSimulationClock());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1200);
+    });
+
+    expect(state().world?.tick).toBe(MVP_GOAL_MONTHS);
+    expect(state().isPlaying).toBe(false);
+    expect(state().mvpGoalReached).toBe(true);
+    expect(state().mvpGoalAcknowledged).toBe(false);
+
+    const callsAtPause = client.stepCalls.length;
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1200);
+      });
+    }
+    expect(client.stepCalls).toHaveLength(callsAtPause);
+
+    act(() => {
+      state().setPlaying(true);
+    });
+    expect(state().mvpGoalAcknowledged).toBe(true);
+
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1200);
+      });
+    }
+    expect(state().world?.tick).toBe(122);
+    expect(state().isPlaying).toBe(true);
+    expect(state().mvpGoalReached).toBe(true);
+    unmount();
+  });
+});
