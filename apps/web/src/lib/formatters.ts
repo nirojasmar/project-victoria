@@ -23,6 +23,21 @@ const percentFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
 
+const precisePercentFormatter = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+// Dos decimales para que variaciones mensuales pequeñas (+0,25 %) no se
+// redondeen a cero como haría el formato porcentual de un decimal.
+const signedPercentFormatter = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+});
+
 const genericDecimalFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
@@ -51,10 +66,25 @@ export function formatPercent(rate: number): string {
   return percentFormatter.format(rate);
 }
 
+/** Tasa en decimal con dos decimales (0,12 %), para partidas presupuestarias pequeñas. */
+export function formatPercentPrecise(rate: number): string {
+  if (!Number.isFinite(rate)) return DASH;
+  return precisePercentFormatter.format(rate);
+}
+
 /** Variación de una tasa en decimal, expresada en puntos porcentuales (+0,5 pp). */
 export function formatSignedPp(delta: number): string {
   if (!Number.isFinite(delta)) return DASH;
   return `${signedDecimalFormatter.format(delta * 100)} pp`;
+}
+
+/**
+ * Crecimiento porcentual con signo (0.0025 = "+0,25 %"), no puntos
+ * porcentuales. Dos decimales distinguen las variaciones mensuales pequeñas.
+ */
+export function formatSignedPercent(rate: number): string {
+  if (!Number.isFinite(rate)) return DASH;
+  return signedPercentFormatter.format(rate);
 }
 
 /** Índice acotado a `[0, 100]`, sin sufijo. */

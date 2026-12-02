@@ -187,18 +187,30 @@ describe("DashboardShell — TopBar y KPIs", () => {
   it("navega entre las cinco pestañas del dashboard", async () => {
     await startGame("COL");
 
-    const cases = [
-      { name: "Economía", placeholder: "tab-placeholder-economy" },
-      { name: "Presupuesto e Infraestructura", placeholder: "tab-placeholder-budget" },
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    expect(screen.getByTestId("economy-tab")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Economía" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    const placeholders = [
       { name: "Comercio y Mundo", placeholder: "tab-placeholder-trade" },
       { name: "Gráficas", placeholder: "tab-placeholder-charts" },
     ] as const;
 
-    for (const { name, placeholder } of cases) {
+    for (const { name, placeholder } of placeholders) {
       fireEvent.click(screen.getByRole("tab", { name }));
       expect(screen.getByTestId(placeholder)).toBeInTheDocument();
       expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     }
+
+    fireEvent.click(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" }));
+    expect(screen.getByTestId("budget-tab")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Resumen" }));
     expect(screen.getByTestId("overview-alerts")).toBeInTheDocument();

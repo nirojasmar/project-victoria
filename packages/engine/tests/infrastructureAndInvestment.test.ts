@@ -10,7 +10,7 @@ import {
   type InfrastructureId,
   type InfrastructureStepResult,
 } from "../src/systems/infrastructure";
-import { stepInvestmentClimate } from "../src/systems/investment";
+import { stepInvestmentClimate, computeInvestmentClimatePillars, computeInvestmentClimateTarget } from "../src/systems/investment";
 
 const INFRASTRUCTURE_IDS: readonly InfrastructureId[] = ["energy", "transport", "telecom"];
 
@@ -253,5 +253,79 @@ describe("stepInvestmentClimate", () => {
     expect(first.country).not.toBe(baseCountry);
     expect(first).toEqual(second);
     expect(first.country.investmentClimate).toBe(first.metric.value);
+  });
+});
+
+describe("computeInvestmentClimatePillars", () => {
+  const pillars = computeInvestmentClimatePillars(baseCountry);
+  const infrastructureAverage =
+    (baseCountry.infrastructure.energy +
+      baseCountry.infrastructure.transport +
+      baseCountry.infrastructure.telecom) /
+    3;
+
+  it("normaliza los cinco pilares al rango [0, 100]", () => {
+    expect(Object.keys(pillars).sort()).toEqual(
+      ["corporateTax", "countryRisk", "educationAndRd", "infrastructure", "socialStability"],
+    );
+    for (const value of Object.values(pillars)) {
+      expect(value).toBeGreaterThanOrEqual(ENGINE_CONFIG.investmentClimate.minIndex);
+      expect(value).toBeLessThanOrEqual(ENGINE_CONFIG.investmentClimate.maxIndex);
+    }
+  });
+
+  it("su suma ponderada coincide con computeInvestmentClimateTarget", () => {
+    const { weights } = ENGINE_CONFIG.investmentClimate;
+    const weighted =
+      weights.socialStability * pillars.socialStability +
+      weights.infrastructure * pillars.infrastructure +
+      weights.corporateTax * pillars.corporateTax +
+      weights.countryRisk * pillars.countryRisk +
+      weights.educationAndRd * pillars.educationAndRd;
+
+    expect(
+      computeInvestmentClimateTarget(baseCountry, infrastructureAverage, ENGINE_CONFIG),
+    ).toBeCloseTo(weighted, 10);
+  });
+
+  it("un impuesto corporativo más alto reduce el pilar y más educación/I+D lo aumenta", () => {
+    const higherCorporateTax: CountryRuntimeState = {
+      ...baseCountry,
+      fiscal: {
+        ...baseCountry.fiscal,
+        taxRates: {
+          ...baseCountry.fiscal.taxRates,
+          corporate: baseCountry.fiscal.taxRates.corporate + 0.1,
+        },
+      },
+    };
+    const moreEducation: CountryRuntimeState = {
+      ...baseCountry,
+      fiscal: {
+        ...baseCountry.fiscal,
+        budgetPctGdp: {
+          ...baseCountry.fiscal.budgetPctGdp,
+          education: baseCountry.fiscal.budgetPctGdp.education + 0.05,
+          researchAndDev: baseCountry.fiscal.budgetPctGdp.researchAndDev + 0.02,
+        },
+      },
+    };
+
+    expect(computeInvestmentClimatePillars(higherCorporateTax).corporateTax).toBeLessThan(
+      pillars.corporateTax,
+    );
+    expect(computeInvestmentClimatePillars(moreEducation).educationAndRd).toBeGreaterThan(
+      pillars.educationAndRd,
+    );
+  });
+
+  it("no muta el país de entrada y es determinista", () => {
+    const snapshot = JSON.parse(JSON.stringify(baseCountry)) as CountryRuntimeState;
+
+    const first = computeInvestmentClimatePillars(baseCountry);
+    const second = computeInvestmentClimatePillars(baseCountry);
+
+    expect(baseCountry).toEqual(snapshot);
+    expect(first).toEqual(second);
   });
 });

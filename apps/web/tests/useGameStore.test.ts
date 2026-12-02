@@ -166,6 +166,49 @@ describe("stagePolicyChange", () => {
     state().resetStagedPolicies();
     expect(state().stagedPolicies).toEqual({});
   });
+
+  it("resetStagedSection('economy') sólo elimina los campos de Economía", () => {
+    state().stagePolicyChange({
+      centralBankRate: 0.08,
+      taxRates: { income: 0.31 },
+      budgetPctGdp: { healthAndSocial: 0.09 },
+      avgTariffRate: 0.2,
+    });
+
+    state().resetStagedSection("economy");
+
+    expect(state().stagedPolicies).toEqual({
+      budgetPctGdp: { healthAndSocial: 0.09 },
+      avgTariffRate: 0.2,
+    });
+  });
+
+  it("resetStagedSection('budget') sólo elimina el presupuesto", () => {
+    state().stagePolicyChange({
+      centralBankRate: 0.08,
+      taxRates: { income: 0.31 },
+      budgetPctGdp: { healthAndSocial: 0.09 },
+      avgTariffRate: 0.2,
+    });
+
+    state().resetStagedSection("budget");
+
+    expect(state().stagedPolicies).toEqual({
+      centralBankRate: 0.08,
+      taxRates: { income: 0.31 },
+      avgTariffRate: 0.2,
+    });
+  });
+
+  it("resetStagedSection deja {} exacto cuando no queda ningún campo", () => {
+    state().stagePolicyChange({ centralBankRate: 0.08, taxRates: { income: 0.31 } });
+    state().resetStagedSection("economy");
+    expect(state().stagedPolicies).toEqual({});
+
+    state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.2 } });
+    state().resetStagedSection("budget");
+    expect(state().stagedPolicies).toEqual({});
+  });
 });
 
 describe("advanceMonths", () => {

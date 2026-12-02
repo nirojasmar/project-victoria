@@ -8,8 +8,10 @@ import {
   formatMetricDelta,
   formatMetricValue,
   formatPercent,
+  formatPercentPrecise,
   formatPopulationMillions,
   formatSignedMetricDelta,
+  formatSignedPercent,
   formatSignedPp,
   formatUsdPerCapita,
 } from "../src/lib/formatters";
@@ -98,6 +100,33 @@ describe("formatPercent", () => {
   it("devuelve el marcador para valores no finitos", () => {
     expect(formatPercent(Number.NaN)).toBe("—");
     expect(formatPercent(Number.POSITIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("formatPercentPrecise", () => {
+  it("convierte decimales a porcentaje con dos decimales", () => {
+    expect(normalize(formatPercentPrecise(0.015))).toBe("1,50 %");
+    expect(normalize(formatPercentPrecise(0.0012))).toBe("0,12 %");
+    expect(normalize(formatPercentPrecise(1))).toBe("100,00 %");
+  });
+
+  it("cubre cero y protege no finitos", () => {
+    expect(normalize(formatPercentPrecise(0))).toBe("0,00 %");
+    expect(formatPercentPrecise(Number.NaN)).toBe("—");
+    expect(formatPercentPrecise(Number.POSITIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("formatSignedPercent", () => {
+  it("muestra el signo con dos decimales para variaciones mensuales pequeñas", () => {
+    expect(normalize(formatSignedPercent(0.0025))).toBe("+0,25 %");
+    expect(normalize(formatSignedPercent(-0.0125))).toBe("-1,25 %");
+  });
+
+  it("no añade signo al cero y protege no finitos", () => {
+    expect(normalize(formatSignedPercent(0))).toBe("0,00 %");
+    expect(formatSignedPercent(Number.NaN)).toBe("—");
+    expect(formatSignedPercent(Number.NEGATIVE_INFINITY)).toBe("—");
   });
 });
 

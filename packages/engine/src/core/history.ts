@@ -1,4 +1,12 @@
-import type { SingleCountryWorldState } from "../schema/simulationState";
+import type { SectorId, SingleCountryWorldState } from "../schema/simulationState";
+
+const SECTOR_IDS: readonly SectorId[] = [
+  "agriculture",
+  "oilAndMining",
+  "industry",
+  "services",
+  "technology",
+];
 
 /**
  * Historial columnar de la simulación: un arreglo paralelo por serie, con un
@@ -9,6 +17,8 @@ export interface HistorySeries {
   dates: string[];
   /** PIB en miles de millones USD. */
   gdp: number[];
+  /** PIB absoluto mensual de cada sector, en miles de millones USD. */
+  sectorGdp: Record<SectorId, number[]>;
   /** Inflación interanual en decimal. */
   inflation: number[];
   unemployment: number[];
@@ -33,6 +43,13 @@ export function createHistorySeries(): HistorySeries {
     ticks: [],
     dates: [],
     gdp: [],
+    sectorGdp: {
+      agriculture: [],
+      oilAndMining: [],
+      industry: [],
+      services: [],
+      technology: [],
+    },
     inflation: [],
     unemployment: [],
     informality: [],
@@ -67,6 +84,9 @@ export function appendHistoryPoint(
   history.ticks.push(state.tick);
   history.dates.push(historyDate(state.year, state.month));
   history.gdp.push(gdp);
+  for (const id of SECTOR_IDS) {
+    history.sectorGdp[id].push(country.sectorGdpBillions[id]);
+  }
   history.inflation.push(country.economy.inflationRate);
   history.unemployment.push(country.economy.unemploymentRate);
   history.informality.push(country.economy.informalityRate);

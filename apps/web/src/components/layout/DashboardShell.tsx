@@ -3,6 +3,8 @@ import { selectors, useGameStore } from "../../store/useGameStore";
 import { KpiStrip } from "./KpiStrip";
 import { TopBar } from "./TopBar";
 import { OverviewTab } from "../overview/OverviewTab";
+import { EconomyTab } from "../economy/EconomyTab";
+import { BudgetTab } from "../budget/BudgetTab";
 
 export interface DashboardShellProps {
   /** Sustituye la descarga rápida de guardado por el modal de la Ola 5. */
@@ -22,9 +24,7 @@ const TABS: readonly TabDefinition[] = [
   { id: "charts", label: "Gráficas" },
 ];
 
-const PLACEHOLDERS: Record<Exclude<DashboardTab, "overview">, string> = {
-  economy: "El detalle económico y las políticas fiscales llegan en la Ola 3.",
-  budget: "El presupuesto por ministerios y la inversión en infraestructura llegan en la Ola 3.",
+const PLACEHOLDERS: Record<Exclude<DashboardTab, "overview" | "economy" | "budget">, string> = {
   trade: "El comercio bilateral y el panorama mundial llegan en la Ola 4.",
   charts: "Las series históricas y las gráficas llegan en la Ola 4.",
 };
@@ -71,6 +71,10 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
         >
           {activeTab === "overview" ? (
             <OverviewTab />
+          ) : activeTab === "economy" ? (
+            <EconomyTab />
+          ) : activeTab === "budget" ? (
+            <BudgetTab />
           ) : (
             <section
               data-testid={`tab-placeholder-${activeTab}`}
