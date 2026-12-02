@@ -12,11 +12,12 @@ import {
   formatUsdPerCapita,
 } from "../../lib/formatters";
 import { useGameStore } from "../../store/useGameStore";
+import {
+  AUTOSAVE_KEY,
+  SAVE_KEY_PREFIX,
+  parseSaveFile,
+} from "../../persistence/storage";
 import type { SimulationSavePayload } from "../../worker/protocol";
-
-/** Claves conocidas de guardado local (Ola 5 las escribirá). */
-const AUTOSAVE_KEY = "victoria_autosave";
-const SAVE_KEY_PREFIX = "victoria_save_";
 
 type SortKey = "gdp" | "inflation" | "debt" | "name";
 
@@ -70,13 +71,9 @@ function findLocalSave(): LocalSave | null {
       if (key !== AUTOSAVE_KEY && !key.startsWith(SAVE_KEY_PREFIX)) {
         continue;
       }
-      try {
-        const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "");
-        if (isSavePayloadShape(parsed)) {
-          return { key, data: parsed };
-        }
-      } catch {
-        // Guardado corrupto: se ignora y se sigue buscando.
+      const parsed = parseSaveFile(localStorage.getItem(key) ?? "");
+      if (parsed.ok) {
+        return { key, data: parsed.value };
       }
     }
   } catch {
@@ -461,7 +458,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                 onChange={(event) => void handleFileChange(event)}
                 className="hidden"
               />
-              {localSave ? (
+              {localSave && !onOpenLoadModal ? (
                 <button
                   type="button"
                   onClick={() => void loadParsedSave(localSave.data)}

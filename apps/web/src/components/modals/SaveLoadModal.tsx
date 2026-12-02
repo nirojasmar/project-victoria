@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import type { CountryId } from "@victoria/engine";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { createSaveGame, type SaveGame } from "../../persistence/saveSchema";
+import { getCountryProfile } from "../../lib/countryCatalog";
+import { formatDateLabel } from "../../lib/formatters";
 import {
   SAVE_SLOTS,
   downloadSaveFile,
@@ -32,7 +35,8 @@ function formatSavedAt(savedAt: string): string {
 }
 
 function metaLabel(meta: SaveMeta): string {
-  return `${meta.playerCountryId} · Mes ${meta.tick} · ${MODE_LABEL[meta.mode]} · ${formatSavedAt(meta.savedAt)}`;
+  const countryName = getCountryProfile(meta.playerCountryId as CountryId)?.name ?? meta.playerCountryId;
+  return `${countryName} · ${formatDateLabel(meta.date)} · Mes ${meta.tick} · ${MODE_LABEL[meta.mode]} · ${formatSavedAt(meta.savedAt)}`;
 }
 
 export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {

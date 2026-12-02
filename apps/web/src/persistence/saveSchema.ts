@@ -50,7 +50,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isNumberArray(value: unknown): value is number[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "number");
+  return (
+    Array.isArray(value) &&
+    value.every((item) => typeof item === "number" && Number.isFinite(item))
+  );
 }
 
 function isNumberArrayOfLength(value: unknown, length: number): boolean {
@@ -218,11 +221,18 @@ export const SaveGameSchema = z
       });
     }
     const countries = save.world.countries as Record<string, unknown>;
-    if (!isRecord(countries[save.playerCountryId])) {
+    const playerCountry = countries[save.playerCountryId];
+    if (!isRecord(playerCountry)) {
       ctx.addIssue({
         code: "custom",
         path: ["playerCountryId"],
         message: "El país del jugador no existe en la partida.",
+      });
+    } else if (playerCountry.playable !== true) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["playerCountryId"],
+        message: "El país del jugador no es jugable.",
       });
     }
     const historyCountries = save.history.countries as Record<string, unknown>;

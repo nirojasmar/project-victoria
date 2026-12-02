@@ -78,7 +78,7 @@ La Fase 2 se ejecutó en seis olas:
 
 Las Fases 1, 2 y 3 están completadas: el **MVP v0.1** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante 120 meses, con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país, avanzar meses, gestionar políticas, seguir los indicadores con explicaciones causales, ver gráficas e historial, y guardar/recargar partidas.
 
-Los 13 perfiles se validan con Zod y la cobertura es de **575 pruebas** (398 del motor, 23 del CLI y 154 de la web), más un `it.fails` documentado. Incluye invariantes mundiales, conservación del comercio, contagio, eventos, calibración a 120 y 240 meses, simulación de 120 meses desde la UI y verificación de los criterios del MVP.
+Los 13 perfiles se validan con Zod y la cobertura es de **578 pruebas** (398 del motor, 23 del CLI y 157 de la web), más un `it.fails` documentado. Incluye invariantes mundiales, conservación del comercio, contagio, eventos, calibración a 120 y 240 meses, simulación de 120 meses desde la UI y verificación de los criterios del MVP.
 
 Las dependencias están al día (Vitest 5.1.2 y Zod 4.6.7), con las alertas de seguridad resueltas.
 

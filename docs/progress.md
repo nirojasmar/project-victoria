@@ -31,8 +31,8 @@ Documentos de diseño:
 | --- | --- | --- |
 | 0. Cimientos, Diseño Matemático y Datos | Terminada | Monorepo configurado, perfiles de datos inicializados y fórmulas matemáticas definidas. |
 | 1. Motor headless de un país | Terminada | Motor determinista + CLI de 10 años con tabla, CSV y JSON. Verificado con 204 tests. Falta fusionar `fase-1` a `main`. |
-| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 397 tests al cierre y calibración global a 120 y 240 meses. |
-| 3. Dashboard jugable — MVP v0.1 | Terminada | `@victoria/web` con motor en Web Worker, selección de país, KPIs con desglose causal, paneles de gestión, gráficas, comercio, guardado/carga y flujo completo de 120 meses. Verificado con 575 tests en total. |
+| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 405 tests al cierre (382 engine + 23 CLI) y 1 `it.fails` documentado, con calibración global a 120 y 240 meses. |
+| 3. Dashboard jugable — MVP v0.1 | Terminada | `@victoria/web` con motor en Web Worker, selección de país, KPIs con desglose causal, paneles de gestión, gráficas, comercio, guardado/carga y flujo completo de 120 meses. Verificado con 578 tests en total. |
 | 4--6 | No iniciadas | Profundidad socioeconómica, I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -167,7 +167,7 @@ disparados en modo histórico.
 ### 2.8. Evidencia de cierre de Fase 2 (2026-12-01)
 
 - `pnpm typecheck`: correcto en engine y CLI, 0 errores.
-- `pnpm test`: 397 tests pasados (374 engine + 23 CLI).
+- `pnpm test`: 405 tests pasados (382 engine + 23 CLI), más 1 `it.fails` documentado.
 - `tests/worldCalibration.test.ts`: 15 tests deterministas que cubren `sandbox` e
   `historical_2022` durante 120 meses y un horizonte de 240 meses: CAGR mundial 1.5 %–3.5 %, comercio
   proporcional al PIB, tasa libre de riesgo 0.5 %–10 %, petróleo y bonos en rango, desarrollados sin
@@ -234,7 +234,7 @@ La Fase 3 siguió el plan de ejecución en seis olas (0 a 5), todas cerradas:
 3. Paneles de gestión interna: economía (políticas y sectores), presupuesto (fiscal e
    infraestructura).
 4. Comercio y mundo: socios bilaterales, ranking global, gráficas ECharts y feed de eventos.
-5. Persistencia de guardado/carga, reloj de simulación, autoguardado, prueba de flujo completo de
+5. Persistencia de guardado/carga, autoguardado, prueba de flujo completo de
    120 meses y auditoría final del MVP.
 
 Puntos de entrada nuevos:
@@ -296,7 +296,7 @@ pnpm dev  # dashboard en http://localhost:5173
 ### 2.13. Evidencia de cierre de Fase 3 (2026-12-02)
 
 - `pnpm typecheck`: correcto en engine, CLI y web, 0 errores.
-- `pnpm test`: **575 tests pasados** (398 engine + 23 CLI + 154 web), más 1 `it.fails`
+- `pnpm test`: **578 tests pasados** (398 engine + 23 CLI + 157 web), más 1 `it.fails`
   documentado en el motor.
 - `pnpm --filter @victoria/web build`: build de producción correcto (Vite), con advertencia no
   bloqueante de tamaño de chunk.
@@ -309,6 +309,8 @@ pnpm dev  # dashboard en http://localhost:5173
   de ARG en cero.
 
 
+
+## 3. Bitácora
 
 ### 2026-11-29 --- Fase 1 completada (motor headless + CLI)
 
@@ -374,9 +376,12 @@ pnpm dev  # dashboard en http://localhost:5173
     quedan verificados: 120 meses sin NaN ni colapso en los 12 países, arquetipos opuestos con
     avisos distintos y calibración específica, trazabilidad causal de PIB/inflación/aprobación y
     alta de un país #13 limitada a datos + manifiesto.
--   Conteo actualizado: **575 tests pasados** (398 engine + 23 CLI + 154 web) y 1 `it.fails`
-    documentado. El crecimiento del motor respecto de los 374 tests de cierre de Fase 2 proviene de
-    los tests de calibración e invariantes añadidos en las olas 0 y 3 de Fase 3.
+-   Conteo actualizado: **578 tests pasados** (398 engine + 23 CLI + 157 web) y 1 `it.fails`
+    documentado. Respecto de los 382 tests reales del motor al cierre de Fase 2, la Fase 3 añadió 16
+    tests al motor (Ola 0: 6 en `rng.test.ts`, 4 en `dataValidation.test.ts`, 1 en `step.test.ts` y
+    1 en `stepWorld.test.ts`; Ola 3: 4 en `infrastructureAndInvestment.test.ts`), hasta 398
+    `passed`. La corrección del conteo de Fase 2 (382 engine, no 374) se documenta aquí sin
+    reescribir la entrada histórica de la bitácora.
 -   Compuertas en verde: `pnpm typecheck`, `pnpm test` y `pnpm --filter @victoria/web build`.
 -   El README se actualizó con el estado del MVP, `pnpm dev`, el build web y una guía breve del
     dashboard. El **MVP v0.1 queda lanzado internamente**; la Fase 3 se cierra formalmente.

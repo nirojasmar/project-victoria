@@ -29,8 +29,11 @@ const SAVE_ERROR = "No se pudo guardar la partida en el almacenamiento del naveg
 const EMPTY_ERROR = "No hay ninguna partida guardada en este espacio.";
 const CORRUPT_ERROR = "El guardado está dañado o es incompatible con esta versión.";
 
-export function shouldAutosave(tick: number): boolean {
-  return tick > 0 && tick % 3 === 0;
+export function shouldAutosave(tick: number, previousTick = tick - 1): boolean {
+  if (previousTick < 0 || tick <= previousTick) {
+    return false;
+  }
+  return Math.floor(tick / 3) > Math.floor(previousTick / 3);
 }
 
 export function slotKey(slot: number): string {

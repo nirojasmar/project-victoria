@@ -8,17 +8,24 @@ export function useAutosave(): void {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const seed = useGameStore(selectors.seed);
+  const simulationStepsApplied = useGameStore(selectors.simulationStepsApplied);
   const previousTick = useRef<number | null>(null);
+  const previousSteps = useRef<number | null>(null);
 
   useEffect(() => {
     const tick = world?.tick ?? null;
     const previous = previousTick.current;
+    const steps = simulationStepsApplied;
+    const lastSteps = previousSteps.current;
     previousTick.current = tick;
+    previousSteps.current = steps;
 
-    if (tick === null || previous === null || tick <= previous) {
+    // Solo un avance real de `advanceMonths` puede disparar el autoguardado:
+    // cargar o iniciar partida reinicia el contador a 0 y no escribe nada.
+    if (tick === null || previous === null || steps === 0 || steps === lastSteps) {
       return;
     }
-    if (!playerCountryId || !shouldAutosave(tick)) {
+    if (!playerCountryId || !shouldAutosave(tick, previous)) {
       return;
     }
 
@@ -41,5 +48,5 @@ export function useAutosave(): void {
     return () => {
       cancelled = true;
     };
-  }, [world, playerCountryId, seed]);
+  }, [world, playerCountryId, seed, simulationStepsApplied]);
 }

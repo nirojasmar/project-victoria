@@ -122,6 +122,26 @@ describe("SaveGameSchema", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("rechaza NaN e Infinity en el histórico y países no jugables", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    const series = save.history.countries.COL!;
+    const withGdp = (value: number): SaveGame => ({
+      ...save,
+      history: {
+        ...save.history,
+        countries: {
+          ...save.history.countries,
+          COL: { ...series, gdp: [value, ...series.gdp.slice(1)] },
+        },
+      },
+    });
+
+    expect(SaveGameSchema.safeParse(withGdp(Number.NaN)).success).toBe(false);
+    expect(SaveGameSchema.safeParse(withGdp(Number.POSITIVE_INFINITY)).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, playerCountryId: "RDM" }).success).toBe(false);
+  });
 });
 
 describe("almacenamiento local", () => {
@@ -263,5 +283,49 @@ describe("SaveLoadModal", () => {
       expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
     });
     expect(listAutosave()?.tick).toBe(3);
+  });
+
+  it("autoguarda al cruzar un trimestre con avances de 1 y 3 meses", async () => {
+    await startGame();
+    render(createElement(App));
+
+    await act(async () => {
+      await state().advanceMonths(1);
+    });
+    expect(listAutosave()).toBeNull();
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(listAutosave()?.tick).toBe(4);
+    });
+  });
+
+  it("cargar una partida en un mes mayor no sobrescribe el autoguardado", async () => {
+    await startGame();
+    render(createElement(App));
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
+    });
+    const previous = localStorage.getItem(AUTOSAVE_KEY);
+
+    const other = createSimulationClient({ inMemory: true });
+    await other.initWorld({ playerCountryId: "COL", mode: "sandbox", seed: "determinismo-5-1" });
+    await other.stepMonths({ count: 24, playerDecisions: { COL: {} } });
+    const save24 = makeSave(await other.getSaveSnapshot());
+    other.dispose();
+
+    await act(async () => {
+      await state().loadFromSave(save24, {
+        playerCountryId: "COL",
+        seed: "determinismo-5-1",
+      });
+    });
+    expect(state().world?.tick).toBe(24);
+    expect(localStorage.getItem(AUTOSAVE_KEY)).toBe(previous);
   });
 });

@@ -49,6 +49,8 @@ export interface GameData {
   mvpGoalReached: boolean;
   /** El jugador vio el aviso y continúa en modo libre. */
   mvpGoalAcknowledged: boolean;
+  /** Avances reales de `advanceMonths`; 0 tras iniciar o cargar partida. */
+  simulationStepsApplied: number;
 }
 
 export interface GameActions {
@@ -87,6 +89,7 @@ const INITIAL_DATA: GameData = {
   error: null,
   mvpGoalReached: false,
   mvpGoalAcknowledged: false,
+  simulationStepsApplied: 0,
 };
 
 let activeClient: SimulationClient | null = null;
@@ -180,6 +183,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
         isSimulating: false,
         mvpGoalReached: false,
         mvpGoalAcknowledged: false,
+        simulationStepsApplied: 0,
       });
     } catch (error) {
       if (epoch !== sessionEpoch) {
@@ -240,6 +244,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
           stagedPolicies: current.stagedPolicies === staged ? {} : current.stagedPolicies,
           isSimulating: false,
           mvpGoalReached: current.mvpGoalReached || reachedGoal,
+          simulationStepsApplied: current.simulationStepsApplied + 1,
           ...(reachedGoal ? { isPlaying: false } : {}),
         };
       });
@@ -303,6 +308,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
         isPlaying: false,
         mvpGoalReached: goalReached,
         mvpGoalAcknowledged: goalReached,
+        simulationStepsApplied: 0,
       });
     } catch (error) {
       if (epoch !== sessionEpoch) {
@@ -349,4 +355,5 @@ export const selectors = {
   error: (state: GameState) => state.error,
   mvpGoalReached: (state: GameState) => state.mvpGoalReached,
   mvpGoalAcknowledged: (state: GameState) => state.mvpGoalAcknowledged,
+  simulationStepsApplied: (state: GameState) => state.simulationStepsApplied,
 } as const;
