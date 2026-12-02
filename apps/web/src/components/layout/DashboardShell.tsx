@@ -5,6 +5,7 @@ import { TopBar } from "./TopBar";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
+import { TradeAndWorldTab } from "../trade/TradeAndWorldTab";
 
 export interface DashboardShellProps {
   /** Sustituye la descarga rápida de guardado por el modal de la Ola 5. */
@@ -24,8 +25,7 @@ const TABS: readonly TabDefinition[] = [
   { id: "charts", label: "Gráficas" },
 ];
 
-const PLACEHOLDERS: Record<Exclude<DashboardTab, "overview" | "economy" | "budget">, string> = {
-  trade: "El comercio bilateral y el panorama mundial llegan en la Ola 4.",
+const PLACEHOLDERS: Record<Exclude<DashboardTab, "overview" | "economy" | "budget" | "trade">, string> = {
   charts: "Las series históricas y las gráficas llegan en la Ola 4.",
 };
 
@@ -75,6 +75,8 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <EconomyTab />
           ) : activeTab === "budget" ? (
             <BudgetTab />
+          ) : activeTab === "trade" ? (
+            <TradeAndWorldTab />
           ) : (
             <section
               data-testid={`tab-placeholder-${activeTab}`}
