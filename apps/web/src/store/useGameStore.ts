@@ -55,6 +55,8 @@ export interface GameActions {
   startNewGame: (config: NewGameConfig) => Promise<void>;
   stagePolicyChange: (patch: PolicyDecisions) => void;
   resetStagedPolicies: () => void;
+  /** Descarta sólo el borrador de una sección, preservando el de la otra. */
+  resetStagedSection: (section: "economy" | "budget") => void;
   advanceMonths: (count: number) => Promise<void>;
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: SimulationSpeed) => void;
@@ -193,6 +195,19 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   resetStagedPolicies: () => {
     set({ stagedPolicies: {} });
+  },
+
+  resetStagedSection: (section) => {
+    set((state) => {
+      const next: PolicyDecisions = { ...state.stagedPolicies };
+      if (section === "economy") {
+        delete next.centralBankRate;
+        delete next.taxRates;
+      } else {
+        delete next.budgetPctGdp;
+      }
+      return { stagedPolicies: next };
+    });
   },
 
   advanceMonths: async (count) => {

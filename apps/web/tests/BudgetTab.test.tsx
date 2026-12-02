@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { POLICY_LIMITS } from "@victoria/engine";
 import App from "../src/App";
@@ -120,6 +120,33 @@ describe("BudgetTab — asignación presupuestaria", () => {
     expect(screen.getByRole("button", { name: "Descartar borrador" })).toBeDisabled();
   });
 
+  it("muestra el valor vigente y el delta en pp de cada partida", async () => {
+    await startGame();
+    const base = state().world!.countries.COL!.fiscal.budgetPctGdp;
+
+    for (const key of BUDGET_KEYS) {
+      expect(screen.getByTestId(`budget-slider-${key}-delta`)).toHaveTextContent(
+        `${txt(formatSignedPp(0))} vs vigente`,
+      );
+    }
+
+    fireEvent.change(budgetSlider("infrastructure"), { target: { value: "30" } });
+
+    expect(screen.getByTestId("budget-slider-infrastructure-delta")).toHaveTextContent(
+      txt(formatSignedPp(0.3 - base.infrastructure)),
+    );
+  });
+
+  it("descartar el borrador de Presupuesto conserva un borrador de Economía", async () => {
+    await startGame();
+    state().stagePolicyChange({ centralBankRate: 0.08 });
+    fireEvent.change(budgetSlider("infrastructure"), { target: { value: "30" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Descartar borrador" }));
+
+    expect(state().stagedPolicies).toEqual({ centralBankRate: 0.08 });
+  });
+
   it("aplica el borrador en el motor al avanzar un mes", async () => {
     await startGame();
 
@@ -163,6 +190,34 @@ describe("BudgetTab — resumen fiscal", () => {
 });
 
 describe("BudgetTab — infraestructura", () => {
+  it("alerta sobre transporte cuando su índice cae bajo el umbral", async () => {
+    await startGame();
+    const world = state().world!;
+    const country = world.countries.COL!;
+    act(() => {
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: { ...country, infrastructure: { ...country.infrastructure, transport: 42 } },
+          },
+        },
+      });
+    });
+
+    expect(screen.getByTestId("infrastructure-alert-transport")).toHaveTextContent(
+      "Cuello de botella en Transporte / Logística",
+    );
+  });
+
+  it("sin cuellos de botella no deja alertas ni una lista vacía", async () => {
+    await startGame("DEU");
+
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(screen.getByTestId("infrastructure-no-bottlenecks")).toBeInTheDocument();
+  });
+
   it("marca el cuello de botella de energía y deja transporte y telecomunicaciones sin alerta", async () => {
     await startGame();
 

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { POLICY_LIMITS } from "@victoria/engine";
 import App from "../src/App";
 import { formatSignedPp } from "../src/lib/formatters";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
@@ -123,6 +124,73 @@ describe("EconomyTab — borrador de políticas", () => {
     expect(screen.queryByTestId("staged-policy-badge")).not.toBeInTheDocument();
   });
 
+  it("muestra el delta de la tasa de interés respecto a la vigente", async () => {
+    await startEconomyTab();
+    const currentRate = state().world?.countries.COL?.economy.centralBankRate ?? 0;
+
+    fireEvent.change(slider("slider-central-bank-rate"), { target: { value: "20" } });
+
+    expect(screen.getByTestId("slider-central-bank-rate-delta")).toHaveTextContent(
+      formatSignedPp(0.2 - currentRate),
+    );
+  });
+
+  it("resume la variación agregada de carga tributaria (taxChangeDelta)", async () => {
+    await startEconomyTab();
+    const taxes = state().world?.countries.COL?.fiscal.taxRates;
+    if (!taxes) throw new Error("La partida de prueba no carga los impuestos de Colombia.");
+
+    expect(screen.getByTestId("tax-change-delta")).toHaveTextContent(
+      formatSignedPp(0),
+    );
+
+    fireEvent.change(slider("slider-tax-income"), { target: { value: "40" } });
+    expect(screen.getByTestId("tax-change-delta")).toHaveTextContent(
+      `Variación de carga tributaria total (taxChangeDelta): ${formatSignedPp(0.4 - taxes.income)}`,
+    );
+
+    fireEvent.change(slider("slider-tax-corporate"), { target: { value: "30" } });
+    expect(screen.getByTestId("tax-change-delta")).toHaveTextContent(
+      formatSignedPp(0.4 - taxes.income + 0.3 - taxes.corporate),
+    );
+  });
+
+  it("marca la postura Neutral cuando la tasa del borrador iguala la inflación", async () => {
+    await startEconomyTab();
+    const inflation = state().world?.countries.COL?.economy.inflationRate ?? 0;
+
+    fireEvent.change(slider("slider-central-bank-rate"), {
+      target: { value: `${inflation * 100}` },
+    });
+
+    expect(screen.getByTestId("monetary-posture-draft")).toHaveTextContent("Neutral");
+  });
+
+  it("respeta los límites de POLICY_LIMITS en los sliders", async () => {
+    await startEconomyTab();
+
+    for (const id of ["slider-tax-income", "slider-tax-corporate", "slider-tax-consumption"]) {
+      expect(slider(id).min).toBe(String(POLICY_LIMITS.taxRateMin * 100));
+      expect(slider(id).max).toBe(String(POLICY_LIMITS.taxRateMax * 100));
+    }
+    expect(slider("slider-central-bank-rate").min).toBe(
+      String(POLICY_LIMITS.centralBankRateMin * 100),
+    );
+    expect(slider("slider-central-bank-rate").max).toBe(
+      String(POLICY_LIMITS.centralBankRateMax * 100),
+    );
+  });
+
+  it("descarta cambios de Economía sin borrar un borrador previo de Presupuesto", async () => {
+    await startEconomyTab();
+    state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.2 } });
+
+    fireEvent.change(slider("slider-tax-income"), { target: { value: "40" } });
+    fireEvent.click(screen.getByTestId("reset-policies"));
+
+    expect(state().stagedPolicies).toEqual({ budgetPctGdp: { infrastructure: 0.2 } });
+  });
+
   it("aplica el cambio en el motor al avanzar un mes y muestra drivers reales", async () => {
     await startEconomyTab();
 
@@ -133,7 +201,6 @@ describe("EconomyTab — borrador de políticas", () => {
 
     expect(state().stagedPolicies).toEqual({});
     expect(state().world?.countries.COL?.fiscal.taxRates.income).toBeCloseTo(0.4, 5);
-    expect(state().stagedPolicies).toEqual({});
 
     expect(screen.getAllByTestId(/^sector-row-/)).toHaveLength(5);
     expect(screen.getAllByTestId(/^sector-growth-/)).toHaveLength(5);

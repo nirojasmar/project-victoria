@@ -26,7 +26,7 @@ export function BudgetTab() {
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const stagedPolicies = useGameStore(selectors.stagedPolicies);
   const stagePolicyChange = useGameStore((state) => state.stagePolicyChange);
-  const resetStagedPolicies = useGameStore((state) => state.resetStagedPolicies);
+  const resetStagedSection = useGameStore((state) => state.resetStagedSection);
 
   if (!world || !playerCountryId) {
     return null;
@@ -71,7 +71,7 @@ export function BudgetTab() {
             type="button"
             data-testid="budget-discard-draft"
             disabled={!hasDraft}
-            onClick={resetStagedPolicies}
+            onClick={() => resetStagedSection("budget")}
             className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors enabled:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Descartar borrador
@@ -81,6 +81,7 @@ export function BudgetTab() {
         <div className="grid gap-4 md:grid-cols-2">
           {BUDGET_ITEMS.map(({ key, label }) => {
             const share = effectiveShare(key);
+            const delta = share - baseBudget[key];
             return (
               <div key={key}>
                 <div className="flex items-baseline justify-between gap-2">
@@ -105,6 +106,21 @@ export function BudgetTab() {
                   onChange={(event) => stageShare(key, Number(event.target.value))}
                   className="mt-2 w-full accent-sky-500"
                 />
+                <p className="mt-1 text-xs text-slate-400">
+                  Vigente {formatPercentPrecise(baseBudget[key])} ·{" "}
+                  <span
+                    data-testid={`budget-slider-${key}-delta`}
+                    className={
+                      Math.abs(delta) < 1e-9
+                        ? "text-slate-500"
+                        : delta > 0
+                          ? "text-amber-300"
+                          : "text-emerald-300"
+                    }
+                  >
+                    {formatSignedPp(delta)} vs vigente
+                  </span>
+                </p>
               </div>
             );
           })}
