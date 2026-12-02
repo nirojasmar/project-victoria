@@ -1,0 +1,226 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import App from "../src/App";
+import {
+  setSimulationClient,
+  useGameStore,
+} from "../src/store/useGameStore";
+import {
+  createSimulationClient,
+  type SimulationClient,
+} from "../src/worker/simulationClient";
+
+const state = () => useGameStore.getState();
+
+let client: SimulationClient | null = null;
+
+/** Arranca una partida reproducible con el motor en memoria y monta la aplicación. */
+async function startGame(
+  playerCountryId: string,
+  mode: "sandbox" | "historical_2022" = "sandbox",
+): Promise<void> {
+  client = createSimulationClient({ inMemory: true });
+  setSimulationClient(client);
+  await state().startNewGame({ playerCountryId, mode, seed: "prueba-tarea-2-3" });
+  render(<App />);
+  await waitFor(() => expect(screen.getByTestId("topbar-country")).toBeInTheDocument());
+}
+
+/** Pulsa un control de avance manual y espera a que el motor termine el tick. */
+async function clickAdvance(label: string, expectedTick: number): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  await waitFor(() => expect(state().world?.tick).toBe(expectedTick), { timeout: 10_000 });
+}
+
+beforeEach(() => {
+  state().resetGame();
+  setSimulationClient(null);
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  client?.dispose();
+  client = null;
+  state().resetGame();
+  setSimulationClient(null);
+  localStorage.clear();
+});
+
+describe("DashboardShell — TopBar y KPIs", () => {
+  it("muestra país, modo, fecha inicial, mes y los 6 KPIs sin comparativa", async () => {
+    await startGame("COL");
+
+    expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Sandbox");
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022");
+    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 0/120");
+
+    expect(screen.getAllByTestId("causal-tooltip")).toHaveLength(6);
+    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(6);
+    for (const label of ["PIB", "Inflación", "Desempleo", "Aprobación", "Estabilidad Social"]) {
+      expect(screen.getByRole("button", { name: `Desglose causal de ${label}` })).toBeInTheDocument();
+    }
+
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+    expect(screen.getByRole("dialog", { name: "Desglose causal de PIB" })).toHaveTextContent(
+      "Estado inicial de enero 2022",
+    );
+  });
+
+  it("avanza un mes, actualiza fecha, mes, KPIs y drivers reales", async () => {
+    await startGame("COL");
+    expect(screen.queryAllByTestId("kpi-delta")).toHaveLength(0);
+
+    await clickAdvance("+1 Mes", 1);
+
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Feb 2022");
+    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 1/120");
+    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
+
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+    const dialog = screen.getByRole("dialog", { name: "Desglose causal de PIB" });
+    expect(dialog).not.toHaveTextContent("Estado inicial de enero 2022");
+    expect(screen.getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("causal-delta-total")).toBeInTheDocument();
+  });
+
+  it("avanza tres meses de una vez", async () => {
+    await startGame("COL");
+
+    await clickAdvance("+3 Meses", 3);
+
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Abr 2022");
+    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 3/120");
+    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
+  });
+
+  it("controla pausa, reanudación y velocidad desde la barra superior", async () => {
+    await startGame("COL");
+    expect(screen.getByText("En pausa")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reanudar" }));
+    expect(state().isPlaying).toBe(true);
+    expect(screen.getByRole("button", { name: "Pausar" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "2x" }));
+    expect(state().speed).toBe(2);
+    expect(screen.getByRole("button", { name: "2x" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "4x" }));
+    expect(state().speed).toBe(4);
+    expect(screen.getByRole("button", { name: "4x" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pausar" }));
+    expect(state().isPlaying).toBe(false);
+    expect(screen.getByRole("button", { name: "Reanudar" })).toBeInTheDocument();
+    expect(screen.getByText("En pausa")).toBeInTheDocument();
+  });
+
+  it("muestra el borrador de política y lo aplica en el próximo mes", async () => {
+    await startGame("COL");
+    expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
+
+    act(() => {
+      state().stagePolicyChange({ centralBankRate: 0.13 });
+    });
+    expect(screen.getByTestId("staged-indicator")).toHaveTextContent(
+      "1 cambio de política en borrador",
+    );
+
+    await clickAdvance("Aplicar en próximo mes", 1);
+
+    expect(state().stagedPolicies).toEqual({});
+    expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
+  });
+
+  it("navega entre las cinco pestañas del dashboard", async () => {
+    await startGame("COL");
+
+    const cases = [
+      { name: "Economía", placeholder: "tab-placeholder-economy" },
+      { name: "Presupuesto e Infraestructura", placeholder: "tab-placeholder-budget" },
+      { name: "Comercio y Mundo", placeholder: "tab-placeholder-trade" },
+      { name: "Gráficas", placeholder: "tab-placeholder-charts" },
+    ] as const;
+
+    for (const { name, placeholder } of cases) {
+      fireEvent.click(screen.getByRole("tab", { name }));
+      expect(screen.getByTestId(placeholder)).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+    }
+
+    fireEvent.click(screen.getByRole("tab", { name: "Resumen" }));
+    expect(screen.getByTestId("overview-alerts")).toBeInTheDocument();
+  });
+});
+
+describe("OverviewTab", () => {
+  it("muestra alertas reales de cuello de botella y aprobación", async () => {
+    await startGame("COL");
+
+    expect(screen.getByTestId("overview-alert-infrastructure-energy")).toHaveTextContent(
+      "Cuello de botella en energía",
+    );
+    expect(screen.getByTestId("overview-alert-approval")).toHaveTextContent(
+      "Aprobación crítica",
+    );
+  });
+
+  it("marca inflación elevada según el umbral", async () => {
+    await startGame("ARG");
+
+    expect(screen.getByTestId("overview-alert-inflation")).toHaveTextContent("Inflación elevada");
+  });
+
+  it("lista eventos históricos y acciones aplicadas por la IA tras avanzar", async () => {
+    await startGame("COL", "historical_2022");
+    await clickAdvance("+3 Meses", 3);
+
+    const world = state().world;
+    const causalLog = state().causalLog;
+    expect(world).not.toBeNull();
+
+    expect(world!.triggeredEvents.length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("overview-event")).toHaveLength(
+      Math.min(5, world!.triggeredEvents.length),
+    );
+
+    const aiActions = causalLog.flatMap((report) =>
+      Object.entries(report.aiActions).filter(
+        ([countryId, action]) => action.applied && countryId !== "COL",
+      ),
+    );
+    expect(aiActions.length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId("overview-ai-action")).toHaveLength(
+      Math.min(6, aiActions.length),
+    );
+  });
+});
+
+describe("App", () => {
+  it("navega de selección de país al dashboard y vuelve con Menú", async () => {
+    client = createSimulationClient({ inMemory: true });
+    setSimulationClient(client);
+    render(<App />);
+
+    fireEvent.click(screen.getByLabelText(/Historia Real 2022/));
+    fireEvent.change(screen.getByLabelText("Semilla reproducible"), {
+      target: { value: "navegacion-2-3" },
+    });
+    const card = screen
+      .getAllByTestId("country-card")
+      .find((element) => element.getAttribute("data-country-id") === "COL");
+    if (!card) throw new Error("No hay tarjeta para COL");
+    fireEvent.click(card);
+    fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
+
+    await waitFor(() => expect(state().screen).toBe("dashboard"), { timeout: 10_000 });
+    expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
+    expect(screen.getByTestId("mode-badge")).toHaveTextContent("Historia 2022");
+
+    fireEvent.click(screen.getByRole("button", { name: "Menú" }));
+    expect(state().screen).toBe("select_country");
+    expect(screen.getByRole("button", { name: "Asumir Gobierno" })).toBeInTheDocument();
+  });
+});
