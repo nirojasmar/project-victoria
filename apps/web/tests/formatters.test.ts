@@ -3,10 +3,15 @@ import type { TrackedMetric } from "@victoria/engine";
 import {
   formatBillionsUsd,
   formatDateLabel,
+  formatDecimal,
   formatIndex,
   formatMetricDelta,
+  formatMetricValue,
   formatPercent,
+  formatPopulationMillions,
+  formatSignedMetricDelta,
   formatSignedPp,
+  formatUsdPerCapita,
 } from "../src/lib/formatters";
 
 /** Los separadores de Intl pueden ser NBSP según la versión de ICU. */
@@ -39,6 +44,42 @@ describe("formatBillionsUsd", () => {
     expect(formatBillionsUsd(Number.NaN)).toBe("—");
     expect(formatBillionsUsd(Number.POSITIVE_INFINITY)).toBe("—");
     expect(formatBillionsUsd(Number.NEGATIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("formatPopulationMillions", () => {
+  it("formatea millones de habitantes con un decimal", () => {
+    expect(normalize(formatPopulationMillions(51.5))).toBe("51,5 M");
+    expect(normalize(formatPopulationMillions(214))).toBe("214 M");
+  });
+
+  it("devuelve el marcador para valores no finitos", () => {
+    expect(formatPopulationMillions(Number.NaN)).toBe("—");
+    expect(formatPopulationMillions(Number.POSITIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("formatUsdPerCapita", () => {
+  it("formatea USD con separador de miles español", () => {
+    expect(normalize(formatUsdPerCapita(16800))).toBe("16.800 US$");
+    expect(normalize(formatUsdPerCapita(0))).toBe("0 US$");
+  });
+
+  it("devuelve el marcador para valores no finitos", () => {
+    expect(formatUsdPerCapita(Number.NaN)).toBe("—");
+    expect(formatUsdPerCapita(Number.NEGATIVE_INFINITY)).toBe("—");
+  });
+});
+
+describe("formatDecimal", () => {
+  it("formatea decimales con un máximo de un decimal", () => {
+    expect(normalize(formatDecimal(2.5))).toBe("2,5");
+    expect(normalize(formatDecimal(3))).toBe("3");
+  });
+
+  it("devuelve el marcador para valores no finitos", () => {
+    expect(formatDecimal(Number.NaN)).toBe("—");
+    expect(formatDecimal(Number.POSITIVE_INFINITY)).toBe("—");
   });
 });
 
@@ -100,6 +141,26 @@ describe("formatDateLabel", () => {
     expect(formatDateLabel("01-2022")).toBe("—");
     expect(formatDateLabel("")).toBe("—");
     expect(formatDateLabel("Enero 2022")).toBe("—");
+  });
+});
+
+describe("formatMetricValue", () => {
+  it("delega en el formateador de cada unidad", () => {
+    expect(normalize(formatMetricValue(1234.5, "billionsUsd"))).toBe("1234,5 MM US$");
+    expect(normalize(formatMetricValue(0.123, "percent"))).toBe("12,3 %");
+    expect(normalize(formatMetricValue(47.5, "index"))).toBe("47,5");
+  });
+});
+
+describe("formatSignedMetricDelta", () => {
+  it("formatea cualquier delta individual según su unidad", () => {
+    expect(normalize(formatSignedMetricDelta(3.25, "billionsUsd"))).toBe("+3,3 MM US$");
+    expect(normalize(formatSignedMetricDelta(-0.012, "percent"))).toBe("-1,2 pp");
+    expect(normalize(formatSignedMetricDelta(2.5, "index"))).toBe("+2,5 pts");
+  });
+
+  it("protege deltas no finitos", () => {
+    expect(formatSignedMetricDelta(Number.NaN, "index")).toBe("—");
   });
 });
 

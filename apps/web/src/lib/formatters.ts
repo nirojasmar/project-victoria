@@ -23,6 +23,20 @@ const percentFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
 
+const genericDecimalFormatter = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 1,
+});
+
+const populationFormatter = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 1,
+});
+
+const usdFormatter = new Intl.NumberFormat("es-ES", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
 /** Dinero del motor en miles de millones USD (`billions`). */
@@ -62,12 +76,41 @@ export function formatDateLabel(month: string): string {
   return `${name} ${year}`;
 }
 
+/** Población en millones (`51,5 M`). */
+export function formatPopulationMillions(millions: number): string {
+  if (!Number.isFinite(millions)) return DASH;
+  return `${populationFormatter.format(millions)} M`;
+}
+
+/** PIB per cápita en USD con separador de miles español (`16.800 US$`). */
+export function formatUsdPerCapita(usd: number): string {
+  if (!Number.isFinite(usd)) return DASH;
+  return usdFormatter.format(usd);
+}
+
+/** Decimal genérico con un máximo de un decimal (p. ej. meses de reservas). */
+export function formatDecimal(value: number): string {
+  if (!Number.isFinite(value)) return DASH;
+  return genericDecimalFormatter.format(value);
+}
+
+/** Valor absoluto de una métrica formateado según su unidad. */
+export function formatMetricValue(value: number, unit: MetricUnit): string {
+  switch (unit) {
+    case "billionsUsd":
+      return formatBillionsUsd(value);
+    case "percent":
+      return formatPercent(value);
+    case "index":
+      return formatIndex(value);
+  }
+}
+
 /**
- * Variación del último tick de una métrica trazable, formateada según su unidad.
+ * Delta arbitrario de una métrica formateado según su unidad, con signo.
  * Las tasas llegan en decimal, por lo que su delta se muestra en puntos porcentuales.
  */
-export function formatMetricDelta(metric: TrackedMetric, unit: MetricUnit): string {
-  const delta = metric.value - metric.previous;
+export function formatSignedMetricDelta(delta: number, unit: MetricUnit): string {
   if (!Number.isFinite(delta)) return DASH;
 
   switch (unit) {
@@ -78,4 +121,12 @@ export function formatMetricDelta(metric: TrackedMetric, unit: MetricUnit): stri
     case "index":
       return `${signedDecimalFormatter.format(delta)} pts`;
   }
+}
+
+/**
+ * Variación del último tick de una métrica trazable, formateada según su unidad.
+ * Las tasas llegan en decimal, por lo que su delta se muestra en puntos porcentuales.
+ */
+export function formatMetricDelta(metric: TrackedMetric, unit: MetricUnit): string {
+  return formatSignedMetricDelta(metric.value - metric.previous, unit);
 }
