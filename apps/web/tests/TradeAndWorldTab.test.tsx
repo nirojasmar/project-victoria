@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { CountryId } from "@victoria/engine";
 import App from "../src/App";
 import { PLAYABLE_COUNTRY_PROFILES, getCountryProfile } from "../src/lib/countryCatalog";
 import { formatBillionsUsd } from "../src/lib/formatters";
@@ -55,6 +56,7 @@ describe("TradeAndWorldTab", () => {
     expect(screen.getByTestId("trade-tab")).toBeInTheDocument();
     expect(screen.getByTestId("trade-exports")).not.toHaveTextContent("—");
     expect(screen.getByTestId("trade-imports")).not.toHaveTextContent("—");
+    expect(screen.getByTestId("trade-balance")).toHaveTextContent("—");
     expect(screen.getAllByText("Sin cierre mensual aún").length).toBeGreaterThan(0);
 
     fireEvent.click(
@@ -94,6 +96,12 @@ describe("TradeAndWorldTab", () => {
 
     expect(screen.queryByText("Sin cierre mensual aún")).not.toBeInTheDocument();
 
+    const report = state().causalLog.at(-1)?.countries.COL;
+    if (!report) throw new Error("No hay reporte del último tick");
+    expect(screen.getByTestId("trade-balance")).toHaveTextContent(
+      formatBillionsUsd(report.tradeBalance.value),
+    );
+
     fireEvent.click(
       screen.getByRole("button", { name: "Desglose causal de Balanza comercial mensual" }),
     );
@@ -111,21 +119,78 @@ describe("TradeAndWorldTab", () => {
     expect(exchangeDialog).toHaveTextContent("Causas del mes");
   });
 
-  it("señala las fricciones activas en los socios bilaterales", async () => {
+  it("señala fricciones direccionales distintas en exportaciones e importaciones", async () => {
     await startGame();
     const world = state().world;
     if (!world) throw new Error("No hay mundo iniciado");
 
-    const frictionRow = Object.fromEntries(
-      world.countryOrder.map((id) => [id, id === "COL" ? 0 : 0.25]),
-    );
+    const matrix = (
+      pick: (from: CountryId, to: CountryId) => boolean,
+    ): Record<CountryId, Record<CountryId, number>> =>
+      Object.fromEntries(
+        world.countryOrder.map((from) => [
+          from,
+          Object.fromEntries(world.countryOrder.map((to) => [to, pick(from, to) ? 0.25 : 0])),
+        ]),
+      );
+
     act(() => {
       useGameStore.setState({
-        world: { ...world, tradeFrictions: { ...world.tradeFrictions, COL: frictionRow } },
+        world: {
+          ...world,
+          tradeFrictions: matrix((from, to) => from === "COL" && to !== "COL"),
+        },
       });
     });
 
-    expect(screen.getAllByTestId(/^export-partner-friction-/)).toHaveLength(5);
+    expect(screen.queryAllByTestId(/^export-partner-friction-/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByTestId(/^import-partner-friction-/)).toHaveLength(0);
+
+    act(() => {
+      useGameStore.setState({
+        world: {
+          ...world,
+          tradeFrictions: matrix((from, to) => from !== "COL" && to === "COL"),
+        },
+      });
+    });
+
+    expect(screen.queryAllByTestId(/^export-partner-friction-/)).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^import-partner-friction-/).length).toBeGreaterThan(0);
+  });
+
+  it("invierte el color del tipo de cambio: subir es depreciación", async () => {
+    await startGame();
+    await clickAdvance("+1 Mes", 1);
+
+    const causalLog = state().causalLog;
+    const last = causalLog.at(-1);
+    const report = last?.countries.COL;
+    if (!last || !report) throw new Error("No hay reporte del último tick");
+
+    const metric = report.exchangeRateIndex;
+    act(() => {
+      useGameStore.setState({
+        causalLog: [
+          ...causalLog.slice(0, -1),
+          {
+            ...last,
+            countries: {
+              ...last.countries,
+              COL: {
+                ...report,
+                exchangeRateIndex: { ...metric, previous: metric.value - 1 },
+              },
+            },
+          },
+        ],
+      });
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Tipo de cambio" }));
+    const delta = screen.getByTestId("causal-delta-total");
+    expect(delta).toHaveClass("text-rose-400");
+    expect(delta).not.toHaveClass("text-emerald-400");
   });
 
   it("lista los 12 países jugables sin RDM y resalta al jugador", async () => {
@@ -155,6 +220,23 @@ describe("TradeAndWorldTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Ordenar por PIB" }));
     expect(rankingIds()).toEqual(ascending);
+  });
+
+  it("expone el conteo dinámico y el aria-sort del ranking", async () => {
+    await startGame();
+
+    expect(screen.getByTestId("world-ranking")).toHaveTextContent(
+      `${PLAYABLE_COUNTRY_PROFILES.length} países jugables`,
+    );
+
+    const gdpHeader = screen.getByRole("button", { name: "Ordenar por PIB" }).closest("th");
+    expect(gdpHeader).toHaveAttribute("aria-sort", "none");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ordenar por PIB" }));
+    expect(gdpHeader).toHaveAttribute("aria-sort", "descending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ordenar por PIB" }));
+    expect(gdpHeader).toHaveAttribute("aria-sort", "ascending");
   });
 
   it("filtra el ranking por la región del jugador", async () => {

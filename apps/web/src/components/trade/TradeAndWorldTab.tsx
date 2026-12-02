@@ -93,9 +93,7 @@ export function TradeAndWorldTab() {
                   data-testid="trade-balance"
                   className="mt-1 text-xl font-semibold tabular-nums text-slate-50"
                 >
-                  {formatBillionsUsd(
-                    report?.tradeBalance.value ?? country.lastTradeBalanceBillions,
-                  )}
+                  {report ? formatBillionsUsd(report.tradeBalance.value) : "—"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   {report ? "Último cierre mensual" : "Sin cierre mensual aún"}
@@ -107,6 +105,7 @@ export function TradeAndWorldTab() {
               label="Tipo de cambio"
               metric={report?.exchangeRateIndex}
               unit="index"
+              invertColor
             >
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -120,7 +119,9 @@ export function TradeAndWorldTab() {
                     report?.exchangeRateIndex.value ?? country.economy.exchangeRateIndex,
                   )}
                 </p>
-                <p className="mt-1 text-xs text-slate-500">índice base 100 = enero 2022</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  índice base 100 · subir = depreciación
+                </p>
               </div>
             </CausalTooltip>
           </div>

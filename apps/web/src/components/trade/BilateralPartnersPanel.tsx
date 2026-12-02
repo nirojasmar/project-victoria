@@ -83,10 +83,7 @@ export function BilateralPartnersPanel() {
       id,
       name: countryName(id),
       flowBillionsUsd: getBilateralValue(world.bilateralTrade, playerCountryId, id),
-      friction: Math.max(
-        getBilateralValue(world.tradeFrictions, playerCountryId, id),
-        getBilateralValue(world.tradeFrictions, id, playerCountryId),
-      ),
+      friction: getBilateralValue(world.tradeFrictions, playerCountryId, id),
     }));
 
   return (
@@ -115,6 +112,7 @@ export function BilateralPartnersPanel() {
                 partner.id,
                 playerCountryId,
               ),
+              friction: getBilateralValue(world.tradeFrictions, partner.id, playerCountryId),
             })),
           )}
         />

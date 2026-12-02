@@ -99,7 +99,7 @@ function SortableHeader({ header }: { header: Header<typeof features, RankingRow
       type="button"
       onClick={header.column.getToggleSortingHandler()}
       aria-label={`Ordenar por ${label}`}
-      className="flex items-center gap-1 text-left font-semibold text-slate-300 hover:text-slate-100"
+      className="flex w-full items-center justify-end gap-1 text-left font-semibold text-slate-300 hover:text-slate-100"
     >
       <span>{label}</span>
       <span aria-hidden className="text-[10px] text-slate-500">
@@ -158,7 +158,10 @@ export function WorldRankingTable() {
             Ranking mundial
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            12 países jugables · ordena por cualquier columna numérica
+            {region === "all"
+              ? `${rows.length} países jugables`
+              : `${filteredRows.length} de ${rows.length} países jugables`}{" "}
+            · ordena por cualquier columna numérica
           </p>
         </div>
         <label className="flex items-center gap-2 text-xs text-slate-400">
@@ -185,7 +188,19 @@ export function WorldRankingTable() {
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id} className="border-b border-slate-800">
                 {group.headers.map((header) => (
-                  <th key={header.id} className="px-2 py-2">
+                  <th
+                    key={header.id}
+                    aria-sort={
+                      header.column.getCanSort()
+                        ? header.column.getIsSorted() === "asc"
+                          ? "ascending"
+                          : header.column.getIsSorted() === "desc"
+                            ? "descending"
+                            : "none"
+                        : undefined
+                    }
+                    className={`px-2 py-2 ${header.column.id === "name" ? "text-left" : "text-right"}`}
+                  >
                     {header.isPlaceholder ? null : header.column.getCanSort() ? (
                       <SortableHeader header={header} />
                     ) : (
@@ -213,7 +228,12 @@ export function WorldRankingTable() {
                 }
               >
                 {row.getAllCells().map((cell) => (
-                  <td key={cell.id} className="px-2 py-2 tabular-nums text-slate-200">
+                  <td
+                    key={cell.id}
+                    className={`px-2 py-2 tabular-nums text-slate-200 ${
+                      cell.column.id === "name" ? "text-left" : "text-right"
+                    }`}
+                  >
                     <table.FlexRender cell={cell} />
                   </td>
                 ))}
