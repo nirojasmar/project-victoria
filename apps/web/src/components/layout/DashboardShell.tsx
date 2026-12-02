@@ -5,6 +5,9 @@ import { TopBar } from "./TopBar";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
+import { TradeAndWorldTab } from "../trade/TradeAndWorldTab";
+import { ChartsTab } from "../charts/ChartsTab";
+import { WorldFeedPanel } from "../news/WorldFeedPanel";
 
 export interface DashboardShellProps {
   /** Sustituye la descarga rápida de guardado por el modal de la Ola 5. */
@@ -23,11 +26,6 @@ const TABS: readonly TabDefinition[] = [
   { id: "trade", label: "Comercio y Mundo" },
   { id: "charts", label: "Gráficas" },
 ];
-
-const PLACEHOLDERS: Record<Exclude<DashboardTab, "overview" | "economy" | "budget">, string> = {
-  trade: "El comercio bilateral y el panorama mundial llegan en la Ola 4.",
-  charts: "Las series históricas y las gráficas llegan en la Ola 4.",
-};
 
 export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
   const activeTab = useGameStore(selectors.activeTab);
@@ -75,19 +73,14 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <EconomyTab />
           ) : activeTab === "budget" ? (
             <BudgetTab />
+          ) : activeTab === "trade" ? (
+            <TradeAndWorldTab />
           ) : (
-            <section
-              data-testid={`tab-placeholder-${activeTab}`}
-              className="rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-8 text-center"
-            >
-              <h2 className="text-lg font-semibold text-slate-200">
-                {TABS.find((tab) => tab.id === activeTab)?.label}
-              </h2>
-              <p className="mt-2 text-sm text-slate-400">{PLACEHOLDERS[activeTab]}</p>
-            </section>
+            <ChartsTab />
           )}
         </div>
       </main>
+      <WorldFeedPanel />
     </div>
   );
 }

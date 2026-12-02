@@ -194,16 +194,19 @@ describe("DashboardShell — TopBar y KPIs", () => {
       "true",
     );
 
-    const placeholders = [
-      { name: "Comercio y Mundo", placeholder: "tab-placeholder-trade" },
-      { name: "Gráficas", placeholder: "tab-placeholder-charts" },
-    ] as const;
+    fireEvent.click(screen.getByRole("tab", { name: "Comercio y Mundo" }));
+    expect(screen.getByTestId("trade-tab")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Comercio y Mundo" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
-    for (const { name, placeholder } of placeholders) {
-      fireEvent.click(screen.getByRole("tab", { name }));
-      expect(screen.getByTestId(placeholder)).toBeInTheDocument();
-      expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
-    }
+    fireEvent.click(screen.getByRole("tab", { name: "Gráficas" }));
+    expect(screen.getByTestId("charts-tab")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Gráficas" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" }));
     expect(screen.getByTestId("budget-tab")).toBeInTheDocument();
