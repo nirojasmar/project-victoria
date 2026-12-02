@@ -1,0 +1,153 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { RAW_COUNTRY_PROFILES } from "@victoria/data";
+import { CountryProfileSchema, type CountryProfile } from "@victoria/engine";
+import { CountrySelectScreen } from "../src/components/setup/CountrySelectScreen";
+import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
+import { createSimulationClient } from "../src/worker/simulationClient";
+
+const PROFILES: readonly CountryProfile[] = RAW_COUNTRY_PROFILES.map((raw) =>
+  CountryProfileSchema.parse(raw),
+).filter((profile) => profile.playable);
+
+const state = () => useGameStore.getState();
+
+function cardIds(): string[] {
+  return screen
+    .getAllByTestId("country-card")
+    .map((card) => card.getAttribute("data-country-id") ?? "");
+}
+
+function selectCountry(id: string): void {
+  const card = screen
+    .getAllByTestId("country-card")
+    .find((element) => element.getAttribute("data-country-id") === id);
+  if (!card) {
+    throw new Error(`No hay tarjeta para ${id}`);
+  }
+  fireEvent.click(card);
+}
+
+function topBy(metric: (profile: CountryProfile) => number): string {
+  return [...PROFILES].sort((a, b) => metric(b) - metric(a))[0]!.id;
+}
+
+beforeEach(() => {
+  state().resetGame();
+  setSimulationClient(null);
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  state().resetGame();
+  setSimulationClient(null);
+  localStorage.clear();
+});
+
+describe("CountrySelectScreen", () => {
+  it("muestra los 12 países jugables y excluye RDM", () => {
+    render(<CountrySelectScreen />);
+
+    const ids = cardIds();
+    expect(ids).toHaveLength(12);
+    expect(ids).not.toContain("RDM");
+    expect(ids).toEqual(expect.arrayContaining(PROFILES.map((profile) => profile.id)));
+    expect(screen.queryByText("Resto del Mundo")).not.toBeInTheDocument();
+  });
+
+  it("filtra por las regiones derivadas de los datos", () => {
+    render(<CountrySelectScreen />);
+
+    fireEvent.change(screen.getByLabelText("Región"), { target: { value: "Sudamérica" } });
+
+    const expected = PROFILES.filter((profile) => profile.region === "Sudamérica")
+      .map((profile) => profile.id)
+      .sort();
+    expect(cardIds().sort()).toEqual(expected);
+  });
+
+  it("ordena por PIB, inflación y deuda de mayor a menor", () => {
+    render(<CountrySelectScreen />);
+
+    expect(cardIds()[0]).toBe(topBy((profile) => profile.economy.gdpBillionsUsd));
+
+    fireEvent.change(screen.getByLabelText("Ordenar por"), { target: { value: "inflation" } });
+    expect(cardIds()[0]).toBe(topBy((profile) => profile.economy.inflationRate));
+
+    fireEvent.change(screen.getByLabelText("Ordenar por"), { target: { value: "debt" } });
+    expect(cardIds()[0]).toBe(topBy((profile) => profile.fiscal.debtToGdpRatio));
+  });
+
+  it("actualiza el panel lateral con la situación inicial del país elegido", () => {
+    render(<CountrySelectScreen />);
+
+    const target = PROFILES.find((profile) => profile.id === "BRA")!;
+    selectCountry(target.id);
+
+    expect(screen.getByTestId("country-detail")).toHaveTextContent(
+      target.politics.startingSituation,
+    );
+    expect(screen.getByTestId("country-detail")).toHaveTextContent(target.name);
+  });
+
+  it("cambia de modo, edita la semilla y genera una semilla aleatoria", () => {
+    render(<CountrySelectScreen />);
+
+    const historical = screen.getByLabelText(/Historia Real 2022/) as HTMLInputElement;
+    fireEvent.click(historical);
+    expect(historical.checked).toBe(true);
+    expect(screen.getByText(/8 shocks históricos de 2022/)).toBeInTheDocument();
+
+    const seed = screen.getByLabelText("Semilla reproducible") as HTMLInputElement;
+    fireEvent.change(seed, { target: { value: "mi-semilla" } });
+    expect(seed.value).toBe("mi-semilla");
+
+    fireEvent.click(screen.getByRole("button", { name: "Aleatoria" }));
+    expect(seed.value).not.toBe("mi-semilla");
+    expect(seed.value).toMatch(/^\d+$/);
+  });
+
+  it("inicia la partida con el país, modo y semilla elegidos", async () => {
+    const client = createSimulationClient({ inMemory: true });
+    setSimulationClient(client);
+    render(<CountrySelectScreen />);
+
+    fireEvent.click(screen.getByLabelText(/Historia Real 2022/));
+    fireEvent.change(screen.getByLabelText("Semilla reproducible"), {
+      target: { value: "semilla-prueba" },
+    });
+    selectCountry("BRA");
+    fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
+
+    await waitFor(
+      () => {
+        expect(state().screen).toBe("dashboard");
+      },
+      { timeout: 10_000 },
+    );
+
+    expect(state().playerCountryId).toBe("BRA");
+    expect(state().mode).toBe("historical_2022");
+    expect(state().seed).toBe("semilla-prueba");
+    expect(state().world?.mode).toBe("historical_2022");
+
+    client.dispose();
+  });
+
+  it("muestra un error controlado al importar un JSON inválido", async () => {
+    render(<CountrySelectScreen />);
+
+    const file = new File(["{ esto no es json"], "guardado.json", {
+      type: "application/json",
+    });
+    fireEvent.change(screen.getByTestId("save-file-input"), {
+      target: { files: [file] },
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("load-error")).toHaveTextContent(/JSON está malformado/);
+    });
+    expect(state().screen).toBe("select_country");
+  });
+});
