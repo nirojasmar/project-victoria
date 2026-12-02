@@ -1,4 +1,4 @@
-import type { EngineConfig } from "../config/constants";
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { assertFinite, clamp } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
@@ -8,7 +8,7 @@ import type { InfrastructureStepResult } from "./infrastructure";
 type InvestmentClimateCountry = Pick<CountryRuntimeState, "id" | "fiscal" | "politics">;
 
 /** Los cinco pilares ya normalizados a [0, 100]. */
-interface ClimatePillars {
+export interface ClimatePillars {
   socialStability: number;
   infrastructure: number;
   corporateTax: number;
@@ -95,6 +95,18 @@ export function computeInvestmentClimateTarget(
   config: EngineConfig,
 ): number {
   return weightedTarget(computePillars(country, infrastructureAverage, config), country.id, config);
+}
+
+/**
+ * Pilares actuales del clima de inversión a partir del estado del país.
+ * Expone la misma fórmula que usa el paso mensual para la interfaz.
+ */
+export function computeInvestmentClimatePillars(
+  country: CountryRuntimeState,
+  config: EngineConfig = ENGINE_CONFIG,
+): ClimatePillars {
+  const { energy, transport, telecom } = country.infrastructure;
+  return computePillars(country, (energy + transport + telecom) / 3, config);
 }
 
 /**

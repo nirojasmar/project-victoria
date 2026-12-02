@@ -104,6 +104,14 @@ const COUNTRY_HISTORY_KEYS = [
   "stability",
 ] as const;
 
+const SECTOR_HISTORY_KEYS = [
+  "agriculture",
+  "oilAndMining",
+  "industry",
+  "services",
+  "technology",
+] as const;
+
 /**
  * Valida la estructura de un guardado antes de reemplazar el estado activo.
  *
@@ -159,6 +167,16 @@ function assertValidSave(payload: SimulationSavePayload): void {
       const values = series[key];
       if (!Array.isArray(values) || values.length !== expectedPoints) {
         throw loadFailed(`Guardado inválido: serie "${key}" incompleta para "${id}"`);
+      }
+    }
+    const sectorGdp = series.sectorGdp;
+    if (!isRecord(sectorGdp)) {
+      throw loadFailed(`Guardado inválido: falta el PIB sectorial de "${id}"`);
+    }
+    for (const key of SECTOR_HISTORY_KEYS) {
+      const values = sectorGdp[key];
+      if (!Array.isArray(values) || values.length !== expectedPoints) {
+        throw loadFailed(`Guardado inválido: sector "${key}" incompleto para "${id}"`);
       }
     }
   }
