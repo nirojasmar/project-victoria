@@ -117,6 +117,7 @@ export function ChartsTab() {
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const [indicatorKey, setIndicatorKey] = useState<IndicatorKey>("gdp");
   const [compareCountryId, setCompareCountryId] = useState<CountryId | "">("");
+  const effectiveCompareId = compareCountryId === playerCountryId ? "" : compareCountryId;
 
   const macroOption = useMemo<EChartsOption>(() => {
     if (!history || !playerCountryId) return {};
@@ -140,10 +141,10 @@ export function ChartsTab() {
       },
     ];
 
-    if (compareCountryId) {
-      const comparison: HistorySeries | undefined = history.countries[compareCountryId];
+    if (effectiveCompareId) {
+      const comparison: HistorySeries | undefined = history.countries[effectiveCompareId];
       if (comparison) {
-        const comparisonName = countryName(compareCountryId);
+        const comparisonName = countryName(effectiveCompareId);
         units[comparisonName] = indicator.unit;
         series.push({
           name: comparisonName,
@@ -170,7 +171,7 @@ export function ChartsTab() {
       },
       series,
     };
-  }, [history, playerCountryId, indicatorKey, compareCountryId]);
+  }, [history, playerCountryId, indicatorKey, effectiveCompareId]);
 
   const infrastructureOption = useMemo<EChartsOption>(() => {
     if (!history || !playerCountryId) return {};
@@ -236,7 +237,7 @@ export function ChartsTab() {
 
     return {
       ...baseOption(history.dates, units),
-      grid: { left: 12, right: 64, top: 40, bottom: 12, containLabel: true },
+      grid: { left: 12, right: 96, top: 40, bottom: 12, containLabel: true },
       yAxis: [
         {
           type: "value",
@@ -248,6 +249,8 @@ export function ChartsTab() {
         {
           type: "value",
           name: "Tasa libre de riesgo",
+          position: "right",
+          splitLine: { show: false },
           axisLabel: {
             formatter: (value: string | number) => formatPercent(Number(value)),
           },
@@ -256,7 +259,7 @@ export function ChartsTab() {
           type: "value",
           name: "Petróleo (base 100)",
           position: "right",
-          offset: 56,
+          offset: 64,
           splitLine: { show: false },
           axisLabel: {
             formatter: (value: string | number) => formatIndex(Number(value)),
@@ -328,7 +331,7 @@ export function ChartsTab() {
             Comparar con
             <select
               data-testid="chart-compare-country"
-              value={compareCountryId}
+              value={effectiveCompareId}
               onChange={(event) =>
                 setCompareCountryId(event.target.value as CountryId | "")
               }
@@ -351,7 +354,7 @@ export function ChartsTab() {
       >
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
           {indicator.label} — {countryName(playerCountryId)}
-          {compareCountryId ? ` vs. ${countryName(compareCountryId)}` : ""}
+          {effectiveCompareId ? ` vs. ${countryName(effectiveCompareId)}` : ""}
         </h2>
         <EChartBox
           testId="chart-macro"
