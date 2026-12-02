@@ -23,6 +23,12 @@ const percentFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
 
+const precisePercentFormatter = new Intl.NumberFormat("es-ES", {
+  style: "percent",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const genericDecimalFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
@@ -49,6 +55,12 @@ export function formatBillionsUsd(billions: number): string {
 export function formatPercent(rate: number): string {
   if (!Number.isFinite(rate)) return DASH;
   return percentFormatter.format(rate);
+}
+
+/** Tasa en decimal con dos decimales (0,12 %), para partidas presupuestarias pequeñas. */
+export function formatPercentPrecise(rate: number): string {
+  if (!Number.isFinite(rate)) return DASH;
+  return precisePercentFormatter.format(rate);
 }
 
 /** Variación de una tasa en decimal, expresada en puntos porcentuales (+0,5 pp). */
