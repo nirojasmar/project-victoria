@@ -189,7 +189,6 @@ describe("DashboardShell — TopBar y KPIs", () => {
 
     const cases = [
       { name: "Economía", placeholder: "tab-placeholder-economy" },
-      { name: "Presupuesto e Infraestructura", placeholder: "tab-placeholder-budget" },
       { name: "Comercio y Mundo", placeholder: "tab-placeholder-trade" },
       { name: "Gráficas", placeholder: "tab-placeholder-charts" },
     ] as const;
@@ -199,6 +198,13 @@ describe("DashboardShell — TopBar y KPIs", () => {
       expect(screen.getByTestId(placeholder)).toBeInTheDocument();
       expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
     }
+
+    fireEvent.click(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" }));
+    expect(screen.getByTestId("budget-tab")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Resumen" }));
     expect(screen.getByTestId("overview-alerts")).toBeInTheDocument();
