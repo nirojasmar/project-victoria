@@ -18,6 +18,9 @@ describe("runSimulation", () => {
     expect(history.ticks[120]).toBe(120);
 
     for (const series of Object.values(history)) {
+      if (Array.isArray(series)) expect(series).toHaveLength(121);
+    }
+    for (const series of Object.values(history.sectorGdp)) {
       expect(series).toHaveLength(121);
     }
     for (const date of history.dates) {
