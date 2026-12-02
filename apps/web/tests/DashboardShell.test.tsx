@@ -202,7 +202,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     );
 
     fireEvent.click(screen.getByRole("tab", { name: "Gráficas" }));
-    expect(screen.getByTestId("tab-placeholder-charts")).toBeInTheDocument();
+    expect(screen.getByTestId("charts-tab")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Gráficas" })).toHaveAttribute(
       "aria-selected",
       "true",
