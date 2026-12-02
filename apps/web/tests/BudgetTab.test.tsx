@@ -81,7 +81,9 @@ describe("BudgetTab — asignación presupuestaria", () => {
 
   it("actualiza el borrador sin mutar el mundo y avisa cuando supera el máximo o cae bajo el mínimo", async () => {
     await startGame();
-    const worldBudgetBefore = state().world!.countries.COL!.fiscal.budgetPctGdp;
+    const worldBudgetBefore = structuredClone(
+      state().world!.countries.COL!.fiscal.budgetPctGdp,
+    );
     const baseTotal = BUDGET_KEYS.reduce(
       (sum, key) => sum + worldBudgetBefore[key],
       0,

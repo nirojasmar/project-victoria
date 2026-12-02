@@ -17,6 +17,8 @@ export class SimulationClientError extends Error {
   constructor(
     readonly code: SimulationErrorCode,
     message: string,
+    /** `true` si el transporte ya no puede atender peticiones (worker caído). */
+    readonly fatal = false,
   ) {
     super(message);
     this.name = "SimulationClientError";
@@ -164,10 +166,20 @@ class SimulationClientImpl implements SimulationClient {
   private readonly pending = new Map<string, PendingRequest>();
   private nextRequestId = 0;
   private disposed = false;
+  private fatalError: SimulationClientError | null = null;
 
   constructor(private readonly transport: Transport) {
     transport.onMessage = (response) => this.handleResponse(response);
-    transport.onFatal = (error) => this.failAll(new SimulationClientError("INTERNAL", error.message));
+    transport.onFatal = (error) => {
+      if (this.disposed || this.fatalError) {
+        return;
+      }
+      // El worker no volverá a responder: se retira para que el store lo recree.
+      const fatal = new SimulationClientError("INTERNAL", error.message, true);
+      this.fatalError = fatal;
+      this.transport.dispose();
+      this.failAll(fatal);
+    };
   }
 
   initWorld(payload: InitWorldPayload): Promise<SimulationStatePayload> {
@@ -213,6 +225,9 @@ class SimulationClientImpl implements SimulationClient {
         new SimulationClientError("DISPOSED", "El cliente de simulación fue liberado"),
       );
     }
+    if (this.fatalError) {
+      return Promise.reject(this.fatalError);
+    }
 
     this.nextRequestId += 1;
     const requestId = `req_${this.nextRequestId}`;
@@ -222,7 +237,17 @@ class SimulationClientImpl implements SimulationClient {
         onResponse: (response) => resolve(read(response)),
         reject,
       });
-      this.transport.send(build(requestId));
+      try {
+        this.transport.send(build(requestId));
+      } catch (error) {
+        this.pending.delete(requestId);
+        reject(
+          new SimulationClientError(
+            "INTERNAL",
+            error instanceof Error ? error.message : String(error),
+          ),
+        );
+      }
     });
   }
 

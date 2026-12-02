@@ -4,6 +4,7 @@ import {
   createSimulationClient,
   type SimulationClient,
 } from "../src/worker/simulationClient";
+import type { SimulationRequest } from "../src/worker/protocol";
 
 const SEED = "victoria-fase-3";
 const PLAYER = "ARG";
@@ -25,6 +26,50 @@ afterEach(() => {
 
 async function expectError(promise: Promise<unknown>, code: string): Promise<void> {
   await expect(promise).rejects.toMatchObject({ code });
+}
+
+/** Worker falso: permite emitir eventos de error y observar el ciclo de vida. */
+class FakeWorker {
+  terminated = false;
+  readonly requests: SimulationRequest[] = [];
+  private readonly listeners = new Map<string, Set<(event: unknown) => void>>();
+
+  postMessage(request: SimulationRequest): void {
+    this.requests.push(request);
+  }
+
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    const listeners = this.listeners.get(type) ?? new Set<(event: unknown) => void>();
+    listeners.add(listener);
+    this.listeners.set(type, listeners);
+  }
+
+  removeEventListener(type: string, listener: (event: unknown) => void): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  emit(type: string, event: unknown): void {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(event);
+    }
+  }
+}
+
+/** Falla al enviar la primera petición para probar la limpieza del pendiente. */
+class ThrowingWorker extends FakeWorker {
+  attempts = 0;
+
+  override postMessage(request: SimulationRequest): void {
+    this.attempts += 1;
+    if (this.attempts === 1) {
+      throw new Error("postMessage roto");
+    }
+    super.postMessage(request);
+  }
 }
 
 describe("protocolo de simulación y cliente", () => {
@@ -216,5 +261,59 @@ describe("protocolo de simulación y cliente", () => {
 
     await expect(client.stepMonths({ count: 1 })).rejects.toBeInstanceOf(SimulationClientError);
     await expect(client.getSaveSnapshot()).rejects.toMatchObject({ code: "DISPOSED" });
+  });
+
+  it("retira el cliente y rechaza de inmediato cuando el worker falla", async () => {
+    const worker = new FakeWorker();
+    const client = createSimulationClient({
+      inMemory: false,
+      workerFactory: () => worker as unknown as Worker,
+    });
+    clients.push(client);
+
+    const pending = client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    expect(worker.requests).toHaveLength(1);
+
+    worker.emit("error", { message: "worker caído" });
+
+    await expect(pending).rejects.toMatchObject({
+      code: "INTERNAL",
+      message: "worker caído",
+      fatal: true,
+    });
+    expect(worker.terminated).toBe(true);
+
+    await expect(client.stepMonths({ count: 1 })).rejects.toMatchObject({
+      code: "INTERNAL",
+      fatal: true,
+    });
+    expect(worker.requests).toHaveLength(1);
+  });
+
+  it("elimina el pendiente si transport.send lanza de forma síncrona", async () => {
+    const worker = new ThrowingWorker();
+    const client = createSimulationClient({
+      inMemory: false,
+      workerFactory: () => worker as unknown as Worker,
+    });
+    clients.push(client);
+
+    await expect(
+      client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER }),
+    ).rejects.toMatchObject({
+      code: "INTERNAL",
+      message: "postMessage roto",
+      fatal: false,
+    });
+
+    const second = client.stepMonths({ count: 1 });
+    // Si el pendiente de req_1 no se hubiera borrado, esta respuesta lo
+    // consumiría y la segunda petición quedaría colgada.
+    worker.emit("message", {
+      data: { type: "STATE_UPDATED", requestId: "req_1", payload: {} },
+    });
+
+    await expect(second).rejects.toMatchObject({ code: "INTERNAL" });
+    expect(worker.attempts).toBe(2);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import type { CountryId } from "@victoria/engine";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { createSaveGame, type SaveGame } from "../../persistence/saveSchema";
@@ -52,21 +52,89 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const mountedRef = useRef(true);
+  const activeRef = useRef(true);
+  const requestIdRef = useRef(0);
 
   const refresh = () => {
     setSlots(listSaveSlots());
     setAutosave(listAutosave());
   };
 
+  // Abrir como diálogo modal nativo cuando el navegador lo soporta (con fallback
+  // para jsdom) y devolver el foco al disparador al desmontar.
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
+    mountedRef.current = true;
+    activeRef.current = true;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (dialog) {
+      if (typeof dialog.showModal === "function" && !dialog.open) {
+        dialog.showModal();
+      } else if (!dialog.open) {
+        dialog.setAttribute("open", "");
+      }
+      dialog.focus();
+    }
+    return () => {
+      mountedRef.current = false;
+      activeRef.current = false;
+      if (dialog?.open && typeof dialog.close === "function") {
+        dialog.close();
+      }
+      if (previous?.isConnected) {
+        previous.focus();
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, []);
+
+  const closeModal = () => {
+    activeRef.current = false;
+    onClose();
+  };
+
+  const isCurrentRequest = (requestId: number) =>
+    activeRef.current && requestIdRef.current === requestId;
+
+  // Trampa de foco y Escape para complementar `showModal()` en entornos sin top layer (p. ej. jsdom).
+  const handleDialogKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeModal();
+      return;
+    }
+    if (event.key !== "Tab") {
+      return;
+    }
+    const dialog = dialogRef.current;
+    if (!dialog) {
+      return;
+    }
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]"),
+    ).filter((element) => !element.hasAttribute("disabled") && element.tabIndex >= 0);
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (!first || !last) {
+      event.preventDefault();
+      dialog.focus();
+      return;
+    }
+    const active = document.activeElement;
+    if (!dialog.contains(active)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+      return;
+    }
+    if (event.shiftKey && (active === first || active === dialog)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   const handleSave = async (slot: number) => {
     setMessage(null);
@@ -108,14 +176,19 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
         playerCountryId: save.playerCountryId,
         seed: save.seed,
       });
+      if (!activeRef.current) {
+        return;
+      }
       const storeError = useGameStore.getState().error;
       if (storeError) {
         setError(storeError);
         return;
       }
-      onClose();
+      closeModal();
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -173,31 +246,49 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
     if (!file) {
       return;
     }
+    const requestId = ++requestIdRef.current;
     setMessage(null);
     setError(null);
-    let text: string;
+    setBusy(true);
     try {
-      text = await file.text();
-    } catch {
-      setError("No se pudo leer el archivo seleccionado.");
-      return;
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        if (isCurrentRequest(requestId)) {
+          setError("No se pudo leer el archivo seleccionado.");
+        }
+        return;
+      }
+      if (!isCurrentRequest(requestId)) {
+        return;
+      }
+      const parsed = parseSaveFile(text);
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+      await loadSave(parsed.value);
+    } finally {
+      if (isCurrentRequest(requestId)) {
+        setBusy(false);
+      }
     }
-    const parsed = parseSaveFile(text);
-    if (!parsed.ok) {
-      setError(parsed.error);
-      return;
-    }
-    await loadSave(parsed.value);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={mode === "save" ? "Guardar partida" : "Cargar partida"}
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 shadow-2xl"
-      >
+    <dialog
+      ref={dialogRef}
+      tabIndex={-1}
+      aria-modal="true"
+      aria-label={mode === "save" ? "Guardar partida" : "Cargar partida"}
+      onCancel={(event) => {
+        event.preventDefault();
+        closeModal();
+      }}
+      onKeyDown={handleDialogKeyDown}
+      className="fixed inset-0 z-50 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-2xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 shadow-2xl backdrop:bg-slate-950/70"
+    >
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-semibold">
@@ -209,7 +300,7 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeModal}
             aria-label="Cerrar"
             className="rounded-lg border border-slate-600 px-3 py-1 text-sm text-slate-300 hover:bg-slate-800"
           >
@@ -309,6 +400,7 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
             data-testid="save-load-file-input"
             type="file"
             accept="application/json,.json"
+            tabIndex={-1}
             className="hidden"
             onChange={(event) => void handleFileChange(event)}
           />
@@ -317,7 +409,6 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
         <p className="mt-4 text-xs text-slate-500">
           {SAVE_SLOTS} espacios manuales · El autoguardado se actualiza cada 3 meses.
         </p>
-      </div>
-    </div>
+    </dialog>
   );
 }

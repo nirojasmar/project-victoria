@@ -22,7 +22,12 @@ export function useSimulationClock(): void {
       return;
     }
     const interval = setInterval(() => {
-      void useGameStore.getState().advanceMonths(1);
+      // El efecto se limpia al pausar, pero un tick ya programado no debe avanzar.
+      const state = useGameStore.getState();
+      if (!state.isPlaying) {
+        return;
+      }
+      void state.advanceMonths(1);
     }, SIMULATION_INTERVAL_MS[speed]);
     return () => clearInterval(interval);
   }, [isPlaying, isSimulating, speed]);

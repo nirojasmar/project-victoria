@@ -3,7 +3,7 @@ import * as echarts from "echarts";
 import type { ECharts, EChartsOption } from "echarts";
 
 export interface EChartBoxProps {
-  /** Opción completa de ECharts; se aplica con `notMerge` en cada cambio. */
+  /** Opción completa de ECharts; las series se reemplazan sin perder zoom ni leyenda. */
   option: EChartsOption;
   /** Identificador estable para pruebas y accesibilidad. */
   testId: string;
@@ -46,7 +46,8 @@ export function EChartBox({
   }, []);
 
   useEffect(() => {
-    chartRef.current?.setOption(option, { notMerge: true });
+    // `replaceMerge` elimina series retiradas sin reconstruir el modelo, así se conservan zoom y leyenda.
+    chartRef.current?.setOption(option, { notMerge: false, replaceMerge: ["series"] });
   }, [option]);
 
   return (

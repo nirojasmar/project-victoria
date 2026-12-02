@@ -7,7 +7,7 @@ import type {
   WorldMonthlyReport,
   WorldState,
 } from "@victoria/engine";
-import { createSimulationClient, type SimulationClient } from "../worker/simulationClient";
+import { createSimulationClient, SimulationClientError, type SimulationClient } from "../worker/simulationClient";
 import type { SimulationSavePayload, SimulationStatePayload } from "../worker/protocol";
 
 /** Mes del objetivo MVP (Mes 0 = enero 2022). */
@@ -96,6 +96,10 @@ let activeClient: SimulationClient | null = null;
 let ownsActiveClient = false;
 /** Generación de sesión: descarta respuestas tardías de partidas anteriores. */
 let sessionEpoch = 0;
+/** Secuencia de `startNewGame`: en llamadas concurrentes gana la más reciente. */
+let initRequestSeq = 0;
+/** Avances `stepMonths` en curso dentro de la sesión actual. */
+let pendingSteps = 0;
 
 /**
  * Inyecta el cliente que usará el store (tests, integraciones) o lo libera con
@@ -112,6 +116,13 @@ function releaseOwnedClient(): void {
   }
   activeClient = null;
   ownsActiveClient = false;
+}
+
+/** Un worker caído no puede recuperarse: se libera para recrearlo en el reintento. */
+function releaseOwnedClientAfterFatal(error: unknown): void {
+  if (ownsActiveClient && error instanceof SimulationClientError && error.fatal) {
+    releaseOwnedClient();
+  }
 }
 
 function requireClient(): SimulationClient {
@@ -162,17 +173,76 @@ function mergePolicies(current: PolicyDecisions, patch: PolicyDecisions): Policy
   return next;
 }
 
+/** Descarta sólo las claves cuyo valor sigue igual al enviado en la petición. */
+function withoutEqualValues<T extends object>(
+  current: T | undefined,
+  submitted: Partial<T>,
+): T | undefined {
+  if (!current) {
+    return undefined;
+  }
+  const next: Partial<T> = { ...current };
+  for (const key of Object.keys(submitted) as Array<keyof T>) {
+    if (next[key] === submitted[key]) {
+      delete next[key];
+    }
+  }
+  return Object.keys(next).length > 0 ? (next as T) : undefined;
+}
+
+/**
+ * Quita del borrador los valores enviados, conservando las ediciones posteriores
+ * hechas mientras la petición estaba en curso.
+ */
+function withoutSubmittedPolicies(
+  current: PolicyDecisions,
+  submitted: PolicyDecisions,
+): PolicyDecisions {
+  const next: PolicyDecisions = { ...current };
+  if (
+    submitted.centralBankRate !== undefined &&
+    next.centralBankRate === submitted.centralBankRate
+  ) {
+    delete next.centralBankRate;
+  }
+  if (submitted.avgTariffRate !== undefined && next.avgTariffRate === submitted.avgTariffRate) {
+    delete next.avgTariffRate;
+  }
+  if (submitted.taxRates) {
+    const remaining = withoutEqualValues(next.taxRates, submitted.taxRates);
+    if (remaining) {
+      next.taxRates = remaining;
+    } else {
+      delete next.taxRates;
+    }
+  }
+  if (submitted.budgetPctGdp) {
+    const remaining = withoutEqualValues(next.budgetPctGdp, submitted.budgetPctGdp);
+    if (remaining) {
+      next.budgetPctGdp = remaining;
+    } else {
+      delete next.budgetPctGdp;
+    }
+  }
+  return next;
+}
+
 export const useGameStore = create<GameState>()((set, get) => ({
   ...INITIAL_DATA,
 
   startNewGame: async ({ playerCountryId, mode, seed }) => {
-    const epoch = ++sessionEpoch;
+    const epoch = sessionEpoch;
+    const initSeq = ++initRequestSeq;
     set({ isSimulating: true, isPlaying: false, error: null });
     try {
       const payload = await requireClient().initWorld({ playerCountryId, mode, seed });
-      if (epoch !== sessionEpoch) {
+      if (epoch !== sessionEpoch || initSeq !== initRequestSeq) {
         return;
       }
+      // Sólo una partida nueva confirmada invalida respuestas en vuelo; un fallo
+      // debe dejar que el avance pendiente se aplique para no desincronizar.
+      sessionEpoch += 1;
+      pendingSteps = 0;
       set({
         screen: "dashboard",
         playerCountryId,
@@ -186,10 +256,11 @@ export const useGameStore = create<GameState>()((set, get) => ({
         simulationStepsApplied: 0,
       });
     } catch (error) {
-      if (epoch !== sessionEpoch) {
+      if (epoch !== sessionEpoch || initSeq !== initRequestSeq) {
         return;
       }
-      set({ isSimulating: false, error: describeError(error) });
+      releaseOwnedClientAfterFatal(error);
+      set({ isSimulating: pendingSteps > 0, error: describeError(error) });
     }
   },
 
@@ -228,6 +299,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     set({ isSimulating: true, error: null });
     const staged = state.stagedPolicies;
     const epoch = sessionEpoch;
+    pendingSteps += 1;
     try {
       const payload = await requireClient().stepMonths({
         count,
@@ -236,12 +308,13 @@ export const useGameStore = create<GameState>()((set, get) => ({
       if (epoch !== sessionEpoch) {
         return;
       }
+      pendingSteps = Math.max(0, pendingSteps - 1);
       set((current) => {
         const reachedGoal =
           !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_MONTHS;
         return {
           ...stateData(payload),
-          stagedPolicies: current.stagedPolicies === staged ? {} : current.stagedPolicies,
+          stagedPolicies: withoutSubmittedPolicies(current.stagedPolicies, staged),
           isSimulating: false,
           mvpGoalReached: current.mvpGoalReached || reachedGoal,
           simulationStepsApplied: current.simulationStepsApplied + 1,
@@ -252,6 +325,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
       if (epoch !== sessionEpoch) {
         return;
       }
+      pendingSteps = Math.max(0, pendingSteps - 1);
+      releaseOwnedClientAfterFatal(error);
       set({ isSimulating: false, isPlaying: false, error: describeError(error) });
     }
   },
@@ -290,6 +365,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }
 
     const epoch = ++sessionEpoch;
+    pendingSteps = 0;
     set({ isSimulating: true, isPlaying: false, error: null });
     try {
       const result = await requireClient().loadSave(payload);
@@ -314,14 +390,21 @@ export const useGameStore = create<GameState>()((set, get) => ({
       if (epoch !== sessionEpoch) {
         return;
       }
+      releaseOwnedClientAfterFatal(error);
       set({ isSimulating: false, error: describeError(error) });
     }
   },
 
   exportSaveSnapshot: async () => {
+    const epoch = sessionEpoch;
     try {
-      return await requireClient().getSaveSnapshot();
+      const snapshot = await requireClient().getSaveSnapshot();
+      return epoch === sessionEpoch ? snapshot : null;
     } catch (error) {
+      if (epoch !== sessionEpoch) {
+        return null;
+      }
+      releaseOwnedClientAfterFatal(error);
       set({ error: describeError(error) });
       return null;
     }
@@ -333,6 +416,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   resetGame: () => {
     sessionEpoch += 1;
+    pendingSteps = 0;
     releaseOwnedClient();
     set({ ...INITIAL_DATA });
   },

@@ -107,11 +107,18 @@ describe("getState / restoreRng", () => {
 
     const a = restoreRng(saved);
     const b = restoreRng(saved);
-    const bFirst = b.next();
-    for (let i = 0; i < 100; i += 1) a.next();
+    const control = restoreRng(saved);
 
+    const controlFirst = control.next();
+    expect(b.next()).toBe(controlFirst);
+
+    for (let i = 0; i < 100; i += 1) a.next();
+    // Avanzar `a` no debe mover a `b`: debe seguir en el segundo valor del snapshot.
+    expect(b.next()).toBe(control.next());
+
+    // Un RNG restaurado de nuevo no hereda el avance de ninguno de los dos.
     const fresh = restoreRng(saved);
-    expect(fresh.next()).toBe(bFirst);
+    expect(fresh.next()).toBe(controlFirst);
   });
 
   it("rechaza estados inválidos", () => {
@@ -127,6 +134,9 @@ describe("getState / restoreRng", () => {
       { i: 0, j: 0, S: [...validS().slice(1), 256] },
       { i: 0, j: 0, S: [...validS().slice(1), 1.5] },
       { i: 0, j: 0, S: new Array<number>(256) },
+      // 256 bytes válidos pero con duplicados: no es una permutación.
+      { i: 0, j: 0, S: Array<number>(256).fill(0) },
+      { i: 0, j: 0, S: [...validS().slice(0, 255), 0] },
     ];
     for (const state of invalidStates) {
       expect(() => restoreRng(state as unknown as RngState)).toThrow(TypeError);

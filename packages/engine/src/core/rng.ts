@@ -49,10 +49,20 @@ function assertValidState(state: unknown): asserts state is RngState {
     throw new TypeError(`RngState inválido: S debe contener ${ARC4_STATE_SIZE} enteros en [0, 255]`);
   }
   // Indexado a propósito: every() omite los huecos de un arreglo disperso y los deja pasar.
+  const values = new Set<number>();
   for (let index = 0; index < ARC4_STATE_SIZE; index += 1) {
-    if (!isByte(S[index])) {
+    const value = S[index];
+    if (!isByte(value)) {
       throw new TypeError(`RngState inválido: S debe contener ${ARC4_STATE_SIZE} enteros en [0, 255]`);
     }
+    values.add(value);
+  }
+  // 256 bytes distintos en [0, 255] son necesariamente una permutación. Sin esto,
+  // seedrandom puede quedar atrapado en un ciclo infinito al reanudar la secuencia.
+  if (values.size !== ARC4_STATE_SIZE) {
+    throw new TypeError(
+      `RngState inválido: S debe ser una permutación de 0..${ARC4_STATE_SIZE - 1}`,
+    );
   }
 }
 

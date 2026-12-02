@@ -188,6 +188,46 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
   });
 
+  it("navega entre las pestañas con teclado y roving tabIndex", async () => {
+    await startGame("COL");
+
+    const overview = screen.getByRole("tab", { name: "Resumen" });
+    const economy = screen.getByRole("tab", { name: "Economía" });
+    const charts = screen.getByRole("tab", { name: "Gráficas" });
+    expect(overview).toHaveAttribute("tabindex", "0");
+    expect(economy).toHaveAttribute("tabindex", "-1");
+
+    overview.focus();
+    fireEvent.keyDown(overview, { key: "ArrowRight" });
+    expect(economy).toHaveFocus();
+    expect(economy).toHaveAttribute("aria-selected", "false");
+
+    fireEvent.keyDown(economy, { key: "ArrowLeft" });
+    expect(overview).toHaveFocus();
+
+    fireEvent.keyDown(overview, { key: "ArrowLeft" });
+    expect(charts).toHaveFocus();
+    fireEvent.keyDown(charts, { key: "ArrowRight" });
+    expect(overview).toHaveFocus();
+
+    fireEvent.keyDown(overview, { key: "End" });
+    expect(charts).toHaveFocus();
+    fireEvent.keyDown(charts, { key: "Home" });
+    expect(overview).toHaveFocus();
+
+    economy.focus();
+    fireEvent.keyDown(economy, { key: " " });
+    expect(economy).toHaveAttribute("aria-selected", "true");
+    expect(economy).toHaveAttribute("tabindex", "0");
+    expect(overview).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByTestId("economy-tab")).toBeInTheDocument();
+
+    charts.focus();
+    fireEvent.keyDown(charts, { key: "Enter" });
+    expect(charts).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByTestId("charts-tab")).toBeInTheDocument();
+  });
+
   it("navega entre las cinco pestañas del dashboard", async () => {
     await startGame("COL");
 

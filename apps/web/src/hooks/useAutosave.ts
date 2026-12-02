@@ -37,13 +37,16 @@ export function useAutosave(): void {
         if (cancelled || !snapshot || !world) {
           return;
         }
-        saveAutosave(
+        const result = saveAutosave(
           createSaveGame(snapshot, {
             playerCountryId,
             seed,
             mode: world.mode,
           }),
         );
+        if (!result.ok) {
+          useGameStore.setState({ error: result.error });
+        }
       });
     return () => {
       cancelled = true;

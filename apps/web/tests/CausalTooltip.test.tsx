@@ -122,6 +122,23 @@ describe("CausalTooltip", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("cierra con Escape el popover abierto solo por hover", () => {
+    render(<CausalTooltip label="PIB" metric={metric} unit="billionsUsd" />);
+
+    openTooltip();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("mantiene el nombre accesible cuando no hay contenido visible", () => {
+    render(<CausalTooltip label="Deuda / PIB" metric={metric} unit="percent" />);
+
+    const trigger = screen.getByRole("button", { name: "Desglose causal de Deuda / PIB" });
+    expect(trigger).not.toHaveAttribute("aria-describedby");
+  });
+
   it("muestra el estado inicial en el tick 0 sin métrica", () => {
     render(<CausalTooltip label="PIB" unit="billionsUsd" />);
     openTooltip();
@@ -181,6 +198,18 @@ describe("KpiCard", () => {
 
     openTooltip();
     expect(screen.getByRole("dialog", { name: "Desglose causal de PIB" })).toBeInTheDocument();
+  });
+
+  it("expone el valor y la variación visibles como descripción accesible del disparador", () => {
+    render(<KpiCard label="PIB" value={100} metric={metric} unit="billionsUsd" subtitle="Nominal" />);
+
+    const trigger = screen.getByRole("button", { name: "Desglose causal de PIB" });
+    const describedBy = trigger.getAttribute("aria-describedby");
+    if (!describedBy) throw new Error("El disparador no tiene descripción accesible");
+
+    const description = normalize(document.getElementById(describedBy)?.textContent ?? "");
+    expect(description).toContain("100,0 MM US$");
+    expect(description).toContain("+12,0 MM US$");
   });
 
   it("en el tick 0 muestra el valor del país y el mensaje inicial en el tooltip", () => {

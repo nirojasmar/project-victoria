@@ -15,6 +15,7 @@ import {
   type WorldMonthlyReport,
   type WorldState,
 } from "@victoria/engine";
+import { hasValidGlobalMetrics, isCausalLog } from "../persistence/saveSchema";
 import {
   CAUSAL_LOG_MONTHS,
   isSimulationRequest,
@@ -127,7 +128,8 @@ function assertValidSave(payload: SimulationSavePayload): void {
     !Array.isArray(world.countryOrder) ||
     !Number.isInteger(world.tick) ||
     world.tick < 0 ||
-    (world.mode !== "sandbox" && world.mode !== "historical_2022")
+    (world.mode !== "sandbox" && world.mode !== "historical_2022") ||
+    !hasValidGlobalMetrics(world.global)
   ) {
     throw loadFailed("Guardado inválido: world incompleto");
   }
@@ -181,13 +183,8 @@ function assertValidSave(payload: SimulationSavePayload): void {
     }
   }
 
-  if (!Array.isArray(causalLog)) {
-    throw loadFailed("Guardado inválido: causalLog debe ser una lista");
-  }
-  for (const report of causalLog) {
-    if (!isRecord(report) || typeof report.tick !== "number") {
-      throw loadFailed("Guardado inválido: causalLog contiene informes malformados");
-    }
+  if (!isCausalLog(causalLog)) {
+    throw loadFailed("Guardado inválido: causalLog contiene informes malformados");
   }
 
   if (!isRecord(rngState)) {

@@ -99,7 +99,8 @@ function baseOption(
         hideOverlap: true,
       },
     },
-    dataZoom: [{ type: "inside", start: 0, end: 100 }],
+    // Sin `start`/`end`: reenviarlos en cada actualización reiniciaría el zoom del usuario.
+    dataZoom: [{ type: "inside" }],
   };
 }
 

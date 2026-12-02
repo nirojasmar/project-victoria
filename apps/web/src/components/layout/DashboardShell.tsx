@@ -1,3 +1,4 @@
+import { useRef, type KeyboardEvent } from "react";
 import type { DashboardTab } from "../../store/useGameStore";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { KpiStrip } from "./KpiStrip";
@@ -30,6 +31,36 @@ const TABS: readonly TabDefinition[] = [
 export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
   const activeTab = useGameStore(selectors.activeTab);
   const setActiveTab = useGameStore((state) => state.setActiveTab);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  const focusTab = (index: number) => {
+    const next = (index + TABS.length) % TABS.length;
+    tabRefs.current[next]?.focus();
+  };
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      focusTab(index + 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      focusTab(index - 1);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      focusTab(0);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      focusTab(TABS.length - 1);
+    } else if (event.key === "Enter" || event.key === " ") {
+      // Activación manual: el foco no cambia la pestaña hasta confirmar.
+      event.preventDefault();
+      const tab = TABS[index];
+      if (tab) setActiveTab(tab.id);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -42,15 +73,20 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
           aria-label="Secciones del dashboard"
           className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1"
         >
-          {TABS.map((tab) => (
+          {TABS.map((tab, index) => (
             <button
               key={tab.id}
+              ref={(element) => {
+                tabRefs.current[index] = element;
+              }}
               type="button"
               role="tab"
               id={`tab-${tab.id}`}
               aria-selected={activeTab === tab.id}
               aria-controls={`panel-${tab.id}`}
+              tabIndex={activeTab === tab.id ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
               className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                 activeTab === tab.id
                   ? "bg-sky-600 text-white"

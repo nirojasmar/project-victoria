@@ -114,6 +114,29 @@ describe("ChartsTab — series históricas con ECharts", () => {
     expect(echarts.init).toHaveBeenCalledTimes(3);
   });
 
+  it("conserva zoom y leyenda al actualizar y elimina la serie de comparación retirada", async () => {
+    await renderCharts();
+
+    const macroChart = chartInstances()[0];
+    if (!macroChart) throw new Error("No existe la gráfica macro");
+    const lastCall = macroChart.setOption.mock.calls.at(-1);
+    expect(lastCall?.[1]).toEqual({ notMerge: false, replaceMerge: ["series"] });
+
+    const dataZoom = lastOption(0).dataZoom as Array<Record<string, unknown>>;
+    expect(dataZoom[0]).not.toHaveProperty("start");
+    expect(dataZoom[0]).not.toHaveProperty("end");
+
+    const comparison = PLAYABLE_COUNTRY_PROFILES.find((profile) => profile.id !== "COL");
+    if (!comparison) throw new Error("No hay otro país jugable de prueba");
+    fireEvent.change(screen.getByTestId("chart-compare-country"), {
+      target: { value: comparison.id },
+    });
+    expect(optionSeries(lastOption(0))).toHaveLength(2);
+
+    fireEvent.change(screen.getByTestId("chart-compare-country"), { target: { value: "" } });
+    expect(optionSeries(lastOption(0))).toHaveLength(1);
+  });
+
   it("cambia el indicador macro y respeta sus datos reales", async () => {
     await renderCharts();
 

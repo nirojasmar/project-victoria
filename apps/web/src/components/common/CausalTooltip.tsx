@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { TrackedMetric } from "@victoria/engine";
 import {
   formatMetricValue,
@@ -51,6 +51,7 @@ export function CausalTooltip({
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
+  const descriptionId = useId();
 
   const open = pinned || hovered || focused;
   const formatValue = format ?? ((value: number) => formatMetricValue(value, unit));
@@ -68,9 +69,9 @@ export function CausalTooltip({
     close();
   };
 
-  // Escape global: cierra el popover fijado aunque el foco esté fuera.
+  // Escape global: cierra el popover abierto (fijado o por hover) aunque el foco esté fuera.
   useEffect(() => {
-    if (!pinned) return;
+    if (!open) return;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setPinned(false);
@@ -79,7 +80,7 @@ export function CausalTooltip({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [pinned]);
+  }, [open]);
 
   // Los drivers se ordenan por impacto absoluto aunque el motor ya los entregue ordenados.
   const drivers = metric
@@ -98,6 +99,7 @@ export function CausalTooltip({
       <button
         type="button"
         aria-label={`Desglose causal de ${label}`}
+        aria-describedby={children ? descriptionId : undefined}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setPinned((current) => !current)}
@@ -105,7 +107,12 @@ export function CausalTooltip({
         onBlur={() => setFocused(false)}
         className="block w-full cursor-pointer rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
       >
-        {children ?? (
+        {children ? (
+          // El `aria-label` oculta el contenido visible del nombre accesible; se expone como descripción.
+          <span id={descriptionId} className="block">
+            {children}
+          </span>
+        ) : (
           <span className="text-sm font-medium text-slate-200 underline decoration-slate-600 decoration-dotted underline-offset-4">
             {label}
           </span>

@@ -60,6 +60,27 @@ function isNumberArrayOfLength(value: unknown, length: number): boolean {
   return isNumberArray(value) && value.length === length;
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+const GLOBAL_METRIC_KEYS = [
+  "worldGdpBillionsUsd",
+  "globalOilPriceIndex",
+  "globalRiskFreeRate",
+  "oilDemandIndex",
+  "oilSupplyIndex",
+  "globalDemandGrowthAnnual",
+] as const;
+
+/** Los seis agregados que `stepGlobalMarkets` necesita finitos para poder avanzar. */
+export function hasValidGlobalMetrics(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return GLOBAL_METRIC_KEYS.every((key) => isFiniteNumber(value[key]));
+}
+
 /** Validación estructural del mundo: suficiente para rechazar archivos corruptos sin duplicar todo el modelo. */
 function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value)) {
@@ -80,7 +101,7 @@ function isWorldState(value: unknown): value is WorldState {
   ) {
     return false;
   }
-  if (!isRecord(value.countries) || !isRecord(value.global)) {
+  if (!isRecord(value.countries) || !hasValidGlobalMetrics(value.global)) {
     return false;
   }
   if (!isRecord(value.bilateralTrade) || !isRecord(value.tradeFrictions)) {
@@ -153,17 +174,143 @@ function isWorldHistorySeries(value: unknown): value is WorldHistorySeries {
   );
 }
 
-function isCausalLog(value: unknown): value is WorldMonthlyReport[] {
+const GLOBAL_REPORT_METRIC_KEYS = [
+  "worldGdp",
+  "globalOilPriceIndex",
+  "globalRiskFreeRate",
+  "worldTradeVolume",
+] as const;
+
+const COUNTRY_REPORT_METRIC_KEYS = [
+  "gdp",
+  "inflationRate",
+  "unemploymentRate",
+  "informalityRate",
+  "debtToGdpRatio",
+  "investmentClimate",
+  "governmentApproval",
+  "socialStability",
+  "fiscalBalance",
+  "infrastructure",
+  "tradeBalance",
+  "exchangeRateIndex",
+  "bondYield10y",
+] as const;
+
+const INFRASTRUCTURE_METRIC_KEYS = ["energy", "transport", "telecom"] as const;
+
+function isTrackedMetric(value: unknown): boolean {
   return (
-    Array.isArray(value) &&
-    value.every(
-      (report) =>
-        isRecord(report) &&
-        typeof report.tick === "number" &&
-        Number.isInteger(report.tick) &&
-        report.tick >= 0,
+    isRecord(value) &&
+    isFiniteNumber(value.value) &&
+    isFiniteNumber(value.previous) &&
+    Array.isArray(value.drivers) &&
+    value.drivers.every(
+      (driver) =>
+        isRecord(driver) &&
+        typeof driver.id === "string" &&
+        typeof driver.label === "string" &&
+        isFiniteNumber(driver.delta),
     )
   );
+}
+
+function isMetricRecord(value: unknown, keys: readonly string[]): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return keys.every((key) => isTrackedMetric(value[key]));
+}
+
+function isOptionalNumberRecord(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.values(value).every((entry) => entry === undefined || isFiniteNumber(entry))
+  );
+}
+
+function isPolicyDecisions(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  for (const key of ["centralBankRate", "avgTariffRate"] as const) {
+    if (value[key] !== undefined && !isFiniteNumber(value[key])) {
+      return false;
+    }
+  }
+  for (const key of ["taxRates", "budgetPctGdp"] as const) {
+    if (value[key] !== undefined && !isOptionalNumberRecord(value[key])) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isActiveEventRecord(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.date === "string" &&
+    typeof value.title === "string" &&
+    Array.isArray(value.affectedCountries) &&
+    value.affectedCountries.every((id) => typeof id === "string")
+  );
+}
+
+function isMonthlyReport(value: unknown): boolean {
+  if (!isMetricRecord(value, COUNTRY_REPORT_METRIC_KEYS)) {
+    return false;
+  }
+  return isMetricRecord(
+    (value as Record<string, unknown>).infrastructureBreakdown,
+    INFRASTRUCTURE_METRIC_KEYS,
+  );
+}
+
+function isWorldMonthlyReport(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  if (!Number.isInteger(value.tick) || (value.tick as number) < 0) {
+    return false;
+  }
+  if (typeof value.date !== "string") {
+    return false;
+  }
+  if (!isMetricRecord(value.global, GLOBAL_REPORT_METRIC_KEYS)) {
+    return false;
+  }
+  if (!isRecord(value.countries)) {
+    return false;
+  }
+  for (const report of Object.values(value.countries)) {
+    if (!isMonthlyReport(report)) {
+      return false;
+    }
+  }
+  if (!isRecord(value.aiActions)) {
+    return false;
+  }
+  for (const action of Object.values(value.aiActions)) {
+    if (
+      !isRecord(action) ||
+      typeof action.applied !== "boolean" ||
+      !isPolicyDecisions(action.decisions) ||
+      !Array.isArray(action.reasons) ||
+      !action.reasons.every((reason) => typeof reason === "string")
+    ) {
+      return false;
+    }
+  }
+  return (
+    Array.isArray(value.eventsTriggered) &&
+    value.eventsTriggered.every(isActiveEventRecord)
+  );
+}
+
+/** Valida un registro causal completo con la forma real que produce `stepWorld`. */
+export function isCausalLog(value: unknown): value is WorldMonthlyReport[] {
+  return Array.isArray(value) && value.every(isWorldMonthlyReport);
 }
 
 const RngStateSchema = z.object({

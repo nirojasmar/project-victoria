@@ -7,8 +7,9 @@ import {
   setSimulationClient,
   useGameStore,
 } from "../src/store/useGameStore";
-import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
+import { createSimulationClient, SimulationClientError, type SimulationClient } from "../src/worker/simulationClient";
 import type {
+  SimulationRequest,
   SimulationSavePayload,
   SimulationStatePayload,
   StepMonthsPayload,
@@ -123,6 +124,53 @@ function savePayloadWithCountries(
 function disposeClients(clients: SimulationClient[]): void {
   for (const client of clients) {
     client.dispose();
+  }
+}
+
+/**
+ * Worker falso para el cliente creado por el propio store: el primero muere,
+ * los siguientes responden para comprobar que se recrea el cliente.
+ */
+class RecreatedWorker {
+  static instances: RecreatedWorker[] = [];
+  terminated = false;
+  private readonly listeners = new Map<string, Set<(event: unknown) => void>>();
+
+  constructor() {
+    RecreatedWorker.instances.push(this);
+  }
+
+  postMessage(request: SimulationRequest): void {
+    const index = RecreatedWorker.instances.indexOf(this);
+    queueMicrotask(() => {
+      if (index === 0) {
+        this.emit("error", { message: "worker caído" });
+        return;
+      }
+      this.emit("message", {
+        data: { type: "STATE_UPDATED", requestId: request.requestId, payload: syntheticState(0) },
+      });
+    });
+  }
+
+  addEventListener(type: string, listener: (event: unknown) => void): void {
+    const listeners = this.listeners.get(type) ?? new Set<(event: unknown) => void>();
+    listeners.add(listener);
+    this.listeners.set(type, listeners);
+  }
+
+  removeEventListener(type: string, listener: (event: unknown) => void): void {
+    this.listeners.get(type)?.delete(listener);
+  }
+
+  terminate(): void {
+    this.terminated = true;
+  }
+
+  emit(type: string, event: unknown): void {
+    for (const listener of this.listeners.get(type) ?? []) {
+      listener(event);
+    }
   }
 }
 
@@ -279,6 +327,77 @@ describe("advanceMonths", () => {
     expect(client.stepCalls).toHaveLength(1);
     expect(state().isSimulating).toBe(false);
   });
+
+  it("conserva las ediciones hechas durante el avance y limpia sólo lo enviado", async () => {
+    let resolveStep: (payload: SimulationStatePayload) => void = () => undefined;
+    setSimulationClient({
+      initWorld: async () => syntheticState(0),
+      stepMonths: () =>
+        new Promise((resolve) => {
+          resolveStep = resolve;
+        }),
+      loadSave: async () => syntheticState(0),
+      getSaveSnapshot: async () => ({
+        world: syntheticState(0).world,
+        history: {} as WorldHistorySeries,
+        causalLog: [],
+        rngState: {} as RngState,
+      }),
+      dispose: () => undefined,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    state().stagePolicyChange({
+      budgetPctGdp: { healthAndSocial: 0.1, infrastructure: 0.2 },
+    });
+    const pending = state().advanceMonths(1);
+
+    state().stagePolicyChange({
+      budgetPctGdp: { healthAndSocial: 0.12 },
+      centralBankRate: 0.05,
+    });
+    resolveStep(syntheticState(1));
+    await pending;
+
+    expect(state().stagedPolicies).toEqual({
+      budgetPctGdp: { healthAndSocial: 0.12 },
+      centralBankRate: 0.05,
+    });
+  });
+
+  it("preserva el borrador completo si el avance falla", async () => {
+    let rejectStep: (error: unknown) => void = () => undefined;
+    setSimulationClient({
+      initWorld: async () => syntheticState(0),
+      stepMonths: () =>
+        new Promise((_resolve, reject) => {
+          rejectStep = reject;
+        }),
+      loadSave: async () => syntheticState(0),
+      getSaveSnapshot: async () => ({
+        world: syntheticState(0).world,
+        history: {} as WorldHistorySeries,
+        causalLog: [],
+        rngState: {} as RngState,
+      }),
+      dispose: () => undefined,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    state().stagePolicyChange({
+      budgetPctGdp: { healthAndSocial: 0.1, infrastructure: 0.2 },
+    });
+    const pending = state().advanceMonths(1);
+
+    state().stagePolicyChange({ budgetPctGdp: { healthAndSocial: 0.12 } });
+    rejectStep(new Error("avance fallido"));
+    await pending;
+
+    expect(state().stagedPolicies).toEqual({
+      budgetPctGdp: { healthAndSocial: 0.12, infrastructure: 0.2 },
+    });
+    expect(state().error).toContain("avance fallido");
+  });
 });
 
 describe("continuidad de partida", () => {
@@ -342,6 +461,188 @@ describe("robustez de sesión", () => {
     expect(state().stagedPolicies).toBe(stagedBefore);
     expect(state().isSimulating).toBe(false);
     expect(state().error).toContain("init fallido");
+  });
+
+  it("recrea el cliente propio tras un fallo fatal y reintenta", async () => {
+    const globals = globalThis as { Worker?: unknown };
+    const original = globals.Worker;
+    RecreatedWorker.instances = [];
+    globals.Worker = RecreatedWorker;
+    try {
+      await state().startNewGame(NEW_GAME);
+      expect(state().error).toContain("worker caído");
+      expect(state().world).toBeNull();
+
+      await state().startNewGame(NEW_GAME);
+      expect(state().world?.tick).toBe(0);
+      expect(state().error).toBeNull();
+      expect(RecreatedWorker.instances).toHaveLength(2);
+      expect(RecreatedWorker.instances[0]?.terminated).toBe(true);
+      expect(RecreatedWorker.instances[1]?.terminated).toBe(false);
+    } finally {
+      if (original === undefined) {
+        delete globals.Worker;
+      } else {
+        globals.Worker = original;
+      }
+    }
+  });
+
+  it("no libera un cliente inyectado aunque falle de forma fatal", async () => {
+    let attempts = 0;
+    const dispose = vi.fn();
+    setSimulationClient({
+      initWorld: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          throw new SimulationClientError("INTERNAL", "worker caído", true);
+        }
+        return syntheticState(0);
+      },
+      stepMonths: async () => syntheticState(0),
+      loadSave: async () => syntheticState(0),
+      getSaveSnapshot: async () => ({
+        world: syntheticState(0).world,
+        history: {} as WorldHistorySeries,
+        causalLog: [],
+        rngState: {} as RngState,
+      }),
+      dispose,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    expect(state().error).toContain("worker caído");
+    expect(dispose).not.toHaveBeenCalled();
+
+    await state().startNewGame(NEW_GAME);
+    expect(state().world).not.toBeNull();
+    expect(dispose).not.toHaveBeenCalled();
+  });
+
+  it("ignora errores de exportación si la sesión cambió mientras estaba en curso", async () => {
+    let rejectSnapshot: (error: unknown) => void = () => undefined;
+    setSimulationClient({
+      initWorld: async () => syntheticState(0),
+      stepMonths: async () => syntheticState(0),
+      loadSave: async () => syntheticState(0),
+      getSaveSnapshot: () =>
+        new Promise((_resolve, reject) => {
+          rejectSnapshot = reject;
+        }),
+      dispose: () => undefined,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    const pending = state().exportSaveSnapshot();
+    state().resetGame();
+    rejectSnapshot(new Error("snapshot falló"));
+
+    await expect(pending).resolves.toBeNull();
+    expect(state().error).toBeNull();
+    expect(state().screen).toBe("select_country");
+  });
+
+  it("un startNewGame fallido no descarta el avance ya comprometido", async () => {
+    let resolveStep: (payload: SimulationStatePayload) => void = () => undefined;
+    const synthetic = createSyntheticClient();
+    setSimulationClient({
+      initWorld: synthetic.initWorld,
+      stepMonths: () =>
+        new Promise((resolve) => {
+          resolveStep = resolve;
+        }),
+      loadSave: synthetic.loadSave,
+      getSaveSnapshot: synthetic.getSaveSnapshot,
+      dispose: () => undefined,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    const pending = state().advanceMonths(1);
+
+    setSimulationClient(createInitFailingClient());
+    await state().startNewGame({
+      playerCountryId: "MEX",
+      mode: "historical_2022",
+      seed: "otra",
+    });
+
+    resolveStep(syntheticState(1));
+    await pending;
+
+    expect(state().world?.tick).toBe(1);
+    expect(state().error).toContain("init fallido");
+    expect(state().isSimulating).toBe(false);
+  });
+
+  it("un startNewGame exitoso reemplaza la partida y descarta el avance en vuelo", async () => {
+    let resolveStep: (payload: SimulationStatePayload) => void = () => undefined;
+    const synthetic = createSyntheticClient();
+    setSimulationClient({
+      initWorld: synthetic.initWorld,
+      stepMonths: () =>
+        new Promise((resolve) => {
+          resolveStep = resolve;
+        }),
+      loadSave: synthetic.loadSave,
+      getSaveSnapshot: synthetic.getSaveSnapshot,
+      dispose: () => undefined,
+    });
+
+    await state().startNewGame(NEW_GAME);
+    const pending = state().advanceMonths(1);
+
+    const replacement = createSyntheticClient(5);
+    setSimulationClient(replacement);
+    await state().startNewGame({
+      playerCountryId: "MEX",
+      mode: "sandbox",
+      seed: "nueva",
+    });
+    expect(state().world?.tick).toBe(5);
+
+    resolveStep(syntheticState(1));
+    await pending;
+
+    expect(state().world?.tick).toBe(5);
+    expect(state().playerCountryId).toBe("MEX");
+  });
+
+  it("en dos startNewGame concurrentes prevalece la petición más reciente", async () => {
+    let resolveFirst: (payload: SimulationStatePayload) => void = () => undefined;
+    let resolveSecond: (payload: SimulationStatePayload) => void = () => undefined;
+    let call = 0;
+    setSimulationClient({
+      initWorld: () =>
+        new Promise((resolve) => {
+          call += 1;
+          if (call === 1) {
+            resolveFirst = resolve;
+          } else {
+            resolveSecond = resolve;
+          }
+        }),
+      stepMonths: async () => syntheticState(0),
+      loadSave: async () => syntheticState(0),
+      getSaveSnapshot: async () => ({
+        world: syntheticState(0).world,
+        history: {} as WorldHistorySeries,
+        causalLog: [],
+        rngState: {} as RngState,
+      }),
+      dispose: () => undefined,
+    });
+
+    const first = state().startNewGame({ playerCountryId: "COL", mode: "sandbox", seed: 1 });
+    const second = state().startNewGame({ playerCountryId: "MEX", mode: "sandbox", seed: 2 });
+
+    resolveFirst(syntheticState(1));
+    await first;
+    expect(state().playerCountryId).toBeNull();
+
+    resolveSecond(syntheticState(2));
+    await second;
+    expect(state().playerCountryId).toBe("MEX");
+    expect(state().world?.tick).toBe(2);
   });
 
   it("descarta una respuesta tardía de advanceMonths tras resetGame", async () => {

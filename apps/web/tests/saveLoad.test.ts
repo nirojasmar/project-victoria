@@ -226,6 +226,66 @@ describe("almacenamiento local", () => {
   });
 });
 
+describe("validación de guardados corruptos", () => {
+  it("rechaza world.global vacío o no finito en el archivo y en el cliente", async () => {
+    await startGame();
+    const valid = makeSave(await snapshot());
+    const baseGlobal = valid.world.global;
+    const corruptGlobals: Record<string, unknown>[] = [
+      {},
+      { ...baseGlobal, worldGdpBillionsUsd: Number.NaN },
+      { ...baseGlobal, globalOilPriceIndex: Number.POSITIVE_INFINITY },
+    ];
+
+    const client = createSimulationClient({ inMemory: true });
+    await client.initWorld({ playerCountryId: "COL", mode: "sandbox", seed: "determinismo-5-1" });
+    await client.stepMonths({ count: 3 });
+
+    for (const global of corruptGlobals) {
+      const corrupt = { ...valid, world: { ...valid.world, global } } as unknown as SaveGame;
+      expect(SaveGameSchema.safeParse(corrupt).success).toBe(false);
+      expect(parseSaveFile(JSON.stringify(corrupt)).ok).toBe(false);
+
+      await expect(
+        client.loadSave(corrupt as unknown as SimulationSavePayload),
+      ).rejects.toMatchObject({ code: "LOAD_FAILED" });
+      // La sesión activa no se reemplaza cuando el guardado es inválido.
+      expect((await client.getSaveSnapshot()).world.tick).toBe(3);
+    }
+    client.dispose();
+  });
+
+  it("rechaza un causalLog incompleto y acepta informes genuinos del motor", async () => {
+    await startGame();
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    const valid = makeSave(await snapshot());
+    expect(valid.causalLog).toHaveLength(3);
+    expect(SaveGameSchema.safeParse(valid).success).toBe(true);
+    expect(parseSaveFile(JSON.stringify(valid)).ok).toBe(true);
+
+    const corrupt = { ...valid, causalLog: [{ tick: 0 }] } as unknown as SaveGame;
+    expect(SaveGameSchema.safeParse(corrupt).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(corrupt)).ok).toBe(false);
+
+    const client = createSimulationClient({ inMemory: true });
+    await client.initWorld({ playerCountryId: "COL", mode: "sandbox", seed: "determinismo-5-1" });
+    await client.stepMonths({ count: 5 });
+
+    await expect(
+      client.loadSave(corrupt as unknown as SimulationSavePayload),
+    ).rejects.toMatchObject({ code: "LOAD_FAILED" });
+    expect((await client.getSaveSnapshot()).world.tick).toBe(5);
+
+    // Un guardado genuino pasa por ambos límites y restaura el último informe.
+    const loaded = await client.loadSave(valid as unknown as SimulationSavePayload);
+    expect(loaded.world.tick).toBe(3);
+    expect(loaded.lastReport?.tick).toBe(2);
+    client.dispose();
+  });
+});
+
 describe("SaveLoadModal", () => {
   it("guarda en un espacio y lo vuelve a cargar", async () => {
     await startGame();
