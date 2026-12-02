@@ -1,0 +1,267 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../src/App";
+import { SaveLoadModal } from "../src/components/modals/SaveLoadModal";
+import {
+  SAVE_VERSION,
+  SaveGameSchema,
+  createSaveGame,
+  type SaveGame,
+} from "../src/persistence/saveSchema";
+import {
+  AUTOSAVE_KEY,
+  listAutosave,
+  listSaveSlots,
+  loadAutosave,
+  loadFromSlot,
+  parseSaveFile,
+  saveAutosave,
+  saveToSlot,
+  serializeSave,
+  slotKey,
+} from "../src/persistence/storage";
+import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
+import { createSimulationClient } from "../src/worker/simulationClient";
+import type { SimulationSavePayload } from "../src/worker/protocol";
+
+const state = () => useGameStore.getState();
+
+async function startGame(seed = "determinismo-5-1"): Promise<void> {
+  setSimulationClient(createSimulationClient({ inMemory: true }));
+  await act(async () => {
+    await state().startNewGame({ playerCountryId: "COL", mode: "sandbox", seed });
+  });
+}
+
+async function snapshot(): Promise<SimulationSavePayload> {
+  const payload = await state().exportSaveSnapshot();
+  if (!payload) {
+    throw new Error("No se pudo exportar la partida de prueba.");
+  }
+  return payload;
+}
+
+function makeSave(payload: SimulationSavePayload): SaveGame {
+  return createSaveGame(
+    payload,
+    {
+      playerCountryId: "COL",
+      seed: "determinismo-5-1",
+      mode: payload.world.mode,
+    },
+    "2026-01-01T00:00:00.000Z",
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  act(() => {
+    state().resetGame();
+  });
+  setSimulationClient(null);
+  localStorage.clear();
+});
+
+describe("determinismo de guardado y carga", () => {
+  it("continúa desde el mes 24 y coincide con una corrida continua de 36 meses", async () => {
+    await startGame();
+    await act(async () => {
+      await state().advanceMonths(24);
+    });
+    expect(state().world?.tick).toBe(24);
+    const saved = await snapshot();
+
+    await act(async () => {
+      await state().advanceMonths(12);
+    });
+    const continuousWorld = state().world;
+    expect(continuousWorld?.tick).toBe(36);
+
+    const cleanClient = createSimulationClient({ inMemory: true });
+    const loaded = await cleanClient.loadSave(saved);
+    expect(loaded.world.tick).toBe(24);
+
+    const resumed = await cleanClient.stepMonths({
+      count: 12,
+      playerDecisions: { COL: {} },
+    });
+    expect(resumed.world.tick).toBe(36);
+    expect(resumed.world).toEqual(continuousWorld);
+    cleanClient.dispose();
+  });
+});
+
+describe("SaveGameSchema", () => {
+  it("acepta un guardado válido y rechaza versiones, campos y estructuras inválidas", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+
+    expect(SaveGameSchema.safeParse(save).success).toBe(true);
+    expect(save.saveVersion).toBe(SAVE_VERSION);
+
+    expect(SaveGameSchema.safeParse({ ...save, saveVersion: "9.9.9" }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, savedAt: "" }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, playerCountryId: "" }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, mode: "otro" }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, world: {} }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, history: {} }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, causalLog: "no" }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, rngState: { i: 0, j: 0, S: [] } }).success).toBe(false);
+    expect(SaveGameSchema.safeParse({ saveVersion: SAVE_VERSION }).success).toBe(false);
+
+    expect(
+      SaveGameSchema.safeParse({
+        ...save,
+        history: { ...save.history, ticks: save.history.ticks.slice(0, -1) },
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("almacenamiento local", () => {
+  it("guarda y carga espacios manuales con metadatos y autoguardado", async () => {
+    await startGame();
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    const save = makeSave(await snapshot());
+
+    expect(saveToSlot(2, save).ok).toBe(true);
+    const slots = listSaveSlots();
+    expect(slots).toHaveLength(3);
+    expect(slots[0]?.meta).toBeNull();
+    expect(slots[1]?.meta).toMatchObject({
+      tick: 3,
+      mode: "sandbox",
+      playerCountryId: "COL",
+      savedAt: save.savedAt,
+    });
+
+    const loaded = loadFromSlot(2);
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expect(loaded.value).toEqual(save);
+    }
+
+    expect(listAutosave()).toBeNull();
+    expect(saveAutosave(save).ok).toBe(true);
+    expect(listAutosave()?.tick).toBe(3);
+    const auto = loadAutosave();
+    expect(auto.ok).toBe(true);
+    if (auto.ok) {
+      expect(auto.value.world.tick).toBe(3);
+    }
+  });
+
+  it("captura QuotaExceededError sin lanzar excepciones", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("lleno", "QuotaExceededError");
+    });
+
+    const result = saveToSlot(1, save);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/lleno/);
+    }
+  });
+
+  it("serializa, exporta y parsea archivos JSON; rechaza JSON malformado o incompatible", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+
+    const text = serializeSave(save);
+    const parsed = parseSaveFile(text);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value).toEqual(save);
+    }
+
+    const malformed = parseSaveFile("{ esto no es json");
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) {
+      expect(malformed.error).toMatch(/malformado/);
+    }
+
+    const incompatible = parseSaveFile(JSON.stringify({ ...save, saveVersion: "0.0.1" }));
+    expect(incompatible.ok).toBe(false);
+    if (!incompatible.ok) {
+      expect(incompatible.error).toMatch(/versión/i);
+    }
+
+    const corrupt = parseSaveFile(JSON.stringify({ ...save, world: { tick: 3 } }));
+    expect(corrupt.ok).toBe(false);
+
+    const before = state().world;
+    expect(parseSaveFile("{").ok).toBe(false);
+    expect(state().world).toBe(before);
+    expect(state().screen).toBe("dashboard");
+  });
+});
+
+describe("SaveLoadModal", () => {
+  it("guarda en un espacio y lo vuelve a cargar", async () => {
+    await startGame();
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    const onClose = vi.fn();
+    render(createElement(SaveLoadModal, { mode: "save", onClose }));
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Guardar" })[0]!,
+    );
+    await waitFor(() => {
+      expect(localStorage.getItem(slotKey(1))).not.toBeNull();
+    });
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    expect(state().world?.tick).toBe(6);
+
+    fireEvent.click(screen.getAllByRole("button", { name: "Cargar" })[0]!);
+    await waitFor(() => {
+      expect(state().world?.tick).toBe(3);
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("muestra un error controlado al importar JSON malformado sin cambiar la partida", async () => {
+    await startGame();
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    const onClose = vi.fn();
+    render(createElement(SaveLoadModal, { mode: "load", onClose }));
+
+    const input = screen.getByTestId("save-load-file-input");
+    const file = new File(["{ roto"], "partida.json", { type: "application/json" });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await screen.findByText(/JSON está malformado/);
+    expect(state().world?.tick).toBe(3);
+    expect(state().screen).toBe("dashboard");
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("el autoguardado de App se escribe al cerrar el trimestre", async () => {
+    await startGame();
+    render(createElement(App));
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
+    });
+    expect(listAutosave()?.tick).toBe(3);
+  });
+});
