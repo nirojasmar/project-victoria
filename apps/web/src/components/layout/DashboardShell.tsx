@@ -5,6 +5,7 @@ import { TopBar } from "./TopBar";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
+import { WorldFeedPanel } from "../news/WorldFeedPanel";
 
 export interface DashboardShellProps {
   /** Sustituye la descarga rápida de guardado por el modal de la Ola 5. */
@@ -88,6 +89,7 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
           )}
         </div>
       </main>
+      <WorldFeedPanel />
     </div>
   );
 }
