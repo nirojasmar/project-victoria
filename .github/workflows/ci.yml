@@ -38,3 +38,6 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Build web
+        run: pnpm --filter @victoria/web build

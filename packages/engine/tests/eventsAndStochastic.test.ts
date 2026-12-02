@@ -232,6 +232,7 @@ describe("sampleGlobalStochastics", () => {
         calls += 1;
         return base.range(min, max);
       },
+      getState: () => base.getState(),
     };
 
     const sample = sampleGlobalStochastics(countingRng, disabled);

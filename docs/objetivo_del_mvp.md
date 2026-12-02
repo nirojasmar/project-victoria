@@ -79,7 +79,7 @@ Para evitar que el juego se sienta como un simulador superficial, el MVP impleme
 ## 7. Criterios de Éxito del MVP (Definition of Done)
 
 El MVP se considerará completo cuando se cumplan todas estas condiciones:
-- [ ] Es posible seleccionar cualquiera de los 12 países y jugar una partida continua de 10 años (120 turnos mensuales) sin cierres inesperados ni valores numéricos rotos (`NaN`, infinito o hiperinflación involuntaria).
-- [ ] Dos países con perfiles opuestos (por ejemplo, **Colombia** vs. **Alemania** o **Argentina** vs. **Estados Unidos**) obligan al jugador a usar estrategias claramente distintas para prosperar.
-- [ ] El jugador puede rastrear en la interfaz por qué subió o bajó su PIB, su inflación y su aprobación ciudadana.
-- [ ] Agregar un país #13 jugable solo requiere añadir su archivo de datos sin modificar el código del motor.
+- [x] Es posible seleccionar cualquiera de los 12 países y jugar una partida continua de 10 años (120 turnos mensuales) sin cierres inesperados ni valores numéricos rotos (`NaN`, infinito o hiperinflación involuntaria).
+- [x] Dos países con perfiles opuestos (por ejemplo, **Colombia** vs. **Alemania** o **Argentina** vs. **Estados Unidos**) obligan al jugador a usar estrategias claramente distintas para prosperar.
+- [x] El jugador puede rastrear en la interfaz por qué subió o bajó su PIB, su inflación y su aprobación ciudadana.
+- [x] Agregar un país #13 jugable solo requiere añadir su archivo de datos sin modificar el código del motor.

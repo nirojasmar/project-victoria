@@ -18,6 +18,7 @@ import { stepWorld } from "../src/core/stepWorld";
 import { runWorldSimulation } from "../src/core/worldRunner";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
+import type { TrackedMetric } from "../src/core/tracked";
 import type { BilateralTradeMatrix, WorldState } from "../src/schema/worldState";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
@@ -51,6 +52,15 @@ const HISTORICAL_CATALOG = WorldEventCatalogSchema.parse({
     },
   ],
 });
+
+function expectDriversExplain(metric: TrackedMetric, label: string): void {
+  expect(Number.isFinite(metric.value), `${label}.value`).toBe(true);
+  expect(Number.isFinite(metric.previous), `${label}.previous`).toBe(true);
+  const driverSum = metric.drivers.reduce((total, driver) => total + driver.delta, 0);
+  expect(Math.abs(driverSum - (metric.value - metric.previous)), `${label}.drivers`).toBeLessThan(
+    1e-6,
+  );
+}
 
 function expectFiniteNumbers(value: unknown, path = "state"): void {
   if (typeof value === "number") {
@@ -96,6 +106,39 @@ describe("stepWorld", () => {
     }
 
     expectFiniteNumbers(next, "world");
+  });
+
+  it("expone métricas trazables adicionales por país que explican su cambio", () => {
+    const world = createWorld();
+    const { world: next, report } = stepWorld(world, {}, createRng("step-traceable"));
+
+    for (const id of world.countryOrder) {
+      const countryReport = report.countries[id];
+      const country = next.countries[id];
+      expect(countryReport).toBeDefined();
+      expect(country).toBeDefined();
+      if (!countryReport || !country) continue;
+
+      expectDriversExplain(countryReport.tradeBalance, `${id}.tradeBalance`);
+      expectDriversExplain(countryReport.exchangeRateIndex, `${id}.exchangeRateIndex`);
+      expectDriversExplain(countryReport.bondYield10y, `${id}.bondYield10y`);
+
+      for (const indexId of ["energy", "transport", "telecom"] as const) {
+        const metric = countryReport.infrastructureBreakdown[indexId];
+        expectDriversExplain(metric, `${id}.infrastructureBreakdown.${indexId}`);
+        expect(metric.value).toBeCloseTo(country.infrastructure[indexId], 9);
+      }
+
+      expect(countryReport.tradeBalance.value).toBeCloseTo(
+        country.lastTradeBalanceBillions,
+        9,
+      );
+      expect(countryReport.exchangeRateIndex.value).toBeCloseTo(
+        country.economy.exchangeRateIndex,
+        9,
+      );
+      expect(countryReport.bondYield10y.value).toBeCloseTo(country.fiscal.bondYield10y, 9);
+    }
   });
 
   it("no muta el estado ni las decisiones de entrada", () => {

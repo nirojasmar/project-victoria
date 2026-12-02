@@ -35,7 +35,7 @@ También incluye **Resto del Mundo (RdM)**, una entidad abstracta no jugable que
 - **Mundo interconectado**: los 12 países jugables y RdM comparten mercados globales de demanda, petróleo y tasa libre de riesgo, comercio bilateral conservativo, eventos históricos de 2022 y una IA económica por reglas para los países no controlados por el jugador.
 - **Funciones puras, estado inmutable y aleatoriedad con semilla**, para que las simulaciones sean reproducibles y comprobables.
 - **Validación con Zod y pruebas con Vitest**, incluyendo invariantes y escenarios de estrés.
-- **Interfaz web tipo dashboard** prevista para una fase posterior del MVP; la arquitectura planteada usa React y Vite.
+- **Interfaz web tipo dashboard** con React y Vite, que consume el motor desde un Web Worker: la UI no contiene fórmulas económicas, solo presenta estado y explicaciones.
 
 El estado de cada mes y su historial se mantendrán separados. El motor también deberá registrar los factores que contribuyen a cambios importantes, de modo que la interfaz pueda explicar sus resultados.
 
@@ -46,7 +46,7 @@ La hoja de ruta avanza por entregas incrementales:
 1. **Cimientos y datos** (completada): definir el modelo económico, el esquema de países y los perfiles iniciales de 2022.
 2. **Motor headless para un país** (completada): tick mensual, sistemas económicos y fiscales, y un ejecutor de consola para partidas de diez años.
 3. **Mundo interconectado e IA básica** (completada): comercio entre los países y RdM, mercados globales, choques y eventos, y decisiones de los países controlados por la computadora.
-4. **Dashboard jugable — MVP v0.1** (siguiente): selección de país, indicadores, controles de gestión, explicaciones causales, gráficas e historial.
+4. **Dashboard jugable — MVP v0.1** (completada): selección de país, indicadores, controles de gestión, explicaciones causales, gráficas e historial.
 5. **Profundidad socioeconómica y política:** bienes estratégicos, reformas, proyectos de infraestructura concretos y diplomacia económica.
 6. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
 7. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
@@ -76,11 +76,11 @@ La Fase 2 se ejecutó en seis olas:
 
 ## Estado actual
 
-Las Fases 1 y 2 están completadas. El motor simula un país o el mundo completo (12 países jugables más RdM) durante 120 meses, con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. Los 13 perfiles se validan con Zod y la cobertura es de 405 pruebas (382 del motor y 23 del CLI), más un `it.fails` documentado, incluyendo invariantes mundiales, conservación del comercio, contagio, eventos y calibración a 120 y 240 meses.
+Las Fases 1, 2 y 3 están completadas: el **MVP v0.1** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante 120 meses, con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país, avanzar meses, gestionar políticas, seguir los indicadores con explicaciones causales, ver gráficas e historial, y guardar/recargar partidas.
+
+Los 13 perfiles se validan con Zod y la cobertura es de **578 pruebas** (398 del motor, 23 del CLI y 157 de la web), más un `it.fails` documentado. Incluye invariantes mundiales, conservación del comercio, contagio, eventos, calibración a 120 y 240 meses, simulación de 120 meses desde la UI y verificación de los criterios del MVP.
 
 Las dependencias están al día (Vitest 5.1.2 y Zod 4.6.7), con las alertas de seguridad resueltas.
-
-La aplicación web todavía no existe: `apps/web` está vacío y el script `pnpm dev` apuntará a ese workspace en una fase posterior. El siguiente hito es la Fase 3 (dashboard jugable, MVP v0.1).
 
 ### Cómo ejecutarlo
 
@@ -88,6 +88,12 @@ La aplicación web todavía no existe: `apps/web` está vacío y el script `pnpm
 pnpm install
 pnpm typecheck
 pnpm test
+
+# Dashboard jugable en http://localhost:5173
+pnpm dev
+
+# Build de producción del dashboard
+pnpm --filter @victoria/web build
 
 # Simulación de un país durante 10 años (2022-2032)
 pnpm sim -- --country COL --months 120
@@ -103,6 +109,18 @@ pnpm sim -- --world --json world.json
 ```
 
 Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA. Flags: `--country`, `--world`, `--mode` (`sandbox` o `historical_2022`), `--player`, `--months` (por defecto 120), `--seed` (por defecto 42), `--csv`, `--json` y `--help`.
+
+### Dashboard
+
+`pnpm dev` levanta la aplicación web. Al abrirla se elige uno de los 12 países jugables y se entra a una partida de 120 meses. Desde el dashboard se puede:
+
+- Avanzar mes a mes (o varios), pausar y cambiar la velocidad.
+- Consultar los seis KPIs principales; el desglose causal de PIB, inflación y aprobación explica qué factores empujaron el cambio del último mes.
+- Revisar avisos del país (inflación, deuda, infraestructura, aprobación), gráficas e historial.
+- Ajustar impuestos, gasto, infraestructura y política monetaria.
+- Guardar y recargar la partida sin perder la continuidad de la simulación.
+
+El motor corre en un Web Worker; la interfaz solo lee estado y resultados. Para añadir un país jugable basta con un JSON en [`packages/data/countries/`](packages/data/countries/) y registrarlo en el manifiesto [`packages/data/src/index.ts`](packages/data/src/index.ts), sin tocar React ni el motor.
 
 Los documentos de referencia son:
 
