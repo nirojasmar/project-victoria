@@ -1,0 +1,52 @@
+import { useEffect, useRef } from "react";
+import { selectors, useGameStore } from "../store/useGameStore";
+import { createSaveGame } from "../persistence/saveSchema";
+import { saveAutosave, shouldAutosave } from "../persistence/storage";
+
+/** Guarda automáticamente en localStorage al cerrar cada trimestre. */
+export function useAutosave(): void {
+  const world = useGameStore(selectors.world);
+  const playerCountryId = useGameStore(selectors.playerCountryId);
+  const seed = useGameStore(selectors.seed);
+  const simulationStepsApplied = useGameStore(selectors.simulationStepsApplied);
+  const previousTick = useRef<number | null>(null);
+  const previousSteps = useRef<number | null>(null);
+
+  useEffect(() => {
+    const tick = world?.tick ?? null;
+    const previous = previousTick.current;
+    const steps = simulationStepsApplied;
+    const lastSteps = previousSteps.current;
+    previousTick.current = tick;
+    previousSteps.current = steps;
+
+    // Solo un avance real de `advanceMonths` puede disparar el autoguardado:
+    // cargar o iniciar partida reinicia el contador a 0 y no escribe nada.
+    if (tick === null || previous === null || steps === 0 || steps === lastSteps) {
+      return;
+    }
+    if (!playerCountryId || !shouldAutosave(tick, previous)) {
+      return;
+    }
+
+    let cancelled = false;
+    void useGameStore
+      .getState()
+      .exportSaveSnapshot()
+      .then((snapshot) => {
+        if (cancelled || !snapshot || !world) {
+          return;
+        }
+        saveAutosave(
+          createSaveGame(snapshot, {
+            playerCountryId,
+            seed,
+            mode: world.mode,
+          }),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [world, playerCountryId, seed, simulationStepsApplied]);
+}
