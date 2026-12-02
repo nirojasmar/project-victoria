@@ -5,7 +5,9 @@ import {
   formatDateLabel,
   formatIndex,
   formatMetricDelta,
+  formatMetricValue,
   formatPercent,
+  formatSignedMetricDelta,
   formatSignedPp,
 } from "../src/lib/formatters";
 
@@ -100,6 +102,26 @@ describe("formatDateLabel", () => {
     expect(formatDateLabel("01-2022")).toBe("—");
     expect(formatDateLabel("")).toBe("—");
     expect(formatDateLabel("Enero 2022")).toBe("—");
+  });
+});
+
+describe("formatMetricValue", () => {
+  it("delega en el formateador de cada unidad", () => {
+    expect(normalize(formatMetricValue(1234.5, "billionsUsd"))).toBe("1234,5 MM US$");
+    expect(normalize(formatMetricValue(0.123, "percent"))).toBe("12,3 %");
+    expect(normalize(formatMetricValue(47.5, "index"))).toBe("47,5");
+  });
+});
+
+describe("formatSignedMetricDelta", () => {
+  it("formatea cualquier delta individual según su unidad", () => {
+    expect(normalize(formatSignedMetricDelta(3.25, "billionsUsd"))).toBe("+3,3 MM US$");
+    expect(normalize(formatSignedMetricDelta(-0.012, "percent"))).toBe("-1,2 pp");
+    expect(normalize(formatSignedMetricDelta(2.5, "index"))).toBe("+2,5 pts");
+  });
+
+  it("protege deltas no finitos", () => {
+    expect(formatSignedMetricDelta(Number.NaN, "index")).toBe("—");
   });
 });
 
