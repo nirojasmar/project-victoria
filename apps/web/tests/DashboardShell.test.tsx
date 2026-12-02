@@ -117,6 +117,56 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByText("En pausa")).toBeInTheDocument();
   });
 
+  it("no muestra un balance mensual falso en el tick 0", async () => {
+    await startGame("COL");
+
+    expect(screen.getByText("Sin cierre mensual aún")).toBeInTheDocument();
+    expect(screen.queryByText(/Balance mensual:/)).not.toBeInTheDocument();
+
+    await clickAdvance("+1 Mes", 1);
+
+    expect(screen.queryByText("Sin cierre mensual aún")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Balance mensual: /)).toBeInTheDocument();
+  });
+
+  it("descarta los cambios de política en borrador", async () => {
+    await startGame("COL");
+
+    act(() => {
+      state().stagePolicyChange({ centralBankRate: 0.13 });
+    });
+    expect(screen.getByTestId("staged-indicator")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Descartar" }));
+
+    expect(state().stagedPolicies).toEqual({});
+    expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
+  });
+
+  it("muestra el banner MVP y permite continuar en modo libre", async () => {
+    await startGame("COL");
+
+    act(() => {
+      useGameStore.setState({ mvpGoalReached: true, mvpGoalAcknowledged: false });
+    });
+    expect(screen.getByTestId("mvp-banner")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continuar en modo libre" }));
+
+    expect(state().mvpGoalAcknowledged).toBe(true);
+    expect(screen.queryByTestId("mvp-banner")).not.toBeInTheDocument();
+  });
+
+  it("muestra el error del store en la barra superior", async () => {
+    await startGame("COL");
+
+    act(() => {
+      useGameStore.setState({ error: "Fallo de prueba" });
+    });
+
+    expect(screen.getByTestId("topbar-error")).toHaveTextContent("Fallo de prueba");
+  });
+
   it("muestra el borrador de política y lo aplica en el próximo mes", async () => {
     await startGame("COL");
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();

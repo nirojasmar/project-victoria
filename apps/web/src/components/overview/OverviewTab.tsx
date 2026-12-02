@@ -7,6 +7,7 @@ import {
 import {
   formatBillionsUsd,
   formatDateLabel,
+  formatDecimal,
   formatIndex,
   formatPercent,
 } from "../../lib/formatters";
@@ -16,8 +17,6 @@ import { selectors, useGameStore } from "../../store/useGameStore";
 /** Umbrales de la vista ejecutiva definidos por la Tarea 2.3. */
 const HIGH_INFLATION_THRESHOLD = 0.1;
 const RESERVES_ALERT_MONTHS = 3;
-
-const monthsFormatter = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
 
 interface OverviewAlert {
   id: string;
@@ -58,12 +57,13 @@ function buildAlerts(country: CountryRuntimeState): OverviewAlert[] {
   const imports = country.trade.importsBillionsUsd;
   const reserves = country.fiscal.reservesBillionsUsd;
   if (imports > 0) {
-    const monthsOfImports = reserves / (imports / 12);
-    if (monthsOfImports < RESERVES_ALERT_MONTHS) {
+    const monthsOfImports =
+      reserves / (imports / ENGINE_CONFIG.time.monthsPerYear);
+    if (Number.isFinite(monthsOfImports) && monthsOfImports < RESERVES_ALERT_MONTHS) {
       alerts.push({
         id: "reserves",
         title: "Reservas bajas",
-        detail: `Reservas de ${formatBillionsUsd(reserves)}: cubren ${monthsFormatter.format(monthsOfImports)} meses de importaciones (umbral: ${RESERVES_ALERT_MONTHS} meses).`,
+        detail: `Reservas de ${formatBillionsUsd(reserves)}: cubren ${formatDecimal(monthsOfImports)} meses de importaciones (umbral: ${RESERVES_ALERT_MONTHS} meses).`,
       });
     }
   }
@@ -127,9 +127,7 @@ export function OverviewTab() {
   }
 
   const alerts = buildAlerts(country);
-  const events = [...world.triggeredEvents]
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 5);
+  const events = [...world.triggeredEvents].reverse().slice(0, 5);
   const aiActions = collectAiActions(causalLog, playerCountryId);
 
   return (
@@ -192,7 +190,8 @@ export function OverviewTab() {
                 </p>
                 <p className="mt-1 text-sm font-medium text-slate-100">{event.title}</p>
                 <p className="mt-1 text-xs text-slate-400">
-                  Afecta a {event.affectedCountries.length} países:{" "}
+                  Afecta a {event.affectedCountries.length}{" "}
+                  {event.affectedCountries.length === 1 ? "país" : "países"}:{" "}
                   {event.affectedCountries.map(countryName).join(", ")}
                 </p>
               </li>

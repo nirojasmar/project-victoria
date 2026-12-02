@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { TrackedMetric } from "@victoria/engine";
 import {
   formatMetricValue,
@@ -21,6 +21,8 @@ export interface CausalTooltipProps {
   formatDelta?: (delta: number) => string;
   /** Contenido del disparador; por defecto muestra solo `label`. */
   children?: ReactNode;
+  /** Alineación del popover; `right` evita recortes en las tarjetas de la derecha. */
+  align?: "left" | "right";
 }
 
 /** Deltas por debajo de este umbral se consideran ruido de redondeo. */
@@ -44,6 +46,7 @@ export function CausalTooltip({
   format,
   formatDelta,
   children,
+  align = "left",
 }: CausalTooltipProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -64,6 +67,19 @@ export function CausalTooltip({
     event.stopPropagation();
     close();
   };
+
+  // Escape global: cierra el popover fijado aunque el foco esté fuera.
+  useEffect(() => {
+    if (!pinned) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setPinned(false);
+      setHovered(false);
+      setFocused(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [pinned]);
 
   // Los drivers se ordenan por impacto absoluto aunque el motor ya los entregue ordenados.
   const drivers = metric
@@ -100,7 +116,9 @@ export function CausalTooltip({
         <div
           role="dialog"
           aria-label={`Desglose causal de ${label}`}
-          className="absolute left-0 top-full z-30 mt-2 w-80 rounded-xl border border-slate-700 bg-slate-950/95 p-3 text-xs text-slate-300 shadow-xl shadow-slate-950/60 backdrop-blur"
+          className={`absolute ${
+            align === "right" ? "right-0" : "left-0"
+          } top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-700 bg-slate-950/95 p-3 text-xs text-slate-300 shadow-xl shadow-slate-950/60 backdrop-blur`}
         >
           <header className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2">
             <span className="text-sm font-semibold text-slate-100">{label}</span>

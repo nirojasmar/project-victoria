@@ -23,6 +23,8 @@ export interface KpiCardProps {
   format?: (value: number) => string;
   /** Sobrescribe el formato del delta. */
   formatDelta?: (delta: number) => string;
+  /** Alineación del desglose causal; `right` para tarjetas del borde derecho. */
+  align?: "left" | "right";
 }
 
 export function KpiCard({
@@ -34,6 +36,7 @@ export function KpiCard({
   invertColor = false,
   format,
   formatDelta,
+  align,
 }: KpiCardProps) {
   const formatValue = format ?? ((current: number) => formatMetricValue(current, unit));
   const formatDeltaValue =
@@ -51,6 +54,7 @@ export function KpiCard({
         invertColor={invertColor}
         format={format}
         formatDelta={formatDelta}
+        align={align}
       >
         <div className="flex flex-col gap-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">

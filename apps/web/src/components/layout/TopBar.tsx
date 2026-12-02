@@ -12,8 +12,8 @@ export interface TopBarProps {
 /** Número de cambios de política definidos en el borrador. */
 function countStagedPolicies(policies: PolicyDecisions): number {
   return (
-    Object.keys(policies.taxRates ?? {}).length +
-    Object.keys(policies.budgetPctGdp ?? {}).length +
+    Object.values(policies.taxRates ?? {}).filter((value) => value !== undefined).length +
+    Object.values(policies.budgetPctGdp ?? {}).filter((value) => value !== undefined).length +
     (policies.centralBankRate === undefined ? 0 : 1) +
     (policies.avgTariffRate === undefined ? 0 : 1)
   );
@@ -24,6 +24,7 @@ const SPEEDS = [1, 2, 4] as const;
 export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
+  const seed = useGameStore(selectors.seed);
   const mode = useGameStore(selectors.mode);
   const stagedPolicies = useGameStore(selectors.stagedPolicies);
   const isSimulating = useGameStore(selectors.isSimulating);
@@ -67,16 +68,24 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
       setSaveMessage("No se pudo generar el guardado");
       return;
     }
-    const blob = new Blob([JSON.stringify(payload)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `victoria-${playerCountryId}-mes-${currentTick}.json`;
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
-    setSaveMessage("Guardado descargado");
+    let url: string | null = null;
+    try {
+      const blob = new Blob([JSON.stringify({ playerCountryId, seed, ...payload })], {
+        type: "application/json",
+      });
+      url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `victoria-${playerCountryId}-mes-${currentTick}.json`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setSaveMessage("Guardado descargado");
+    } catch {
+      setSaveMessage("No se pudo descargar el guardado");
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+    }
   }
 
   return (
