@@ -66,13 +66,14 @@ export function WorldFeedPanel() {
 
   const events = [...world.triggeredEvents].reverse();
   const aiActions = collectAiActions(causalLog, playerCountryId);
+  const effectiveCountryFilter = countryFilter === playerCountryId ? "all" : countryFilter;
   const filterCountries = PLAYABLE_COUNTRY_PROFILES.filter(
     (profile) => profile.id !== playerCountryId,
   );
   const filteredActions =
-    countryFilter === "all"
+    effectiveCountryFilter === "all"
       ? aiActions
-      : aiActions.filter((action) => action.countryId === countryFilter);
+      : aiActions.filter((action) => action.countryId === effectiveCountryFilter);
   const feedCount = (world.mode === "historical_2022" ? events.length : 0) + aiActions.length;
 
   return (
@@ -134,7 +135,7 @@ export function WorldFeedPanel() {
               <ul className="space-y-3">
                 {events.map((event) => (
                   <li
-                    key={event.id}
+                    key={`${event.date}-${event.id}`}
                     data-testid="world-feed-event"
                     className="rounded-lg border border-slate-800 bg-slate-950/60 p-3"
                   >
@@ -163,7 +164,7 @@ export function WorldFeedPanel() {
                 País
                 <select
                   aria-label="Filtrar decisiones por país"
-                  value={countryFilter}
+                  value={effectiveCountryFilter}
                   onChange={(event) =>
                     setCountryFilter(event.target.value as CountryId | "all")
                   }
@@ -183,7 +184,9 @@ export function WorldFeedPanel() {
               <p className="text-sm text-slate-400">
                 {aiActions.length === 0
                   ? "Aún no hay acciones de la IA registradas. Avanza un mes para verlas."
-                  : "Ningún otro país aplicó cambios de política en los meses registrados."}
+                  : effectiveCountryFilter !== "all"
+                    ? `${countryName(effectiveCountryFilter)} no aplicó cambios de política en los meses registrados.`
+                    : "Ningún otro país aplicó cambios de política en los meses registrados."}
               </p>
             ) : (
               <ul className="space-y-3">

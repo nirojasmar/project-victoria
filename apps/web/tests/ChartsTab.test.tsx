@@ -166,6 +166,38 @@ describe("ChartsTab — series históricas con ECharts", () => {
     for (const series of globalSeries) {
       expect(series.data).toHaveLength(1);
     }
+
+    const globalAxes = lastOption(2).yAxis as Array<{
+      position?: string;
+      splitLine?: { show?: boolean };
+    }>;
+    expect(globalAxes[1]?.position).toBe("right");
+    expect(globalAxes[1]?.splitLine?.show).toBe(false);
+    expect(globalAxes[2]?.position).toBe("right");
+    expect(globalAxes[2]?.splitLine?.show).toBe(false);
+  });
+
+  it("no duplica la serie del jugador cuando la comparación coincide con el país actual", async () => {
+    await renderCharts();
+
+    const comparison = PLAYABLE_COUNTRY_PROFILES.find((profile) => profile.id !== "COL");
+    if (!comparison) throw new Error("No hay otro país jugable de prueba");
+
+    fireEvent.change(screen.getByTestId("chart-compare-country"), {
+      target: { value: comparison.id },
+    });
+    expect(optionSeries(lastOption(0))).toHaveLength(2);
+
+    await act(async () => {
+      await state().startNewGame({
+        playerCountryId: comparison.id,
+        mode: "sandbox",
+        seed: "graficas-4-2-autocomparacion",
+      });
+    });
+
+    expect(screen.getByTestId("chart-compare-country")).toHaveValue("");
+    expect(optionSeries(lastOption(0))).toHaveLength(1);
   });
 
   it("libera cada instancia de ECharts con dispose al desmontar", async () => {
@@ -175,6 +207,38 @@ describe("ChartsTab — series históricas con ECharts", () => {
 
     for (const chart of chartInstances()) {
       expect(chart.dispose).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("redimensiona las gráficas al observar tamaño y desconecta el observer al desmontar", async () => {
+    const callbacks: ResizeObserverCallback[] = [];
+    const disconnect = vi.fn();
+    const original = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      constructor(callback: ResizeObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = disconnect;
+    }
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+
+    try {
+      const view = await renderCharts();
+      expect(callbacks).toHaveLength(3);
+
+      for (const callback of callbacks) {
+        callback([], {} as ResizeObserver);
+      }
+      for (const chart of chartInstances()) {
+        expect(chart.resize).toHaveBeenCalledTimes(1);
+      }
+
+      view.unmount();
+      expect(disconnect).toHaveBeenCalledTimes(3);
+    } finally {
+      globalThis.ResizeObserver = original;
     }
   });
 });

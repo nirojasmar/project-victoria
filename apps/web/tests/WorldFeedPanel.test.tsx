@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import App from "../src/App";
+import { PLAYABLE_COUNTRY_PROFILES } from "../src/lib/countryCatalog";
 import { formatDateLabel } from "../src/lib/formatters";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
@@ -123,6 +124,44 @@ describe("WorldFeedPanel — filtro por país", () => {
 
     fireEvent.change(filter, { target: { value: "all" } });
     expect(screen.getAllByTestId("world-feed-ai-action")).toHaveLength(allRows.length);
+  });
+
+  it("avisa que un país concreto no aplicó cambios en lugar de hablar de todos", async () => {
+    await startGame("sandbox");
+    await clickAdvance("+3 Meses", 3);
+
+    // Acota el registro a un único informe para garantizar un país sin acciones.
+    const report = state().causalLog.find((entry) =>
+      Object.entries(entry.aiActions).some(
+        ([countryId, action]) => action.applied && countryId !== "COL",
+      ),
+    );
+    if (!report) throw new Error("No hay informes con acciones de la IA");
+    const actingCountries = new Set(
+      Object.entries(report.aiActions)
+        .filter(([countryId, action]) => action.applied && countryId !== "COL")
+        .map(([countryId]) => countryId),
+    );
+    const silentCountry = PLAYABLE_COUNTRY_PROFILES.find(
+      (profile) => profile.id !== "COL" && !actingCountries.has(profile.id),
+    );
+    if (!silentCountry) throw new Error("Todos los países jugables actuaron en el informe");
+
+    act(() => {
+      useGameStore.setState({ causalLog: [report] });
+    });
+
+    openFeed();
+    fireEvent.change(screen.getByLabelText("Filtrar decisiones por país"), {
+      target: { value: silentCountry.id },
+    });
+
+    expect(screen.queryAllByTestId("world-feed-ai-action")).toHaveLength(0);
+    const aiSection = screen.getByTestId("world-feed-ai");
+    expect(aiSection).toHaveTextContent(
+      `${silentCountry.name} no aplicó cambios de política en los meses registrados.`,
+    );
+    expect(aiSection).not.toHaveTextContent("Ningún otro país");
   });
 });
 
