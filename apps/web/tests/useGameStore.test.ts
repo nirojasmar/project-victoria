@@ -200,6 +200,23 @@ describe("stagePolicyChange", () => {
     });
   });
 
+  it("resetStagedSection('trade') sólo elimina el arancel medio", () => {
+    state().stagePolicyChange({
+      centralBankRate: 0.08,
+      taxRates: { income: 0.31 },
+      budgetPctGdp: { healthAndSocial: 0.09 },
+      avgTariffRate: 0.2,
+    });
+
+    state().resetStagedSection("trade");
+
+    expect(state().stagedPolicies).toEqual({
+      centralBankRate: 0.08,
+      taxRates: { income: 0.31 },
+      budgetPctGdp: { healthAndSocial: 0.09 },
+    });
+  });
+
   it("resetStagedSection deja {} exacto cuando no queda ningún campo", () => {
     state().stagePolicyChange({ centralBankRate: 0.08, taxRates: { income: 0.31 } });
     state().resetStagedSection("economy");
