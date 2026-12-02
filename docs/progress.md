@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-12-01
+**Última actualización:** 2026-12-02
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -31,8 +31,9 @@ Documentos de diseño:
 | --- | --- | --- |
 | 0. Cimientos, Diseño Matemático y Datos | Terminada | Monorepo configurado, perfiles de datos inicializados y fórmulas matemáticas definidas. |
 | 1. Motor headless de un país | Terminada | Motor determinista + CLI de 10 años con tabla, CSV y JSON. Verificado con 204 tests. Falta fusionar `fase-1` a `main`. |
-| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 397 tests y calibración global a 120 y 240 meses. |
-| 3--6 | No iniciadas | Dashboard jugable MVP, profundidad socioeconómica, I+D/defensa y expansión global. |
+| 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 397 tests al cierre y calibración global a 120 y 240 meses. |
+| 3. Dashboard jugable — MVP v0.1 | Terminada | `@victoria/web` con motor en Web Worker, selección de país, KPIs con desglose causal, paneles de gestión, gráficas, comercio, guardado/carga y flujo completo de 120 meses. Verificado con 575 tests en total. |
+| 4--6 | No iniciadas | Profundidad socioeconómica, I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
 
@@ -220,7 +221,94 @@ Limitaciones aceptadas para Fase 2 (no bloqueantes, diferidas a Fase 3/4):
 - Persisten el vector único de `revenueWeights`, la tasa libre de riesgo única, los eventos
   limitados a 2022 y el comercio agregado sin composición sectorial.
 
-## 3. Bitácora
+### 2.10. Qué quedó implementado en Fase 3 (MVP v0.1)
+
+La Fase 3 siguió el plan de ejecución en seis olas (0 a 5), todas cerradas:
+
+0. Puente Engine/Data para la web: contratos compartidos y catálogo de países derivado de
+   `RAW_COUNTRY_PROFILES`, sin duplicar datos ni IDs en React.
+1. Andamiaje de `@victoria/web` (React + Vite + Tailwind), protocolo del Web Worker, cliente de
+   simulación y store de juego.
+2. Selección de país, layout ejecutivo (barra superior, tira de KPIs) y `CausalTooltip` para PIB,
+   inflación y aprobación.
+3. Paneles de gestión interna: economía (políticas y sectores), presupuesto (fiscal e
+   infraestructura).
+4. Comercio y mundo: socios bilaterales, ranking global, gráficas ECharts y feed de eventos.
+5. Persistencia de guardado/carga, reloj de simulación, autoguardado, prueba de flujo completo de
+   120 meses y auditoría final del MVP.
+
+Puntos de entrada nuevos:
+
+| Ruta | Contenido |
+| --- | --- |
+| `apps/web/src/worker/simulation.worker.ts` | Motor ejecutado fuera del hilo principal. |
+| `apps/web/src/worker/simulationClient.ts` | Cliente tipado del worker (`initWorld`, `stepMonths`, políticas). |
+| `apps/web/src/worker/simulationSession.ts` | Sesión de simulación y serialización para guardado. |
+| `apps/web/src/worker/protocol.ts` | Mensajes request/response del worker. |
+| `apps/web/src/store/useGameStore.ts` | Estado de UI, partida, avance, pausa y comparativas. |
+| `apps/web/src/lib/countryCatalog.ts` | Catálogo validado con Zod a partir del manifiesto de datos. |
+| `apps/web/src/lib/formatters.ts` | Formato único por unidad (dinero, %, pp, índices). |
+| `apps/web/src/components/setup/CountrySelectScreen.tsx` | Selección de país y modo de partida. |
+| `apps/web/src/components/layout/` | `DashboardShell`, `TopBar` y `KpiStrip` (6 KPIs). |
+| `apps/web/src/components/overview/OverviewTab.tsx` | Avisos y resumen del país. |
+| `apps/web/src/components/common/CausalTooltip.tsx` | Desglose causal de métricas rastreadas. |
+| `apps/web/src/components/economy/` | `EconomyTab`, `PolicySliders`, `SectorBreakdown`. |
+| `apps/web/src/components/budget/` | `BudgetTab`, `FiscalSummary`, `InfrastructurePanel`. |
+| `apps/web/src/components/charts/` | `ChartsTab` y `EChartBox`. |
+| `apps/web/src/components/trade/` | `TradeAndWorldTab`, `BilateralPartnersPanel`, `WorldRankingTable`. |
+| `apps/web/src/components/news/WorldFeedPanel.tsx` | Eventos y noticias del mundo. |
+| `apps/web/src/persistence/` | `saveSchema` y `storage` para guardado/carga. |
+| `apps/web/src/hooks/` | `useSimulationClock` y `useAutosave`. |
+
+### 2.11. Verificación de los criterios del MVP (§7 de `docs/objetivo_del_mvp.md`)
+
+- **120 meses en los 12 países sin NaN ni colapso.** `packages/engine/tests/invariants.test.ts`
+  recorre los 12 perfiles jugables durante 120 ticks y comprueba finitud, PIB y población
+  positivos, deuda/reservas no negativas, participaciones sectoriales que suman 1, índices en rango
+  y determinismo con la misma semilla. `apps/web/tests/gameFlow.integration.test.tsx` simula 120
+  meses desde la UI (`COL`, sandbox) y verifica estado finito, 121 puntos de historial y tiempo
+  acotado.
+- **Países opuestos con estrategias distintas.** `packages/engine/tests/calibration.test.ts`
+  verifica arquetipos: USA/DEU con crecimiento e inflación moderados, COL con informalidad alta y
+  cuello de infraestructura, ARG con inflación alta y deuda creciente; un plan de estabilización
+  argentino mejora inflación, deuda, bono y tipo de cambio conservando reservas. En la web,
+  `DashboardShell.test.tsx` comprueba que COL muestra avisos de infraestructura y aprobación y ARG
+  el aviso de inflación, sin fórmulas en React.
+- **Rastrear por qué cambió PIB, inflación y aprobación.** `KpiStrip` muestra los seis KPIs y
+  `CausalTooltip` presenta los drivers del último mes con delta total y formato por unidad.
+  `DashboardShell.test.tsx` avanza un mes y abre el desglose causal de PIB, inflación y aprobación,
+  verificando drivers reales y valores; `CausalTooltip.test.tsx` cubre orden, formato, pin y cierre
+  con Escape.
+- **País #13 solo con datos.** El manifiesto `packages/data/src/index.ts` reúne los 13 JSON;
+  `countryCatalog.ts` deriva perfiles jugables, regiones y búsquedas del manifiesto. Añadir un país
+  requiere un JSON en `packages/data/countries/` y su import/entrada en el manifiesto, sin cambios
+  en React ni en el motor. El único ID citado en la UI es `RDM`, entidad estructural no jugable.
+
+### 2.12. Comandos verificados de Fase 3
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm --filter @victoria/web build
+pnpm dev  # dashboard en http://localhost:5173
+```
+
+### 2.13. Evidencia de cierre de Fase 3 (2026-12-02)
+
+- `pnpm typecheck`: correcto en engine, CLI y web, 0 errores.
+- `pnpm test`: **575 tests pasados** (398 engine + 23 CLI + 154 web), más 1 `it.fails`
+  documentado en el motor.
+- `pnpm --filter @victoria/web build`: build de producción correcto (Vite), con advertencia no
+  bloqueante de tamaño de chunk.
+- El dashboard arranca con `pnpm dev`, permite elegir cualquiera de los 12 países, avanzar 120
+  meses, consultar KPIs y su causalidad, gestionar políticas, ver gráficas/comercio y guardar o
+  recargar la partida.
+- Limitaciones heredadas de Fases 1 y 2 que siguen abiertas y no bloquean el MVP: vector fiscal
+  único, tasa libre de riesgo única, eventos solo de 2022, comercio sin composición sectorial,
+  canal directo aranceles → PIB sectorial ausente (`it.fails`), reservas de USA en cero y aprobación
+  de ARG en cero.
+
+
 
 ### 2026-11-29 --- Fase 1 completada (motor headless + CLI)
 
@@ -275,3 +363,23 @@ Limitaciones aceptadas para Fase 2 (no bloqueantes, diferidas a Fase 3/4):
     la tasa libre en 2.1 %.
 -   La Fase 2 queda formalmente cerrada. Pendiente no bloqueante heredado: fusionar la rama de
     trabajo a `main`, actualizar el README y limpiar ramas `f1-*`/`t3/*`.
+
+### 2026-12-02 --- Fase 3 completada y MVP v0.1 lanzado internamente
+
+-   Se cerraron las seis olas de Fase 3 y el dashboard jugable quedó operativo: `@victoria/web`
+    ejecuta el motor en un Web Worker, permite elegir los 12 países, avanzar 120 meses, revisar
+    KPIs con desglose causal, gestionar economía/presupuesto/infraestructura, consultar
+    comercio/ranking/gráficas y guardar o recargar partidas.
+-   Se auditó `docs/objetivo_del_mvp.md` §7 contra el código y los tests. Los cuatro criterios
+    quedan verificados: 120 meses sin NaN ni colapso en los 12 países, arquetipos opuestos con
+    avisos distintos y calibración específica, trazabilidad causal de PIB/inflación/aprobación y
+    alta de un país #13 limitada a datos + manifiesto.
+-   Conteo actualizado: **575 tests pasados** (398 engine + 23 CLI + 154 web) y 1 `it.fails`
+    documentado. El crecimiento del motor respecto de los 374 tests de cierre de Fase 2 proviene de
+    los tests de calibración e invariantes añadidos en las olas 0 y 3 de Fase 3.
+-   Compuertas en verde: `pnpm typecheck`, `pnpm test` y `pnpm --filter @victoria/web build`.
+-   El README se actualizó con el estado del MVP, `pnpm dev`, el build web y una guía breve del
+    dashboard. El **MVP v0.1 queda lanzado internamente**; la Fase 3 se cierra formalmente.
+-   Pendiente no bloqueante para fases posteriores: las limitaciones de calibración heredadas
+    (vector fiscal y tasa libre únicos, eventos solo de 2022, comercio agregado, reservas de USA y
+    aprobación de ARG) y la limpieza de ramas de trabajo.

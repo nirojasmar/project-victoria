@@ -78,11 +78,15 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 1/120");
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
 
-    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
-    const dialog = screen.getByRole("dialog", { name: "Desglose causal de PIB" });
-    expect(dialog).not.toHaveTextContent("Estado inicial de enero 2022");
-    expect(screen.getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
-    expect(screen.getByTestId("causal-delta-total")).toBeInTheDocument();
+    // Criterio 3 del MVP: PIB, inflación y aprobación muestran sus drivers reales.
+    for (const label of ["PIB", "Inflación", "Aprobación"]) {
+      fireEvent.click(screen.getByRole("button", { name: `Desglose causal de ${label}` }));
+      const dialog = screen.getByRole("dialog", { name: `Desglose causal de ${label}` });
+      expect(dialog, label).not.toHaveTextContent("Estado inicial de enero 2022");
+      expect(dialog.querySelectorAll('[data-testid^="causal-driver-"]').length, label).toBeGreaterThan(0);
+      expect(dialog.querySelector('[data-testid="causal-delta-total"]')).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: "Escape" });
+    }
   });
 
   it("avanza tres meses de una vez", async () => {
