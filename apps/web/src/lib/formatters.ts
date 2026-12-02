@@ -62,12 +62,23 @@ export function formatDateLabel(month: string): string {
   return `${name} ${year}`;
 }
 
+/** Valor absoluto de una métrica formateado según su unidad. */
+export function formatMetricValue(value: number, unit: MetricUnit): string {
+  switch (unit) {
+    case "billionsUsd":
+      return formatBillionsUsd(value);
+    case "percent":
+      return formatPercent(value);
+    case "index":
+      return formatIndex(value);
+  }
+}
+
 /**
- * Variación del último tick de una métrica trazable, formateada según su unidad.
+ * Delta arbitrario de una métrica formateado según su unidad, con signo.
  * Las tasas llegan en decimal, por lo que su delta se muestra en puntos porcentuales.
  */
-export function formatMetricDelta(metric: TrackedMetric, unit: MetricUnit): string {
-  const delta = metric.value - metric.previous;
+export function formatSignedMetricDelta(delta: number, unit: MetricUnit): string {
   if (!Number.isFinite(delta)) return DASH;
 
   switch (unit) {
@@ -78,4 +89,12 @@ export function formatMetricDelta(metric: TrackedMetric, unit: MetricUnit): stri
     case "index":
       return `${signedDecimalFormatter.format(delta)} pts`;
   }
+}
+
+/**
+ * Variación del último tick de una métrica trazable, formateada según su unidad.
+ * Las tasas llegan en decimal, por lo que su delta se muestra en puntos porcentuales.
+ */
+export function formatMetricDelta(metric: TrackedMetric, unit: MetricUnit): string {
+  return formatSignedMetricDelta(metric.value - metric.previous, unit);
 }
