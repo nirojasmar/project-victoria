@@ -17,7 +17,6 @@ export function KpiStrip() {
 
   const lastReport = causalLog[causalLog.length - 1];
   const report = lastReport?.countries[playerCountryId] ?? null;
-  const fiscalBalance = formatSignedMetricDelta(country.lastFiscalBalanceBillions, "billionsUsd");
 
   return (
     <section aria-label="Indicadores clave" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -47,19 +46,25 @@ export function KpiStrip() {
         metric={report?.debtToGdpRatio}
         unit="percent"
         invertColor
-        subtitle={`Balance mensual: ${fiscalBalance}`}
+        subtitle={
+          report === null
+            ? "Sin cierre mensual aún"
+            : `Balance mensual: ${formatSignedMetricDelta(country.lastFiscalBalanceBillions, "billionsUsd")}`
+        }
       />
       <KpiCard
         label="Aprobación"
         value={country.politics.governmentApproval}
         metric={report?.governmentApproval}
         unit="index"
+        align="right"
       />
       <KpiCard
         label="Estabilidad Social"
         value={country.politics.socialStability}
         metric={report?.socialStability}
         unit="index"
+        align="right"
       />
     </section>
   );

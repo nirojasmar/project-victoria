@@ -144,6 +144,31 @@ describe("CausalTooltip", () => {
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Sin cambios registrados este mes")).toBeInTheDocument();
   });
+
+  it("alinea el popover a la derecha cuando align es right", () => {
+    render(
+      <CausalTooltip label="Aprobación" metric={metric} unit="index" align="right" />,
+    );
+    openTooltip();
+
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.className).toContain("right-0");
+    expect(dialog.className).not.toContain("left-0");
+    expect(dialog.className).toContain("max-w-[calc(100vw-2rem)]");
+  });
+
+  it("cierra con Escape a nivel de documento aunque el foco esté fuera", () => {
+    render(<CausalTooltip label="PIB" metric={metric} unit="billionsUsd" />);
+    const trigger = screen.getByRole("button", { name: "Desglose causal de PIB" });
+
+    fireEvent.click(trigger);
+    fireEvent.mouseLeave(screen.getByTestId("causal-tooltip"));
+    fireEvent.blur(trigger);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
 
 describe("KpiCard", () => {

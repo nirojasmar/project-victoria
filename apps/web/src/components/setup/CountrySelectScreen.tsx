@@ -1,21 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { RAW_COUNTRY_PROFILES } from "@victoria/data";
+import { type CountryId, type CountryProfile, type SimulationMode } from "@victoria/engine";
 import {
-  CountryProfileSchema,
-  type CountryId,
-  type CountryProfile,
-  type SimulationMode,
-} from "@victoria/engine";
-import { formatBillionsUsd, formatIndex, formatPercent } from "../../lib/formatters";
+  PLAYABLE_COUNTRY_PROFILES,
+  PLAYABLE_REGIONS,
+} from "../../lib/countryCatalog";
+import {
+  formatBillionsUsd,
+  formatIndex,
+  formatPercent,
+  formatPopulationMillions,
+  formatUsdPerCapita,
+} from "../../lib/formatters";
 import { useGameStore } from "../../store/useGameStore";
 import type { SimulationSavePayload } from "../../worker/protocol";
 
 /** Claves conocidas de guardado local (Ola 5 las escribirá). */
 const AUTOSAVE_KEY = "victoria_autosave";
 const SAVE_KEY_PREFIX = "victoria_save_";
-
-/** País sugerido por defecto; si no existe se usa el primero del catálogo. */
-const PREFERRED_COUNTRY_ID = "COL";
 
 type SortKey = "gdp" | "inflation" | "debt" | "name";
 
@@ -26,36 +27,8 @@ const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
   { value: "name", label: "Nombre (A–Z)" },
 ];
 
-/** Perfiles validados una sola vez; el filtro `playable` descarta RDM. */
-const PLAYABLE_PROFILES: readonly CountryProfile[] = Object.freeze(
-  RAW_COUNTRY_PROFILES.map((raw) => CountryProfileSchema.parse(raw))
-    .filter((profile) => profile.playable)
-    .sort((a, b) => a.name.localeCompare(b.name, "es")),
-);
-
-const REGIONS: readonly string[] = Object.freeze([
-  ...new Set(PLAYABLE_PROFILES.map((profile) => profile.region)),
-]);
-
 const DEFAULT_COUNTRY_ID: CountryId | null =
-  PLAYABLE_PROFILES.find((profile) => profile.id === PREFERRED_COUNTRY_ID)?.id ??
-  PLAYABLE_PROFILES[0]?.id ??
-  null;
-
-const populationFormatter = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
-const usdFormatter = new Intl.NumberFormat("es-ES", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
-function formatPopulation(millions: number): string {
-  return Number.isFinite(millions) ? `${populationFormatter.format(millions)} M` : "—";
-}
-
-function formatUsdPerCapita(usd: number): string {
-  return Number.isFinite(usd) ? `${usdFormatter.format(usd)}` : "—";
-}
+  sortProfiles(PLAYABLE_COUNTRY_PROFILES, "gdp")[0]?.id ?? null;
 
 function sortProfiles(profiles: readonly CountryProfile[], key: SortKey): CountryProfile[] {
   const sorted = [...profiles];
@@ -88,22 +61,26 @@ function randomSeed(): string {
 
 interface LocalSave {
   key: string;
-  payload: SimulationSavePayload;
+  data: unknown;
 }
 
 function findLocalSave(): LocalSave | null {
-  for (const key of Object.keys(localStorage)) {
-    if (key !== AUTOSAVE_KEY && !key.startsWith(SAVE_KEY_PREFIX)) {
-      continue;
-    }
-    try {
-      const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "");
-      if (isSavePayloadShape(parsed)) {
-        return { key, payload: parsed };
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key !== AUTOSAVE_KEY && !key.startsWith(SAVE_KEY_PREFIX)) {
+        continue;
       }
-    } catch {
-      // Guardado corrupto: se ignora y se sigue buscando.
+      try {
+        const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "");
+        if (isSavePayloadShape(parsed)) {
+          return { key, data: parsed };
+        }
+      } catch {
+        // Guardado corrupto: se ignora y se sigue buscando.
+      }
     }
+  } catch {
+    // localStorage bloqueado (SecurityError): no hay guardado local disponible.
   }
   return null;
 }
@@ -133,14 +110,45 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
   }, []);
 
   const visibleProfiles = useMemo(() => {
-    const filtered = PLAYABLE_PROFILES.filter(
+    const filtered = PLAYABLE_COUNTRY_PROFILES.filter(
       (profile) => region === "all" || profile.region === region,
     );
     return sortProfiles(filtered, sortKey);
   }, [region, sortKey]);
 
   const selectedProfile =
-    PLAYABLE_PROFILES.find((profile) => profile.id === selectedId) ?? null;
+    PLAYABLE_COUNTRY_PROFILES.find((profile) => profile.id === selectedId) ?? null;
+
+  async function loadParsedSave(parsed: unknown): Promise<void> {
+    setLoadError(null);
+    if (!isRecord(parsed) || !isSavePayloadShape(parsed)) {
+      setLoadError("El archivo no es un guardado válido: falta el mundo de la partida.");
+      return;
+    }
+    // Los guardados nuevos incluyen país y semilla; los antiguos caen al formulario.
+    const savedCountryId =
+      typeof parsed.playerCountryId === "string" && parsed.playerCountryId.trim() !== ""
+        ? (parsed.playerCountryId as CountryId)
+        : null;
+    const savedSeed =
+      typeof parsed.seed === "string" && parsed.seed.trim() !== ""
+        ? parsed.seed
+        : typeof parsed.seed === "number"
+          ? String(parsed.seed)
+          : null;
+    const countryId = savedCountryId ?? selectedId;
+    if (!countryId) {
+      setLoadError("Selecciona un país antes de cargar una partida.");
+      return;
+    }
+    try {
+      await loadFromSave(parsed, { playerCountryId: countryId, seed: savedSeed ?? seed });
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "No se pudo cargar la partida guardada.",
+      );
+    }
+  }
 
   async function importSave(text: string): Promise<void> {
     setLoadError(null);
@@ -151,21 +159,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
       setLoadError("El archivo no es un guardado válido: el JSON está malformado.");
       return;
     }
-    if (!isSavePayloadShape(parsed)) {
-      setLoadError("El archivo no es un guardado válido: falta el mundo de la partida.");
-      return;
-    }
-    if (!selectedId) {
-      setLoadError("Selecciona un país antes de cargar una partida.");
-      return;
-    }
-    try {
-      await loadFromSave(parsed, { playerCountryId: selectedId, seed });
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "No se pudo cargar la partida guardada.",
-      );
-    }
+    await loadParsedSave(parsed);
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -207,8 +201,8 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
           Elige tu país y asume el gobierno
         </h1>
         <p className="mt-3 max-w-3xl text-sm text-slate-400">
-          Doce economías jugables con datos macroeconómicos de 2021. Compara su punto de
-          partida antes de firmar el decreto de investidura.
+          {PLAYABLE_COUNTRY_PROFILES.length} economías jugables con datos macroeconómicos de
+          2021. Compara su punto de partida antes de firmar el decreto de investidura.
         </p>
       </header>
 
@@ -224,7 +218,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                 className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
               >
                 <option value="all">Todas</option>
-                {REGIONS.map((name) => (
+                {PLAYABLE_REGIONS.map((name) => (
                   <option key={name} value={name}>
                     {name}
                   </option>
@@ -247,7 +241,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
               </select>
             </label>
             <p className="text-xs text-slate-500 sm:pb-2">
-              {visibleProfiles.length} de {PLAYABLE_PROFILES.length} países
+              {visibleProfiles.length} de {PLAYABLE_COUNTRY_PROFILES.length} países
             </p>
           </div>
 
@@ -352,7 +346,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                 <div>
                   <dt className="text-xs text-slate-500">Población</dt>
                   <dd className="font-medium text-slate-200">
-                    {formatPopulation(selectedProfile.demographics.populationMillions)}
+                    {formatPopulationMillions(selectedProfile.demographics.populationMillions)}
                   </dd>
                 </div>
                 <div>
@@ -470,7 +464,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
               {localSave ? (
                 <button
                   type="button"
-                  onClick={() => void importSave(JSON.stringify(localSave.payload))}
+                  onClick={() => void loadParsedSave(localSave.data)}
                   className="w-full rounded-lg border border-emerald-800 px-3 py-2 text-sm font-medium text-emerald-300 hover:bg-emerald-950/40"
                 >
                   Cargar guardado local

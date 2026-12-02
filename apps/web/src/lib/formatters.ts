@@ -23,6 +23,20 @@ const percentFormatter = new Intl.NumberFormat("es-ES", {
   maximumFractionDigits: 1,
 });
 
+const genericDecimalFormatter = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 1,
+});
+
+const populationFormatter = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 1,
+});
+
+const usdFormatter = new Intl.NumberFormat("es-ES", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
 const MONTHS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
 /** Dinero del motor en miles de millones USD (`billions`). */
@@ -60,6 +74,24 @@ export function formatDateLabel(month: string): string {
   if (!year || !name) return DASH;
 
   return `${name} ${year}`;
+}
+
+/** Población en millones (`51,5 M`). */
+export function formatPopulationMillions(millions: number): string {
+  if (!Number.isFinite(millions)) return DASH;
+  return `${populationFormatter.format(millions)} M`;
+}
+
+/** PIB per cápita en USD con separador de miles español (`16.800 US$`). */
+export function formatUsdPerCapita(usd: number): string {
+  if (!Number.isFinite(usd)) return DASH;
+  return usdFormatter.format(usd);
+}
+
+/** Decimal genérico con un máximo de un decimal (p. ej. meses de reservas). */
+export function formatDecimal(value: number): string {
+  if (!Number.isFinite(value)) return DASH;
+  return genericDecimalFormatter.format(value);
 }
 
 /** Valor absoluto de una métrica formateado según su unidad. */

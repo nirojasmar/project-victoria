@@ -135,6 +135,42 @@ describe("CountrySelectScreen", () => {
     client.dispose();
   });
 
+  it("restaura el país y la semilla guardados en el archivo", async () => {
+    const client = createSimulationClient({ inMemory: true });
+    setSimulationClient(client);
+    await state().startNewGame({
+      playerCountryId: "COL",
+      mode: "sandbox",
+      seed: "semilla-original",
+    });
+    const snapshot = await state().exportSaveSnapshot();
+    if (!snapshot) {
+      throw new Error("No se generó el guardado de prueba");
+    }
+    state().resetGame();
+
+    render(<CountrySelectScreen />);
+    const save = { playerCountryId: "BRA", seed: "semilla-archivo", ...snapshot };
+    const file = new File([JSON.stringify(save)], "guardado.json", {
+      type: "application/json",
+    });
+    fireEvent.change(screen.getByTestId("save-file-input"), {
+      target: { files: [file] },
+    });
+
+    await waitFor(
+      () => {
+        expect(state().screen).toBe("dashboard");
+      },
+      { timeout: 10_000 },
+    );
+
+    expect(state().playerCountryId).toBe("BRA");
+    expect(state().seed).toBe("semilla-archivo");
+
+    client.dispose();
+  });
+
   it("muestra un error controlado al importar un JSON inválido", async () => {
     render(<CountrySelectScreen />);
 
