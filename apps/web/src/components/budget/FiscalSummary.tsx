@@ -19,6 +19,26 @@ const REVENUE_DRIVER_IDS = [
 
 const EXPENSE_DRIVER_IDS = ["public_spending", "interest_service"] as const;
 
+/**
+ * Ids conocidos en orden preferido más cualquier driver adicional del motor,
+ * clasificado por signo, para que ingresos + gastos cubran todo el saldo.
+ */
+function orderedDriverIds(
+  metric: TrackedMetric,
+  ids: readonly string[],
+  sign: "revenue" | "expense",
+): string[] {
+  const known = new Set<string>([...REVENUE_DRIVER_IDS, ...EXPENSE_DRIVER_IDS]);
+  const extras = metric.drivers
+    .filter(
+      (driver) =>
+        !known.has(driver.id) &&
+        (sign === "revenue" ? driver.delta >= 0 : driver.delta < 0),
+    )
+    .map((driver) => driver.id);
+  return [...ids, ...extras];
+}
+
 function driverRows(metric: TrackedMetric, ids: readonly string[]) {
   return ids.map((id) => {
     const driver = metric.drivers.find((item) => item.id === id);
@@ -66,6 +86,12 @@ export function FiscalSummary() {
   const lastReport = causalLog[causalLog.length - 1];
   const report = lastReport?.countries[playerCountryId] ?? null;
   const fiscalBalance = report?.fiscalBalance ?? null;
+  const revenueIds = fiscalBalance
+    ? orderedDriverIds(fiscalBalance, REVENUE_DRIVER_IDS, "revenue")
+    : REVENUE_DRIVER_IDS;
+  const expenseIds = fiscalBalance
+    ? orderedDriverIds(fiscalBalance, EXPENSE_DRIVER_IDS, "expense")
+    : EXPENSE_DRIVER_IDS;
 
   return (
     <div data-testid="fiscal-summary" className="space-y-4">
@@ -88,12 +114,12 @@ export function FiscalSummary() {
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Ingresos
               </p>
-              <ul className="space-y-1 text-xs">{driverRows(fiscalBalance, REVENUE_DRIVER_IDS)}</ul>
+              <ul className="space-y-1 text-xs">{driverRows(fiscalBalance, revenueIds)}</ul>
               <p className="mt-2 flex justify-between border-t border-slate-800 pt-2 text-xs">
                 <span className="text-slate-400">Total de ingresos</span>
                 <span className="font-medium tabular-nums text-emerald-300">
                   {formatSignedMetricDelta(
-                    driversTotal(fiscalBalance, REVENUE_DRIVER_IDS),
+                    driversTotal(fiscalBalance, revenueIds),
                     "billionsUsd",
                   )}
                 </span>
@@ -104,12 +130,12 @@ export function FiscalSummary() {
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                 Gastos
               </p>
-              <ul className="space-y-1 text-xs">{driverRows(fiscalBalance, EXPENSE_DRIVER_IDS)}</ul>
+              <ul className="space-y-1 text-xs">{driverRows(fiscalBalance, expenseIds)}</ul>
               <p className="mt-2 flex justify-between border-t border-slate-800 pt-2 text-xs">
                 <span className="text-slate-400">Total de gastos</span>
                 <span className="font-medium tabular-nums text-rose-300">
                   {formatSignedMetricDelta(
-                    driversTotal(fiscalBalance, EXPENSE_DRIVER_IDS),
+                    driversTotal(fiscalBalance, expenseIds),
                     "billionsUsd",
                   )}
                 </span>
@@ -118,7 +144,12 @@ export function FiscalSummary() {
 
             <p className="flex justify-between border-t border-slate-800 pt-2 text-sm">
               <span className="text-slate-300">Balance del mes</span>
-              <span data-testid="fiscal-balance" className="font-semibold tabular-nums text-slate-100">
+              <span
+                data-testid="fiscal-balance"
+                className={`font-semibold tabular-nums ${
+                  fiscalBalance.value >= 0 ? "text-emerald-300" : "text-rose-300"
+                }`}
+              >
                 {formatSignedMetricDelta(fiscalBalance.value, "billionsUsd")}
               </span>
             </p>
@@ -158,6 +189,7 @@ export function FiscalSummary() {
                 metric={report?.debtToGdpRatio}
                 unit="percent"
                 invertColor
+                align="right"
               >
                 <span className="font-medium tabular-nums text-slate-100">
                   {formatPercent(country.fiscal.debtToGdpRatio)}

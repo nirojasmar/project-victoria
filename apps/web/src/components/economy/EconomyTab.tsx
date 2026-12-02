@@ -24,7 +24,7 @@ export function EconomyTab() {
   const stagedPolicies = useGameStore(selectors.stagedPolicies);
   const causalLog = useGameStore(selectors.causalLog);
   const stagePolicyChange = useGameStore((state) => state.stagePolicyChange);
-  const resetStagedPolicies = useGameStore((state) => state.resetStagedPolicies);
+  const resetStagedSection = useGameStore((state) => state.resetStagedSection);
 
   if (!world || !playerCountryId) return null;
   const country = world.countries[playerCountryId];
@@ -59,7 +59,7 @@ export function EconomyTab() {
         country={country}
         stagedPolicies={stagedPolicies}
         onStage={stagePolicyChange}
-        onReset={resetStagedPolicies}
+        onReset={() => resetStagedSection("economy")}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">

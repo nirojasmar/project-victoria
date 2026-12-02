@@ -6,7 +6,11 @@ type TaxKey = "income" | "corporate" | "consumption";
 const TAX_SLIDERS: readonly { key: TaxKey; label: string; description: string }[] = [
   { key: "income", label: "Impuesto a la renta", description: "Tipo marginal sobre personas" },
   { key: "corporate", label: "Impuesto corporativo", description: "Tipo sobre beneficios" },
-  { key: "consumption", label: "Impuesto al consumo", description: "Tipo tipo IVA" },
+  {
+    key: "consumption",
+    label: "Impuesto al consumo",
+    description: "Impuesto sobre el consumo (IVA)",
+  },
 ];
 
 export interface PolicySlidersProps {
@@ -145,7 +149,17 @@ export function PolicySliders({
   const currentRate = country.economy.centralBankRate;
   const draftRate = stagedPolicies.centralBankRate ?? currentRate;
   const inflation = country.economy.inflationRate;
-  const hasStagedChanges = Object.keys(stagedPolicies).length > 0;
+  const hasStagedChanges =
+    stagedPolicies.centralBankRate !== undefined ||
+    Object.keys(stagedPolicies.taxRates ?? {}).length > 0;
+  // Misma suma que `applyPolicies`: variación agregada de la carga tributaria.
+  const taxChangeDelta = TAX_SLIDERS.reduce(
+    (sum, { key }) =>
+      sum +
+      (stagedPolicies.taxRates?.[key] ?? country.fiscal.taxRates[key]) -
+      country.fiscal.taxRates[key],
+    0,
+  );
 
   return (
     <section
@@ -181,6 +195,7 @@ export function PolicySliders({
           label="Tasa de interés del banco central"
           description="Tasa nominal anual fijada por la autoridad monetaria."
           value={draftRate}
+          currentValue={currentRate}
           min={POLICY_LIMITS.centralBankRateMin}
           max={POLICY_LIMITS.centralBankRateMax}
           step={0.001}
@@ -217,6 +232,20 @@ export function PolicySliders({
             );
           })}
         </div>
+
+        <p
+          data-testid="tax-change-delta"
+          className={`text-xs ${
+            Math.abs(taxChangeDelta) < 1e-9
+              ? "text-slate-400"
+              : taxChangeDelta > 0
+                ? "text-amber-300"
+                : "text-emerald-300"
+          }`}
+        >
+          Variación de carga tributaria total (taxChangeDelta):{" "}
+          {formatSignedPp(taxChangeDelta)}
+        </p>
       </div>
 
       {hasStagedChanges ? (

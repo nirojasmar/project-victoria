@@ -27,6 +27,11 @@ export function InfrastructurePanel() {
   const lastReport = causalLog[causalLog.length - 1];
   const report = lastReport?.countries[playerCountryId] ?? null;
   const bottleneck = ENGINE_CONFIG.infrastructure.bottleneckThreshold;
+  const bottlenecks = INFRASTRUCTURE_ITEMS.flatMap(({ key, label }) => {
+    const metric = report?.infrastructureBreakdown[key] ?? null;
+    const value = metric?.value ?? country.infrastructure[key];
+    return value < bottleneck ? [{ key, label, value }] : [];
+  });
 
   return (
     <section
@@ -79,13 +84,9 @@ export function InfrastructurePanel() {
         })}
       </div>
 
-      <ul className="mt-4 space-y-2">
-        {INFRASTRUCTURE_ITEMS.map(({ key, label }) => {
-          const metric = report?.infrastructureBreakdown[key] ?? null;
-          const value = metric?.value ?? country.infrastructure[key];
-          if (value >= bottleneck) return null;
-
-          return (
+      {bottlenecks.length > 0 ? (
+        <ul className="mt-4 space-y-2">
+          {bottlenecks.map(({ key, label, value }) => (
             <li
               key={key}
               data-testid={`infrastructure-alert-${key}`}
@@ -97,9 +98,14 @@ export function InfrastructurePanel() {
                 Índice de {formatIndex(value)} por debajo del umbral {formatIndex(bottleneck)}.
               </p>
             </li>
-          );
-        })}
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        <p data-testid="infrastructure-no-bottlenecks" className="mt-4 text-xs text-slate-400">
+          Sin cuellos de botella: los tres índices superan el umbral de{" "}
+          {formatIndex(bottleneck)}.
+        </p>
+      )}
     </section>
   );
 }

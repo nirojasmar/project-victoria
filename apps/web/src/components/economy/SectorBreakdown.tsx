@@ -1,5 +1,13 @@
-import type { SectorGdpBillions, SectorId } from "@victoria/engine";
-import { formatBillionsUsd, formatPercent, formatSignedPp } from "../../lib/formatters";
+import type {
+  CountryRuntimeState,
+  SectorGdpBillions,
+  SectorId,
+} from "@victoria/engine";
+import {
+  formatBillionsUsd,
+  formatPercent,
+  formatSignedPercent,
+} from "../../lib/formatters";
 
 const SECTOR_LABELS: Record<SectorId, string> = {
   agriculture: "Agricultura",
@@ -21,7 +29,7 @@ export interface SectorBreakdownProps {
   /** PIB absoluto del mes en curso, en miles de millones USD. */
   sectorGdp: SectorGdpBillions;
   /** Participación de cada sector en el PIB (suma 1). */
-  shares: SectorGdpBillions;
+  shares: CountryRuntimeState["economy"]["sectors"];
   /** Serie histórica del PIB sectorial; en el tick 0 sólo hay un punto. */
   sectorGdpHistory?: Record<SectorId, number[]>;
 }
@@ -31,9 +39,9 @@ function recentGrowth(
   current: number,
   history: number[] | undefined,
 ): number | null {
-  if (!history || history.length < 2) return null;
+  if (!Number.isFinite(current) || !history || history.length < 2) return null;
   const previous = history[history.length - 2];
-  if (previous === undefined || previous <= 0) return null;
+  if (previous === undefined || !Number.isFinite(previous) || previous <= 0) return null;
   return current / previous - 1;
 }
 
@@ -100,7 +108,7 @@ export function SectorBreakdown({
                       data-testid={`sector-growth-${id}`}
                       className={growth >= 0 ? "text-emerald-300" : "text-rose-300"}
                     >
-                      {formatSignedPp(growth)}
+                      {formatSignedPercent(growth)}
                     </span>
                   )}
                 </td>
