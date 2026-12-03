@@ -1,89 +1,88 @@
-# Hoja de Ruta del Proyecto (Roadmap)
+# Hoja de Ruta del Proyecto (Roadmap — v0.1 a v1.0)
 
-Esta hoja de ruta divide el desarrollo en fases incrementales. Cada fase cierra con un entregable funcional y verificable, asegurando que la complejidad se agregue sobre cimientos ya probados.
-
----
-
-## Fase 0: Cimientos, Diseño Matemático y Datos (Pre-producción)
-**Objetivo:** Definir las reglas del mundo antes de escribir la interfaz o sistemas complejos.
-
-* **Elección del Stack Tecnológico:** Seleccionar lenguaje del motor de simulación (ej. Rust, C# o TypeScript) y tecnología de interfaz (ej. Godot, Electron/Web o Unity).
-* **Modelo Económico Base:** Documentar las fórmulas matemáticas de crecimiento sectorial, recaudación fiscal, interés de deuda, inflación y saturación de infraestructura.
-* **Esquema de Datos 2022:** Crear la estructura estándar (JSON/YAML) para definir un país (~25 a 30 variables clave).
-* **Recopilación de Datos Reales:** Llenar los perfiles iniciales de enero de 2022 para los 12 países jugables + el bloque "Resto del Mundo" (RdM).
-
-**Entregable:** Repositorio configurado, documento de fórmulas y 13 archivos de datos listos para cargar.
+Esta hoja de ruta organiza la evolución de *Project Victoria* en fases incrementales. Las **Fases 0 a 3** (cierre técnico del MVP v0.1) están completadas; a partir de la **Fase 3.5** se integran las lecciones del primer playtest (diciembre 2026) y los sistemas avanzados hacia la **v1.0**.
 
 ---
 
-## Fase 1: El Motor *Headless* — Simulación de 1 País
-**Objetivo:** Lograr que un solo país funcione de forma coherente en la terminal, sin gráficos.
+## Fases Completadas (MVP v0.1)
 
-* Implementar el bucle de **tick mensual** y el gestor de estado global.
-* Programar los módulos de:
-  * Producción y crecimiento por los 4 sectores.
-  * Presupuesto estatal, impuestos y emisión/pago de deuda.
-  * Construcción y desgaste de infraestructura (Energía, Transporte, Telecomunicaciones).
-  * Clima de inversión, inflación, desempleo y aprobación ciudadana.
-* **Pruebas de Estrés:** Ejecutar simulaciones automáticas de 120 meses sin intervención y con decisiones extremas (ej. impuestos al 90% o deuda descontrolada) para calibrar fórmulas y evitar explosiones numéricas.
-
-**Entregable:** Ejecutable de consola capaz de simular 10 años de cualquier país y exportar reportes CSV/JSON con la evolución de sus indicadores.
+* **Fase 0 — Cimientos, Diseño Matemático y Datos:** Completada. Monorepo `pnpm`, fórmulas base y 13 perfiles JSON (12 países jugables + `RDM`) con línea base 2021/2022.
+* **Fase 1 — Motor *Headless* (1 País):** Completada. Simulación pura, determinista y trazable (`TrackedMetric`) + CLI de consola.
+* **Fase 2 — Mundo Interconectado e IA Básica:** Completada. Matriz comercial bilateral $13 \times 13$ conservativa ($\sum X_i = \sum M_i$), mercados globales endógenos, eventos 2022 y IA económica por reglas.
+* **Fase 3 — Dashboard Jugable (MVP v0.1):** Completada. Aplicación web (`apps/web`) con React, Vite, Web Worker, Zustand, ECharts, TanStack Table, `<CausalTooltip>` y guardado/carga determinista.
 
 ---
 
-## Fase 2: Mundo Interconectado e IA Básica
-**Objetivo:** Hacer que los 12 países y el RdM interactúen económicamente entre sí.
+## Fase 3.5: Jugabilidad, Ritmo Semanal, Crisis y *Buzón* (v0.2)
 
-* **Motor de Comercio Exterior:** Calcular exportaciones, importaciones, balanza comercial y efecto de aranceles entre las 13 entidades cada mes.
-* **Choques Globales Base:** Incorporar dinámicas de mercado compartidas (ej. variación en el precio global de la energía y tasas de interés internacionales).
-* **IA Económica v1 (Basada en Reglas):** Darle a los 11 países controlados por la computadora una lógica sensata de supervivencia (controlar inflación, evitar el impago de deuda, invertir si la infraestructura se satura).
-* **Calibración Global:** Verificar que el PIB mundial y el comercio se mantengan estables durante simulaciones de 10 a 20 años.
+**Objetivo:** Transformar el simulador funcional en un **juego tenso, comprensible y entretenido**, donde las decisiones tengan consecuencias visibles a corto y mediano plazo, existan objetivos claros y condiciones reales de derrota.
 
-**Entregable:** Simulación mundial completa corriendo en consola con los 12 países + RdM interactuando.
+### 1. Escala Temporal y Ritmo
+* **Migración a Ticks Semanales (4 semanas/mes = 48 ticks/año):** Adaptar el motor y las constantes de `ENGINE_CONFIG` a resolución semanal para que los 10 años tengan ritmo de juego real (estilo *Victoria 3*), permitiendo eventos, crisis y reacciones frecuentes sin esperar décadas para ver efectos.
+* **Opciones de Dificultad:** Presets configurables al iniciar partida (*Fácil*, *Estándar*, *Realista/Difícil*) que ajustan tolerancia fiscal, severidad de shocks, agresividad de la IA y umbrales de crisis.
 
----
+### 2. Onboarding, Precisión y UX del Dashboard
+* **Tutorial / Onboarding y Glosario:** Guía inicial interactiva del tablero, *tooltips* explicativos en **cada slider** (qué hace y qué índices afecta) y un **Glosario** accesible desde el menú.
+* **Input Numérico Exacto en Sliders:** Cada slider incluye un campo de texto/número sincronizado para fijar tasas precisas (ej. arancel del `3.5%`).
+* **Presupuesto Nacional Fijo en `KpiStrip`:** Mostrar el saldo fiscal / estado presupuestario siempre visible en la barra superior sin importar la pestaña activa.
+* **Identidad Visual Inicial (Iconos):** Iconos/banderas (emojis como *proof of concept*, preparados para migrarse a SVG personalizados) para países, pestañas e índices.
 
-## Fase 3: Interfaz Jugable / Dashboard (Cierre del MVP — v0.1)
-**Objetivo:** Conectar el motor a una interfaz limpia para que el juego sea genuinamente divertido de jugar y probar.
+### 3. Objetivos, Crisis, Derrota y Retos Estructurales
+* **Condiciones de Derrota y Umbrales de Crisis:** Rupturas de régimen reales cuando el país cruza líneas rojas (default soberano / cierre de crédito por deuda explosiva, hiperinflación descontrolada, colapso de reservas o estallido social que deriva en destitución).
+* ***Journal* de Objetivos:** Diario nacional con metas a corto, mediano y largo plazo adaptadas al arquetipo del país para guiar al jugador a sacar adelante su nación.
+* **Índice de Seguridad y Modificadores Estructurales (*Crippling Debuffs*):** Sistema 100% *data-driven* de lastres estructurales ligados al *Journal*. Incluye el **Índice de Seguridad** (`0–100`) y, como primer caso insignia, el conflicto armado interno / guerrillas en Colombia: un lastre severo que, al resolverse mediante inversión y estrategia, libera un impulso estructural hacia potencia regional.
 
-* **Pantalla de Selección de País:** Vista comparativa de los 12 países en 2022 con sus fortalezas y crisis iniciales.
-* **Tablero Principal (*Dashboard*):** Resumen ejecutivo con KPIs clave (PIB, inflación, déficit, deuda/PIB, desempleo, aprobación) y control de tiempo (pausar, avanzar mes, velocidades).
-* **Paneles de Gestión:**
-  * *Economía e Impuestos:* Sliders de impuestos, tasas y seguimiento sectorial.
-  * *Presupuesto e Infraestructura:* Asignación de gasto público y proyectos de mejora en Energía, Transporte y Telecomunicaciones.
-  * *Comercio y Ranking:* Balanza comercial y tabla comparativa frente a los otros 11 países.
-* **Transparencia de Causa y Efecto:** *Tooltips* explicativos que desglosen por qué cambia cada número (ej. *"Inflación +0.4%: Déficit energético +0.2%, Emisión monetaria +0.2%"*).
-* **Sistema de Guardado/Carga** y gráficas históricas de evolución.
+### 4. Narrativa Viva, Eventos Dinámicos y Contagio Visible
+* **Tab de *Buzón* (estilo *Football Manager*):** Bandeja central de noticias, alertas de ministros (plantillas extensas de texto reactivo), avisos de impacto de otros países sobre el tuyo y decisiones pendientes.
+* **Eventos Dinámicos con Decisiones:** Eventos emergentes (escándalos de corrupción, protestas, ferias mundiales, crisis sectoriales, descubrimientos) donde el jugador elige entre opciones con *trade-offs* reales.
+* **Cobertura Histórica 2022–2026:** Ampliar el catálogo de eventos mundiales y regionales desde 2022 hasta la actualidad (activable en modo histórico).
 
-**Entregable:** **MVP v0.1 Jugable.** Primera versión completa para sesiones de prueba largas y ajuste de balance.
-
----
-
-## Fase 4: Profundidad Socioeconómica y Política (v0.2 – v0.3)
-**Objetivo:** Elevar el realismo interno para que gobernar implique negociar, reformar y administrar recursos específicos.
-
-* **Mercados de Bienes Estratégicos:** Desglosar la economía en recursos clave (petróleo/gas, electricidad, alimentos, acero, semiconductores, manufactura avanzada) con precios globales dinámicos.
-* **Política Interna y Reformas:** Sistema de leyes y reformas estructurales (laboral, pensional, educativa, regulatoria) con costos políticos, grupos de interés y ciclos electorales.
-* **Infraestructura y Proyectos Concretos:** Pasar de índices abstractos a megaproyectos con tiempo de construcción y costo de mantenimiento (puertos, refinerías, redes ferroviarias, plantas nucleares/renovables).
-* **Diplomacia Económica:** Tratados de libre comercio, sanciones económicas dirigidas y alianzas comerciales.
+**Entregable:** **v0.2 Jugable** en escala semanal, con *Buzón*, *Journal*, crisis/derrota, dificultad, Índice de Seguridad y UX pulida.
 
 ---
 
-## Fase 5: Investigación, Industria de Defensa y Diseñador Modular (v0.4 – v0.5)
-**Objetivo:** Integrar el sistema científico y el componente militar inspirado en el diseño de naves de *Stellaris*.
+## Fase 4: Economía de Recursos (Control Indirecto), Congreso y Ministros IA (v0.3)
 
-* **Sistema de I+D Aplicada:** Árbol o red tecnológica en ramas civiles y militares (propulsión, materiales, sensores, IA, energía, ciberseguridad) impulsado por inversión estatal, universidades y sector privado.
-* **Diseñador Modular de Armamento:**
-  * Creación de plantillas propias para unidades modernas (vehículos blindados, aviones de combate, drones, buques de guerra, sistemas antiaéreos).
-  * Cada componente (motor, radar, blindaje, armamento) tendrá costo de producción, consumo de recursos estratégicos, mantenimiento y requisitos tecnológicos.
-* **Complejo Industrial-Militar:** Las fábricas del país producen tus diseños (o puedes comprar equipamiento extranjero si tu industria no da abasto).
-* **Logística y Conflictos:** Doctrinas militares, presupuestos de mantenimiento realistas (donde una guerra mal financiada quiebra la economía) y resolución estratégica de conflictos.
+**Objetivo:** Profundizar la gestión interna con cadenas productivas reales sin microgestión de edificios, fricción política legislativa y delegación administrativa.
+
+* **Economía de Recursos con Control Indirecto:**
+  * Desglosar los 5 sectores en cadenas de **recursos primarios** (alimentos, textiles, madera, hidrocarburos, minerales) y **recursos avanzados** (medicamentos, maquinaria, electrónica, armas).
+  * **Sin microgestión de edificios:** El jugador no construye ni opera fábricas privadas directamente; gobierna la oferta mediante **estímulos fiscales, regulatorios, crédito e infraestructura** (dejando abierta la propiedad estatal directa solo si se introducen regímenes económicos distintos en el futuro).
+  * Los recursos se consumen internamente, alimentan industrias avanzadas y se exportan/importan en la matriz bilateral.
+* **Sistema Político y Congreso:**
+  * Partidos políticos con ideologías y escaños en el Congreso/Parlamento.
+  * Ciertas reformas (impuestos mayores, presupuesto estructural, leyes clave) requieren **aprobación legislativa**, con mecánicas de negociación, concesiones y sobornos/lobby (con riesgo de escándalo de corrupción en el *Buzón*).
+* **Ministros IA (Delegación):**
+  * Gabinete de ministros (Hacienda, Economía, Infraestructura, Seguridad/Interior, Comercio) a los que el jugador puede delegar responsabilidades automáticas según una directiva (*Conservador*, *Desarrollista*, *Austeridad*) para aligerar la carga operativa.
+
+**Entregable:** **v0.3** con cadenas de recursos indirectas, Congreso interactivo y delegación ministerial.
 
 ---
 
-## Fase 6: Expansión Global y Pulido Visual (v1.0)
-**Objetivo:** Escalar el mundo y elevar la presentación final.
+## Fase 5: Diplomacia Activa, Naciones Unidas e Industria de Defensa Modular (v0.4 – v0.5)
 
-* **Expansión de Países:** Añadir nuevos países jugables (recortando su peso del RdM) y herramientas de validación de datos.
-* **Mapa Interactivo 2D:** Mapa geopolítico con capas visuales (PIB per cápita, rutas comerciales, alianzas, infraestructura, zonas de conflicto).
-* **Soporte para *Modding*:** Documentar el formato de archivos de países, bienes, tecnologías y componentes militares para crear escenarios alternativos (ej. 1991, 2008 o futuros alternativos).
+**Objetivo:** Dar vida plena a la geopolítica multilateral y materializar la visión de diseño modular militar inspirada en *Stellaris*.
+
+* **Diplomacia Económica y Militar:**
+  * **Sistema de Confianza Bilateral:** La IA de cada país evalúa y ajusta su postura según la percepción de las acciones del jugador (aranceles, cumplimiento de acuerdos, estabilidad, seguridad).
+  * Tratados comerciales bilaterales/regionales, sanciones dirigidas, acuerdos de defensa y **alianzas militares**.
+* **Naciones Unidas (ONU):**
+  * Foro multilateral donde los países proponen **resoluciones** (sanciones, ayuda humanitaria, estándares climáticos/comerciales, misiones de paz) que otorgan ventajas o desventajas concretas, incluyendo **poder de veto** para los miembros permanentes.
+* **I+D Aplicada y Diseñador Modular de Armamento:**
+  * Red tecnológica civil y militar (propulsión, materiales, sensores, IA, energía, ciberseguridad).
+  * **Diseñador Modular (estilo *Stellaris*):** Creación de plantillas de blindados, drones, aeronaves y buques acopladas a los recursos avanzados (armas, electrónica, maquinaria) y a la capacidad industrial del país.
+  * Logística militar y resolución estratégica de conflictos con impacto fiscal real.
+
+**Entregable:** **v0.5** con geopolítica completa (confianza, alianzas, ONU) y diseñador modular de defensa.
+
+---
+
+## Fase 6: Mapa Interactivo, Arte Definitivo y Expansión Global (v1.0)
+
+**Objetivo:** Elevar la presentación visual, escalar el mundo y abrir el juego a la comunidad.
+
+* **Mapa Geopolítico Interactivo:** Mapa 2D/globo (MapLibre GL / D3-geo) con capas de PIB per cápita, rutas comerciales, seguridad, alianzas y zonas de conflicto.
+* **Iconografía Definitiva:** Reemplazo de emojis *proof of concept* por set de iconos SVG personalizados y pulido visual completo.
+* **Expansión de Países y *Modding*:** Incorporación de nuevos países jugables (recortando su peso de `RDM`) y documentación oficial para crear escenarios, eventos, recursos y países personalizados.
+
+**Entregable:** **Lanzamiento v1.0** de *Project Victoria*.
