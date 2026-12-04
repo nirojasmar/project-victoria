@@ -185,10 +185,12 @@ export function stepReservesAndExchangeRate(
 
   const rawDelta =
     baseDepreciation + accelerationContribution + pppContribution + inflationDrift;
+  const maxWeeklyAppreciation = MAX_MONTHLY_APPRECIATION / config.time.weeksPerMonth;
+  const maxWeeklyDepreciation = MAX_MONTHLY_DEPRECIATION / config.time.weeksPerMonth;
   const exchangeRateDelta = clamp(
     rawDelta,
-    -MAX_MONTHLY_APPRECIATION,
-    MAX_MONTHLY_DEPRECIATION,
+    -maxWeeklyAppreciation,
+    maxWeeklyDepreciation,
   );
   // Si las cotas recortan el ajuste, se escala cada driver en la misma
   // proporción para que su suma siga explicando el cambio exacto del índice.

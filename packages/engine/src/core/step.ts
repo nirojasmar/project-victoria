@@ -81,6 +81,15 @@ export function step(
   assertFinite(state.year, "step.year");
   assertFinite(state.month, "step.month");
   assertFinite(state.week, "step.week");
+  if (
+    !Number.isInteger(state.week) ||
+    state.week < 1 ||
+    state.week > config.time.weeksPerMonth
+  ) {
+    throw new RangeError(
+      `step.week debe ser un entero en [1, ${config.time.weeksPerMonth}], recibido: ${state.week}`,
+    );
+  }
 
   // 1. Políticas + demografía.
   const policyResult = applyPolicies(state.country, decisions);

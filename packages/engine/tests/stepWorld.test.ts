@@ -266,6 +266,21 @@ describe("stepWorld", () => {
       baselineState?.sectorGdpBillions.industry ?? 0,
     );
   });
+
+  it.each([0, 5, 1.5, Number.NaN])(
+    "rechaza con RangeError un valor inválido de week (%s)",
+    (invalidWeek) => {
+      const world = createWorld();
+      const invalidWorld = {
+        ...world,
+        week: invalidWeek as WorldState["week"],
+      };
+
+      expect(() => stepWorld(invalidWorld, {}, createRng("invalid-week"))).toThrow(
+        RangeError,
+      );
+    },
+  );
 });
 
 describe("runWorldSimulation", () => {

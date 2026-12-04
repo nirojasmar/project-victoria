@@ -216,6 +216,72 @@ describe("impacto en sistemas", () => {
     );
   });
 
+  it("escala exchangeRateShock positivo (depreciación) y no amplifica el negativo (apreciación)", () => {
+    const depreciationCatalog = WorldEventCatalogSchema.parse({
+      description: "Catálogo con depreciación",
+      events: [
+        {
+          id: "test_fx_dep",
+          date: "2022-01",
+          title: "Depreciación cambiaria",
+          affectedCountries: ["COL"],
+          suggestedEffects: {
+            COL: { exchangeRateShock: 10 },
+          },
+        },
+      ],
+    });
+    const appreciationCatalog = WorldEventCatalogSchema.parse({
+      description: "Catálogo con apreciación",
+      events: [
+        {
+          id: "test_fx_app",
+          date: "2022-01",
+          title: "Apreciación cambiaria",
+          affectedCountries: ["COL"],
+          suggestedEffects: {
+            COL: { exchangeRateShock: -10 },
+          },
+        },
+      ],
+    });
+
+    const easyWorld = createInitialWorldState(PROFILES, {
+      mode: "historical_2022",
+      difficulty: "easy",
+    });
+    const stdWorld = createInitialWorldState(PROFILES, {
+      mode: "historical_2022",
+      difficulty: "standard",
+    });
+    const hardWorld = createInitialWorldState(PROFILES, {
+      mode: "historical_2022",
+      difficulty: "hard",
+    });
+
+    const depEasy = stepEvents(easyWorld, depreciationCatalog, ENGINE_CONFIG);
+    const depStd = stepEvents(stdWorld, depreciationCatalog, ENGINE_CONFIG);
+    const depHard = stepEvents(hardWorld, depreciationCatalog, ENGINE_CONFIG);
+
+    expect(depEasy.world.countries.COL!.economy.exchangeRateIndex).toBeLessThan(
+      depStd.world.countries.COL!.economy.exchangeRateIndex,
+    );
+    expect(depHard.world.countries.COL!.economy.exchangeRateIndex).toBeGreaterThan(
+      depStd.world.countries.COL!.economy.exchangeRateIndex,
+    );
+
+    const appEasy = stepEvents(easyWorld, appreciationCatalog, ENGINE_CONFIG);
+    const appStd = stepEvents(stdWorld, appreciationCatalog, ENGINE_CONFIG);
+    const appHard = stepEvents(hardWorld, appreciationCatalog, ENGINE_CONFIG);
+
+    expect(appHard.world.countries.COL!.economy.exchangeRateIndex).toBe(
+      appStd.world.countries.COL!.economy.exchangeRateIndex,
+    );
+    expect(appEasy.world.countries.COL!.economy.exchangeRateIndex).toBe(
+      appStd.world.countries.COL!.economy.exchangeRateIndex,
+    );
+  });
+
   it("modula la prima de riesgo soberano con fiscalToleranceBonus y trazabilidad", () => {
     const world = createInitialWorldState(PROFILES);
     const col = world.countries.COL!;

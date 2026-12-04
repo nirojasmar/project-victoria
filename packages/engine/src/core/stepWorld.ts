@@ -101,6 +101,19 @@ export function stepWorld(
   options: WorldStepOptions = {},
 ): WorldStepResult {
   const config = options.config ?? ENGINE_CONFIG;
+  assertFinite(world.tick, "stepWorld.tick");
+  assertFinite(world.year, "stepWorld.year");
+  assertFinite(world.month, "stepWorld.month");
+  assertFinite(world.week, "stepWorld.week");
+  if (
+    !Number.isInteger(world.week) ||
+    world.week < 1 ||
+    world.week > config.time.weeksPerMonth
+  ) {
+    throw new RangeError(
+      `stepWorld.week debe ser un entero en [1, ${config.time.weeksPerMonth}], recibido: ${world.week}`,
+    );
+  }
   const difficultyPreset = getDifficultyPreset(world.difficulty);
 
   // 1. Eventos históricos y estocasticidad global.
