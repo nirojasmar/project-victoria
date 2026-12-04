@@ -65,6 +65,94 @@
     "governmentApproval": 24.0,
     "startingSituation": "Alta tasa de interés y desempleo elevado, aprobación presidencial en mínimos históricos tras la pandemia y profunda polarización de cara a las elecciones de octubre de 2022."
   },
+  "security": {
+    "securityIndex": 58.0,
+    "internalConflictSeverity": 0.15
+  },
+  "structuralModifiers": [
+    {
+      "id": "bra_fiscal_risk",
+      "name": "Riesgo fiscal y tasa de interés real elevada",
+      "description": "Deuda creciente y una tasa real alta comprimen la inversión y elevan el costo del crédito.",
+      "severity": 0.5,
+      "effects": {
+        "investmentClimate": -5.0,
+        "gdpGrowthAnnual": -0.004,
+        "inflationAnnual": 0.01,
+        "stability": -3.0
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "bra_fiscal_anchor",
+      "title": "Ancla Fiscal y Grado de Inversión",
+      "description": "Estabilizar la deuda y eliminar el déficit primario para recuperar el grado de inversión.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.75,
+          "label": "Deuda ≤ 75% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.02,
+          "label": "Déficit fiscal ≤ 2% del PIB"
+        }
+      ],
+      "requiredWeeks": 16,
+      "removesModifierId": "bra_fiscal_risk",
+      "rewardModifier": {
+        "id": "bra_credit_upgrade",
+        "name": "Grado de inversión recuperado",
+        "description": "La mejora de calificación reduce el costo de financiamiento y atrae capital.",
+        "severity": 0.45,
+        "effects": {
+          "stability": 3.0,
+          "investmentClimate": 5.0,
+          "taxCollection": 0.004
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "bra_formalization",
+      "title": "Formalización y Productividad",
+      "description": "Reducir la informalidad laboral y el desempleo para ampliar la base tributaria y la productividad.",
+      "category": "development",
+      "targetConditions": [
+        {
+          "metric": "informalityRate",
+          "operator": "<=",
+          "threshold": 0.4,
+          "label": "Informalidad ≤ 40%"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": "<=",
+          "threshold": 0.1,
+          "label": "Desempleo ≤ 10%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "bra_formal_economy",
+        "name": "Economía formal ampliada",
+        "description": "Más empleo formal eleva la recaudación y la productividad agregada.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 4.0,
+          "gdpGrowthAnnual": 0.005,
+          "taxCollection": 0.01
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "deuda=WEO 2021; bono 10a=IFS; gasto=COFOG FMI; IRPF=estimado tramo salario medio; IVA/ICMS estadual ~17%",
     "aprobacion Bolsonaro en minimo historico"

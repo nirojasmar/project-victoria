@@ -65,6 +65,91 @@
     "governmentApproval": 26.0,
     "startingSituation": "Primer año completo fuera de la UE (Brexit), escándalo Partygate hundiendo la aprobación de Boris Johnson y presiones inflacionarias y fiscales crecientes."
   },
+  "security": {
+    "securityIndex": 85.0,
+    "internalConflictSeverity": 0.02
+  },
+  "structuralModifiers": [
+    {
+      "id": "gbr_post_brexit_friction",
+      "name": "Fricción comercial post-Brexit",
+      "description": "Barreras aduaneras y regulatorias con la UE elevan costos, frenan la inversión y presionan los precios.",
+      "severity": 0.4,
+      "effects": {
+        "investmentClimate": -4.0,
+        "inflationAnnual": 0.006,
+        "gdpGrowthAnnual": -0.003
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "gbr_trade_reset",
+      "title": "Reconstrucción del Comercio Exterior",
+      "description": "Reducir la fricción comercial y recuperar la confianza inversora con nuevos acuerdos.",
+      "category": "economy",
+      "targetConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.03,
+          "label": "Inflación ≤ 3%"
+        },
+        {
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 75.0,
+          "label": "Clima de inversión ≥ 75"
+        }
+      ],
+      "requiredWeeks": 16,
+      "removesModifierId": "gbr_post_brexit_friction",
+      "rewardModifier": {
+        "id": "gbr_trade_pact",
+        "name": "Acuerdo comercial ampliado",
+        "description": "Un marco comercial más fluido reduce costos y reactiva la inversión.",
+        "severity": 0.35,
+        "effects": {
+          "investmentClimate": 3.0,
+          "gdpGrowthAnnual": 0.002
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "gbr_fiscal_room",
+      "title": "Espacio Fiscal",
+      "description": "Estabilizar la deuda y contener el costo de financiamiento soberano.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "bondYield10y",
+          "operator": "<=",
+          "threshold": 0.045,
+          "label": "Bono 10 años ≤ 4.5%"
+        },
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.95,
+          "label": "Deuda ≤ 95% del PIB"
+        }
+      ],
+      "requiredWeeks": 16,
+      "rewardModifier": {
+        "id": "gbr_fiscal_room_mod",
+        "name": "Margen fiscal recuperado",
+        "description": "Menor costo de deuda libera recursos para inversión y servicios públicos.",
+        "severity": 0.3,
+        "effects": {
+          "stability": 2.0,
+          "taxCollection": 0.004
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "informalityRate: Estimado (sin dato OIT 2021; último dato 2018 y pares europeos ~9-12%)",
     "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 135.46% del PIB",

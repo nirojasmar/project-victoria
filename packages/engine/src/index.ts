@@ -12,6 +12,7 @@ export * from "./core/tracked";
 export * from "./core/worldHistory";
 export * from "./core/worldRunner";
 export * from "./schema/countryProfile";
+export * from "./schema/journal";
 export * from "./schema/simulationState";
 export * from "./schema/worldEvents";
 export * from "./schema/worldState";

@@ -65,6 +65,12 @@
     "governmentApproval": 50.0,
     "startingSituation": "Entidad abstracta que representa el ~35% del PIB mundial restante para equilibrar los flujos comerciales globales."
   },
+  "security": {
+    "securityIndex": 65.0,
+    "internalConflictSeverity": 0.0
+  },
+  "structuralModifiers": [],
+  "journalEntries": [],
   "dataNotes": [
     "Calibrado para cerrar el PIB mundial 2021 (~$97.1T) y equilibrar exportaciones e importaciones globales en tick 0."
   ]
