@@ -203,10 +203,31 @@ describe("stepSecurity", () => {
     expect(result.country.security.internalConflictSeverity).toBeGreaterThan(0.5);
   });
 
-  it("mantiene el conflicto en 0 en países sin conflicto", () => {
-    const argCountry = createInitialState(CountryProfileSchema.parse(ARG)).country;
-    const result = runSecurity(argCountry, 96);
+  it("mantiene el conflicto en 0 en países sin conflicto incluso bajo estrés", () => {
+    const peaceful: CountryRuntimeState = {
+      ...baseCountry,
+      fiscal: {
+        ...baseCountry.fiscal,
+        budgetPctGdp: {
+          ...baseCountry.fiscal.budgetPctGdp,
+          defense: 0,
+          adminAndJustice: 0,
+          education: 0,
+        },
+      },
+      economy: {
+        ...baseCountry.economy,
+        unemploymentRate: 0.4,
+        informalityRate: 0.8,
+        inflationRate: 0.5,
+      },
+      politics: { ...baseCountry.politics, socialStability: 10 },
+      security: { securityIndex: 20, internalConflictSeverity: 0 },
+      structuralModifiers: [],
+    };
+    const result = runSecurity(peaceful, 24);
 
+    expect(result.country.security.securityIndex).toBeLessThan(35);
     expect(result.country.security.internalConflictSeverity).toBe(0);
   });
 
