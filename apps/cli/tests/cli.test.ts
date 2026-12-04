@@ -48,31 +48,49 @@ function sampleHistory() {
 }
 
 describe("parseArgs", () => {
-  it("usa defaults sin argumentos", () => {
+  it("usa defaults sin argumentos (480 semanas, dificultad standard)", () => {
     expect(parseArgs([])).toEqual({
       country: "COL",
-      months: 120,
+      weeks: 480,
       seed: 42,
       world: false,
       mode: "sandbox",
+      difficulty: "standard",
       help: false,
     });
   });
 
-  it("normaliza el país y convierte seed numérica", () => {
+  it("acepta --weeks y normaliza el país y seed numérica", () => {
     const options = parseArgs([
-      "--country", "col", "--months", "24", "--seed", "7", "--csv", "out/a.csv", "--json", "out/a.json",
+      "--country", "col", "--weeks", "96", "--seed", "7", "--csv", "out/a.csv", "--json", "out/a.json",
     ]);
     expect(options.country).toBe("COL");
-    expect(options.months).toBe(24);
+    expect(options.weeks).toBe(96);
     expect(options.seed).toBe(7);
     expect(options.csv).toBe("out/a.csv");
     expect(options.json).toBe("out/a.json");
   });
 
-  it("rechaza meses inválidos y flags desconocidas", () => {
-    expect(() => parseArgs(["--months", "-1"])).toThrow(/entero >= 0/);
+  it("mantiene --months como alias retrocompatible equivalente a months * 4 semanas", () => {
+    const options = parseArgs(["--months", "24"]);
+    expect(options.weeks).toBe(96);
+    expect(parseArgs(["--months", "0"]).weeks).toBe(0);
+  });
+
+  it("rechaza combinar --weeks y --months simultáneamente", () => {
+    expect(() => parseArgs(["--weeks", "48", "--months", "12"])).toThrow(
+      /No se pueden combinar --weeks y --months/,
+    );
+  });
+
+  it("rechaza semanas, meses y dificultad inválidos y flags desconocidas", () => {
+    expect(() => parseArgs(["--weeks", "-1"])).toThrow(/--weeks debe ser un entero >= 0/);
+    expect(() => parseArgs(["--weeks", "1.5"])).toThrow(/--weeks debe ser un entero >= 0/);
+    expect(() => parseArgs(["--weeks"])).toThrow(/Falta el valor/);
+    expect(() => parseArgs(["--months", "-1"])).toThrow(/--months debe ser un entero >= 0/);
     expect(() => parseArgs(["--months"])).toThrow(/Falta el valor/);
+    expect(() => parseArgs(["--world", "--difficulty", "impossible"])).toThrow(/--difficulty inválido/);
+    expect(() => parseArgs(["--difficulty", "hard"])).toThrow(/--difficulty solo está disponible en modo --world/);
     expect(() => parseArgs(["--bogus", "x"])).toThrow(/desconocida/);
     expect(() => parseArgs(["--country", "CO"])).toThrow(/inválido/);
   });
@@ -82,14 +100,17 @@ describe("parseArgs", () => {
     expect(parseArgs(["--seed", "-5"]).seed).toBe(-5);
   });
 
-  it("parsea el modo mundial y normaliza el jugador", () => {
-    const options = parseArgs([
-      "--world", "--mode", "historical_2022", "--player", "col", "--months", "24",
-    ]);
-    expect(options.world).toBe(true);
-    expect(options.mode).toBe("historical_2022");
-    expect(options.player).toBe("COL");
-    expect(options.months).toBe(24);
+  it("parsea el modo mundial, dificultad y normaliza el jugador", () => {
+    for (const difficulty of ["easy", "standard", "hard"] as const) {
+      const options = parseArgs([
+        "--world", "--mode", "historical_2022", "--difficulty", difficulty, "--player", "col", "--weeks", "48",
+      ]);
+      expect(options.world).toBe(true);
+      expect(options.mode).toBe("historical_2022");
+      expect(options.difficulty).toBe(difficulty);
+      expect(options.player).toBe("COL");
+      expect(options.weeks).toBe(48);
+    }
   });
 
   it("no consume la siguiente opción como valor de --world", () => {
@@ -142,11 +163,14 @@ describe("modo mundial", () => {
 
   it("renderiza el resumen y los eventos históricos", () => {
     const summary = renderWorldSummary(buildWorldSummary(result), {
-      months: 2,
+      weeks: 2,
       mode: "sandbox",
+      difficulty: "hard",
       seed: 42,
     });
-    expect(summary[0]).toMatch(/Simulación mundial · 2 meses · modo sandbox/);
+    expect(summary[0]).toMatch(
+      /Simulación mundial · 2 semanas · modo sandbox · dificultad hard · seed 42/,
+    );
     expect(summary.join("\n")).toMatch(/Suma de balanzas comerciales netas: 0\.00/);
 
     const event: ActiveEventRecord = {
@@ -171,10 +195,12 @@ describe("modo mundial", () => {
   it("exporta JSON mundial estructurado", () => {
     const payload = buildWorldJson(
       result,
-      { months: 2, mode: "sandbox", seed: 42 },
+      { weeks: 2, mode: "sandbox", difficulty: "easy", seed: 42 },
       profiles,
     );
     expect(payload.world).toBe(true);
+    expect(payload.weeks).toBe(2);
+    expect(payload.difficulty).toBe("easy");
     expect(payload.player).toBeNull();
     expect(payload.countries).toHaveLength(12);
     expect(JSON.parse(JSON.stringify(payload)).world).toBe(true);
@@ -190,23 +216,31 @@ describe("main", () => {
     vi.restoreAllMocks();
   });
 
-  it("conserva el modo de un solo país", () => {
+  it("conserva el modo de un solo país con --weeks", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const result = main(["--country", "COL", "--months", "0"]);
+    const result = main(["--country", "COL", "--weeks", "0"]);
     expect(result).not.toBeNull();
     expect(result && "history" in result && result.history.ticks).toHaveLength(1);
     expect(log).toHaveBeenCalled();
   });
 
-  it("ejecuta el modo mundial sin meses", () => {
+  it("ejecuta el modo mundial sin semanas y respeta --difficulty", () => {
     vi.spyOn(console, "log").mockImplementation(() => undefined);
-    const result = main(["--world", "--months", "0"]);
-    expect(
-      result !== null &&
-        "finalState" in result &&
-        "countryOrder" in result.finalState &&
-        result.finalState.countryOrder.length,
-    ).toBe(13);
+    const result = main(["--world", "--weeks", "0", "--difficulty", "hard"]);
+    if (!isWorldResult(result)) {
+      throw new Error("se esperaba un WorldSimulationResult");
+    }
+    expect(result.finalState.countryOrder).toHaveLength(13);
+    expect(result.finalState.difficulty).toBe("hard");
+  });
+
+  it("convierte --months a ticks semanales en main", () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const result = main(["--world", "--months", "2"]);
+    if (!isWorldResult(result)) {
+      throw new Error("se esperaba un WorldSimulationResult");
+    }
+    expect(result.finalState.tick).toBe(8);
   });
 
   it("simula el mundo histórico con jugador COL y eventos de febrero 2022", () => {
@@ -232,12 +266,39 @@ describe("main", () => {
 });
 
 describe("buildAnnualRows", () => {
-  it("toma cada enero y calcula crecimiento contra 12 meses antes", () => {
+  it("toma cada enero y calcula crecimiento contra 12 meses antes en fixtures mensuales", () => {
     const rows = buildAnnualRows(sampleHistory());
     expect(rows.map((row) => row.year)).toEqual([2022, 2023, 2024]);
     expect(rows[0]?.growth).toBeNull();
     expect(rows[1]?.growth).toBeCloseTo(0.12);
     expect(rows[1]?.inflation).toBeCloseTo(0.01);
+  });
+
+  it("toma cada enero S1 y calcula crecimiento contra 48 semanas antes en historial semanal", () => {
+    const history = createHistorySeries();
+    for (let i = 0; i <= 48; i += 1) {
+      const year = 2022 + Math.floor(i / 48);
+      const month = Math.floor((i % 48) / 4) + 1;
+      const week = (i % 4) + 1;
+      history.ticks.push(i);
+      history.dates.push(`${year}-${String(month).padStart(2, "0")}-S${week}`);
+      history.gdp.push(100 + i);
+      history.inflation.push(0.02);
+      history.unemployment.push(0.08);
+      history.informality.push(0.4);
+      history.debtToGdp.push(0.5);
+      history.bondYield.push(0.04);
+      history.energyInfra.push(60);
+      history.transportInfra.push(55);
+      history.telecomInfra.push(70);
+      history.investmentClimate.push(65);
+      history.approval.push(50);
+      history.stability.push(75);
+    }
+    const rows = buildAnnualRows(history);
+    expect(rows.map((row) => row.year)).toEqual([2022, 2023]);
+    expect(rows[0]?.growth).toBeNull();
+    expect(rows[1]?.growth).toBeCloseTo(0.48);
   });
 });
 

@@ -210,8 +210,8 @@ describe.each(["sandbox", "historical_2022"] as const)(
 );
 
 describe("calibración mundial · largo horizonte", () => {
-  it("mantiene acotada la tasa libre de riesgo a 240 meses en sandbox", () => {
-    const { initial, final } = run("sandbox", 240);
+  it("mantiene acotada la tasa libre de riesgo a 960 semanas (20 años) en sandbox", () => {
+    const { initial, final } = run("sandbox", 960);
 
     expect(Number.isFinite(final.global.globalRiskFreeRate)).toBe(true);
     expect(final.global.globalRiskFreeRate).toBeGreaterThanOrEqual(0.005);

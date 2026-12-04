@@ -254,7 +254,7 @@ export const ENGINE_CONFIG = {
     demandUnemploymentSensitivity: 0.4,
     energyBottleneckSensitivity: 0.03,
     oilPricePassThrough: 0.8,
-    /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
+    /** El pass-through alto hace visible el efecto del tipo de cambio en 10 años (480 semanas). */
     exchangePassThrough: 0.5,
     minRate: -0.05,
     maxRate: 3,

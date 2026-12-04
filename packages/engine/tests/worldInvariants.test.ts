@@ -260,9 +260,9 @@ interface SimulationOutcome {
   errors: string[];
 }
 
-/** Simula tick a tick para poder inspeccionar todos los meses, no sólo el final. */
+/** Simula tick a tick para poder inspeccionar todas las semanas, no sólo la final. */
 function simulateWorld(
-  months: number,
+  weeks: number,
   options: { mode: WorldState["mode"]; seed: string; stochastic?: boolean },
 ): SimulationOutcome {
   const config = configWithStochastic(options.stochastic ?? true);
@@ -272,7 +272,7 @@ function simulateWorld(
 
   collectTickErrors(world, null, errors, "tick 0");
 
-  for (let month = 0; month < months; month += 1) {
+  for (let week = 0; week < weeks; week += 1) {
     const result = stepWorld(world, {}, rng, {
       config,
       eventCatalog: HISTORICAL_CATALOG,
@@ -285,36 +285,36 @@ function simulateWorld(
 }
 
 describe("worldInvariants", () => {
-  it("mantiene los invariantes durante 120 meses en sandbox", () => {
-    const outcome = simulateWorld(120, { mode: "sandbox", seed: "world-invariants-sandbox" });
+  it("mantiene los invariantes durante 480 semanas (10 años) en sandbox", () => {
+    const outcome = simulateWorld(480, { mode: "sandbox", seed: "world-invariants-sandbox" });
 
-    expect(outcome.finalState.tick).toBe(120);
+    expect(outcome.finalState.tick).toBe(480);
     expect(outcome.errors).toEqual([]);
   });
 
-  it("mantiene los invariantes durante 120 meses en historical_2022 con eventos reales", () => {
-    const outcome = simulateWorld(120, {
+  it("mantiene los invariantes durante 480 semanas (10 años) en historical_2022 con eventos reales", () => {
+    const outcome = simulateWorld(480, {
       mode: "historical_2022",
       seed: "world-invariants-historical",
     });
 
-    expect(outcome.finalState.tick).toBe(120);
+    expect(outcome.finalState.tick).toBe(480);
     expect(outcome.finalState.triggeredEvents.length).toBeGreaterThan(0);
     expect(outcome.errors).toEqual([]);
   });
 
-  it("mantiene los invariantes durante 240 meses en sandbox", () => {
-    const outcome = simulateWorld(240, { mode: "sandbox", seed: "world-invariants-long" });
+  it("mantiene los invariantes durante 960 semanas (20 años) en sandbox", () => {
+    const outcome = simulateWorld(960, { mode: "sandbox", seed: "world-invariants-long" });
 
-    expect(outcome.finalState.tick).toBe(240);
+    expect(outcome.finalState.tick).toBe(960);
     expect(outcome.errors).toEqual([]);
   });
 
   it("es determinista con la misma semilla y diverge con otra cuando hay estocasticidad", () => {
     const config = configWithStochastic(true);
-    const first = runWorldSimulation(PROFILES, { months: 24, seed: "same-seed", config });
-    const second = runWorldSimulation(PROFILES, { months: 24, seed: "same-seed", config });
-    const different = runWorldSimulation(PROFILES, { months: 24, seed: "other-seed", config });
+    const first = runWorldSimulation(PROFILES, { months: 96, seed: "same-seed", config });
+    const second = runWorldSimulation(PROFILES, { months: 96, seed: "same-seed", config });
+    const different = runWorldSimulation(PROFILES, { months: 96, seed: "other-seed", config });
 
     expect(JSON.stringify(first.finalState)).toBe(JSON.stringify(second.finalState));
     expect(first.history).toEqual(second.history);
@@ -324,8 +324,8 @@ describe("worldInvariants", () => {
 
   it("no diverge con semillas distintas cuando la estocasticidad está desactivada", () => {
     const config = configWithStochastic(false);
-    const first = runWorldSimulation(PROFILES, { months: 24, seed: "seed-a", config });
-    const second = runWorldSimulation(PROFILES, { months: 24, seed: "seed-b", config });
+    const first = runWorldSimulation(PROFILES, { months: 96, seed: "seed-a", config });
+    const second = runWorldSimulation(PROFILES, { months: 96, seed: "seed-b", config });
 
     expect(JSON.stringify(first.finalState)).toBe(JSON.stringify(second.finalState));
     expect(first.history).toEqual(second.history);

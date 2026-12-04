@@ -3,11 +3,16 @@ import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   CountryProfileSchema,
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_LEVELS,
+  DifficultyLevelSchema,
+  ENGINE_CONFIG,
   runSimulation,
   runWorldSimulation,
   WorldEventCatalogSchema,
   type ActiveEventRecord,
   type CountryProfile,
+  type DifficultyLevel,
   type HistorySeries,
   type SimulationMode,
   type SimulationResult,
@@ -16,7 +21,8 @@ import {
 } from "@victoria/engine";
 
 const DEFAULT_COUNTRY = "COL";
-const DEFAULT_MONTHS = 120;
+const DEFAULT_WEEKS = 480;
+const WEEKS_PER_MONTH = ENGINE_CONFIG.time.weeksPerMonth;
 const DEFAULT_SEED = 42;
 const COUNTRY_ID_PATTERN = /^[A-Za-z]{3}$/;
 const WORLD_MODES = ["sandbox", "historical_2022"] as const;
@@ -31,23 +37,26 @@ const EVENTS_URL = new URL("../../../packages/data/events_2022.json", import.met
 const USAGE = `Uso: pnpm sim -- [opciones]
 
 Opciones:
-  --country <ID>   Código ISO de 3 letras (default: ${DEFAULT_COUNTRY})
-  --world          Simular los 13 perfiles acoplados (12 jugables + RDM)
-  --mode <modo>    sandbox | historical_2022 (default: sandbox; solo con --world)
-  --player <ID>    País jugable sin IA; el resto de jugables usan IA
-  --months <n>     Meses a simular, entero >= 0 (default: ${DEFAULT_MONTHS})
-  --seed <valor>   Semilla reproducible (default: ${DEFAULT_SEED})
-  --csv <ruta>     Exportar el historial mensual a CSV (en --world: filas por
-                   (tick, país) más una fila WORLD por tick)
-  --json <ruta>    Exportar el resultado completo a JSON
-  --help, -h       Mostrar esta ayuda`;
+  --country <ID>      Código ISO de 3 letras (default: ${DEFAULT_COUNTRY})
+  --world             Simular los 13 perfiles acoplados (12 jugables + RDM)
+  --mode <modo>       sandbox | historical_2022 (default: sandbox; solo con --world)
+  --difficulty <lvl>  ${DIFFICULTY_LEVELS.join(" | ")} (default: ${DEFAULT_DIFFICULTY}; solo con --world)
+  --player <ID>       País jugable sin IA; el resto de jugables usan IA
+  --weeks <n>         Semanas a simular, entero >= 0 (default: ${DEFAULT_WEEKS})
+  --months <n>        Alias retrocompatible de --weeks (equivale a n * ${WEEKS_PER_MONTH} semanas)
+  --seed <valor>      Semilla reproducible (default: ${DEFAULT_SEED})
+  --csv <ruta>        Exportar el historial semanal a CSV (en --world: filas por
+                      (tick, país) más una fila WORLD por tick)
+  --json <ruta>       Exportar el resultado completo a JSON
+  --help, -h          Mostrar esta ayuda`;
 
 export interface CliOptions {
   country: string;
-  months: number;
+  weeks: number;
   seed: string | number;
   world: boolean;
   mode: SimulationMode;
+  difficulty: DifficultyLevel;
   player?: string;
   csv?: string;
   json?: string;
@@ -58,12 +67,16 @@ export interface CliOptions {
 export function parseArgs(argv: readonly string[]): CliOptions {
   const options: CliOptions = {
     country: DEFAULT_COUNTRY,
-    months: DEFAULT_MONTHS,
+    weeks: DEFAULT_WEEKS,
     seed: DEFAULT_SEED,
     world: false,
     mode: "sandbox",
+    difficulty: DEFAULT_DIFFICULTY,
     help: false,
   };
+  let hasWeeksFlag = false;
+  let hasMonthsFlag = false;
+  let hasDifficultyFlag = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
@@ -97,12 +110,22 @@ export function parseArgs(argv: readonly string[]): CliOptions {
         options.country = value.toUpperCase();
         break;
       }
+      case "--weeks": {
+        const weeks = Number(value);
+        if (!Number.isInteger(weeks) || weeks < 0) {
+          throw new Error(`--weeks debe ser un entero >= 0, recibido "${value}"`);
+        }
+        options.weeks = weeks;
+        hasWeeksFlag = true;
+        break;
+      }
       case "--months": {
         const months = Number(value);
         if (!Number.isInteger(months) || months < 0) {
           throw new Error(`--months debe ser un entero >= 0, recibido "${value}"`);
         }
-        options.months = months;
+        options.weeks = months * WEEKS_PER_MONTH;
+        hasMonthsFlag = true;
         break;
       }
       case "--seed": {
@@ -115,6 +138,17 @@ export function parseArgs(argv: readonly string[]): CliOptions {
           throw new Error(`--mode inválido "${value}": usa sandbox o historical_2022`);
         }
         options.mode = value;
+        break;
+      }
+      case "--difficulty": {
+        const parsed = DifficultyLevelSchema.safeParse(value);
+        if (!parsed.success) {
+          throw new Error(
+            `--difficulty inválido "${value}": usa ${DIFFICULTY_LEVELS.join(", ")}`,
+          );
+        }
+        options.difficulty = parsed.data;
+        hasDifficultyFlag = true;
         break;
       }
       case "--player": {
@@ -133,6 +167,13 @@ export function parseArgs(argv: readonly string[]): CliOptions {
       default:
         throw new Error(`Opción desconocida "${flag}"`);
     }
+  }
+
+  if (hasWeeksFlag && hasMonthsFlag) {
+    throw new Error("No se pueden combinar --weeks y --months a la vez");
+  }
+  if (hasDifficultyFlag && !options.world) {
+    throw new Error("--difficulty solo está disponible en modo --world");
   }
 
   return options;
@@ -217,15 +258,21 @@ export interface AnnualRow {
   approval: number;
 }
 
-/** Extrae una fila por enero del historial, con crecimiento contra 12 meses antes. */
+/** Extrae una fila por enero del historial, con crecimiento contra 1 año antes. */
 export function buildAnnualRows(history: HistorySeries): AnnualRow[] {
   const rows: AnnualRow[] = [];
   history.gdp.forEach((gdp, index) => {
     const date = history.dates[index];
-    if (date === undefined || !date.endsWith("-01")) {
+    if (date === undefined) {
       return;
     }
-    const previousGdp = history.gdp[index - 12];
+    const isWeeklyJan = date.endsWith("-01-S1");
+    const isMonthlyJan = /^\d{4}-01$/.test(date);
+    if (!isWeeklyJan && !isMonthlyJan) {
+      return;
+    }
+    const lookback = isWeeklyJan ? ENGINE_CONFIG.time.ticksPerYear : 12;
+    const previousGdp = history.gdp[index - lookback];
     const inflation = history.inflation[index] ?? 0;
     rows.push({
       year: Number(date.slice(0, 4)),
@@ -305,7 +352,7 @@ export function renderDrivers(
   unit: string,
   scale = 1,
 ): string[] {
-  const lines = [`${title} (último mes):`];
+  const lines = [`${title} (última semana):`];
   if (drivers.length === 0) {
     lines.push("  (sin drivers)");
     return lines;
@@ -345,11 +392,11 @@ export interface WorldCountryRow {
 }
 
 /** CAGR anual compuesto; `null` sin horizonte o con valores no positivos. */
-function compoundGrowth(initial: number, final: number, months: number): number | null {
-  if (months <= 0 || initial <= 0 || final <= 0) {
+function compoundGrowth(initial: number, final: number, ticks: number): number | null {
+  if (ticks <= 0 || initial <= 0 || final <= 0) {
     return null;
   }
-  return Math.pow(final / initial, 12 / months) - 1;
+  return Math.pow(final / initial, ENGINE_CONFIG.time.ticksPerYear / ticks) - 1;
 }
 
 function lastValue(series: readonly number[]): number {
@@ -421,12 +468,12 @@ export function buildWorldCountryRows(
 /** Resumen global y tabla comparativa listos para imprimir. */
 export function renderWorldSummary(
   summary: WorldGlobalSummary,
-  context: Pick<CliOptions, "months" | "mode" | "seed" | "player">,
+  context: Pick<CliOptions, "weeks" | "mode" | "difficulty" | "seed" | "player">,
 ): string[] {
   const player = context.player === undefined ? "" : ` · jugador ${context.player}`;
   const cagr = summary.cagr === null ? "—" : percent(summary.cagr);
   return [
-    `Simulación mundial · ${context.months} meses · modo ${context.mode} · seed ${context.seed}${player}`,
+    `Simulación mundial · ${context.weeks} semanas · modo ${context.mode} · dificultad ${context.difficulty} · seed ${context.seed}${player}`,
     "",
     `PIB mundial: ${summary.initialGdp.toFixed(1)} → ${summary.finalGdp.toFixed(1)} MM USD · CAGR ${cagr}`,
     `Comercio mundial: ${summary.initialTrade.toFixed(1)} → ${summary.finalTrade.toFixed(1)} MM USD`,
@@ -574,13 +621,14 @@ export function buildWorldCsv(result: WorldSimulationResult): string {
 /** Payload JSON estructurado de una simulación mundial. */
 export function buildWorldJson(
   result: WorldSimulationResult,
-  options: Pick<CliOptions, "months" | "mode" | "seed" | "player">,
+  options: Pick<CliOptions, "weeks" | "mode" | "difficulty" | "seed" | "player">,
   profiles: readonly CountryProfile[],
 ): Record<string, unknown> {
   return {
     world: true,
     mode: options.mode,
-    months: options.months,
+    difficulty: options.difficulty,
+    weeks: options.weeks,
     seed: options.seed,
     player: options.player ?? null,
     summary: buildWorldSummary(result),
@@ -596,19 +644,19 @@ function writeFileWithParents(filePath: string, content: string): void {
 }
 
 function printSummary(profile: CountryProfile, options: CliOptions, result: SimulationResult): void {
-  console.log(`Simulación: ${profile.name} (${profile.id}) · ${options.months} meses · seed ${options.seed}`);
+  console.log(`Simulación: ${profile.name} (${profile.id}) · ${options.weeks} semanas · seed ${options.seed}`);
   console.log("");
   console.log(renderAnnualTable(buildAnnualRows(result.history)));
 
   const { lastReport } = result;
   if (lastReport === null) {
     console.log("");
-    console.log("Sin meses simulados: no hay drivers del último mes.");
+    console.log("Sin semanas simuladas: no hay drivers de la última semana.");
     return;
   }
 
   console.log("");
-  console.log(`Drivers del último mes (${result.history.dates.at(-1) ?? ""}):`);
+  console.log(`Drivers de la última semana (${result.history.dates.at(-1) ?? ""}):`);
   console.log("");
   console.log(
     renderDrivers("Top inflación", lastReport.inflationRate.drivers, 2, "pp", 100).join("\n"),
@@ -649,9 +697,10 @@ export function main(
     }
     const eventCatalog = options.mode === "historical_2022" ? loadEventCatalog() : undefined;
     const result = runWorldSimulation(profiles, {
-      months: options.months,
+      months: options.weeks,
       seed: options.seed,
       mode: options.mode,
+      difficulty: options.difficulty,
       playerCountryId: options.player,
       eventCatalog,
     });
@@ -675,7 +724,7 @@ export function main(
 
   const profile = loadProfile(options.country);
   const result = runSimulation(profile, {
-    months: options.months,
+    months: options.weeks,
     seed: options.seed,
   });
 
@@ -686,7 +735,7 @@ export function main(
     console.log(`\nCSV exportado en ${options.csv}`);
   }
   if (options.json !== undefined) {
-    const payload = { country: profile.id, months: options.months, seed: options.seed, ...result };
+    const payload = { country: profile.id, weeks: options.weeks, seed: options.seed, ...result };
     writeFileWithParents(options.json, `${JSON.stringify(payload, null, 2)}\n`);
     console.log(`JSON exportado en ${options.json}`);
   }
