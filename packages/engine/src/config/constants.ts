@@ -50,6 +50,13 @@ export const ENGINE_CONFIG = {
     bondYieldScale: 500,
     /** (education + researchAndDev) * scale maps annual % of GDP onto 0-100. */
     educationAndRdScale: 1000,
+    /**
+     * Puntos de clima de inversión por punto de índice de seguridad respecto
+     * del nivel neutro. Los efectos de los modificadores estructurales se
+     * suman directamente como puntos de índice (magnitud ya calibrada).
+     */
+    securityWeight: 0.1,
+    neutralSecurityIndex: 60,
     /** Share of the freshly computed target applied each month. */
     monthlyInertia: 0.25,
     minIndex: 0,
@@ -93,6 +100,14 @@ export const ENGINE_CONFIG = {
     },
     /** Signals are clamped to this many standard deviations. */
     signalBound: 2,
+    /**
+     * Efecto del índice de seguridad sobre el crecimiento: tasa anual por
+     * punto de índice respecto del neutro (0.00005 = 0.005% anual por punto).
+     */
+    security: {
+      neutralIndex: 60,
+      growthAnnualSensitivity: 0.00005,
+    },
     sectors: {
       agriculture: {
         baseGrowthAnnual: 0.02,
@@ -378,7 +393,43 @@ export const ENGINE_CONFIG = {
       unemploymentThreshold: 0.15,
       /** Puntos de índice por punto porcentual de gasto público anual (en doceavos). */
       publicSpendingWeight: 1,
+      /**
+       * Presión sobre la estabilidad por punto de índice de seguridad
+       * respecto del neutro (positiva por encima, negativa por debajo).
+       */
+      securityWeight: 0.15,
+      neutralSecurityIndex: 60,
     },
+    minIndex: 0,
+    maxIndex: 100,
+  },
+
+  security: {
+    /** Equilibrio base del índice antes de gasto, contexto social y conflictos. */
+    baseIndex: 65,
+    /** Retención mensual del índice: comparte la inercia con el resto del motor. */
+    monthlyInertia: 0.75,
+    /** Suma de gasto (defensa + justicia + educación) que no altera el equilibrio. */
+    spendingBaseline: 0.1,
+    spendingSpan: 0.05,
+    /** Puntos de índice por desviación estándar de cada driver. */
+    spendingSensitivity: 10,
+    stabilityNeutral: 50,
+    stabilitySpan: 50,
+    stabilitySensitivity: 8,
+    unemploymentNeutral: 0.08,
+    unemploymentSpan: 0.06,
+    unemploymentSensitivity: 10,
+    informalityNeutral: 0.3,
+    informalitySpan: 0.3,
+    informalitySensitivity: 8,
+    inflationNeutral: 0.03,
+    inflationSpan: 0.05,
+    inflationSensitivity: 5,
+    /** Puntos de índice perdidos con severidad de conflicto interna = 1. */
+    conflictPenalty: 15,
+    /** Señales normalizadas acotadas a ±2 desviaciones. */
+    signalBound: 2,
     minIndex: 0,
     maxIndex: 100,
   },

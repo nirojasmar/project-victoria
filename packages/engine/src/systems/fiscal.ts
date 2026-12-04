@@ -169,13 +169,37 @@ export function stepFiscal(
   const extractiveRevenueMonthly =
     (extractiveGdp * fiscal.extractiveRevenueRate) / ticksPerYear;
   const otherRevenueMonthly = (safeGdp * otherRevenuePctGdp) / ticksPerYear;
+
+  // `taxCollection` es una fracción anual del PIB ya calibrada (positiva o
+  // negativa); se cobra en cuarentaiochoavos como el resto de flujos.
+  const structuralRevenue = country.structuralModifiers.flatMap((modifier) => {
+    const effect = modifier.effects.taxCollection;
+    if (effect === undefined) {
+      return [];
+    }
+    return [
+      {
+        id: `structural_modifier:${modifier.id}`,
+        label: modifier.name,
+        delta:
+          (safeGdp * assertFinite(effect, `stepFiscal(${country.id}).${modifier.id}`)) /
+          ticksPerYear,
+      },
+    ];
+  });
+  const structuralRevenueMonthly = structuralRevenue.reduce(
+    (sum, driver) => sum + driver.delta,
+    0,
+  );
+
   const revenueMonthly =
     incomeTaxMonthly +
     corporateTaxMonthly +
     consumptionTaxMonthly +
     extractiveRevenueMonthly +
     otherRevenueMonthly +
-    tariffRevenue;
+    tariffRevenue +
+    structuralRevenueMonthly;
 
   let budgetShare = 0;
   for (const share of Object.values(country.fiscal.budgetPctGdp)) {
@@ -209,6 +233,7 @@ export function stepFiscal(
       delta: otherRevenueMonthly,
     },
     { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
+    ...structuralRevenue,
     { id: "public_spending", label: "Gasto público", delta: -spendingMonthly },
     { id: "interest_service", label: "Servicio de la deuda", delta: -interestMonthly },
   ]);
