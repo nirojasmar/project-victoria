@@ -180,6 +180,30 @@ function stepStability(
           Math.max(0, approval.value - stability.healthyApprovalThreshold)
         : 0,
     },
+    {
+      id: "security_index",
+      label: "Índice de seguridad",
+      delta:
+        stability.securityWeight *
+        (assertFinite(
+          country.security.securityIndex,
+          `stepPolitics(${country.id}).securityIndex`,
+        ) -
+          stability.neutralSecurityIndex),
+    },
+    ...country.structuralModifiers.flatMap((modifier) => {
+      const effect = modifier.effects.stability;
+      if (effect === undefined) {
+        return [];
+      }
+      return [
+        {
+          id: `structural_modifier:${modifier.id}`,
+          label: modifier.name,
+          delta: assertFinite(effect, `stepPolitics(${country.id}).${modifier.id}`),
+        },
+      ];
+    }),
   ];
 
   // La inercia semanal absorbe parte de la presión: (1 - lambda_w).

@@ -46,7 +46,10 @@ function runInfrastructure(
 
 describe("stepInfrastructure", () => {
   it("con gasto en infraestructura en 0, los tres índices decaen cada mes", () => {
-    const noSpending = withInfrastructureSpending(baseCountry, 0);
+    const noSpending: CountryRuntimeState = {
+      ...withInfrastructureSpending(baseCountry, 0),
+      structuralModifiers: [],
+    };
     let result = stepInfrastructure(noSpending, ENGINE_CONFIG);
     const firstValues = INFRASTRUCTURE_IDS.map((id) => result.metrics[id].value);
 
@@ -207,6 +210,8 @@ describe("stepInvestmentClimate", () => {
         },
       },
       politics: { ...createInitialState(usaProfile).country.politics, socialStability: 0 },
+      security: { securityIndex: ENGINE_CONFIG.investmentClimate.neutralSecurityIndex, internalConflictSeverity: 0 },
+      structuralModifiers: [],
     });
     const floorResult = stepInvestmentClimate(
       floorCountry,
@@ -233,6 +238,8 @@ describe("stepInvestmentClimate", () => {
         },
       },
       politics: { ...createInitialState(usaProfile).country.politics, socialStability: 100 },
+      security: { securityIndex: ENGINE_CONFIG.investmentClimate.neutralSecurityIndex, internalConflictSeverity: 0 },
+      structuralModifiers: [],
     });
     const ceilingResult = stepInvestmentClimate(
       ceilingCountry,
@@ -257,7 +264,17 @@ describe("stepInvestmentClimate", () => {
 });
 
 describe("computeInvestmentClimatePillars", () => {
-  const pillars = computeInvestmentClimatePillars(baseCountry);
+  // El ajuste estructural (seguridad + modificadores) se prueba aparte; aquí se
+  // aísla la suma ponderada de los cinco pilares.
+  const neutralCountry: CountryRuntimeState = {
+    ...baseCountry,
+    security: {
+      ...baseCountry.security,
+      securityIndex: ENGINE_CONFIG.investmentClimate.neutralSecurityIndex,
+    },
+    structuralModifiers: [],
+  };
+  const pillars = computeInvestmentClimatePillars(neutralCountry);
   const infrastructureAverage =
     (baseCountry.infrastructure.energy +
       baseCountry.infrastructure.transport +
@@ -284,7 +301,7 @@ describe("computeInvestmentClimatePillars", () => {
       weights.educationAndRd * pillars.educationAndRd;
 
     expect(
-      computeInvestmentClimateTarget(baseCountry, infrastructureAverage, ENGINE_CONFIG),
+      computeInvestmentClimateTarget(neutralCountry, infrastructureAverage, ENGINE_CONFIG),
     ).toBeCloseTo(weighted, 10);
   });
 

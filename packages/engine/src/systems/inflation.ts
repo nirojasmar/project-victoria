@@ -125,6 +125,21 @@ export function stepInflation(
       label: "Freno monetario",
       delta: weeklyPressureWeight * monetaryBrake,
     },
+    ...country.structuralModifiers.flatMap((modifier) => {
+      const effect = modifier.effects.inflationAnnual;
+      if (effect === undefined) {
+        return [];
+      }
+      return [
+        {
+          id: `structural_modifier:${modifier.id}`,
+          label: modifier.name,
+          delta:
+            weeklyPressureWeight *
+            assertFinite(effect, `stepInflation(${country.id}).${modifier.id}`),
+        },
+      ];
+    }),
   ];
 
   // Se calcula la métrica con los drivers de presión y el recorte de rango se

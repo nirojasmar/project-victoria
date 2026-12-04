@@ -25,6 +25,13 @@ function neutralCountry(): CountryRuntimeState {
       governmentApproval: 50,
       socialStability: 50,
     },
+    security: {
+      ...baseCountry.security,
+      securityIndex: ENGINE_CONFIG.politics.stability.neutralSecurityIndex,
+    },
+    // Los efectos estructurales se prueban en securityAndModifiers.test.ts;
+    // el país neutro aísla los drivers macro y fiscales de este archivo.
+    structuralModifiers: [],
   };
 }
 
