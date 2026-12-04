@@ -52,6 +52,7 @@ function nonNegativeAmplitude(value: number, label: string): number {
 export function sampleGlobalStochastics(
   rng: Rng,
   config: EngineConfig = ENGINE_CONFIG,
+  shockSeverityMultiplier = 1,
 ): GlobalStochasticSample {
   const { enabled, oilPriceAmplitude, sectorGrowthAmplitude, demandGrowthAmplitude } =
     config.stochastic;
@@ -59,7 +60,11 @@ export function sampleGlobalStochastics(
     return zeroSample();
   }
 
-  const scale = 1 / Math.sqrt(config.time.weeksPerMonth);
+  const difficultyScale = nonNegativeAmplitude(
+    shockSeverityMultiplier,
+    "difficulty.shockSeverityMultiplier",
+  );
+  const scale = (1 / Math.sqrt(config.time.weeksPerMonth)) * difficultyScale;
   const oilAmplitude =
     nonNegativeAmplitude(oilPriceAmplitude, "stochastic.oilPriceAmplitude") * scale;
   const sectorAmplitude =

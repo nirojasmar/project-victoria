@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { getDifficultyPreset } from "../config/difficulty";
 import { historyDate } from "../core/history";
 import { assertFinite, clamp } from "../core/math";
 import type { CountryRuntimeState, SectorId } from "../schema/simulationState";
@@ -72,6 +73,15 @@ function addSectorShock(
   store[id] = { ...current, [sector]: (current[sector] ?? 0) + delta };
 }
 
+/** Escala un shock negativo por el multiplicador de dificultad (neutro si es positivo o 1). */
+function scaleNegativeShock(value: number, multiplier: number, isNegativeWhenPositive = false): number {
+  if (multiplier === 1) {
+    return value;
+  }
+  const isNegative = isNegativeWhenPositive ? value > 0 : value < 0;
+  return isNegative ? value * multiplier : value;
+}
+
 /**
  * Aplica un efecto de país sobre un borrador del estado. Las modificaciones
  * respetan las cotas de configuración y no mutan el país original.
@@ -83,11 +93,15 @@ function applyCountryEffect(
   effect: CountryEventEffect,
   config: EngineConfig,
   sectorGrowthShocks: SectorGrowthShocks,
+  shockMultiplier: number,
 ): void {
   const { events, infrastructure, inflation, investmentClimate, politics } = config;
 
   if (effect.energyInfraShock !== undefined) {
-    const shock = assertFinite(effect.energyInfraShock, `${id}.energyInfraShock`);
+    const shock = scaleNegativeShock(
+      assertFinite(effect.energyInfraShock, `${id}.energyInfraShock`),
+      shockMultiplier,
+    );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
       infrastructure: {
@@ -103,9 +117,10 @@ function applyCountryEffect(
 
   if (effect.inflationShock !== undefined || effect.energyCostShock !== undefined) {
     // El encarecimiento energético se transmite a precios con el mismo shock.
-    const shock =
+    const rawShock =
       optionalFinite(effect.inflationShock, `${id}.inflationShock`) +
       optionalFinite(effect.energyCostShock, `${id}.energyCostShock`);
+    const shock = scaleNegativeShock(rawShock, shockMultiplier, true);
     updateCountry(world, drafts, id, (country) => ({
       ...country,
       economy: {
@@ -120,9 +135,13 @@ function applyCountryEffect(
   }
 
   if (effect.defenseBudgetPressure !== undefined) {
-    const pressure = assertFinite(
-      effect.defenseBudgetPressure,
-      `${id}.defenseBudgetPressure`,
+    const pressure = scaleNegativeShock(
+      assertFinite(
+        effect.defenseBudgetPressure,
+        `${id}.defenseBudgetPressure`,
+      ),
+      shockMultiplier,
+      true,
     );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
@@ -181,7 +200,10 @@ function applyCountryEffect(
   }
 
   if (effect.exchangeRateShock !== undefined) {
-    const shock = assertFinite(effect.exchangeRateShock, `${id}.exchangeRateShock`);
+    const shock = scaleNegativeShock(
+      assertFinite(effect.exchangeRateShock, `${id}.exchangeRateShock`),
+      shockMultiplier,
+    );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
       economy: {
@@ -195,7 +217,10 @@ function applyCountryEffect(
   }
 
   if (effect.socialStabilityDelta !== undefined) {
-    const delta = assertFinite(effect.socialStabilityDelta, `${id}.socialStabilityDelta`);
+    const delta = scaleNegativeShock(
+      assertFinite(effect.socialStabilityDelta, `${id}.socialStabilityDelta`),
+      shockMultiplier,
+    );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
       politics: {
@@ -210,9 +235,12 @@ function applyCountryEffect(
   }
 
   if (effect.investmentClimateShock !== undefined) {
-    const shock = assertFinite(
-      effect.investmentClimateShock,
-      `${id}.investmentClimateShock`,
+    const shock = scaleNegativeShock(
+      assertFinite(
+        effect.investmentClimateShock,
+        `${id}.investmentClimateShock`,
+      ),
+      shockMultiplier,
     );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
@@ -239,9 +267,12 @@ function applyCountryEffect(
   }
 
   if (effect.governmentApprovalDelta !== undefined) {
-    const delta = assertFinite(
-      effect.governmentApprovalDelta,
-      `${id}.governmentApprovalDelta`,
+    const delta = scaleNegativeShock(
+      assertFinite(
+        effect.governmentApprovalDelta,
+        `${id}.governmentApprovalDelta`,
+      ),
+      shockMultiplier,
     );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
@@ -257,7 +288,11 @@ function applyCountryEffect(
   }
 
   if (effect.bondYieldShock !== undefined) {
-    const shock = assertFinite(effect.bondYieldShock, `${id}.bondYieldShock`);
+    const shock = scaleNegativeShock(
+      assertFinite(effect.bondYieldShock, `${id}.bondYieldShock`),
+      shockMultiplier,
+      true,
+    );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
       fiscal: {
@@ -272,7 +307,10 @@ function applyCountryEffect(
       sectorGrowthShocks,
       id,
       "services",
-      assertFinite(effect.servicesGrowthShock, `${id}.servicesGrowthShock`),
+      scaleNegativeShock(
+        assertFinite(effect.servicesGrowthShock, `${id}.servicesGrowthShock`),
+        shockMultiplier,
+      ),
     );
   }
 
@@ -281,7 +319,10 @@ function applyCountryEffect(
       sectorGrowthShocks,
       id,
       "industry",
-      assertFinite(effect.industryGrowthShock, `${id}.industryGrowthShock`),
+      scaleNegativeShock(
+        assertFinite(effect.industryGrowthShock, `${id}.industryGrowthShock`),
+        shockMultiplier,
+      ),
     );
   }
 
@@ -364,6 +405,7 @@ export function stepEvents(
   const frictionDrafts: Record<CountryId, Record<CountryId, number>> = {};
   const sectorGrowthShocks: SectorGrowthShocks = {};
   const triggered: ActiveEventRecord[] = [];
+  const shockMultiplier = getDifficultyPreset(world.difficulty).shockSeverityMultiplier;
   let oilPriceShockMultiplier = 1;
 
   for (const event of due) {
@@ -374,10 +416,15 @@ export function stepEvents(
     alreadyFired.add(event.id);
 
     if (event.suggestedEffects.globalOilPriceMultiplier !== undefined) {
-      oilPriceShockMultiplier *= assertFinite(
+      const rawOilMult = assertFinite(
         event.suggestedEffects.globalOilPriceMultiplier,
         `${event.id}.globalOilPriceMultiplier`,
       );
+      const scaledOilMult =
+        rawOilMult > 1 && shockMultiplier !== 1
+          ? Math.max(0, 1 + (rawOilMult - 1) * shockMultiplier)
+          : rawOilMult;
+      oilPriceShockMultiplier *= scaledOilMult;
     }
 
     for (const id of event.affectedCountries) {
@@ -391,10 +438,18 @@ export function stepEvents(
           frictionDrafts,
           id,
           event.affectedCountries,
-          effect.tariffAndSanctionPenalty,
+          effect.tariffAndSanctionPenalty * shockMultiplier,
         );
       }
-      applyCountryEffect(world, drafts, id, effect, config, sectorGrowthShocks);
+      applyCountryEffect(
+        world,
+        drafts,
+        id,
+        effect,
+        config,
+        sectorGrowthShocks,
+        shockMultiplier,
+      );
     }
 
     triggered.push({

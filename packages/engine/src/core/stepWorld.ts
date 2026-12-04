@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { getDifficultyPreset } from "../config/difficulty";
 import type {
   CountryRuntimeState,
   MonthlyReport,
@@ -83,9 +84,15 @@ interface PreTradeStage {
 }
 
 /**
- * Avanza el mundo un mes completo con el orden estricto del plan de Fase 2:
+ * Avanza el mundo un tick semanal completo con el orden estricto del plan de Fase 2:
  * eventos y estocasticidad, decisiones, bloques internos por país, mercados
  * globales y comercio, bloques posteriores y cierre de tick.
+ *
+ * Semántica de dificultad (`world.difficulty`): los multiplicadores del preset
+ * (`shockSeverityMultiplier`, `fiscalToleranceBonus`, `approvalDecayMultiplier`)
+ * se aplican de forma uniforme y *data-driven* a todo el mundo simulado (shocks
+ * globales, eventos negativos, prima de riesgo fiscal y presiones negativas de
+ * aprobación), preservando la simetría entre países y la conservación comercial.
  */
 export function stepWorld(
   world: WorldState,
@@ -94,6 +101,7 @@ export function stepWorld(
   options: WorldStepOptions = {},
 ): WorldStepResult {
   const config = options.config ?? ENGINE_CONFIG;
+  const difficultyPreset = getDifficultyPreset(world.difficulty);
 
   // 1. Eventos históricos y estocasticidad global.
   const events = options.eventCatalog
@@ -104,7 +112,11 @@ export function stepWorld(
         oilPriceShockMultiplier: 1,
         sectorGrowthShocks: {} as SectorGrowthShocks,
       };
-  const stochastic = sampleGlobalStochastics(rng, config);
+  const stochastic = sampleGlobalStochastics(
+    rng,
+    config,
+    difficultyPreset.shockSeverityMultiplier,
+  );
 
   // 2. Decisiones: jugador, IA o ninguna (país no jugable).
   const decisions: Record<CountryId, PolicyDecisions> = {};
@@ -217,6 +229,7 @@ export function stepWorld(
       markets.global,
       { tariffRevenueMonthly: detail.tariffRevenueMonthly },
       config,
+      { fiscalToleranceBonus: difficultyPreset.fiscalToleranceBonus },
     );
     const populationWeeklyGrowth = annualToWeeklyRate(
       fiscal.country.demographics.populationGrowthRate,
@@ -232,6 +245,7 @@ export function stepWorld(
         unemploymentRate: fiscal.country.economy.unemploymentRate,
       },
       config,
+      { approvalDecayMultiplier: difficultyPreset.approvalDecayMultiplier },
     );
 
     finalCountries[id] = politics.country;

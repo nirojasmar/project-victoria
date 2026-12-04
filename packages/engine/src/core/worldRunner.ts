@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import type { DifficultyLevel } from "../config/difficulty";
 import type { CountryProfile } from "../schema/countryProfile";
 import type { PolicyDecisions } from "../schema/simulationState";
 import type { WorldEventCatalog } from "../schema/worldEvents";
@@ -28,6 +29,7 @@ export interface WorldRunOptions {
   /** Semilla determinista del generador pseudoaleatorio. */
   seed: string | number;
   mode?: SimulationMode;
+  difficulty?: DifficultyLevel;
   /** País controlado por el jugador; debe ser jugable. */
   playerCountryId?: CountryId;
   /** Decisiones mensuales del jugador; por defecto no cambia políticas. */
@@ -60,6 +62,7 @@ export function runWorldSimulation(
   const rng = createRng(options.seed);
   let world = createInitialWorldState(profiles, {
     mode: options.mode ?? "sandbox",
+    difficulty: options.difficulty,
     config,
   });
   const history = createWorldHistorySeries(world.countryOrder);

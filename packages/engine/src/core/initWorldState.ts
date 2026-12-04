@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { DEFAULT_DIFFICULTY, type DifficultyLevel } from "../config/difficulty";
 import type { CountryProfile } from "../schema/countryProfile";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import {
@@ -16,6 +17,7 @@ import { assertFinite } from "./math";
 
 export interface WorldInitOptions {
   mode?: SimulationMode;
+  difficulty?: DifficultyLevel;
   config?: EngineConfig;
 }
 
@@ -200,6 +202,7 @@ export function createInitialWorldState(
     month: Number(startDate.slice(5, 7)),
     week: 1,
     mode: options?.mode ?? "sandbox",
+    difficulty: options?.difficulty ?? DEFAULT_DIFFICULTY,
     countryOrder,
     countries,
     global,

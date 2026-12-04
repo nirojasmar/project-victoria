@@ -81,11 +81,16 @@ function creditRatingFromSpread(spread: number): { score: number; label: string 
  * Unidades: PIB, deuda y flujos en miles de millones USD; tasas en decimales
  * anuales. Los flujos fiscales son mensuales y el rendimiento es anual.
  */
+export interface FiscalDifficultyOptions {
+  fiscalToleranceBonus?: number;
+}
+
 export function stepFiscal(
   country: CountryRuntimeState,
   global: GlobalEnvironmentState,
   tradeResult: FiscalTradeInput,
   config: EngineConfig,
+  difficultyOptions: FiscalDifficultyOptions = {},
 ): FiscalStepResult {
   const { fiscal, time } = config;
   const ticksPerYear = time.ticksPerYear;
@@ -238,8 +243,14 @@ export function stepFiscal(
     fiscal.deficitPremiumCoefficient *
       Math.max(0, annualDeficitShare - fiscal.deficitPremiumThreshold),
   );
-  const rawTarget =
-    baseRate + debtPremium + inflationPremium + deficitPremium;
+  const fiscalToleranceBonus = assertFinite(
+    difficultyOptions.fiscalToleranceBonus ?? 0,
+    `stepFiscal(${country.id}).fiscalToleranceBonus`,
+  );
+  const baseRiskPremium = debtPremium + inflationPremium + deficitPremium;
+  const adjustedRiskPremium = Math.max(0, baseRiskPremium - fiscalToleranceBonus);
+  const difficultyFiscalDelta = adjustedRiskPremium - baseRiskPremium;
+  const rawTarget = baseRate + adjustedRiskPremium;
   const targetYield = Math.min(rawTarget, MAX_ANNUAL_BOND_YIELD);
   const targetAdjustment = targetYield - rawTarget;
   const smoothing = monthlySmoothingToWeekly(fiscal.yieldSmoothing);
@@ -247,7 +258,7 @@ export function stepFiscal(
   const nextYield = Math.min(rawNextYield, MAX_ANNUAL_BOND_YIELD);
   const boundAdjustment = nextYield - rawNextYield;
 
-  const bondYield10yMetric = createTrackedMetric(previousYield, [
+  const bondYieldDrivers = [
     {
       id: "global_risk_free",
       label: "Tasa libre de riesgo global",
@@ -264,12 +275,22 @@ export function stepFiscal(
       label: "Prima por déficit",
       delta: smoothing * deficitPremium,
     },
+    ...(difficultyFiscalDelta !== 0
+      ? [
+          {
+            id: "difficulty_fiscal_margin",
+            label: "Margen fiscal por dificultad",
+            delta: smoothing * difficultyFiscalDelta,
+          },
+        ]
+      : []),
     {
       id: "yield_bound",
       label: "Cota de rendimiento",
       delta: smoothing * targetAdjustment + boundAdjustment,
     },
-  ]);
+  ];
+  const bondYield10yMetric = createTrackedMetric(previousYield, bondYieldDrivers);
 
   const spread = Math.max(0, bondYield10yMetric.value - baseRate);
   const { score, label } = creditRatingFromSpread(spread);
