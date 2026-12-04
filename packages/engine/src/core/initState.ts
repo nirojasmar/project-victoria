@@ -24,14 +24,23 @@ export const INITIAL_GLOBAL_ENVIRONMENT: GlobalEnvironmentState = {
  * infraestructura, impuesto corporativo, riesgo país y educación + I+D), para
  * que el primer tick no introduzca un salto estructural.
  */
-function initialInvestmentClimate(profile: CountryProfile, config: EngineConfig): number {
+function initialInvestmentClimate(
+  profile: CountryProfile,
+  security: CountryRuntimeState["security"],
+  structuralModifiers: StructuralModifier[],
+  config: EngineConfig,
+): number {
   const infrastructureAverage =
     (profile.infrastructure.energy +
       profile.infrastructure.transport +
       profile.infrastructure.telecom) /
     3;
 
-  return computeInvestmentClimateTarget(profile, infrastructureAverage, config);
+  return computeInvestmentClimateTarget(
+    { ...profile, security, structuralModifiers },
+    infrastructureAverage,
+    config,
+  );
 }
 
 /** Convierte las participaciones sectoriales del perfil en PIB absoluto. */
@@ -79,6 +88,16 @@ export function createInitialState(
   profile: CountryProfile,
   config: EngineConfig = ENGINE_CONFIG,
 ): SingleCountryWorldState {
+  // Normaliza antes de calcular el clima: los perfiles legacy pueden omitir
+  // seguridad, modificadores y Journal.
+  const security: CountryRuntimeState["security"] = {
+    ...(profile.security ?? { securityIndex: 65, internalConflictSeverity: 0 }),
+  };
+  const structuralModifiers = (profile.structuralModifiers ?? []).map(
+    copyStructuralModifier,
+  );
+  const journalEntries = (profile.journalEntries ?? []).map(copyJournalEntry);
+
   const country: CountryRuntimeState = {
     id: profile.id,
     region: profile.region,
@@ -96,11 +115,16 @@ export function createInitialState(
     trade: { ...profile.trade },
     infrastructure: { ...profile.infrastructure },
     politics: { ...profile.politics },
-    security: { ...(profile.security ?? { securityIndex: 65, internalConflictSeverity: 0 }) },
-    structuralModifiers: (profile.structuralModifiers ?? []).map(copyStructuralModifier),
-    journalEntries: (profile.journalEntries ?? []).map(copyJournalEntry),
+    security,
+    structuralModifiers,
+    journalEntries,
     sectorGdpBillions: initialSectorGdp(profile),
-    investmentClimate: initialInvestmentClimate(profile, config),
+    investmentClimate: initialInvestmentClimate(
+      profile,
+      security,
+      structuralModifiers,
+      config,
+    ),
     lastFiscalBalanceBillions: 0,
     lastTradeBalanceBillions: 0,
     lastMonthlyGdpGrowth: 0,

@@ -127,14 +127,14 @@
         {
           "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 0.4,
-          "label": "Deuda ≤ 40% del PIB"
+          "threshold": 0.2,
+          "label": "Deuda ≤ 20% del PIB"
         },
         {
           "metric": "reservesBillionsUsd",
           "operator": ">=",
-          "threshold": 400.0,
-          "label": "Reservas ≥ 400 mil millones USD"
+          "threshold": 520.0,
+          "label": "Reservas ≥ 520 mil millones USD"
         }
       ],
       "requiredWeeks": 16,

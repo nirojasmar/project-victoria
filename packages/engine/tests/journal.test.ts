@@ -536,6 +536,60 @@ describe("stepJournal — pureza y seguridad numérica", () => {
   });
 });
 
+describe("stepJournal — seguridad numérica e inmutabilidad", () => {
+  it("un colapso semanal < -1 produce gdpGrowthAnnual = -1", () => {
+    const collapsed: CountryRuntimeState = { ...baseCountry, lastMonthlyGdpGrowth: -2 };
+    const entry = activeEntry([
+      { metric: "gdpGrowthAnnual", operator: "<=", threshold: -1 },
+    ]);
+    const result = stepJournal(withEntries(collapsed, [entry]), ENGINE_CONFIG);
+
+    expect(result.newlyCompletedEntries).toHaveLength(1);
+  });
+
+  it("rechaza requiredWeeks no positivo o no entero y weeksMet negativo", () => {
+    const condition: JournalTargetCondition = {
+      metric: "securityIndex",
+      operator: ">=",
+      threshold: 0,
+    };
+
+    for (const requiredWeeks of [0, -1, 1.5]) {
+      expect(() =>
+        stepJournal(
+          withEntries(baseCountry, [activeEntry([condition], { requiredWeeks })]),
+          ENGINE_CONFIG,
+        ),
+      ).toThrow(RangeError);
+    }
+
+    expect(() =>
+      stepJournal(
+        withEntries(baseCountry, [activeEntry([condition], { weeksMet: -1 })]),
+        ENGINE_CONFIG,
+      ),
+    ).toThrow(RangeError);
+  });
+
+  it("no comparte la referencia de newlyCompletedEntries con el estado", () => {
+    const condition: JournalTargetCondition = {
+      metric: "securityIndex",
+      operator: ">=",
+      threshold: 0,
+    };
+    const result = stepJournal(
+      withEntries(baseCountry, [activeEntry([condition])]),
+      ENGINE_CONFIG,
+    );
+    const completed = result.newlyCompletedEntries[0];
+    const stored = entryOf(result.country, "test_entry");
+
+    expect(completed).toBeDefined();
+    expect(completed).not.toBe(stored);
+    expect(completed?.targetConditions[0]).not.toBe(stored.targetConditions[0]);
+  });
+});
+
 describe("stepJournal — integración COL", () => {
   it("completa Pacificación en la semana 24 y mejora clima de inversión y PIB", () => {
     const initial = createInitialState(CountryProfileSchema.parse(COL), ENGINE_CONFIG);

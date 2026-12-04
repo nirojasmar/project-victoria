@@ -428,6 +428,14 @@ export const ENGINE_CONFIG = {
     inflationSensitivity: 5,
     /** Puntos de índice perdidos con severidad de conflicto interna = 1. */
     conflictPenalty: 15,
+    /** Seguridad a partir de la cual el conflicto interno empieza a reducirse. */
+    conflictDecaySecurityThreshold: 55,
+    /** Exceso de seguridad sobre el umbral que reduce 1.0 de severidad al año. */
+    conflictDecaySpan: 20,
+    /** Seguridad por debajo de la cual el conflicto interno puede recrudecer. */
+    conflictWorsenSecurityThreshold: 35,
+    /** Déficit de seguridad bajo el umbral que añade 1.0 de severidad al año. */
+    conflictWorsenSpan: 20,
     /** Señales normalizadas acotadas a ±2 desviaciones. */
     signalBound: 2,
     minIndex: 0,
