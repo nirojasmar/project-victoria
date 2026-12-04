@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { annualToMonthlyRate, assertFinite, clamp, roundTo } from "../src/core/math";
+import {
+  annualToMonthlyRate,
+  annualToWeeklyRate,
+  assertFinite,
+  clamp,
+  monthlyInertiaToWeekly,
+  monthlySmoothingToWeekly,
+  roundTo,
+} from "../src/core/math";
 import { createTrackedMetric, type Driver } from "../src/core/tracked";
 import { ENGINE_CONFIG } from "../src/config/constants";
 
@@ -25,6 +33,48 @@ describe("annualToMonthlyRate", () => {
   it("floors rates at -100% instead of producing NaN", () => {
     expect(Number.isFinite(annualToMonthlyRate(-1.5))).toBe(true);
     expect(annualToMonthlyRate(-1)).toBe(-1);
+  });
+});
+
+describe("annualToWeeklyRate", () => {
+  it("compounds back to the annual rate over 48 weeks", () => {
+    const weekly = annualToWeeklyRate(0.06);
+    expect(Math.pow(1 + weekly, 48) - 1).toBeCloseTo(0.06, 12);
+  });
+
+  it("returns 0 for a 0% annual rate and handles negative rates", () => {
+    expect(annualToWeeklyRate(0)).toBe(0);
+    expect(annualToWeeklyRate(-0.12)).toBeLessThan(0);
+    expect(Math.pow(1 + annualToWeeklyRate(-0.12), 48) - 1).toBeCloseTo(-0.12, 12);
+  });
+
+  it("floors rates at -100% instead of producing NaN", () => {
+    expect(Number.isFinite(annualToWeeklyRate(-1.5))).toBe(true);
+    expect(annualToWeeklyRate(-1)).toBe(-1);
+  });
+});
+
+describe("monthlyInertiaToWeekly & monthlySmoothingToWeekly", () => {
+  it("raises weekly inertia to the 4th power to match monthly inertia", () => {
+    const weekly = monthlyInertiaToWeekly(0.9);
+    expect(Math.pow(weekly, 4)).toBeCloseTo(0.9, 12);
+  });
+
+  it("clamps inertia to [0, 1] and rejects non-finite inputs", () => {
+    expect(monthlyInertiaToWeekly(-0.5)).toBe(0);
+    expect(monthlyInertiaToWeekly(1.5)).toBe(1);
+    expect(() => monthlyInertiaToWeekly(Number.NaN)).toThrow(/monthlyInertiaToWeekly/);
+  });
+
+  it("applies 4 weekly smoothing steps to match 1 monthly smoothing step", () => {
+    const alphaM = 0.25;
+    const alphaW = monthlySmoothingToWeekly(alphaM);
+    let value = 0;
+    const target = 100;
+    for (let week = 0; week < 4; week += 1) {
+      value += alphaW * (target - value);
+    }
+    expect(value).toBeCloseTo(25, 10);
   });
 });
 

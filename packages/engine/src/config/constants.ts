@@ -5,7 +5,9 @@
  */
 export const ENGINE_CONFIG = {
   time: {
+    weeksPerMonth: 4,
     monthsPerYear: 12,
+    ticksPerYear: 48,
   },
 
   global: {
@@ -381,8 +383,10 @@ export const ENGINE_CONFIG = {
   },
 
   ai: {
-    /** Meses entre revisiones ordinarias de política de cada país. */
-    reviewIntervalMonths: 3,
+    /** Ticks semanales entre revisiones ordinarias de política de cada país (12 sem = 1 trimestre). */
+    reviewIntervalTicks: 12,
+    /** Ticks semanales mínimos entre revisiones de emergencia (4 sem = 1 mes). */
+    emergencyIntervalTicks: 4,
     /** Umbral de inflación (decimal) que dispara revisión mensual de emergencia. */
     emergencyInflationThreshold: 0.2,
     /** Déficit anualizado (share del PIB) que dispara revisión de emergencia. */

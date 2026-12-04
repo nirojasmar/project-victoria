@@ -64,7 +64,7 @@ describe("decideAiPolicies — regla monetaria", () => {
       rate = next!;
 
       state = {
-        ...atTick(state, state.tick + 1),
+        ...atTick(state, state.tick + ENGINE_CONFIG.ai.emergencyIntervalTicks),
         aiMemory: {
           ...state.aiMemory,
           ARG: { lastActionTick: state.tick, lastReasons: result.reasons },
@@ -85,7 +85,7 @@ describe("decideAiPolicies — regla monetaria", () => {
   });
 
   it("mueve la tasa hacia la regla de Taylor en revisión ordinaria", () => {
-    const result = decideAiPolicies(atTick(world, 1), "CHN");
+    const result = decideAiPolicies(atTick(world, 10), "CHN");
     const country = getCountry(world, "CHN");
     const next = result.decisions.centralBankRate;
     expect(next).toBeDefined();
@@ -113,7 +113,7 @@ describe("decideAiPolicies — regla monetaria", () => {
 
 describe("decideAiPolicies — infraestructura", () => {
   it("aumenta el gasto en infraestructura ante cuello de botella con déficit moderado", () => {
-    const state = withCountry(atTick(world, 1), "CHN", (country) => ({
+    const state = withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
       infrastructure: { ...country.infrastructure, transport: 40 },
       lastFiscalBalanceBillions: -10,
@@ -162,7 +162,7 @@ describe("decideAiPolicies — países no jugables e inexistentes", () => {
 
 describe("decideAiPolicies — regla fiscal", () => {
   it("consolida con deuda alta y evita impuestos directos si la informalidad es alta", () => {
-    const state = withCountry(world, "COL", (country) => ({
+    const state = withCountry(atTick(world, 9), "COL", (country) => ({
       ...country,
       fiscal: { ...country.fiscal, debtToGdpRatio: 1.2 },
     }));
@@ -184,7 +184,7 @@ describe("decideAiPolicies — regla fiscal", () => {
   });
 
   it("consolida con impuesto directo cuando la informalidad es baja", () => {
-    const state = atTick(world, 1);
+    const state = atTick(world, 7);
     const before = getCountry(state, "ESP");
 
     const result = decideAiPolicies(state, "ESP");
@@ -221,7 +221,7 @@ describe("decideAiPolicies — regla fiscal", () => {
 
 describe("decideAiPolicies — regla comercial", () => {
   it("sube aranceles ante déficit comercial crónico y arancel bajo", () => {
-    const state = withCountry(atTick(world, 1), "CHN", (country) => ({
+    const state = withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
       lastTradeBalanceBillions: -50,
     }));
@@ -250,7 +250,7 @@ describe("decideAiPolicies — regla comercial", () => {
   });
 
   it("sube aranceles con déficit comercial si la inflación está contenida", () => {
-    const state = withCountry(atTick(world, 1), "CHN", (country) => ({
+    const state = withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
       economy: { ...country.economy, inflationRate: 0.08 },
       trade: { ...country.trade, avgTariffRate: 0.02 },
@@ -284,18 +284,18 @@ describe("decideAiPolicies — regla comercial", () => {
 
 describe("decideAiPolicies — cadencia", () => {
   it("escalona la revisión por índice en countryOrder", () => {
-    // CHN ocupa el índice 2: actúa cuando (tick + 2) % 3 === 0.
+    // CHN ocupa el índice 2: actúa cuando (tick + 2) % 12 === 0.
     expect(decideAiPolicies(atTick(world, 0), "CHN")).toEqual({
       applied: false,
       decisions: {},
       reasons: [],
     });
-    expect(decideAiPolicies(atTick(world, 1), "CHN").applied).toBe(true);
+    expect(decideAiPolicies(atTick(world, 10), "CHN").applied).toBe(true);
   });
 
   it("respeta el cooldown de lastActionTick", () => {
     const state: WorldState = {
-      ...atTick(world, 1),
+      ...atTick(world, 10),
       aiMemory: {
         ...world.aiMemory,
         CHN: { lastActionTick: 0, lastReasons: [] },
@@ -308,11 +308,20 @@ describe("decideAiPolicies — cadencia", () => {
     });
   });
 
-  it("la emergencia habilita revisión mensual sin esperar el escalonado", () => {
-    // ARG (índice 0) no toca revisión escalonada en el tick 1, pero está en
-    // emergencia por inflación y ya actuó el mes anterior.
-    const state: WorldState = {
+  it("la emergencia habilita revisión cada 4 semanas sin esperar el escalonado", () => {
+    // ARG (índice 0) no toca revisión escalonada en el tick 4, pero está en
+    // emergencia por inflación y ya pasaron 4 semanas desde la última acción.
+    const tooSoon: WorldState = {
       ...atTick(world, 1),
+      aiMemory: {
+        ...world.aiMemory,
+        ARG: { lastActionTick: 0, lastReasons: [] },
+      },
+    };
+    expect(decideAiPolicies(tooSoon, "ARG").applied).toBe(false);
+
+    const state: WorldState = {
+      ...atTick(world, 4),
       aiMemory: {
         ...world.aiMemory,
         ARG: { lastActionTick: 0, lastReasons: [] },
@@ -324,7 +333,7 @@ describe("decideAiPolicies — cadencia", () => {
 
 describe("decideAiPolicies — recorte presupuestario acotado", () => {
   it("no deja la suma bajo budgetTotalMin ni la partida bajo su piso", () => {
-    const state = withCountry(world, "COL", (country) => ({
+    const state = withCountry(atTick(world, 9), "COL", (country) => ({
       ...country,
       fiscal: {
         ...country.fiscal,
@@ -389,7 +398,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
   });
 
   it("respeta el techo de impuestos en consolidación", () => {
-    const state = withCountry(atTick(world, 1), "ESP", (country) => ({
+    const state = withCountry(atTick(world, 7), "ESP", (country) => ({
       ...country,
       fiscal: {
         ...country.fiscal,
@@ -408,7 +417,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
   });
 
   it("no sube la tasa si ya supera el techo y describe solo el gasto recortado", () => {
-    const state = withCountry(atTick(world, 1), "ESP", (country) => ({
+    const state = withCountry(atTick(world, 7), "ESP", (country) => ({
       ...country,
       fiscal: {
         ...country.fiscal,
@@ -425,7 +434,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
   });
 
   it("describe solo el impuesto cuando no hay margen para recortar gasto", () => {
-    const state = withCountry(atTick(world, 1), "ESP", (country) => ({
+    const state = withCountry(atTick(world, 7), "ESP", (country) => ({
       ...country,
       fiscal: {
         ...country.fiscal,
@@ -531,7 +540,7 @@ describe("decideAiPolicies — razones fieles", () => {
     energy?: number;
     transport?: number;
   }): WorldState =>
-    withCountry(atTick(world, 1), "CHN", (country) => ({
+    withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
       infrastructure: {
         ...country.infrastructure,
@@ -574,7 +583,7 @@ describe("decideAiPolicies — razones fieles", () => {
   });
 
   it("baja la tasa con inflación baja y desempleo bajo sin decir desempleo alto", () => {
-    const state = atTick(world, 2);
+    const state = atTick(world, 5);
     const current = getCountry(state, "JPN").economy.centralBankRate;
     const result = decideAiPolicies(state, "JPN");
 
@@ -659,7 +668,7 @@ describe("decideAiPolicies — garantías del motor", () => {
   });
 
   it("no deja que la suma de gasto supere budgetTotalMax al invertir en infraestructura", () => {
-    const state = withCountry(atTick(world, 1), "CHN", (country) => ({
+    const state = withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
       infrastructure: { ...country.infrastructure, energy: 40 },
       fiscal: {

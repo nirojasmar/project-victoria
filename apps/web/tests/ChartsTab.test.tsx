@@ -83,7 +83,7 @@ describe("ChartsTab — series históricas con ECharts", () => {
     const player = history?.countries.COL;
     if (!history || !player) throw new Error("El historial de COL no se inicializó");
 
-    expect(xAxisData(lastOption(0))).toEqual(["2022-01"]);
+    expect(xAxisData(lastOption(0))).toEqual(["2022-01-S1"]);
     expect(optionSeries(lastOption(0))[0]?.data).toEqual([...player.gdp]);
     expect(optionSeries(lastOption(0))[0]?.data).toHaveLength(1);
   });
@@ -100,10 +100,10 @@ describe("ChartsTab — series históricas con ECharts", () => {
     if (!history || !player) throw new Error("El historial de COL no se actualizó");
 
     expect(xAxisData(lastOption(0))).toEqual([
-      "2022-01",
-      "2022-02",
-      "2022-03",
-      "2022-04",
+      "2022-01-S1",
+      "2022-01-S2",
+      "2022-01-S3",
+      "2022-01-S4",
     ]);
     expect(optionSeries(lastOption(0))[0]?.data).toHaveLength(4);
     expect(optionSeries(lastOption(1))[0]?.data).toEqual([...player.energyInfra]);

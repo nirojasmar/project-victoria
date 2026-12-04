@@ -59,18 +59,13 @@ export function sampleGlobalStochastics(
     return zeroSample();
   }
 
-  const oilAmplitude = nonNegativeAmplitude(
-    oilPriceAmplitude,
-    "stochastic.oilPriceAmplitude",
-  );
-  const sectorAmplitude = nonNegativeAmplitude(
-    sectorGrowthAmplitude,
-    "stochastic.sectorGrowthAmplitude",
-  );
-  const demandAmplitude = nonNegativeAmplitude(
-    demandGrowthAmplitude,
-    "stochastic.demandGrowthAmplitude",
-  );
+  const scale = 1 / Math.sqrt(config.time.weeksPerMonth);
+  const oilAmplitude =
+    nonNegativeAmplitude(oilPriceAmplitude, "stochastic.oilPriceAmplitude") * scale;
+  const sectorAmplitude =
+    nonNegativeAmplitude(sectorGrowthAmplitude, "stochastic.sectorGrowthAmplitude") * scale;
+  const demandAmplitude =
+    nonNegativeAmplitude(demandGrowthAmplitude, "stochastic.demandGrowthAmplitude") * scale;
 
   const oilPriceDelta = rng.range(-oilAmplitude, oilAmplitude);
   const globalDemandGrowthDelta = rng.range(-demandAmplitude, demandAmplitude);

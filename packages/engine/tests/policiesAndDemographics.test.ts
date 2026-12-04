@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import COL from "../../data/countries/COL.json";
-import { annualToMonthlyRate } from "../src/core/math";
+import { annualToWeeklyRate } from "../src/core/math";
 import { createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type { CountryRuntimeState } from "../src/schema/simulationState";
@@ -108,16 +108,16 @@ describe("applyPolicies", () => {
 describe("stepDemographics", () => {
   const profile = colProfile;
 
-  it("crece con la tasa mensual equivalente de la tasa anual", () => {
+  it("crece con la tasa semanal equivalente de la tasa anual", () => {
     const before = baseCountry.demographics.populationMillions;
-    const expected = before * (1 + annualToMonthlyRate(profile.demographics.populationGrowthRate));
+    const expected = before * (1 + annualToWeeklyRate(profile.demographics.populationGrowthRate));
     const after = stepDemographics(baseCountry);
     expect(after.demographics.populationMillions).toBeCloseTo(expected, 12);
   });
 
-  it("doce meses reproducen el crecimiento anual compuesto", () => {
+  it("48 semanas reproducen el crecimiento anual compuesto", () => {
     let country = baseCountry;
-    for (let month = 0; month < 12; month += 1) country = stepDemographics(country);
+    for (let week = 0; week < 48; week += 1) country = stepDemographics(country);
 
     const expected =
       baseCountry.demographics.populationMillions * (1 + profile.demographics.populationGrowthRate);

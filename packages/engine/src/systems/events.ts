@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { historyDate } from "../core/history";
 import { assertFinite, clamp } from "../core/math";
 import type { CountryRuntimeState, SectorId } from "../schema/simulationState";
 import type { CountryEventEffect, WorldEventCatalog } from "../schema/worldEvents";
@@ -343,11 +344,18 @@ export function stepEvents(
     return neutralResult(world);
   }
 
-  const date = dateKey(world.year, world.month);
+  const monthKey = dateKey(world.year, world.month);
+  const weekKey = historyDate(world.year, world.month, world.week);
   const alreadyFired = new Set(world.triggeredEvents.map((event) => event.id));
-  const due = catalog.events.filter(
-    (event) => event.date === date && !alreadyFired.has(event.id),
-  );
+  const due = catalog.events.filter((event) => {
+    if (alreadyFired.has(event.id)) {
+      return false;
+    }
+    if (event.date === weekKey) {
+      return true;
+    }
+    return world.week === 1 && event.date === monthKey;
+  });
   if (due.length === 0) {
     return neutralResult(world);
   }

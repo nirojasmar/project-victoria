@@ -82,10 +82,10 @@ describe("stepTrade — flujos y trazabilidad", () => {
     expect(first.country.economy.exchangeRateIndex).toBeGreaterThan(0);
   });
 
-  it("la recaudación arancelaria es el flujo importado mensual por el arancel", () => {
+  it("la recaudación arancelaria es el flujo importado semanal por el arancel", () => {
     const result = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
     const expected =
-      (result.country.trade.importsBillionsUsd / ENGINE_CONFIG.time.monthsPerYear) *
+      (result.country.trade.importsBillionsUsd / ENGINE_CONFIG.time.ticksPerYear) *
       COL_COUNTRY.trade.avgTariffRate;
 
     expect(result.tariffRevenueMonthly).toBeCloseTo(expected, 12);

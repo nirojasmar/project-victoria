@@ -1,5 +1,11 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
-import type { CountryRuntimeState, MonthlyReport, PolicyDecisions, SectorId } from "../schema/simulationState";
+import type {
+  CountryRuntimeState,
+  MonthlyReport,
+  PolicyDecisions,
+  SectorId,
+  WeekOfMonth,
+} from "../schema/simulationState";
 import type { WorldEventCatalog } from "../schema/worldEvents";
 import type {
   CountryId,
@@ -22,7 +28,7 @@ import { stepPolitics } from "../systems/politics";
 import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldTrade } from "../systems/worldTrade";
 import { historyDate } from "./history";
-import { annualToMonthlyRate, assertFinite } from "./math";
+import { annualToWeeklyRate, assertFinite } from "./math";
 import type { Rng } from "./rng";
 import { averageInfrastructureMetric } from "./step";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
@@ -212,16 +218,16 @@ export function stepWorld(
       { tariffRevenueMonthly: detail.tariffRevenueMonthly },
       config,
     );
-    const populationMonthlyGrowth = annualToMonthlyRate(
+    const populationWeeklyGrowth = annualToWeeklyRate(
       fiscal.country.demographics.populationGrowthRate,
     );
-    const monthlyGdpPerCapitaGrowth =
-      (1 + stage.economy.monthlyGdpGrowth) / Math.max(1 + populationMonthlyGrowth, 1e-9) - 1;
+    const weeklyGdpPerCapitaGrowth =
+      (1 + stage.economy.monthlyGdpGrowth) / Math.max(1 + populationWeeklyGrowth, 1e-9) - 1;
     const politics = stepPolitics(
       fiscal.country,
       {
         taxChangeDelta: stage.taxChangeDelta,
-        monthlyGdpPerCapitaGrowth,
+        monthlyGdpPerCapitaGrowth: weeklyGdpPerCapitaGrowth,
         inflationRate: fiscal.country.economy.inflationRate,
         unemploymentRate: fiscal.country.economy.unemploymentRate,
       },
@@ -303,7 +309,7 @@ export function stepWorld(
 
   const report: WorldMonthlyReport = {
     tick: world.tick,
-    date: historyDate(world.year, world.month),
+    date: historyDate(world.year, world.month, world.week),
     global: {
       worldGdp: worldGdpMetric,
       globalOilPriceIndex: markets.globalOilPriceIndex,
@@ -315,9 +321,12 @@ export function stepWorld(
     eventsTriggered: events.triggered,
   };
 
+  const weeksPerMonth = config.time.weeksPerMonth;
   const monthsPerYear = config.time.monthsPerYear;
-  const month = (world.month % monthsPerYear) + 1;
-  const year = world.month === monthsPerYear ? world.year + 1 : world.year;
+  const isMonthEnd = world.week >= weeksPerMonth;
+  const week = (isMonthEnd ? 1 : world.week + 1) as WeekOfMonth;
+  const month = isMonthEnd ? (world.month % monthsPerYear) + 1 : world.month;
+  const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
   return {
     world: {
@@ -328,6 +337,7 @@ export function stepWorld(
       tick: world.tick + 1,
       year,
       month,
+      week,
     },
     report,
   };

@@ -83,16 +83,17 @@ function createWorld(mode: WorldState["mode"] = "sandbox"): WorldState {
 }
 
 describe("stepWorld", () => {
-  it("avanza un mes y arma un informe completo por país", () => {
+  it("avanza una semana y arma un informe completo por país", () => {
     const world = createWorld();
     const { world: next, report } = stepWorld(world, {}, createRng("step-basic"));
 
     expect(next.tick).toBe(world.tick + 1);
     expect(next.year).toBe(world.year);
-    expect(next.month).toBe(world.month + 1);
+    expect(next.month).toBe(world.month);
+    expect(next.week).toBe(2);
 
     expect(report.tick).toBe(world.tick);
-    expect(report.date).toBe("2022-01");
+    expect(report.date).toBe("2022-01-S1");
     expect(Object.keys(report.countries).sort()).toEqual([...world.countryOrder].sort());
     expect(Object.keys(report.aiActions).sort()).toEqual([...world.countryOrder].sort());
     expect(report.eventsTriggered).toEqual([]);
@@ -224,10 +225,10 @@ describe("stepWorld", () => {
     const early = createInitialWorldState(earlyProfiles);
     const { report } = stepWorld(early, {}, createRng("step-year-padding"));
 
-    expect(report.date).toBe("0001-01");
+    expect(report.date).toBe("0001-01-S1");
 
     const regular = stepWorld(createWorld(), {}, createRng("step-year-regular"));
-    expect(regular.report.date).toBe("2022-01");
+    expect(regular.report.date).toBe("2022-01-S1");
   });
 
   it("sólo dispara eventos históricos en modo historical_2022", () => {
@@ -284,17 +285,18 @@ describe("runWorldSimulation", () => {
     expect(profiles).toEqual(snapshot);
   });
 
-  it("devuelve el historial por tick y el último informe", () => {
-    const result = runWorldSimulation(profiles, { months: 12, seed: "history" });
+  it("devuelve el historial por tick y el último informe (48 semanas = 1 año)", () => {
+    const result = runWorldSimulation(profiles, { months: 48, seed: "history" });
 
-    expect(result.history.ticks).toHaveLength(13);
-    expect(result.history.dates).toHaveLength(13);
-    expect(result.history.dates[0]).toBe("2022-01");
-    expect(result.history.dates[12]).toBe("2023-01");
-    expect(result.lastReport?.date).toBe("2022-12");
-    expect(result.finalState.tick).toBe(12);
+    expect(result.history.ticks).toHaveLength(49);
+    expect(result.history.dates).toHaveLength(49);
+    expect(result.history.dates[0]).toBe("2022-01-S1");
+    expect(result.history.dates[48]).toBe("2023-01-S1");
+    expect(result.lastReport?.date).toBe("2022-12-S4");
+    expect(result.finalState.tick).toBe(48);
     expect(result.finalState.year).toBe(2023);
     expect(result.finalState.month).toBe(1);
+    expect(result.finalState.week).toBe(1);
   });
 
   it("acepta cero meses y rechaza meses inválidos", () => {

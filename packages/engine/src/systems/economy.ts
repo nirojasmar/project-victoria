@@ -1,5 +1,5 @@
 import type { EngineConfig } from "../config/constants";
-import { annualToMonthlyRate, assertFinite, clamp } from "../core/math";
+import { annualToWeeklyRate, assertFinite, clamp } from "../core/math";
 import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
 import type {
   CountryRuntimeState,
@@ -242,7 +242,8 @@ export function stepEconomy(
       },
     ];
 
-    const baseGrowth = annualToMonthlyRate(sectorConfig.baseGrowthAnnual);
+    const baseGrowth = annualToWeeklyRate(sectorConfig.baseGrowthAnnual);
+    const weeklySensitivity = economy.sensitivityScale / config.time.weeksPerMonth;
     let growth = baseGrowth;
     const sectorDeltas: Array<{ id: string; label: string; delta: number }> = [
       { id: "base_growth", label: "Crecimiento base", delta: previous * baseGrowth },
@@ -250,7 +251,7 @@ export function stepEconomy(
 
     for (const spec of specs) {
       const contribution =
-        spec.sign * sectorConfig[spec.beta] * spec.signal * economy.sensitivityScale;
+        spec.sign * sectorConfig[spec.beta] * spec.signal * weeklySensitivity;
       growth += contribution;
       sectorDeltas.push({ id: spec.id, label: spec.label, delta: previous * contribution });
     }
@@ -266,8 +267,8 @@ export function stepEconomy(
 
     const boundedGrowth = clamp(
       assertFinite(growth, `economy(${country.id}).${id}.growth`),
-      economy.minMonthlyGrowth,
-      economy.maxMonthlyGrowth,
+      economy.minMonthlyGrowth / config.time.weeksPerMonth,
+      economy.maxMonthlyGrowth / config.time.weeksPerMonth,
     );
 
     // Protege contra PIB sectorial no finito o no positivo: conserva el nivel previo.
@@ -315,11 +316,11 @@ export function stepEconomy(
   const monthlyGdpGrowth =
     previousTotal > 0 ? assertFinite(safeTotal / previousTotal - 1, "monthlyGdpGrowth") : 0;
 
-  const populationMonthlyGrowth = annualToMonthlyRate(
+  const populationWeeklyGrowth = annualToWeeklyRate(
     country.demographics.populationGrowthRate,
   );
   const realPerCapitaGrowth =
-    (1 + monthlyGdpGrowth) / Math.max(1 + populationMonthlyGrowth, 1e-9) - 1;
+    (1 + monthlyGdpGrowth) / Math.max(1 + populationWeeklyGrowth, 1e-9) - 1;
   const gdpPerCapitaPppUsd = assertFinite(
     country.economy.gdpPerCapitaPppUsd * (1 + realPerCapitaGrowth),
     `economy(${country.id}).gdpPerCapitaPppUsd`,

@@ -100,6 +100,23 @@ describe("stepEvents", () => {
     expect(second.world.triggeredEvents).toHaveLength(first.triggered.length);
   });
 
+  it("dispara eventos mensuales (YYYY-MM) solo en la semana 1 y no los duplica en semanas 2..4", () => {
+    const base = at(worldAt("historical_2022"), 2022, 2);
+    const week2Only = stepEvents({ ...base, week: 2 }, catalog);
+    expect(week2Only.triggered).toEqual([]);
+
+    const week1 = stepEvents({ ...base, week: 1 }, catalog);
+    expect(week1.triggered.length).toBeGreaterThan(0);
+
+    const week2After = stepEvents({ ...week1.world, week: 2 }, catalog);
+    const week3After = stepEvents({ ...week2After.world, week: 3 }, catalog);
+    const week4After = stepEvents({ ...week3After.world, week: 4 }, catalog);
+    expect(week2After.triggered).toEqual([]);
+    expect(week3After.triggered).toEqual([]);
+    expect(week4After.triggered).toEqual([]);
+    expect(week4After.world.triggeredEvents).toHaveLength(week1.triggered.length);
+  });
+
   it("no dispara eventos en modo sandbox", () => {
     const base = at(worldAt("sandbox"), 2022, 2);
     const result = stepEvents(base, catalog);

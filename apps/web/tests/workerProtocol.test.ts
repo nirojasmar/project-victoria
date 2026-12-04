@@ -193,11 +193,11 @@ describe("protocolo de simulación y cliente", () => {
       mode: "historical_2022",
       playerCountryId: PLAYER,
     });
-    const historicalState = await historical.stepMonths({ count: 2 });
+    const historicalState = await historical.stepMonths({ count: 5 });
 
     const sandbox = makeClient();
     await sandbox.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
-    const sandboxState = await sandbox.stepMonths({ count: 2 });
+    const sandboxState = await sandbox.stepMonths({ count: 5 });
 
     expect(historicalState.world.triggeredEvents.length).toBeGreaterThan(0);
     expect(historicalState.lastReport?.eventsTriggered.length).toBeGreaterThan(0);

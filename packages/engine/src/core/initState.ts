@@ -91,6 +91,7 @@ export function createInitialState(
     tick: 0,
     year: Number(profile.startDate.slice(0, 4)),
     month: Number(profile.startDate.slice(5, 7)),
+    week: 1,
     country,
     global: { ...INITIAL_GLOBAL_ENVIRONMENT },
   };

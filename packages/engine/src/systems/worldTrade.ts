@@ -111,7 +111,7 @@ export function stepWorldTrade(
   config: EngineConfig = ENGINE_CONFIG,
 ): WorldTradeStepResult {
   const { trade, time, worldTrade } = config;
-  const { monthsPerYear } = time;
+  const { ticksPerYear } = time;
   const order = world.countryOrder;
 
   assertFinite(world.global.globalOilPriceIndex, "stepWorldTrade.globalOilPriceIndex");
@@ -240,8 +240,8 @@ export function stepWorldTrade(
       }
       const levelTarget = structuralTarget > 0 ? structuralTarget : previousFlow;
 
-      const convergence = worldTrade.structuralAnchorRate / monthsPerYear;
-      const levelRate = worldTrade.levelEffectsRate / monthsPerYear;
+      const convergence = worldTrade.structuralAnchorRate / ticksPerYear;
+      const levelRate = worldTrade.levelEffectsRate / ticksPerYear;
       const anchorChange = (structuralTarget - previousFlow) * convergence;
       const exchangeChange = levelTarget * exchangeTerm * levelRate;
       const oilChange = levelTarget * oilTerm * levelRate;
@@ -333,11 +333,11 @@ export function stepWorldTrade(
     const previousImported = previousImports[id] ?? 0;
 
     const tradeBalanceMonthly = assertFinite(
-      (exportsBillionsUsd - importsBillionsUsd) / monthsPerYear,
+      (exportsBillionsUsd - importsBillionsUsd) / ticksPerYear,
       `stepWorldTrade(${id}).tradeBalanceMonthly`,
     );
     const tariffRevenueMonthly = assertFinite(
-      (importsBillionsUsd / monthsPerYear) * country.trade.avgTariffRate,
+      (importsBillionsUsd / ticksPerYear) * country.trade.avgTariffRate,
       `stepWorldTrade(${id}).tariffRevenueMonthly`,
     );
 
@@ -376,49 +376,49 @@ export function stepWorldTrade(
       {
         id: "partner_demand",
         label: "Demanda de los socios comerciales",
-        delta: balanceComponents.demand / monthsPerYear,
+        delta: balanceComponents.demand / ticksPerYear,
       },
       {
         id: "oil_price",
         label: "Precio del petróleo",
-        delta: balanceComponents.oil / monthsPerYear,
+        delta: balanceComponents.oil / ticksPerYear,
       },
       {
         id: "exchange_competitiveness",
         label: "Competitividad cambiaria",
-        delta: balanceComponents.exchange / monthsPerYear,
+        delta: balanceComponents.exchange / ticksPerYear,
       },
       {
         id: "tariffs_and_sanctions",
         label: "Aranceles y sanciones",
-        delta: balanceComponents.tariffs / monthsPerYear,
+        delta: balanceComponents.tariffs / ticksPerYear,
       },
       {
         id: "structural_anchor",
         label: "Ancla estructural por PIB",
-        delta: balanceComponents.anchor / monthsPerYear,
+        delta: balanceComponents.anchor / ticksPerYear,
       },
     ];
     if (balanceComponents.floor !== 0) {
       tradeBalanceDrivers.push({
         id: "floor_cap",
         label: "Piso en cero de los flujos",
-        delta: balanceComponents.floor / monthsPerYear,
+        delta: balanceComponents.floor / ticksPerYear,
       });
     }
 
     const tradeBalanceMetric = createTrackedMetric(
-      (previousExported - previousImported) / monthsPerYear,
+      (previousExported - previousImported) / ticksPerYear,
       tradeBalanceDrivers,
     );
     const tariffRevenueMetric = createTrackedMetric(
-      (previousImported / monthsPerYear) * country.trade.avgTariffRate,
+      (previousImported / ticksPerYear) * country.trade.avgTariffRate,
       [
         {
           id: "import_volume",
           label: "Volumen importado",
           delta:
-            ((importsBillionsUsd - previousImported) / monthsPerYear) *
+            ((importsBillionsUsd - previousImported) / ticksPerYear) *
             country.trade.avgTariffRate,
         },
       ],

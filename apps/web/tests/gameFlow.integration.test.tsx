@@ -141,7 +141,7 @@ describe("flujo completo de juego", () => {
     expect(world.countries.COL?.economy.centralBankRate).toBeCloseTo(0.2, 10);
     expect(world.countries.COL?.fiscal.budgetPctGdp.infrastructure).toBeCloseTo(0.4, 10);
     expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 6/120");
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Jul 2022");
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Feb 2022 · S3");
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Energía" }));

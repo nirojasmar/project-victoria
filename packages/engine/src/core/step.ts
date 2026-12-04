@@ -3,6 +3,7 @@ import type {
   MonthlyReport,
   PolicyDecisions,
   SingleCountryWorldState,
+  WeekOfMonth,
 } from "../schema/simulationState";
 import { stepDemographics } from "../systems/demographics";
 import { stepEconomy } from "../systems/economy";
@@ -18,7 +19,7 @@ import { stepLabor } from "../systems/labor";
 import { applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
 import { stepTrade } from "../systems/trade";
-import { annualToMonthlyRate, assertFinite } from "./math";
+import { annualToWeeklyRate, assertFinite } from "./math";
 import type { Rng } from "./rng";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
 
@@ -79,6 +80,7 @@ export function step(
   assertFinite(state.tick, "step.tick");
   assertFinite(state.year, "step.year");
   assertFinite(state.month, "step.month");
+  assertFinite(state.week, "step.week");
 
   // 1. Políticas + demografía.
   const policyResult = applyPolicies(state.country, decisions);
@@ -125,18 +127,18 @@ export function step(
     config,
   );
 
-  const populationMonthlyGrowth = annualToMonthlyRate(
+  const populationWeeklyGrowth = annualToWeeklyRate(
     fiscal.country.demographics.populationGrowthRate,
   );
-  const monthlyGdpPerCapitaGrowth = assertFinite(
-    (1 + economy.monthlyGdpGrowth) / Math.max(1 + populationMonthlyGrowth, 1e-9) - 1,
-    "step.monthlyGdpPerCapitaGrowth",
+  const weeklyGdpPerCapitaGrowth = assertFinite(
+    (1 + economy.monthlyGdpGrowth) / Math.max(1 + populationWeeklyGrowth, 1e-9) - 1,
+    "step.weeklyGdpPerCapitaGrowth",
   );
   const politics = stepPolitics(
     fiscal.country,
     {
       taxChangeDelta: policyResult.taxChangeDelta,
-      monthlyGdpPerCapitaGrowth,
+      monthlyGdpPerCapitaGrowth: weeklyGdpPerCapitaGrowth,
       inflationRate: fiscal.country.economy.inflationRate,
       unemploymentRate: fiscal.country.economy.unemploymentRate,
     },
@@ -164,14 +166,18 @@ export function step(
     bondYield10y: fiscal.bondYield10yMetric,
   };
 
-  const month = (state.month % config.time.monthsPerYear) + 1;
-  const year = state.month === config.time.monthsPerYear ? state.year + 1 : state.year;
+  const isMonthEnd = state.week >= config.time.weeksPerMonth;
+  const week = (isMonthEnd ? 1 : state.week + 1) as WeekOfMonth;
+  const month = isMonthEnd ? (state.month % config.time.monthsPerYear) + 1 : state.month;
+  const year =
+    isMonthEnd && state.month === config.time.monthsPerYear ? state.year + 1 : state.year;
 
   return {
     state: {
       tick: state.tick + 1,
       year,
       month,
+      week,
       country: politics.country,
       global: { ...state.global },
     },

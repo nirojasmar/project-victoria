@@ -198,6 +198,7 @@ export function createInitialWorldState(
     tick: 0,
     year: Number(startDate.slice(0, 4)),
     month: Number(startDate.slice(5, 7)),
+    week: 1,
     mode: options?.mode ?? "sandbox",
     countryOrder,
     countries,

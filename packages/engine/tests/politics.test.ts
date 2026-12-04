@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import COL from "../../data/countries/COL.json";
 import { ENGINE_CONFIG } from "../src/config/constants";
+import { monthlyInertiaToWeekly } from "../src/core/math";
 import { createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type { CountryRuntimeState } from "../src/schema/simulationState";
@@ -121,7 +122,7 @@ describe("stepPolitics — aprobación ciudadana", () => {
 
     expect(driverDelta(below.governmentApproval, "inflation_excess")).toBeUndefined();
     expect(driverDelta(above.governmentApproval, "inflation_excess")).toBeCloseTo(
-      (-0.3 * 0.07 * 100) / 12,
+      (-0.3 * 0.07 * 100) / 48,
       10,
     );
     expect(above.governmentApproval.value).toBeLessThan(
@@ -140,7 +141,7 @@ describe("stepPolitics — aprobación ciudadana", () => {
 
     expect(driverDelta(structural.governmentApproval, "unemployment_gap")).toBeUndefined();
     expect(driverDelta(high.governmentApproval, "unemployment_gap")).toBeCloseTo(
-      (-0.4 * 0.12 * 100) / 12,
+      (-0.4 * 0.12 * 100) / 48,
       10,
     );
     expect(high.governmentApproval.value).toBeLessThan(
@@ -160,10 +161,10 @@ describe("stepPolitics — aprobación ciudadana", () => {
     );
     expect(
       high.governmentApproval.value - low.governmentApproval.value,
-    ).toBeCloseTo((0.2 * 0.13 * 100) / 12, 10);
+    ).toBeCloseTo((0.2 * 0.13 * 100) / 48, 10);
   });
 
-  it("los flujos anuales aportan un doceavo por mes, no la tasa anual completa", () => {
+  it("los flujos anuales aportan un cuarentaiochoavo por semana, no la tasa anual completa", () => {
     const country = withSpending(neutralCountry(), 0.1, 0.05);
     const result = stepPolitics(
       withMacro(country, 0.15, 0.14),
@@ -172,15 +173,15 @@ describe("stepPolitics — aprobación ciudadana", () => {
     );
 
     expect(driverDelta(result.governmentApproval, "inflation_excess")).toBeCloseTo(
-      (-0.3 * 0.12 * 100) / 12,
+      (-0.3 * 0.12 * 100) / 48,
       10,
     );
     expect(driverDelta(result.governmentApproval, "unemployment_gap")).toBeCloseTo(
-      (-0.4 * 0.06 * 100) / 12,
+      (-0.4 * 0.06 * 100) / 48,
       10,
     );
     expect(driverDelta(result.governmentApproval, "social_spending")).toBeCloseTo(
-      (0.2 * 0.15 * 100) / 12,
+      (0.2 * 0.15 * 100) / 48,
       10,
     );
   });
@@ -239,8 +240,10 @@ describe("stepPolitics — estabilidad social", () => {
     // Solo se aplica (1 - inercia) de la presión del mes; el déficit de
     // aprobación pesa 0.5 y el gasto público estable (admin + salud, anual)
     // aporta en doceavos.
+    const weeklyPressureShare =
+      1 - monthlyInertiaToWeekly(ENGINE_CONFIG.politics.stability.monthlyInertia);
     expect(stabilityChange).toBeCloseTo(
-      0.1 * (0.5 * 8 - (1 * 6.5) / 12),
+      weeklyPressureShare * (0.5 * 8 - (1 * 6.5) / 12),
       8,
     );
   });
@@ -248,12 +251,14 @@ describe("stepPolitics — estabilidad social", () => {
   it("una aprobación baja deteriora la estabilidad", () => {
     const country = withApproval(withSpending(neutralCountry(), 0, 0), 20);
     const result = stepPolitics(country, NEUTRAL_INPUTS, ENGINE_CONFIG);
+    const weeklyPressureShare =
+      1 - monthlyInertiaToWeekly(ENGINE_CONFIG.politics.stability.monthlyInertia);
 
     expect(result.socialStability.value).toBeLessThan(
       result.socialStability.previous,
     );
     expect(driverDelta(result.socialStability, "approval_shortfall")).toBeCloseTo(
-      -0.5,
+      -5 * weeklyPressureShare,
       10,
     );
   });
@@ -261,16 +266,18 @@ describe("stepPolitics — estabilidad social", () => {
   it("inflación y desempleo extremos deterioran la estabilidad", () => {
     const country = withMacro(neutralCountry(), 0.2, 0.2);
     const result = stepPolitics(country, NEUTRAL_INPUTS, ENGINE_CONFIG);
+    const weeklyPressureShare =
+      1 - monthlyInertiaToWeekly(ENGINE_CONFIG.politics.stability.monthlyInertia);
 
     expect(result.socialStability.value).toBeLessThan(
       result.socialStability.previous,
     );
     expect(driverDelta(result.socialStability, "inflation_pressure")).toBeCloseTo(
-      -0.15,
+      -1.5 * weeklyPressureShare,
       10,
     );
     expect(driverDelta(result.socialStability, "unemployment_pressure")).toBeCloseTo(
-      -0.2,
+      -2 * weeklyPressureShare,
       10,
     );
     expect(
@@ -281,8 +288,10 @@ describe("stepPolitics — estabilidad social", () => {
   it("con macro estable, más gasto en administración y justicia recupera la estabilidad más rápido", () => {
     const low = withSpending(neutralCountry(), 0.1405, 0.049, 0.01);
     const high = withSpending(neutralCountry(), 0.1405, 0.049, 0.1);
-    const lowResult = runPolitics(low, NEUTRAL_INPUTS, 12);
-    const highResult = runPolitics(high, NEUTRAL_INPUTS, 12);
+    const lowResult = runPolitics(low, NEUTRAL_INPUTS, 48);
+    const highResult = runPolitics(high, NEUTRAL_INPUTS, 48);
+    const weeklyPressureShare =
+      1 - monthlyInertiaToWeekly(ENGINE_CONFIG.politics.stability.monthlyInertia);
 
     expect(lowResult.socialStability.value).toBeGreaterThan(50);
     expect(highResult.socialStability.value).toBeGreaterThan(
@@ -293,12 +302,12 @@ describe("stepPolitics — estabilidad social", () => {
       "admin_and_justice_spending",
     );
     expect(highDriver).toBeCloseTo(
-      (0.1 * 1 * 100 * (0.1 + 0.1405)) / 12,
+      (weeklyPressureShare * 1 * 100 * (0.1 + 0.1405)) / 12,
       10,
     );
   });
 
-  it("un país con aprobación 25 y estabilidad 40 recupera estabilidad en 24 meses si la macro es estable y la aprobación supera 45", () => {
+  it("un país con aprobación 25 y estabilidad 40 recupera estabilidad en 24 meses (96 semanas) si la macro es estable y la aprobación supera 45", () => {
     const improved = withSpending(withMacro(neutralCountry(), 0.03, 0.08), 0.3, 0.1);
     const country: CountryRuntimeState = {
       ...withApproval(improved, 25),
@@ -307,8 +316,8 @@ describe("stepPolitics — estabilidad social", () => {
 
     const result = runPolitics(
       country,
-      { taxChangeDelta: 0, monthlyGdpPerCapitaGrowth: 0.005 },
-      24,
+      { taxChangeDelta: 0, monthlyGdpPerCapitaGrowth: 0.005 / 4 },
+      96,
     );
 
     expect(result.governmentApproval.value).toBeGreaterThan(45);

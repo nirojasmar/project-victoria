@@ -136,7 +136,9 @@ describe("stepEconomy", () => {
     const driverSum = result.gdpMetric.drivers.reduce((sum, driver) => sum + driver.delta, 0);
 
     for (const id of SECTOR_IDS) {
-      expect(result.sectorGrowthRates[id]).toBe(tightConfig.economy.maxMonthlyGrowth);
+      expect(result.sectorGrowthRates[id]).toBe(
+        tightConfig.economy.maxMonthlyGrowth / tightConfig.time.weeksPerMonth,
+      );
     }
     expect(sectorSum).toBeCloseTo(result.country.economy.gdpBillionsUsd, 8);
     expect(result.gdpMetric.value).toBeCloseTo(result.country.economy.gdpBillionsUsd, 8);
