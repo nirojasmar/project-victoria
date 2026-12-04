@@ -164,8 +164,8 @@ describe("modo mundial", () => {
     expect(lines).toHaveLength(1 + 3 * (1 + 13));
     expect(lines[0]).toContain("country_id");
     expect(lines[0]).toContain("world_trade_billions_usd");
-    expect(lines[1]?.startsWith("0,2022-01,WORLD,")).toBe(true);
-    expect(lines[2]?.startsWith("0,2022-01,")).toBe(true);
+    expect(lines[1]?.startsWith("0,2022-01-S1,WORLD,")).toBe(true);
+    expect(lines[2]?.startsWith("0,2022-01-S1,")).toBe(true);
   });
 
   it("exporta JSON mundial estructurado", () => {
@@ -212,7 +212,7 @@ describe("main", () => {
   it("simula el mundo histórico con jugador COL y eventos de febrero 2022", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const result = main([
-      "--world", "--mode", "historical_2022", "--player", "COL", "--months", "2", "--seed", "42",
+      "--world", "--mode", "historical_2022", "--player", "COL", "--months", "5", "--seed", "42",
     ]);
     if (!isWorldResult(result)) {
       throw new Error("se esperaba un WorldSimulationResult");

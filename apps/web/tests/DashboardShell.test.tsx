@@ -74,7 +74,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
 
     await clickAdvance("+1 Mes", 1);
 
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Feb 2022");
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022 · S2");
     expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 1/120");
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
 
@@ -94,7 +94,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
 
     await clickAdvance("+3 Meses", 3);
 
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Abr 2022");
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022 · S4");
     expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 3/120");
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
   });
@@ -285,6 +285,7 @@ describe("OverviewTab", () => {
   it("lista eventos históricos y acciones aplicadas por la IA tras avanzar", async () => {
     await startGame("COL", "historical_2022");
     await clickAdvance("+3 Meses", 3);
+    await clickAdvance("+3 Meses", 6);
 
     const world = state().world;
     const causalLog = state().causalLog;

@@ -245,6 +245,7 @@ describe("contratos de mundo", () => {
       tick: 0,
       year: 2022,
       month: 1,
+      week: 1,
       mode: "sandbox",
       countryOrder: ids,
       countries: { COL: col, RDM: rdm },

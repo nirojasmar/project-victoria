@@ -41,7 +41,7 @@ const PROFILES: CountryProfile[] = [
 ].map((raw) => CountryProfileSchema.parse(raw));
 const HISTORICAL_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(EVENTS);
 
-const MONTHS = 120;
+const WEEKS = 480;
 const DEVELOPED = ["USA", "DEU", "GBR", "JPN", "ESP"] as const;
 const EMERGING = ["COL", "MEX", "BRA", "SAU", "CHN", "RUS"] as const;
 
@@ -58,12 +58,12 @@ interface Scenario {
   final: WorldState;
 }
 
-function run(mode: WorldState["mode"], months = MONTHS): Scenario {
+function run(mode: WorldState["mode"], weeks = WEEKS): Scenario {
   const config = deterministicConfig();
   const initial = createInitialWorldState(PROFILES, { mode, config });
   const rng = createRng(`world-calibration-${mode}`);
   let world = initial;
-  for (let month = 0; month < months; month += 1) {
+  for (let week = 0; week < weeks; week += 1) {
     world = stepWorld(world, {}, rng, {
       config,
       eventCatalog: mode === "historical_2022" ? HISTORICAL_CATALOG : undefined,
@@ -73,7 +73,7 @@ function run(mode: WorldState["mode"], months = MONTHS): Scenario {
 }
 
 function annualCagr(initial: number, final: number): number {
-  return Math.pow(final / initial, 1 / (MONTHS / 12)) - 1;
+  return Math.pow(final / initial, 1 / (WEEKS / 48)) - 1;
 }
 
 function country(scenario: Scenario, id: string) {

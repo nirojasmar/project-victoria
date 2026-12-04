@@ -93,17 +93,21 @@ export function formatIndex(index: number): string {
   return decimalFormatter.format(index);
 }
 
-/** Mes del motor `"2022-01"` como `"Ene 2022"`. */
-export function formatDateLabel(month: string): string {
-  const match = /^(\d{4})-(\d{2})$/.exec(month);
+/**
+ * Fecha del motor `"2022-01"` como `"Ene 2022"`, o `"2022-01-S1"` como
+ * `"Ene 2022 · S1"`.
+ */
+export function formatDateLabel(date: string): string {
+  const match = /^(\d{4})-(\d{2})(?:-S([1-4]))?$/.exec(date);
   if (!match) return DASH;
 
   const year = match[1];
   const monthIndex = Number(match[2]);
+  const week = match[3];
   const name = MONTHS[monthIndex - 1];
   if (!year || !name) return DASH;
 
-  return `${name} ${year}`;
+  return week ? `${name} ${year} · S${week}` : `${name} ${year}`;
 }
 
 /** Población en millones (`51,5 M`). */

@@ -1,5 +1,5 @@
 import type { EngineConfig } from "../config/constants";
-import { annualToMonthlyRate, assertFinite } from "../core/math";
+import { annualToMonthlyRate, annualToWeeklyRate, assertFinite } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState, SectorGdpBillions } from "../schema/simulationState";
 
@@ -20,6 +20,21 @@ const SECTOR_IDS = [
 ] as const satisfies readonly (keyof SectorGdpBillions)[];
 
 /**
+ * Tendencia semanal de crecimiento estructural: tasas base sectoriales
+ * ponderadas por el peso de cada sector en el PIB.
+ */
+export function structuralWeeklyGrowth(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+): number {
+  let annualTrend = 0;
+  for (const id of SECTOR_IDS) {
+    annualTrend += country.economy.sectors[id] * config.economy.sectors[id].baseGrowthAnnual;
+  }
+  return annualToWeeklyRate(annualTrend);
+}
+
+/**
  * Tendencia mensual de crecimiento estructural: tasas base sectoriales
  * ponderadas por el peso de cada sector en el PIB.
  */
@@ -35,7 +50,7 @@ export function structuralMonthlyGrowth(
 }
 
 /**
- * Actualiza desempleo e informalidad del mes con la Ley de Okun y los
+ * Actualiza desempleo e informalidad de la semana con la Ley de Okun y los
  * incentivos de formalización. Función pura: devuelve un país nuevo y las dos
  * métricas con sus drivers. Ver `docs/outline_tecnico_y_esquema_de_datos.md` §7.3.
  */
@@ -48,7 +63,7 @@ export function stepLabor(
   assertFinite(monthlyGdpGrowth, `stepLabor(${country.id}).monthlyGdpGrowth`);
 
   // Desempleo: un crecimiento por encima de la tendencia estructural lo reduce.
-  const trendMonthlyGrowth = structuralMonthlyGrowth(country, config);
+  const trendWeeklyGrowth = structuralWeeklyGrowth(country, config);
   const unemploymentMetric = createTrackedMetric(
     country.economy.unemploymentRate,
     [
@@ -56,7 +71,7 @@ export function stepLabor(
         id: "okun_gap",
         label: "Brecha de crecimiento (Ley de Okun)",
         delta: assertFinite(
-          -labor.okunCoefficient * (monthlyGdpGrowth - trendMonthlyGrowth),
+          -labor.okunCoefficient * (monthlyGdpGrowth - trendWeeklyGrowth),
           `labor.unemployment(${country.id})`,
         ),
       },
@@ -69,17 +84,19 @@ export function stepLabor(
   const previousInformality = country.economy.informalityRate;
   const directTaxBurden = country.fiscal.taxRates.income + country.fiscal.taxRates.corporate;
   const taxExcess = Math.max(0, directTaxBurden - labor.directTaxNeutralThreshold);
-  // Gasto institucional anual (% del PIB) convertido a su flujo mensual.
-  const institutionalSpendingMonthly =
+  // Gasto institucional anual (% del PIB) convertido a su flujo semanal.
+  const institutionalSpendingWeekly =
     (country.fiscal.budgetPctGdp.education + country.fiscal.budgetPctGdp.adminAndJustice) /
-    time.monthsPerYear;
+    time.ticksPerYear;
   const formalGrowth = Math.max(0, monthlyGdpGrowth);
 
   const drivers: Driver[] = [
     {
       id: "direct_tax_burden",
       label: "Carga tributaria directa",
-      delta: labor.informalityTaxSensitivity * taxExcess * previousInformality,
+      delta:
+        (labor.informalityTaxSensitivity * taxExcess * previousInformality) /
+        time.weeksPerMonth,
     },
     {
       id: "formal_growth",
@@ -92,7 +109,7 @@ export function stepLabor(
       label: "Gasto institucional",
       delta:
         -labor.informalityInstitutionalSpendingSensitivity *
-        institutionalSpendingMonthly *
+        institutionalSpendingWeekly *
         previousInformality,
     },
   ];

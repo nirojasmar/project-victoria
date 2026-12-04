@@ -1,5 +1,5 @@
 import type { EngineConfig } from "../config/constants";
-import { assertFinite, clamp } from "../core/math";
+import { assertFinite, monthlyInertiaToWeekly } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
 
@@ -56,13 +56,13 @@ function stepApproval(
 ): TrackedMetric {
   const { approval, minIndex, maxIndex } = config.politics;
   const neutralUnemployment = config.economy.neutral.unemploymentRate;
-  const monthsPerYear = config.time.monthsPerYear;
+  const ticksPerYear = config.time.ticksPerYear;
   const socialSpending =
     country.fiscal.budgetPctGdp.healthAndSocial + country.fiscal.budgetPctGdp.education;
 
   // La inflación, la brecha de desempleo y el gasto social son tasas/flujos
-  // anuales: se aplican en doceavos. El crecimiento per cápita ya es mensual y
-  // el cambio de impuestos es un shock puntual del mes.
+  // anuales: se aplican en cuarentaiochoavos (48 semanas/año). El crecimiento
+  // per cápita ya es semanal y el cambio de impuestos es un shock puntual.
   const drivers: Driver[] = [
     {
       id: "gdp_per_capita_growth",
@@ -77,7 +77,7 @@ function stepApproval(
       delta:
         (-approval.inflationWeight *
           percentagePoints(Math.max(0, inflationRate - approval.inflationThreshold))) /
-        monthsPerYear,
+        ticksPerYear,
     },
     {
       id: "unemployment_gap",
@@ -85,7 +85,7 @@ function stepApproval(
       delta:
         (-approval.unemploymentWeight *
           percentagePoints(unemploymentRate - neutralUnemployment)) /
-        monthsPerYear,
+        ticksPerYear,
     },
     {
       id: "tax_change",
@@ -96,7 +96,7 @@ function stepApproval(
       id: "social_spending",
       label: "Gasto en salud, educación y protección social",
       delta:
-        (approval.socialSpendingWeight * percentagePoints(socialSpending)) / monthsPerYear,
+        (approval.socialSpendingWeight * percentagePoints(socialSpending)) / ticksPerYear,
     },
   ];
 
@@ -172,8 +172,8 @@ function stepStability(
     },
   ];
 
-  // La inercia absorbe parte de la presión: solo se aplica (1 - inercia).
-  const retention = clamp(stability.monthlyInertia, 0, 1);
+  // La inercia semanal absorbe parte de la presión: (1 - lambda_w).
+  const retention = monthlyInertiaToWeekly(stability.monthlyInertia);
   const applied = pressures.map((driver) => ({
     ...driver,
     delta: driver.delta * (1 - retention),

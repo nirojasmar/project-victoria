@@ -33,13 +33,13 @@ function safeRatio(numerator: number, denominator: number): number | null {
   return numerator / denominator;
 }
 
-/** Convierte un flujo mensual (miles de millones USD) en share anual del PIB. */
+/** Convierte un flujo semanal (miles de millones USD) en share anual del PIB. */
 function annualShareOfGdp(
-  monthlyBillionsUsd: number,
+  weeklyBillionsUsd: number,
   gdpBillionsUsd: number,
-  monthsPerYear: number,
+  ticksPerYear: number,
 ): number | null {
-  return safeRatio(monthlyBillionsUsd * monthsPerYear, gdpBillionsUsd);
+  return safeRatio(weeklyBillionsUsd * ticksPerYear, gdpBillionsUsd);
 }
 
 /** Suma de las partidas presupuestarias como share del PIB. */
@@ -93,7 +93,7 @@ export function decideAiPolicies(
   if (country === undefined || !country.playable) return empty;
 
   const ai = config.ai;
-  const monthsPerYear = config.time.monthsPerYear;
+  const { monthsPerYear, ticksPerYear } = config.time;
   const gdp = country.economy.gdpBillionsUsd;
   const inflation = country.economy.inflationRate;
   const unemployment = country.economy.unemploymentRate;
@@ -101,12 +101,12 @@ export function decideAiPolicies(
   const fiscalDeficitShare = annualShareOfGdp(
     -country.lastFiscalBalanceBillions,
     gdp,
-    monthsPerYear,
+    ticksPerYear,
   );
   const tradeDeficitShare = annualShareOfGdp(
     -country.lastTradeBalanceBillions,
     gdp,
-    monthsPerYear,
+    ticksPerYear,
   );
 
   const monthlyImports = country.trade.importsBillionsUsd / monthsPerYear;
@@ -128,11 +128,13 @@ export function decideAiPolicies(
 
   const memory = world.aiMemory[countryId];
   const neverActed = memory === undefined || memory.lastActionTick < 0;
+  const emergencyReady =
+    neverActed || world.tick - memory.lastActionTick >= ai.emergencyIntervalTicks;
   const cooledDown =
-    neverActed || world.tick - memory.lastActionTick >= ai.reviewIntervalMonths;
-  const staggered = isStaggeredReview(world, countryId, ai.reviewIntervalMonths);
+    neverActed || world.tick - memory.lastActionTick >= ai.reviewIntervalTicks;
+  const staggered = isStaggeredReview(world, countryId, ai.reviewIntervalTicks);
 
-  if (!emergency && !(cooledDown && staggered)) return empty;
+  if (!(emergency && emergencyReady) && !(cooledDown && staggered)) return empty;
 
   const decisions: PolicyDecisions = {};
   const reasons: string[] = [];

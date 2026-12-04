@@ -81,7 +81,7 @@ export function appendWorldHistoryPoint(
   }
 
   history.ticks.push(worldState.tick);
-  history.dates.push(historyDate(worldState.year, worldState.month));
+  history.dates.push(historyDate(worldState.year, worldState.month, worldState.week));
   history.global.worldGdp.push(worldState.global.worldGdpBillionsUsd);
   history.global.worldInflation.push(worldState.global.worldInflationWeighted);
   history.global.worldTrade.push(worldState.global.worldTradeBillionsUsd);
@@ -103,6 +103,7 @@ export function appendWorldHistoryPoint(
       tick: worldState.tick,
       year: worldState.year,
       month: worldState.month,
+      week: worldState.week,
       country,
       global: worldState.global,
     });

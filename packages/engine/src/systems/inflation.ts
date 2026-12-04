@@ -1,8 +1,8 @@
 import type { EngineConfig } from "../config/constants";
-import { assertFinite, clamp } from "../core/math";
+import { assertFinite, clamp, monthlyInertiaToWeekly } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
-import { structuralMonthlyGrowth } from "./labor";
+import { structuralWeeklyGrowth } from "./labor";
 
 /**
  * Entradas externas del paso de inflación. Tasas en decimales
@@ -43,7 +43,10 @@ export function stepInflation(
   inputs: InflationInputs,
   config: EngineConfig,
 ): InflationStepResult {
-  const { inflation, economy } = config;
+  const { inflation, economy, time } = config;
+  const weeksPerMonth = time.weeksPerMonth;
+  const weeklyInertia = monthlyInertiaToWeekly(inflation.inertiaWeight);
+  const weeklyPressureWeight = 1 - weeklyInertia;
   const previous = assertFinite(
     country.economy.inflationRate,
     `stepInflation(${country.id}).previousInflation`,
@@ -76,13 +79,13 @@ export function stepInflation(
 
   // Demanda: brecha de crecimiento frente a la tendencia estructural y
   // desempleo por debajo del neutro (mercado de trabajo tensionado).
-  const growthGap = monthlyGdpGrowth - structuralMonthlyGrowth(country, config);
+  const growthGap = monthlyGdpGrowth - structuralWeeklyGrowth(country, config);
   const unemploymentGap = Math.max(
     0,
     economy.neutral.unemploymentRate - country.economy.unemploymentRate,
   );
   const demandPressure =
-    inflation.demandGdpSensitivity * growthGap +
+    inflation.demandGdpSensitivity * growthGap * weeksPerMonth +
     inflation.demandUnemploymentSensitivity * unemploymentGap;
 
   // Costos energéticos: saturación de infraestructura e índice de petróleo
@@ -91,7 +94,7 @@ export function stepInflation(
     inflation.energyBottleneckSensitivity * energyBottleneck +
     inflation.oilPricePassThrough * (oilIndex / 100 - 1);
 
-  const exchangePressure = inflation.exchangePassThrough * exchangeRateDelta;
+  const exchangePressure = inflation.exchangePassThrough * exchangeRateDelta * weeksPerMonth;
 
   const monetaryBrake =
     inflation.monetaryBrake * (previous - country.economy.centralBankRate);
@@ -100,27 +103,27 @@ export function stepInflation(
     {
       id: "inertia",
       label: "Inercia inflacionaria",
-      delta: (inflation.inertiaWeight - 1) * previous,
+      delta: (weeklyInertia - 1) * previous,
     },
     {
       id: "demand_pressure",
       label: "Presión de demanda",
-      delta: inflation.pressureWeight * demandPressure,
+      delta: weeklyPressureWeight * demandPressure,
     },
     {
       id: "energy_bottleneck",
       label: "Presión de costos energéticos",
-      delta: inflation.pressureWeight * energyPressure,
+      delta: weeklyPressureWeight * energyPressure,
     },
     {
       id: "exchange_pass_through",
       label: "Pass-through cambiario",
-      delta: inflation.pressureWeight * exchangePressure,
+      delta: weeklyPressureWeight * exchangePressure,
     },
     {
       id: "monetary_brake",
       label: "Freno monetario",
-      delta: inflation.pressureWeight * monetaryBrake,
+      delta: weeklyPressureWeight * monetaryBrake,
     },
   ];
 

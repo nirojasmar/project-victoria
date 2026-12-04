@@ -6,7 +6,8 @@ import { createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type { CountryRuntimeState } from "../src/schema/simulationState";
 import { stepInflation, type InflationInputs } from "../src/systems/inflation";
-import { structuralMonthlyGrowth } from "../src/systems/labor";
+import { monthlyInertiaToWeekly } from "../src/core/math";
+import { structuralWeeklyGrowth } from "../src/systems/labor";
 
 const argCountry = createInitialState(CountryProfileSchema.parse(ARG)).country;
 const braCountry = createInitialState(CountryProfileSchema.parse(BRA)).country;
@@ -28,7 +29,7 @@ function withUnemployment(country: CountryRuntimeState, rate: number): CountryRu
 /** Entradas sin presiones: crecimiento en tendencia, sin shocks. */
 function neutralInputs(country: CountryRuntimeState): InflationInputs {
   return {
-    monthlyGdpGrowth: structuralMonthlyGrowth(country, ENGINE_CONFIG),
+    monthlyGdpGrowth: structuralWeeklyGrowth(country, ENGINE_CONFIG),
     energyBottleneck: 0,
     globalOilPriceIndex: 100,
     exchangeRateDelta: 0,
@@ -56,12 +57,13 @@ describe("stepInflation — inercia", () => {
     );
 
     const { inflationMetric } = stepInflation(country, neutralInputs(country), ENGINE_CONFIG);
+    const weeklyInertia = monthlyInertiaToWeekly(ENGINE_CONFIG.inflation.inertiaWeight);
 
-    expect(inflationMetric.value).toBeCloseTo(ENGINE_CONFIG.inflation.inertiaWeight * 0.1, 12);
+    expect(inflationMetric.value).toBeCloseTo(weeklyInertia * 0.1, 12);
     expect(inflationMetric.drivers).toHaveLength(1);
     expect(inflationMetric.drivers[0]?.id).toBe("inertia");
     expect(inflationMetric.drivers[0]?.delta).toBeCloseTo(
-      (ENGINE_CONFIG.inflation.inertiaWeight - 1) * 0.1,
+      (weeklyInertia - 1) * 0.1,
       12,
     );
   });
@@ -145,8 +147,12 @@ describe("stepInflation — presiones", () => {
       (driver) => driver.id === "exchange_pass_through",
     );
 
+    const weeklyPressure = 1 - monthlyInertiaToWeekly(ENGINE_CONFIG.inflation.inertiaWeight);
     expect(exchangeDriver?.delta).toBeCloseTo(
-      ENGINE_CONFIG.inflation.exchangePassThrough * ENGINE_CONFIG.inflation.pressureWeight * 0.1,
+      ENGINE_CONFIG.inflation.exchangePassThrough *
+        weeklyPressure *
+        0.1 *
+        ENGINE_CONFIG.time.weeksPerMonth,
       12,
     );
     expect(
@@ -165,7 +171,7 @@ describe("stepInflation — presiones", () => {
 });
 
 describe("stepInflation — choque de petróleo", () => {
-  it("un petróleo en 135 eleva la inflación entre 0.5 y 2.5 pp en doce meses", () => {
+  it("un petróleo en 135 eleva la inflación entre 0.5 y 2.5 pp en doce meses (48 semanas)", () => {
     // Tasa neutral (real = 0) para aislar el canal energético del freno monetario.
     const calm = withCentralBankRate(withInflation(braCountry, 0.05), 0.05);
     const inputs = neutralInputs(calm);
@@ -173,7 +179,7 @@ describe("stepInflation — choque de petróleo", () => {
 
     let baseline = calm;
     let shocked = calm;
-    for (let month = 0; month < 12; month += 1) {
+    for (let week = 0; week < 48; week += 1) {
       baseline = stepInflation(baseline, inputs, ENGINE_CONFIG).country;
       const result = stepInflation(shocked, shock, ENGINE_CONFIG);
       shocked = result.country;

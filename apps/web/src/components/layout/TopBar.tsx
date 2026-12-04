@@ -115,7 +115,7 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
           <div className="flex flex-wrap items-center gap-4">
             <div className="text-right">
               <p data-testid="topbar-date" className="text-sm font-semibold text-slate-100">
-                {formatDateLabel(historyDate(world.year, world.month))}
+                {formatDateLabel(historyDate(world.year, world.month, world.week))}
               </p>
               <p data-testid="topbar-month" className="text-xs text-slate-400">
                 Mes {world.tick}/{MVP_GOAL_MONTHS}

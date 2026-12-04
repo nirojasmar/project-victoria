@@ -7,7 +7,7 @@
  */
 
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
-import { assertFinite, clamp } from "../core/math";
+import { assertFinite, clamp, monthlySmoothingToWeekly } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import type { GlobalMarketState, WorldState } from "../schema/worldState";
@@ -63,6 +63,9 @@ export function computeGlobalRiskFreeRateMetric(
   config: EngineConfig,
 ): TrackedMetric {
   const { globalMarkets, global } = config;
+  const riskFreeSmoothing = monthlySmoothingToWeekly(
+    globalMarkets.riskFreeRateSmoothingMonthly,
+  );
   const reserveCountries = countries.filter(
     (country) => country.fiscal.isReserveCurrency,
   );
@@ -74,9 +77,7 @@ export function computeGlobalRiskFreeRateMetric(
         {
           id: "default_risk_free_anchor",
           label: "Convergencia hacia la tasa libre de riesgo neutral",
-          delta:
-            globalMarkets.riskFreeRateSmoothingMonthly *
-            (global.defaultRiskFreeRate - previousRiskFreeRate),
+          delta: riskFreeSmoothing * (global.defaultRiskFreeRate - previousRiskFreeRate),
         },
       ],
       [globalMarkets.riskFreeRateMin, globalMarkets.riskFreeRateMax],
@@ -108,7 +109,7 @@ export function computeGlobalRiskFreeRateMetric(
         id: country.id,
         label: `Bono 10a de ${country.id} ponderado por PIB`,
         delta:
-          globalMarkets.riskFreeRateSmoothingMonthly *
+          riskFreeSmoothing *
           weight *
           ((yieldByCountry.get(country.id) ?? 0) - previousRiskFreeRate),
       });
@@ -142,7 +143,7 @@ export function stepGlobalMarkets(
   config: EngineConfig = ENGINE_CONFIG,
 ): GlobalMarketsStepResult {
   const { globalMarkets, time } = config;
-  const { monthsPerYear } = time;
+  const { ticksPerYear } = time;
   const oilIndexBase = assertFinite(
     globalMarkets.oilPriceBase,
     "stepGlobalMarkets.oilPriceBase",
@@ -244,15 +245,18 @@ export function stepGlobalMarkets(
     MAX_SAFE_MONTHLY_GROWTH,
   );
   const annualizedGrowth =
-    Math.pow(1 + safeMonthlyGrowth, monthsPerYear) - 1;
+    Math.pow(1 + safeMonthlyGrowth, ticksPerYear) - 1;
   const annualGrowthTarget = clamp(
     annualizedGrowth,
     globalMarkets.demandGrowthMinAnnual,
     globalMarkets.demandGrowthMaxAnnual,
   );
+  const demandSmoothing = monthlySmoothingToWeekly(
+    globalMarkets.demandGrowthSmoothingMonthly,
+  );
   const globalDemandGrowthAnnual = clamp(
     world.global.globalDemandGrowthAnnual +
-      globalMarkets.demandGrowthSmoothingMonthly *
+      demandSmoothing *
         (annualGrowthTarget - world.global.globalDemandGrowthAnnual) +
       assertFinite(
         inputs.stochasticDemandDelta ?? 0,
@@ -275,9 +279,12 @@ export function stepGlobalMarkets(
     globalMarkets.oilDemandMin,
     globalMarkets.oilDemandMax,
   );
+  const oilDemandSmoothing = monthlySmoothingToWeekly(
+    globalMarkets.oilDemandSmoothingMonthly,
+  );
   const oilDemandIndex = clamp(
     world.global.oilDemandIndex +
-      globalMarkets.oilDemandSmoothingMonthly *
+      oilDemandSmoothing *
         (oilDemandTarget - world.global.oilDemandIndex),
     globalMarkets.oilDemandMin,
     globalMarkets.oilDemandMax,
@@ -291,9 +298,12 @@ export function stepGlobalMarkets(
     globalMarkets.oilSupplyMin,
     globalMarkets.oilSupplyMax,
   );
+  const oilSupplySmoothing = monthlySmoothingToWeekly(
+    globalMarkets.oilSupplySmoothingMonthly,
+  );
   const oilSupplyIndex = clamp(
     world.global.oilSupplyIndex +
-      globalMarkets.oilSupplySmoothingMonthly *
+      oilSupplySmoothing *
         (oilSupplyTarget - world.global.oilSupplyIndex),
     globalMarkets.oilSupplyMin,
     globalMarkets.oilSupplyMax,
@@ -321,14 +331,20 @@ export function stepGlobalMarkets(
   );
 
   const previousOilPrice = world.global.globalOilPriceIndex;
-  // Convergencia mensual hacia el fundamental (no hacia la base fija).
+  // Convergencia semanal hacia el fundamental (no hacia la base fija).
+  const oilPriceAdjustment = monthlySmoothingToWeekly(
+    globalMarkets.oilPriceAdjustmentMonthly,
+  );
+  const oilPriceReversion = monthlySmoothingToWeekly(
+    globalMarkets.oilPriceReversionMonthly,
+  );
   const balanceAdjustment =
-    globalMarkets.oilPriceAdjustmentMonthly *
+    oilPriceAdjustment *
     (fundamentalPrice - previousOilPrice);
   // El shock histórico se aplica una vez sobre el nivel previo, sin amortiguar.
   const eventAdjustment = previousOilPrice * (shockMultiplier - 1);
   const reversionAdjustment =
-    globalMarkets.oilPriceReversionMonthly *
+    oilPriceReversion *
     (oilIndexBase - previousOilPrice);
   const stochasticAdjustment = previousOilPrice * stochasticDelta;
 

@@ -5,6 +5,7 @@ import type {
   GlobalEnvironmentState,
   MonthlyReport,
   PolicyDecisions,
+  WeekOfMonth,
 } from "./simulationState";
 
 /** Código ISO3 en mayúsculas que identifica a un actor del mundo (ej. "COL", "RDM"). */
@@ -60,11 +61,12 @@ export interface AiCountryMemory {
   lastReasons: string[];
 }
 
-/** Estado completo del mundo acoplado en el mes en curso. */
+/** Estado completo del mundo acoplado en el tick semanal en curso. */
 export interface WorldState {
   tick: number;
   year: number;
   month: number;
+  week: WeekOfMonth;
   mode: SimulationMode;
   /** Orden canónico de países para determinismo total. */
   countryOrder: readonly CountryId[];
