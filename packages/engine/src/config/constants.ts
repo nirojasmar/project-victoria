@@ -5,7 +5,9 @@
  */
 export const ENGINE_CONFIG = {
   time: {
+    weeksPerMonth: 4,
     monthsPerYear: 12,
+    ticksPerYear: 48,
   },
 
   global: {
@@ -56,8 +58,9 @@ export const ENGINE_CONFIG = {
 
   economy: {
     /**
-     * Monthly growth per unit of standardised driver: sector growth is
-     * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
+     * Weekly growth per unit of standardised driver: sector growth is
+     * `annualToWeeklyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`
+     * (with `sensitivityScale` scaled down by `weeksPerMonth` from its monthly value).
      * Each signal is roughly in `[-1, 1]` around its neutral value.
      */
     sensitivityScale: 0.000235,
@@ -252,7 +255,7 @@ export const ENGINE_CONFIG = {
     demandUnemploymentSensitivity: 0.4,
     energyBottleneckSensitivity: 0.03,
     oilPricePassThrough: 0.8,
-    /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
+    /** El pass-through alto hace visible el efecto del tipo de cambio en 10 años (480 semanas). */
     exchangePassThrough: 0.5,
     minRate: -0.05,
     maxRate: 3,
@@ -381,8 +384,10 @@ export const ENGINE_CONFIG = {
   },
 
   ai: {
-    /** Meses entre revisiones ordinarias de política de cada país. */
-    reviewIntervalMonths: 3,
+    /** Ticks semanales entre revisiones ordinarias de política de cada país (12 sem = 1 trimestre). */
+    reviewIntervalTicks: 12,
+    /** Ticks semanales mínimos entre revisiones de emergencia (4 sem = 1 mes). */
+    emergencyIntervalTicks: 4,
     /** Umbral de inflación (decimal) que dispara revisión mensual de emergencia. */
     emergencyInflationThreshold: 0.2,
     /** Déficit anualizado (share del PIB) que dispara revisión de emergencia. */

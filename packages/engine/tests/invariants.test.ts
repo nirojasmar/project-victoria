@@ -19,7 +19,7 @@ import { step } from "../src/core/step";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import type { SingleCountryWorldState } from "../src/schema/simulationState";
 
-const MONTHS = 120;
+const WEEKS = 480;
 const SEED = "test-123";
 const SECTOR_SHARE_TOLERANCE = 1e-4;
 
@@ -84,12 +84,12 @@ function expectStateInvariants(state: SingleCountryWorldState): void {
   }
 }
 
-/** Simula los 120 meses recogiendo el estado de cada tick, sin intervención. */
+/** Simula las 480 semanas (10 años) recogiendo el estado de cada tick, sin intervención. */
 function simulateAllTicks(profile: CountryProfile): SingleCountryWorldState[] {
   const rng = createRng(SEED);
   let state = createInitialState(profile);
   const states = [state];
-  for (let tick = 0; tick < MONTHS; tick += 1) {
+  for (let tick = 0; tick < WEEKS; tick += 1) {
     state = step(state, {}, rng).state;
     states.push(state);
   }
@@ -104,18 +104,18 @@ describe("invariantes sobre los países jugables", () => {
 
   for (const profile of PROFILES) {
     describe(profile.id, () => {
-      it(`mantiene los invariantes durante ${MONTHS} ticks`, () => {
+      it(`mantiene los invariantes durante ${WEEKS} ticks`, () => {
         const states = simulateAllTicks(profile);
 
-        expect(states).toHaveLength(MONTHS + 1);
+        expect(states).toHaveLength(WEEKS + 1);
         for (const state of states) {
           expectStateInvariants(state);
         }
       });
 
       it("es determinista con la misma semilla", () => {
-        const first = runSimulation(profile, { months: MONTHS, seed: SEED });
-        const second = runSimulation(profile, { months: MONTHS, seed: SEED });
+        const first = runSimulation(profile, { months: WEEKS, seed: SEED });
+        const second = runSimulation(profile, { months: WEEKS, seed: SEED });
 
         expect(first).toEqual(second);
       });

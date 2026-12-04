@@ -4,6 +4,9 @@ import type { CountryProfile } from "./countryProfile";
 /** Identificadores de los cinco sectores productivos. */
 export type SectorId = keyof CountryProfile["economy"]["sectors"];
 
+/** Semana dentro del mes comercial de 4 semanas (`1..4`). */
+export type WeekOfMonth = 1 | 2 | 3 | 4;
+
 /** PIB sectorial absoluto del mes en curso, en miles de millones USD. */
 export type SectorGdpBillions = Record<SectorId, number>;
 
@@ -48,11 +51,12 @@ export interface GlobalEnvironmentState {
   globalDemandGrowthAnnual: number;
 }
 
-/** Estado completo de la simulación de un país en el mes en curso. */
+/** Estado completo de la simulación de un país en el tick semanal en curso. */
 export interface SingleCountryWorldState {
   tick: number;
   year: number;
   month: number;
+  week: WeekOfMonth;
   country: CountryRuntimeState;
   global: GlobalEnvironmentState;
 }

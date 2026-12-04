@@ -1,5 +1,5 @@
 import type { EngineConfig } from "../config/constants";
-import { assertFinite, clamp } from "../core/math";
+import { assertFinite, clamp, monthlySmoothingToWeekly } from "../core/math";
 import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
 import type {
   CountryRuntimeState,
@@ -81,14 +81,19 @@ function creditRatingFromSpread(spread: number): { score: number; label: string 
  * Unidades: PIB, deuda y flujos en miles de millones USD; tasas en decimales
  * anuales. Los flujos fiscales son mensuales y el rendimiento es anual.
  */
+export interface FiscalDifficultyOptions {
+  fiscalToleranceBonus?: number;
+}
+
 export function stepFiscal(
   country: CountryRuntimeState,
   global: GlobalEnvironmentState,
   tradeResult: FiscalTradeInput,
   config: EngineConfig,
+  difficultyOptions: FiscalDifficultyOptions = {},
 ): FiscalStepResult {
   const { fiscal, time } = config;
-  const monthsPerYear = time.monthsPerYear;
+  const ticksPerYear = time.ticksPerYear;
 
   const gdp = assertFinite(
     country.economy.gdpBillionsUsd,
@@ -156,14 +161,14 @@ export function stepFiscal(
   );
 
   const incomeTaxMonthly =
-    (formalBase * income * fiscal.revenueWeights.income) / monthsPerYear;
+    (formalBase * income * fiscal.revenueWeights.income) / ticksPerYear;
   const corporateTaxMonthly =
-    (formalBase * corporate * fiscal.revenueWeights.corporate) / monthsPerYear;
+    (formalBase * corporate * fiscal.revenueWeights.corporate) / ticksPerYear;
   const consumptionTaxMonthly =
-    (safeGdp * consumption * fiscal.revenueWeights.consumption) / monthsPerYear;
+    (safeGdp * consumption * fiscal.revenueWeights.consumption) / ticksPerYear;
   const extractiveRevenueMonthly =
-    (extractiveGdp * fiscal.extractiveRevenueRate) / monthsPerYear;
-  const otherRevenueMonthly = (safeGdp * otherRevenuePctGdp) / monthsPerYear;
+    (extractiveGdp * fiscal.extractiveRevenueRate) / ticksPerYear;
+  const otherRevenueMonthly = (safeGdp * otherRevenuePctGdp) / ticksPerYear;
   const revenueMonthly =
     incomeTaxMonthly +
     corporateTaxMonthly +
@@ -176,8 +181,8 @@ export function stepFiscal(
   for (const share of Object.values(country.fiscal.budgetPctGdp)) {
     budgetShare += assertFinite(share, `stepFiscal(${country.id}).budgetPctGdp`);
   }
-  const spendingMonthly = (safeGdp * budgetShare) / monthsPerYear;
-  const interestMonthly = (previousDebt * previousYield) / monthsPerYear;
+  const spendingMonthly = (safeGdp * budgetShare) / ticksPerYear;
+  const interestMonthly = (previousDebt * previousYield) / ticksPerYear;
   const expensesMonthly = spendingMonthly + interestMonthly;
 
   // El saldo es un flujo mensual: se traza contra una base neutral de 0.
@@ -232,22 +237,28 @@ export function stepFiscal(
     fiscal.debtPremiumCoefficient * debtExcess * debtExcess,
   );
   const inflationPremium = fiscal.inflationPassThrough * inflationRate;
-  const annualDeficitShare = (deficit * monthsPerYear) / safeGdp;
+  const annualDeficitShare = (deficit * ticksPerYear) / safeGdp;
   const deficitPremium = Math.min(
     MAX_ANNUAL_BOND_YIELD,
     fiscal.deficitPremiumCoefficient *
       Math.max(0, annualDeficitShare - fiscal.deficitPremiumThreshold),
   );
-  const rawTarget =
-    baseRate + debtPremium + inflationPremium + deficitPremium;
+  const fiscalToleranceBonus = assertFinite(
+    difficultyOptions.fiscalToleranceBonus ?? 0,
+    `stepFiscal(${country.id}).fiscalToleranceBonus`,
+  );
+  const baseRiskPremium = debtPremium + inflationPremium + deficitPremium;
+  const adjustedRiskPremium = Math.max(0, baseRiskPremium - fiscalToleranceBonus);
+  const difficultyFiscalDelta = adjustedRiskPremium - baseRiskPremium;
+  const rawTarget = baseRate + adjustedRiskPremium;
   const targetYield = Math.min(rawTarget, MAX_ANNUAL_BOND_YIELD);
   const targetAdjustment = targetYield - rawTarget;
-  const smoothing = clamp(fiscal.yieldSmoothing, 0, 1);
+  const smoothing = monthlySmoothingToWeekly(fiscal.yieldSmoothing);
   const rawNextYield = previousYield + smoothing * (targetYield - previousYield);
   const nextYield = Math.min(rawNextYield, MAX_ANNUAL_BOND_YIELD);
   const boundAdjustment = nextYield - rawNextYield;
 
-  const bondYield10yMetric = createTrackedMetric(previousYield, [
+  const bondYieldDrivers = [
     {
       id: "global_risk_free",
       label: "Tasa libre de riesgo global",
@@ -264,12 +275,22 @@ export function stepFiscal(
       label: "Prima por déficit",
       delta: smoothing * deficitPremium,
     },
+    ...(difficultyFiscalDelta !== 0
+      ? [
+          {
+            id: "difficulty_fiscal_margin",
+            label: "Margen fiscal por dificultad",
+            delta: smoothing * difficultyFiscalDelta,
+          },
+        ]
+      : []),
     {
       id: "yield_bound",
       label: "Cota de rendimiento",
       delta: smoothing * targetAdjustment + boundAdjustment,
     },
-  ]);
+  ];
+  const bondYield10yMetric = createTrackedMetric(previousYield, bondYieldDrivers);
 
   const spread = Math.max(0, bondYield10yMetric.value - baseRate);
   const { score, label } = creditRatingFromSpread(spread);

@@ -1,4 +1,5 @@
 export * from "./config/constants";
+export * from "./config/difficulty";
 export * from "./core/history";
 export * from "./core/initState";
 export * from "./core/initWorldState";

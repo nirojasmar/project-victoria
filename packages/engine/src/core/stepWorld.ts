@@ -1,5 +1,12 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
-import type { CountryRuntimeState, MonthlyReport, PolicyDecisions, SectorId } from "../schema/simulationState";
+import { getDifficultyPreset } from "../config/difficulty";
+import type {
+  CountryRuntimeState,
+  MonthlyReport,
+  PolicyDecisions,
+  SectorId,
+  WeekOfMonth,
+} from "../schema/simulationState";
 import type { WorldEventCatalog } from "../schema/worldEvents";
 import type {
   CountryId,
@@ -22,7 +29,7 @@ import { stepPolitics } from "../systems/politics";
 import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldTrade } from "../systems/worldTrade";
 import { historyDate } from "./history";
-import { annualToMonthlyRate, assertFinite } from "./math";
+import { annualToWeeklyRate, assertFinite } from "./math";
 import type { Rng } from "./rng";
 import { averageInfrastructureMetric } from "./step";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
@@ -77,9 +84,15 @@ interface PreTradeStage {
 }
 
 /**
- * Avanza el mundo un mes completo con el orden estricto del plan de Fase 2:
+ * Avanza el mundo un tick semanal completo con el orden estricto del plan de Fase 2:
  * eventos y estocasticidad, decisiones, bloques internos por país, mercados
  * globales y comercio, bloques posteriores y cierre de tick.
+ *
+ * Semántica de dificultad (`world.difficulty`): los multiplicadores del preset
+ * (`shockSeverityMultiplier`, `fiscalToleranceBonus`, `approvalDecayMultiplier`)
+ * se aplican de forma uniforme y *data-driven* a todo el mundo simulado (shocks
+ * globales, eventos negativos, prima de riesgo fiscal y presiones negativas de
+ * aprobación), preservando la simetría entre países y la conservación comercial.
  */
 export function stepWorld(
   world: WorldState,
@@ -88,6 +101,20 @@ export function stepWorld(
   options: WorldStepOptions = {},
 ): WorldStepResult {
   const config = options.config ?? ENGINE_CONFIG;
+  assertFinite(world.tick, "stepWorld.tick");
+  assertFinite(world.year, "stepWorld.year");
+  assertFinite(world.month, "stepWorld.month");
+  assertFinite(world.week, "stepWorld.week");
+  if (
+    !Number.isInteger(world.week) ||
+    world.week < 1 ||
+    world.week > config.time.weeksPerMonth
+  ) {
+    throw new RangeError(
+      `stepWorld.week debe ser un entero en [1, ${config.time.weeksPerMonth}], recibido: ${world.week}`,
+    );
+  }
+  const difficultyPreset = getDifficultyPreset(world.difficulty);
 
   // 1. Eventos históricos y estocasticidad global.
   const events = options.eventCatalog
@@ -98,7 +125,11 @@ export function stepWorld(
         oilPriceShockMultiplier: 1,
         sectorGrowthShocks: {} as SectorGrowthShocks,
       };
-  const stochastic = sampleGlobalStochastics(rng, config);
+  const stochastic = sampleGlobalStochastics(
+    rng,
+    config,
+    difficultyPreset.shockSeverityMultiplier,
+  );
 
   // 2. Decisiones: jugador, IA o ninguna (país no jugable).
   const decisions: Record<CountryId, PolicyDecisions> = {};
@@ -211,21 +242,23 @@ export function stepWorld(
       markets.global,
       { tariffRevenueMonthly: detail.tariffRevenueMonthly },
       config,
+      { fiscalToleranceBonus: difficultyPreset.fiscalToleranceBonus },
     );
-    const populationMonthlyGrowth = annualToMonthlyRate(
+    const populationWeeklyGrowth = annualToWeeklyRate(
       fiscal.country.demographics.populationGrowthRate,
     );
-    const monthlyGdpPerCapitaGrowth =
-      (1 + stage.economy.monthlyGdpGrowth) / Math.max(1 + populationMonthlyGrowth, 1e-9) - 1;
+    const weeklyGdpPerCapitaGrowth =
+      (1 + stage.economy.monthlyGdpGrowth) / Math.max(1 + populationWeeklyGrowth, 1e-9) - 1;
     const politics = stepPolitics(
       fiscal.country,
       {
         taxChangeDelta: stage.taxChangeDelta,
-        monthlyGdpPerCapitaGrowth,
+        monthlyGdpPerCapitaGrowth: weeklyGdpPerCapitaGrowth,
         inflationRate: fiscal.country.economy.inflationRate,
         unemploymentRate: fiscal.country.economy.unemploymentRate,
       },
       config,
+      { approvalDecayMultiplier: difficultyPreset.approvalDecayMultiplier },
     );
 
     finalCountries[id] = politics.country;
@@ -303,7 +336,7 @@ export function stepWorld(
 
   const report: WorldMonthlyReport = {
     tick: world.tick,
-    date: historyDate(world.year, world.month),
+    date: historyDate(world.year, world.month, world.week),
     global: {
       worldGdp: worldGdpMetric,
       globalOilPriceIndex: markets.globalOilPriceIndex,
@@ -315,9 +348,12 @@ export function stepWorld(
     eventsTriggered: events.triggered,
   };
 
+  const weeksPerMonth = config.time.weeksPerMonth;
   const monthsPerYear = config.time.monthsPerYear;
-  const month = (world.month % monthsPerYear) + 1;
-  const year = world.month === monthsPerYear ? world.year + 1 : world.year;
+  const isMonthEnd = world.week >= weeksPerMonth;
+  const week = (isMonthEnd ? 1 : world.week + 1) as WeekOfMonth;
+  const month = isMonthEnd ? (world.month % monthsPerYear) + 1 : world.month;
+  const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
   return {
     world: {
@@ -328,6 +364,7 @@ export function stepWorld(
       tick: world.tick + 1,
       year,
       month,
+      week,
     },
     report,
   };

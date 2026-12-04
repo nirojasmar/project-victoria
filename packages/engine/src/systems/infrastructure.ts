@@ -35,7 +35,8 @@ function stepIndex(
   country: CountryRuntimeState,
   config: EngineConfig,
 ): IndexStep {
-  const { infrastructure } = config;
+  const { infrastructure, time } = config;
+  const weeksPerMonth = time.weeksPerMonth;
   const spendingShare = country.fiscal.budgetPctGdp.infrastructure;
 
   // shortcut: sin índice de corrupción en el perfil se usa la informalidad como
@@ -52,14 +53,21 @@ function stepIndex(
   );
 
   const investmentDelta = assertFinite(
-    infrastructure.spendingEfficiency[id] * spendingShare * corruptionEfficiency * diminishingReturns,
+    (infrastructure.spendingEfficiency[id] / weeksPerMonth) *
+      spendingShare *
+      corruptionEfficiency *
+      diminishingReturns,
     `infrastructure.${id}.publicInvestment`,
   );
 
   const metric = createTrackedMetric(
     previous,
     [
-      { id: "depreciation", label: "Depreciación", delta: -infrastructure.monthlyDepreciation[id] },
+      {
+        id: "depreciation",
+        label: "Depreciación",
+        delta: -infrastructure.monthlyDepreciation[id] / weeksPerMonth,
+      },
       { id: "public_investment", label: "Inversión pública", delta: investmentDelta },
     ],
     [infrastructure.minIndex, infrastructure.maxIndex],

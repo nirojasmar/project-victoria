@@ -82,10 +82,10 @@ describe("stepTrade — flujos y trazabilidad", () => {
     expect(first.country.economy.exchangeRateIndex).toBeGreaterThan(0);
   });
 
-  it("la recaudación arancelaria es el flujo importado mensual por el arancel", () => {
+  it("la recaudación arancelaria es el flujo importado semanal por el arancel", () => {
     const result = stepTrade(COL_COUNTRY, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
     const expected =
-      (result.country.trade.importsBillionsUsd / ENGINE_CONFIG.time.monthsPerYear) *
+      (result.country.trade.importsBillionsUsd / ENGINE_CONFIG.time.ticksPerYear) *
       COL_COUNTRY.trade.avgTariffRate;
 
     expect(result.tariffRevenueMonthly).toBeCloseTo(expected, 12);
@@ -387,6 +387,52 @@ describe("stepTrade — tipo de cambio y reservas", () => {
 
     expect(highRate.country.fiscal.reservesBillionsUsd).toBeGreaterThan(
       lowRate.country.fiscal.reservesBillionsUsd,
+    );
+  });
+
+  it("acota la variación cambiaria extrema al límite semanal (±0.5 / weeksPerMonth) con trazabilidad", () => {
+    const weeklyLimit = 0.5 / ENGINE_CONFIG.time.weeksPerMonth;
+
+    const extremeDepreciation = stepReservesAndExchangeRate({
+      country: withReserves(withExchangeRate(COL_COUNTRY, 100), 0),
+      exportsBillionsUsd: 0,
+      importsBillionsUsd: 10000,
+      globalRiskFreeRate: 1,
+      config: ENGINE_CONFIG,
+      context: "prueba.extremeDepreciation",
+    });
+
+    expect(extremeDepreciation.exchangeRateDelta).toBeCloseTo(weeklyLimit, 12);
+    expect(extremeDepreciation.exchangeRateIndex).toBeCloseTo(100 * (1 + weeklyLimit), 12);
+    const depDriverSum = extremeDepreciation.exchangeRateMetric.drivers.reduce(
+      (total, driver) => total + driver.delta,
+      0,
+    );
+    expect(depDriverSum).toBeCloseTo(
+      extremeDepreciation.exchangeRateMetric.value -
+        extremeDepreciation.exchangeRateMetric.previous,
+      9,
+    );
+
+    const extremeAppreciation = stepReservesAndExchangeRate({
+      country: withCentralBankRate(withExchangeRate(COL_COUNTRY, 100), 10),
+      exportsBillionsUsd: 10000,
+      importsBillionsUsd: 0,
+      globalRiskFreeRate: 0,
+      config: ENGINE_CONFIG,
+      context: "prueba.extremeAppreciation",
+    });
+
+    expect(extremeAppreciation.exchangeRateDelta).toBeCloseTo(-weeklyLimit, 12);
+    expect(extremeAppreciation.exchangeRateIndex).toBeCloseTo(100 * (1 - weeklyLimit), 12);
+    const appDriverSum = extremeAppreciation.exchangeRateMetric.drivers.reduce(
+      (total, driver) => total + driver.delta,
+      0,
+    );
+    expect(appDriverSum).toBeCloseTo(
+      extremeAppreciation.exchangeRateMetric.value -
+        extremeAppreciation.exchangeRateMetric.previous,
+      9,
     );
   });
 });

@@ -1,5 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
-import { assertFinite, clamp } from "../core/math";
+import { assertFinite, clamp, monthlySmoothingToWeekly } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import type { InfrastructureStepResult } from "./infrastructure";
@@ -120,6 +120,7 @@ export function stepInvestmentClimate(
   config: EngineConfig,
 ): InvestmentClimateStepResult {
   const { weights, monthlyInertia, minIndex, maxIndex } = config.investmentClimate;
+  const weeklyInertia = monthlySmoothingToWeekly(monthlyInertia);
 
   const previous = country.investmentClimate;
 
@@ -134,7 +135,7 @@ export function stepInvestmentClimate(
   // Cada driver es la porción de la brecha contra `previous` que aporta su
   // pilar; los pesos suman 1, así que los deltas suman el cambio total.
   const contribution = (weight: number, component: number): number =>
-    monthlyInertia * weight * (component - previous);
+    weeklyInertia * weight * (component - previous);
 
   const drivers: Driver[] = [
     {

@@ -1,4 +1,4 @@
-import type { SectorId, SingleCountryWorldState } from "../schema/simulationState";
+import type { SectorId, SingleCountryWorldState, WeekOfMonth } from "../schema/simulationState";
 
 const SECTOR_IDS: readonly SectorId[] = [
   "agriculture",
@@ -64,9 +64,13 @@ export function createHistorySeries(): HistorySeries {
   };
 }
 
-/** Fecha `YYYY-MM` a partir del año y el mes del estado. */
-export function historyDate(year: number, month: number): string {
-  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}`;
+/** Fecha `YYYY-MM-S#` a partir del año, el mes y la semana del estado. */
+export function historyDate(
+  year: number,
+  month: number,
+  week: WeekOfMonth | number = 1,
+): string {
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-S${week}`;
 }
 
 /**
@@ -82,7 +86,7 @@ export function appendHistoryPoint(
   const gdp = country.economy.gdpBillionsUsd;
 
   history.ticks.push(state.tick);
-  history.dates.push(historyDate(state.year, state.month));
+  history.dates.push(historyDate(state.year, state.month, state.week));
   history.gdp.push(gdp);
   for (const id of SECTOR_IDS) {
     history.sectorGdp[id].push(country.sectorGdpBillions[id]);
