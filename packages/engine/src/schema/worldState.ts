@@ -1,5 +1,6 @@
 import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
+import type { DifficultyLevel } from "../config/difficulty";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
@@ -68,6 +69,7 @@ export interface WorldState {
   month: number;
   week: WeekOfMonth;
   mode: SimulationMode;
+  difficulty: DifficultyLevel;
   /** Orden canónico de países para determinismo total. */
   countryOrder: readonly CountryId[];
   countries: Record<CountryId, CountryRuntimeState>;

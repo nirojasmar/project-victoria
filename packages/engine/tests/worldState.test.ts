@@ -247,6 +247,7 @@ describe("contratos de mundo", () => {
       month: 1,
       week: 1,
       mode: "sandbox",
+      difficulty: "standard",
       countryOrder: ids,
       countries: { COL: col, RDM: rdm },
       global: {

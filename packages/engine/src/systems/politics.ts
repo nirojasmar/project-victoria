@@ -53,6 +53,7 @@ function stepApproval(
   inflationRate: number,
   unemploymentRate: number,
   config: EngineConfig,
+  approvalDecayMultiplier: number,
 ): TrackedMetric {
   const { approval, minIndex, maxIndex } = config.politics;
   const neutralUnemployment = config.economy.neutral.unemploymentRate;
@@ -100,9 +101,18 @@ function stepApproval(
     },
   ];
 
+  const scaledDrivers =
+    approvalDecayMultiplier === 1
+      ? drivers
+      : drivers.map((driver) =>
+          driver.delta < 0
+            ? { ...driver, delta: driver.delta * approvalDecayMultiplier }
+            : driver,
+        );
+
   return createTrackedMetric(
     country.politics.governmentApproval,
-    drivers,
+    scaledDrivers,
     [minIndex, maxIndex],
   );
 }
@@ -186,6 +196,10 @@ function stepStability(
   );
 }
 
+export interface PoliticsDifficultyOptions {
+  approvalDecayMultiplier?: number;
+}
+
 /**
  * Actualiza aprobación y estabilidad social del mes. Función pura: devuelve un
  * país nuevo y ambas métricas con sus drivers; no muta `country` ni `inputs`.
@@ -194,7 +208,17 @@ export function stepPolitics(
   country: CountryRuntimeState,
   inputs: PoliticsInputs,
   config: EngineConfig,
+  difficultyOptions: PoliticsDifficultyOptions = {},
 ): PoliticsStepResult {
+  const approvalDecayMultiplier = assertFinite(
+    difficultyOptions.approvalDecayMultiplier ?? 1,
+    `stepPolitics(${country.id}).approvalDecayMultiplier`,
+  );
+  if (approvalDecayMultiplier < 0) {
+    throw new RangeError(
+      `stepPolitics(${country.id}).approvalDecayMultiplier debe ser >= 0, recibido ${approvalDecayMultiplier}`,
+    );
+  }
   const taxChangeDelta = assertFinite(
     inputs.taxChangeDelta,
     `stepPolitics(${country.id}).taxChangeDelta`,
@@ -218,6 +242,7 @@ export function stepPolitics(
     inflationRate,
     unemploymentRate,
     config,
+    approvalDecayMultiplier,
   );
   const socialStability = stepStability(
     country,
