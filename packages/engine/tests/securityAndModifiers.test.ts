@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import ARG from "../../data/countries/ARG.json";
 import COL from "../../data/countries/COL.json";
+import MEX from "../../data/countries/MEX.json";
 import { ENGINE_CONFIG } from "../src/config/constants";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
@@ -147,6 +148,87 @@ describe("stepSecurity", () => {
       security: { ...baseCountry.security, securityIndex: Number.NaN },
     };
     expect(() => stepSecurity(broken, ENGINE_CONFIG)).toThrow(RangeError);
+  });
+
+  it("reduce el conflicto con seguridad sostenida y no lo regala sin inversión", () => {
+    const baseline = runSecurity(baseCountry, 192);
+    expect(baseline.country.security.securityIndex).toBeLessThan(55);
+    expect(baseline.country.security.internalConflictSeverity).toBeCloseTo(0.65, 5);
+
+    const plan: CountryRuntimeState = {
+      ...withSecuritySpending(baseCountry, {
+        defense: 0.02,
+        adminAndJustice: 0.03,
+        education: 0.02,
+      }),
+      economy: {
+        ...baseCountry.economy,
+        unemploymentRate: 0.09,
+        informalityRate: 0.45,
+        inflationRate: 0.03,
+      },
+      politics: { ...baseCountry.politics, socialStability: 62 },
+    };
+    const recovered = runSecurity(plan, 192);
+
+    expect(recovered.country.security.securityIndex).toBeGreaterThanOrEqual(72);
+    expect(recovered.country.security.internalConflictSeverity).toBeLessThan(0.65);
+  });
+
+  it("recrudece el conflicto si la seguridad cae bajo el umbral crítico", () => {
+    const collapsing: CountryRuntimeState = {
+      ...baseCountry,
+      fiscal: {
+        ...baseCountry.fiscal,
+        budgetPctGdp: {
+          ...baseCountry.fiscal.budgetPctGdp,
+          defense: 0,
+          adminAndJustice: 0,
+          education: 0,
+        },
+      },
+      economy: {
+        ...baseCountry.economy,
+        unemploymentRate: 1,
+        informalityRate: 1,
+        inflationRate: 3,
+      },
+      politics: { ...baseCountry.politics, socialStability: 0 },
+      security: { securityIndex: 20, internalConflictSeverity: 0.5 },
+      structuralModifiers: [],
+    };
+    const result = runSecurity(collapsing, 12);
+
+    expect(result.country.security.securityIndex).toBeLessThan(35);
+    expect(result.country.security.internalConflictSeverity).toBeGreaterThan(0.5);
+  });
+
+  it("mantiene el conflicto en 0 en países sin conflicto", () => {
+    const argCountry = createInitialState(CountryProfileSchema.parse(ARG)).country;
+    const result = runSecurity(argCountry, 96);
+
+    expect(result.country.security.internalConflictSeverity).toBe(0);
+  });
+
+  it("MEX alcanza securityIndex >= 65 y conflicto <= 0.1 con política sostenida", () => {
+    const mexCountry = createInitialState(CountryProfileSchema.parse(MEX)).country;
+    const plan: CountryRuntimeState = {
+      ...withSecuritySpending(mexCountry, {
+        defense: 0.01,
+        adminAndJustice: 0.02,
+        education: 0.01,
+      }),
+      economy: {
+        ...mexCountry.economy,
+        inflationRate: 0.04,
+        informalityRate: 0.48,
+      },
+      politics: { ...mexCountry.politics, socialStability: 55 },
+    };
+    const result = runSecurity(plan, 192);
+
+    expect(result.country.security.securityIndex).toBeGreaterThanOrEqual(65);
+    expect(result.country.security.internalConflictSeverity).toBeLessThanOrEqual(0.1);
   });
 });
 

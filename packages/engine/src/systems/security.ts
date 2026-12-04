@@ -46,10 +46,19 @@ export function stepSecurity(
     1,
   );
 
-  const spending =
-    country.fiscal.budgetPctGdp.defense +
-    country.fiscal.budgetPctGdp.adminAndJustice +
-    country.fiscal.budgetPctGdp.education;
+  const defense = assertFinite(
+    country.fiscal.budgetPctGdp.defense,
+    `stepSecurity(${country.id}).defense`,
+  );
+  const adminAndJustice = assertFinite(
+    country.fiscal.budgetPctGdp.adminAndJustice,
+    `stepSecurity(${country.id}).adminAndJustice`,
+  );
+  const education = assertFinite(
+    country.fiscal.budgetPctGdp.education,
+    `stepSecurity(${country.id}).education`,
+  );
+  const spending = defense + adminAndJustice + education;
   const bound = security.signalBound;
 
   const spendingSignal = normalize(
@@ -163,10 +172,30 @@ export function stepSecurity(
     security.maxIndex,
   ]);
 
+  // Dinámica data-driven del conflicto: la seguridad sostenida por encima del
+  // umbral lo reduce; una caída crítica lo recrudece. En paz (0) no se genera.
+  const nextSecurityIndex = metric.value;
+  let nextConflictSeverity = conflictSeverity;
+  if (conflictSeverity > 0) {
+    const excess = Math.max(0, nextSecurityIndex - security.conflictDecaySecurityThreshold);
+    const shortfall = Math.max(
+      0,
+      security.conflictWorsenSecurityThreshold - nextSecurityIndex,
+    );
+    const decay = excess / security.conflictDecaySpan / config.time.ticksPerYear;
+    const worsening =
+      shortfall / security.conflictWorsenSpan / config.time.ticksPerYear;
+    nextConflictSeverity = clamp(conflictSeverity - decay + worsening, 0, 1);
+  }
+
   return {
     country: {
       ...country,
-      security: { ...country.security, securityIndex: metric.value },
+      security: {
+        ...country.security,
+        securityIndex: nextSecurityIndex,
+        internalConflictSeverity: nextConflictSeverity,
+      },
     },
     securityMetric: metric,
   };

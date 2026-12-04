@@ -14,7 +14,10 @@ import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 import { createInitialState } from "../src/core/initState";
+import { ENGINE_CONFIG } from "../src/config/constants";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
+import type { CountryProfile } from "../src/schema/countryProfile";
+import { stepJournal } from "../src/systems/journal";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
 
 type IsReadonlyArray<T> = T extends readonly unknown[] ? (T extends unknown[] ? false : true) : false;
@@ -267,6 +270,48 @@ describe("CountryProfileSchema", () => {
     expect(reward).toBeDefined();
     expect(reward).not.toBe(sourceReward);
     expect(reward?.effects).not.toBe(sourceReward?.effects);
+  });
+
+  it("createInitialState tolera un perfil legacy sin seguridad, modificadores ni Journal", () => {
+    const {
+      security: _security,
+      structuralModifiers: _modifiers,
+      journalEntries: _journal,
+      ...legacy
+    } = argProfile;
+    const state = createInitialState(legacy as CountryProfile);
+
+    expect(state.country.security).toEqual({
+      securityIndex: 65,
+      internalConflictSeverity: 0,
+    });
+    expect(state.country.structuralModifiers).toEqual([]);
+    expect(state.country.journalEntries).toEqual([]);
+    expect(Number.isFinite(state.country.investmentClimate)).toBe(true);
+  });
+
+  it("cada removesModifierId apunta a un modificador removible del mismo país", () => {
+    for (const [id, raw] of Object.entries(REAL_PROFILES)) {
+      const profile = CountryProfileSchema.parse(raw);
+      for (const entry of profile.journalEntries) {
+        if (entry.removesModifierId === undefined) continue;
+        const modifier = profile.structuralModifiers.find(
+          (candidate) => candidate.id === entry.removesModifierId,
+        );
+        expect(modifier, `${id}/${entry.id}`).toBeDefined();
+        expect(modifier?.isRemovable, `${id}/${entry.id}`).toBe(true);
+      }
+    }
+  });
+
+  it("ningún objetivo real está cumplido en las métricas del tick 0", () => {
+    for (const [id, raw] of Object.entries(REAL_PROFILES)) {
+      const profile = CountryProfileSchema.parse(raw);
+      const result = stepJournal(createInitialState(profile).country, ENGINE_CONFIG);
+      for (const entry of result.country.journalEntries) {
+        expect(entry.weeksMet, `${id}/${entry.id}`).toBe(0);
+      }
+    }
   });
 });
 

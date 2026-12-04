@@ -131,7 +131,7 @@ function resolveMetric(
         `stepJournal(${country.id}).lastMonthlyGdpGrowth`,
       );
       const annualGrowth =
-        Math.pow(1 + weeklyGrowth, config.time.ticksPerYear) - 1;
+        Math.pow(Math.max(1 + weeklyGrowth, 0), config.time.ticksPerYear) - 1;
       return assertFinite(annualGrowth, `stepJournal(${country.id}).gdpGrowthAnnual`);
     }
     case "fiscalBalancePctGdp": {
@@ -228,13 +228,27 @@ export function stepJournal(
       entry.weeksMet,
       `stepJournal(${country.id}).${entry.id}.weeksMet`,
     );
+    const requiredWeeks = assertFinite(
+      entry.requiredWeeks,
+      `stepJournal(${country.id}).${entry.id}.requiredWeeks`,
+    );
+    if (!Number.isInteger(requiredWeeks) || requiredWeeks <= 0) {
+      throw new RangeError(
+        `stepJournal(${country.id}).${entry.id}.requiredWeeks debe ser un entero positivo`,
+      );
+    }
+    if (previousWeeksMet < 0) {
+      throw new RangeError(
+        `stepJournal(${country.id}).${entry.id}.weeksMet no puede ser negativo`,
+      );
+    }
     const weeksMet = allConditionsMet
-      ? Math.min(previousWeeksMet + 1, entry.requiredWeeks)
+      ? Math.min(previousWeeksMet + 1, requiredWeeks)
       : 0;
-    const completed = weeksMet >= entry.requiredWeeks;
+    const completed = weeksMet >= requiredWeeks;
     const progressPct = completed
       ? 100
-      : clamp((weeksMet / entry.requiredWeeks) * 100, 0, 100);
+      : clamp((weeksMet / requiredWeeks) * 100, 0, 100);
 
     const nextEntry: JournalEntry = {
       ...copyJournalEntry(entry),
@@ -247,7 +261,7 @@ export function stepJournal(
       return nextEntry;
     }
 
-    newlyCompletedEntries.push(nextEntry);
+    newlyCompletedEntries.push(copyJournalEntry(nextEntry));
 
     if (entry.removesModifierId !== undefined) {
       const modifierId = entry.removesModifierId;
