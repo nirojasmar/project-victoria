@@ -201,4 +201,17 @@ describe("step", () => {
       3;
     expect(report.infrastructure.value).toBeCloseTo(infrastructureAverage, 6);
   });
+
+  it.each([0, 5, 1.5, Number.NaN])(
+    "rechaza con RangeError un valor inválido de week (%s)",
+    (invalidWeek) => {
+      const initial = createInitialState(colProfile);
+      const invalidState = {
+        ...initial,
+        week: invalidWeek as SingleCountryWorldState["week"],
+      };
+
+      expect(() => step(invalidState, {}, createRng("invalid-week"))).toThrow(RangeError);
+    },
+  );
 });

@@ -203,6 +203,7 @@ function applyCountryEffect(
     const shock = scaleNegativeShock(
       assertFinite(effect.exchangeRateShock, `${id}.exchangeRateShock`),
       shockMultiplier,
+      true,
     );
     updateCountry(world, drafts, id, (country) => ({
       ...country,
@@ -433,12 +434,17 @@ export function stepEvents(
         continue;
       }
       if (effect.tariffAndSanctionPenalty !== undefined) {
+        const scaledPenalty = scaleNegativeShock(
+          assertFinite(effect.tariffAndSanctionPenalty, `${id}.tariffAndSanctionPenalty`),
+          shockMultiplier,
+          true,
+        );
         applySanctionPenalty(
           world,
           frictionDrafts,
           id,
           event.affectedCountries,
-          effect.tariffAndSanctionPenalty * shockMultiplier,
+          scaledPenalty,
         );
       }
       applyCountryEffect(

@@ -58,8 +58,9 @@ export const ENGINE_CONFIG = {
 
   economy: {
     /**
-     * Monthly growth per unit of standardised driver: sector growth is
-     * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
+     * Weekly growth per unit of standardised driver: sector growth is
+     * `annualToWeeklyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`
+     * (with `sensitivityScale` scaled down by `weeksPerMonth` from its monthly value).
      * Each signal is roughly in `[-1, 1]` around its neutral value.
      */
     sensitivityScale: 0.000235,

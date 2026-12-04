@@ -75,10 +75,11 @@ function isStaggeredReview(
 /**
  * Decide la política económica del país indicado.
  *
- * La revisión ordinaria ocurre cada `config.ai.reviewIntervalMonths` meses,
+ * La revisión ordinaria ocurre cada `config.ai.reviewIntervalTicks` semanas,
  * escalonada por la posición del país en `countryOrder` y respetando
  * `world.aiMemory[countryId].lastActionTick`. Una emergencia (inflación alta,
- * déficit anualizado elevado o reservas críticas) habilita revisión mensual.
+ * déficit anualizado elevado o reservas críticas) habilita revisión cada 4
+ * semanas (`config.ai.emergencyIntervalTicks`).
  * Devuelve solo los campos que cambian; un país inexistente, no jugable o sin
  * cambios no recibe decisiones.
  */
