@@ -51,10 +51,13 @@ function runInflation(
 
 describe("stepInflation — inercia", () => {
   it("sin presiones, retiene la fracción de inercia configurada y la explica como inercia", () => {
-    const country = withUnemployment(
-      withCentralBankRate(withInflation(argCountry, 0.1), 0.1),
-      neutral.unemploymentRate,
-    );
+    const country: CountryRuntimeState = {
+      ...withUnemployment(
+        withCentralBankRate(withInflation(argCountry, 0.1), 0.1),
+        neutral.unemploymentRate,
+      ),
+      structuralModifiers: [],
+    };
 
     const { inflationMetric } = stepInflation(country, neutralInputs(country), ENGINE_CONFIG);
     const weeklyInertia = monthlyInertiaToWeekly(ENGINE_CONFIG.inflation.inertiaWeight);

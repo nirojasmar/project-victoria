@@ -65,6 +65,92 @@
     "governmentApproval": 42.0,
     "startingSituation": "Polarización severa tras el asalto al Capitolio (2021), estímulo fiscal de $1.9T, inflación en aceleración y elecciones midterm en noviembre de 2022."
   },
+  "security": {
+    "securityIndex": 80.0,
+    "internalConflictSeverity": 0.05
+  },
+  "structuralModifiers": [
+    {
+      "id": "usa_political_polarization",
+      "name": "Polarización política",
+      "description": "El bloqueo partidista dificulta acuerdos fiscales y erosiona la confianza en las instituciones.",
+      "severity": 0.4,
+      "effects": {
+        "investmentClimate": -3.0,
+        "stability": -4.0,
+        "taxCollection": -0.005
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "usa_fiscal_deal",
+      "title": "Acuerdo Fiscal Bipartidista",
+      "description": "Consolidar las cuentas públicas y estabilizar la deuda para preservar la credibilidad fiscal.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.03,
+          "label": "Déficit fiscal ≤ 3% del PIB"
+        },
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 1.0,
+          "label": "Deuda ≤ 100% del PIB"
+        }
+      ],
+      "requiredWeeks": 16,
+      "removesModifierId": "usa_political_polarization",
+      "rewardModifier": {
+        "id": "usa_fiscal_credibility",
+        "name": "Credibilidad fiscal",
+        "description": "Un acuerdo fiscal sostenido reduce la prima de riesgo y sostiene la inversión.",
+        "severity": 0.4,
+        "effects": {
+          "stability": 3.0,
+          "investmentClimate": 3.0,
+          "taxCollection": 0.004
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "usa_inflation_control",
+      "title": "Control de la Inflación",
+      "description": "Llevar la inflación y las tasas largas a niveles compatibles con un aterrizaje suave.",
+      "category": "economy",
+      "targetConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.03,
+          "label": "Inflación ≤ 3%"
+        },
+        {
+          "metric": "bondYield10y",
+          "operator": "<=",
+          "threshold": 0.04,
+          "label": "Bono 10 años ≤ 4%"
+        }
+      ],
+      "requiredWeeks": 16,
+      "rewardModifier": {
+        "id": "usa_soft_landing",
+        "name": "Aterrizaje suave",
+        "description": "La estabilidad de precios y tasas sostiene el consumo y la inversión.",
+        "severity": 0.35,
+        "effects": {
+          "investmentClimate": 3.0,
+          "gdpGrowthAnnual": 0.002
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "informalityRate: Estimado (sin dato OIT 2021; rango OCDE/gig economy ~8-12%)",
     "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 125.12% del PIB",

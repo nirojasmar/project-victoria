@@ -184,6 +184,35 @@ export function stepEconomy(
     },
   ];
 
+  // La seguridad aporta una tasa anual por punto de índice respecto del neutro;
+  // los modificadores estructurales ya traen su efecto anual calibrado.
+  const securityWeeklyGrowth = annualToWeeklyRate(
+    economy.security.growthAnnualSensitivity *
+      (assertFinite(
+        country.security.securityIndex,
+        `economy(${country.id}).securityIndex`,
+      ) -
+        economy.security.neutralIndex),
+  );
+  const modifierGrowth = country.structuralModifiers.flatMap((modifier) => {
+    const effect = modifier.effects.gdpGrowthAnnual;
+    if (effect === undefined) {
+      return [];
+    }
+    const weekly = annualToWeeklyRate(
+      assertFinite(effect, `economy(${country.id}).${modifier.id}.gdpGrowthAnnual`),
+    );
+    return weekly === 0
+      ? []
+      : [
+          {
+            id: `structural_modifier:${modifier.id}`,
+            label: modifier.name,
+            weekly,
+          },
+        ];
+  });
+
   const previousTotal = assertFinite(
     SECTOR_IDS.reduce((total, id) => total + country.sectorGdpBillions[id], 0),
     `economy(${country.id}).previousGdp`,
@@ -254,6 +283,21 @@ export function stepEconomy(
         spec.sign * sectorConfig[spec.beta] * spec.signal * weeklySensitivity;
       growth += contribution;
       sectorDeltas.push({ id: spec.id, label: spec.label, delta: previous * contribution });
+    }
+
+    growth += securityWeeklyGrowth;
+    sectorDeltas.push({
+      id: "security_index",
+      label: "Índice de seguridad",
+      delta: previous * securityWeeklyGrowth,
+    });
+    for (const modifier of modifierGrowth) {
+      growth += modifier.weekly;
+      sectorDeltas.push({
+        id: modifier.id,
+        label: modifier.label,
+        delta: previous * modifier.weekly,
+      });
     }
 
     const shock = assertFinite(

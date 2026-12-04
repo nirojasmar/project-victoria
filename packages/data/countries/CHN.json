@@ -65,6 +65,91 @@
     "governmentApproval": 91.0,
     "startingSituation": "Control estatal centralizado, política estricta de 'COVID Cero' que frena la demanda interna y cadenas de suministro, y tensiones crecientes en el estrecho de Taiwán."
   },
+  "security": {
+    "securityIndex": 78.0,
+    "internalConflictSeverity": 0.05
+  },
+  "structuralModifiers": [
+    {
+      "id": "chn_property_slowdown",
+      "name": "Desaceleración inmobiliaria",
+      "description": "El ajuste del sector inmobiliario y la debilidad del consumo interno lastran el crecimiento.",
+      "severity": 0.5,
+      "effects": {
+        "investmentClimate": -6.0,
+        "gdpGrowthAnnual": -0.008,
+        "stability": -2.0
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "chn_rebalance_demand",
+      "title": "Reequilibrio hacia el Consumo Interno",
+      "description": "Sustituir la inversión inmobiliaria por consumo y servicios de mayor valor agregado.",
+      "category": "economy",
+      "targetConditions": [
+        {
+          "metric": "gdpGrowthAnnual",
+          "operator": ">=",
+          "threshold": 0.045,
+          "label": "Crecimiento ≥ 4.5%"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": "<=",
+          "threshold": 0.05,
+          "label": "Desempleo urbano ≤ 5%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "removesModifierId": "chn_property_slowdown",
+      "rewardModifier": {
+        "id": "chn_consumption_engine",
+        "name": "Motor de consumo consolidado",
+        "description": "Un consumo interno robusto reduce la dependencia de la inversión y estabiliza el crecimiento.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 3.0,
+          "gdpGrowthAnnual": 0.004
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "chn_local_debt",
+      "title": "Desapalancamiento Ordenado",
+      "description": "Contener el endeudamiento de gobiernos locales y consolidar el espacio fiscal.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.6,
+          "label": "Deuda ≤ 60% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.02,
+          "label": "Déficit fiscal ≤ 2% del PIB"
+        }
+      ],
+      "requiredWeeks": 16,
+      "rewardModifier": {
+        "id": "chn_fiscal_space",
+        "name": "Espacio fiscal recuperado",
+        "description": "Menor apalancamiento local libera recursos para inversión productiva.",
+        "severity": 0.35,
+        "effects": {
+          "stability": 3.0,
+          "taxCollection": 0.005
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "informalityRate: Estimado (sin dato OIT 2021; empleo migrante rural-urbano/no registrado ~30-40%)",
     "deuda=WEO 2021; bono 10a=mercado; gasto=COFOG FMI; IRPF=estimado tramo salario medio",

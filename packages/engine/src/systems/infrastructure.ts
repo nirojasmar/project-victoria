@@ -1,6 +1,6 @@
 import type { EngineConfig } from "../config/constants";
 import { assertFinite, clamp } from "../core/math";
-import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
+import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
 
 /** Índices físicos de infraestructura, en `[0, 100]`. */
@@ -34,6 +34,7 @@ function stepIndex(
   previous: number,
   country: CountryRuntimeState,
   config: EngineConfig,
+  structuralDrivers: Driver[] = [],
 ): IndexStep {
   const { infrastructure, time } = config;
   const weeksPerMonth = time.weeksPerMonth;
@@ -69,6 +70,7 @@ function stepIndex(
         delta: -infrastructure.monthlyDepreciation[id] / weeksPerMonth,
       },
       { id: "public_investment", label: "Inversión pública", delta: investmentDelta },
+      ...structuralDrivers,
     ],
     [infrastructure.minIndex, infrastructure.maxIndex],
   );
@@ -90,8 +92,32 @@ export function stepInfrastructure(
   country: CountryRuntimeState,
   config: EngineConfig,
 ): InfrastructureStepResult {
+  // El efecto `transport` de un modificador es un lastre anual en puntos de
+  // índice; se aplica en cuarentaiochoavos para no destruir el stock de golpe.
+  const transportStructural: Driver[] = country.structuralModifiers.flatMap((modifier) => {
+    const effect = modifier.effects.transport;
+    if (effect === undefined) {
+      return [];
+    }
+    return [
+      {
+        id: `structural_modifier:${modifier.id}`,
+        label: modifier.name,
+        delta:
+          assertFinite(effect, `infrastructure.${modifier.id}.transport`) /
+          config.time.ticksPerYear,
+      },
+    ];
+  });
+
   const energy = stepIndex("energy", country.infrastructure.energy, country, config);
-  const transport = stepIndex("transport", country.infrastructure.transport, country, config);
+  const transport = stepIndex(
+    "transport",
+    country.infrastructure.transport,
+    country,
+    config,
+    transportStructural,
+  );
   const telecom = stepIndex("telecom", country.infrastructure.telecom, country, config);
 
   return {

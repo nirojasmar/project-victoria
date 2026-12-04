@@ -127,8 +127,17 @@ describe("stepEconomy", () => {
 
   it("acota el crecimiento sectorial manteniendo PIB, drivers y métrica coherentes", () => {
     // Límites muy estrechos: todos los sectores superan `growth` sin acotar.
+    // Se aísla de seguridad/modificadores para conservar esa condición.
     const tightConfig = withGrowthBounds(-1e-4, 1e-4);
-    const result = run(baselineCountry, baselineGlobal, tightConfig);
+    const cleanCountry: CountryRuntimeState = {
+      ...baselineCountry,
+      security: {
+        ...baselineCountry.security,
+        securityIndex: ENGINE_CONFIG.economy.security.neutralIndex,
+      },
+      structuralModifiers: [],
+    };
+    const result = run(cleanCountry, baselineGlobal, tightConfig);
     const sectorSum = SECTOR_IDS.reduce(
       (sum, id) => sum + result.country.sectorGdpBillions[id],
       0,
