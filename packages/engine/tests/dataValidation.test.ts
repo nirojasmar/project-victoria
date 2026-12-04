@@ -13,6 +13,7 @@ import RDM from "../../data/countries/RDM.json";
 import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
+import { createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
 
@@ -118,6 +119,154 @@ describe("CountryProfileSchema", () => {
       expect(other).toBeGreaterThan(0);
       expect(other).toBeLessThanOrEqual(1);
     }
+  });
+
+  it("puebla security en los 13 perfiles reales", () => {
+    for (const profile of Object.values(REAL_PROFILES)) {
+      const { security } = CountryProfileSchema.parse(profile);
+      expect(security.securityIndex).toBeGreaterThanOrEqual(0);
+      expect(security.securityIndex).toBeLessThanOrEqual(100);
+      expect(security.internalConflictSeverity).toBeGreaterThanOrEqual(0);
+      expect(security.internalConflictSeverity).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("los países jugables declaran modificadores estructurales y objetivos de Journal", () => {
+    for (const profile of Object.values(REAL_PROFILES)) {
+      const parsed = CountryProfileSchema.parse(profile);
+      if (!parsed.playable) continue;
+      expect(parsed.structuralModifiers.length).toBeGreaterThanOrEqual(1);
+      expect(parsed.journalEntries.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("COL declara el conflicto interno y el objetivo de pacificación", () => {
+    const col = CountryProfileSchema.parse(COL);
+    const conflict = col.structuralModifiers.find(
+      (modifier) => modifier.id === "col_internal_conflict",
+    );
+    expect(conflict).toBeDefined();
+    expect(conflict?.severity).toBeGreaterThan(0.5);
+    expect(conflict?.isRemovable).toBe(true);
+
+    const pacification = col.journalEntries.find(
+      (entry) => entry.title === "Pacificación y Control Territorial",
+    );
+    expect(pacification).toBeDefined();
+    expect(pacification?.requiredWeeks).toBe(24);
+    expect(pacification?.removesModifierId).toBe("col_internal_conflict");
+    expect(pacification?.rewardModifier).toBeDefined();
+    expect(pacification?.targetConditions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ metric: "securityIndex", operator: ">=", threshold: 72 }),
+        expect.objectContaining({ metric: "transport", operator: ">=", threshold: 65 }),
+      ]),
+    );
+  });
+
+  it("aplica los valores por defecto de seguridad y Journal si faltan (retrocompatibilidad)", () => {
+    const {
+      security: _security,
+      structuralModifiers: _modifiers,
+      journalEntries: _journal,
+      ...legacy
+    } = argProfile;
+    const parsed = CountryProfileSchema.parse(legacy);
+
+    expect(parsed.security).toEqual({ securityIndex: 65, internalConflictSeverity: 0 });
+    expect(parsed.structuralModifiers).toEqual([]);
+    expect(parsed.journalEntries).toEqual([]);
+  });
+
+  it("rechaza un securityIndex fuera de [0, 100]", () => {
+    const tooHigh = {
+      ...argProfile,
+      security: { ...argProfile.security, securityIndex: 101 },
+    };
+    const tooLow = {
+      ...argProfile,
+      security: { ...argProfile.security, securityIndex: -1 },
+    };
+    expect(CountryProfileSchema.safeParse(tooHigh).success).toBe(false);
+    expect(CountryProfileSchema.safeParse(tooLow).success).toBe(false);
+  });
+
+  it("rechaza un internalConflictSeverity fuera de [0, 1]", () => {
+    const invalid = {
+      ...argProfile,
+      security: { ...argProfile.security, internalConflictSeverity: 1.1 },
+    };
+    expect(CountryProfileSchema.safeParse(invalid).success).toBe(false);
+  });
+
+  it("rechaza una severidad de modificador fuera de [0, 1]", () => {
+    const modifier = argProfile.structuralModifiers[0];
+    if (!modifier) throw new Error("ARG debe declarar un modificador estructural");
+    const invalid = {
+      ...argProfile,
+      structuralModifiers: [{ ...modifier, severity: 1.5 }],
+    };
+    expect(CountryProfileSchema.safeParse(invalid).success).toBe(false);
+  });
+
+  it("rechaza objetivos de Journal con requiredWeeks <= 0 o targetConditions vacío", () => {
+    const entry = argProfile.journalEntries[0];
+    if (!entry) throw new Error("ARG debe declarar un objetivo de Journal");
+    const zeroWeeks = {
+      ...argProfile,
+      journalEntries: [{ ...entry, requiredWeeks: 0 }],
+    };
+    const noConditions = {
+      ...argProfile,
+      journalEntries: [{ ...entry, targetConditions: [] }],
+    };
+    expect(CountryProfileSchema.safeParse(zeroWeeks).success).toBe(false);
+    expect(CountryProfileSchema.safeParse(noConditions).success).toBe(false);
+  });
+
+  it("rechaza claves desconocidas en los bloques nuevos (.strict())", () => {
+    const rootExtra = { ...argProfile, unknownBlock: true };
+    const securityExtra = {
+      ...argProfile,
+      security: { ...argProfile.security, unknownSecurityKey: 1 },
+    };
+    const entry = argProfile.journalEntries[0];
+    if (!entry) throw new Error("ARG debe declarar un objetivo de Journal");
+    const journalExtra = {
+      ...argProfile,
+      journalEntries: [{ ...entry, unknownJournalKey: 1 }],
+    };
+    expect(CountryProfileSchema.safeParse(rootExtra).success).toBe(false);
+    expect(CountryProfileSchema.safeParse(securityExtra).success).toBe(false);
+    expect(CountryProfileSchema.safeParse(journalExtra).success).toBe(false);
+  });
+
+  it("createInitialState copia en profundidad seguridad, modificadores y Journal", () => {
+    const parsed = CountryProfileSchema.parse(COL);
+    const state = createInitialState(parsed);
+    const sourceModifier = parsed.structuralModifiers[0];
+    const sourceEntry = parsed.journalEntries[0];
+    const sourceCondition = sourceEntry?.targetConditions[0];
+
+    expect(state.country.security).toEqual(parsed.security);
+    expect(state.country.security).not.toBe(parsed.security);
+    expect(state.country.structuralModifiers).toEqual(parsed.structuralModifiers);
+    expect(state.country.structuralModifiers[0]).not.toBe(sourceModifier);
+    expect(state.country.structuralModifiers[0]?.effects).not.toBe(sourceModifier?.effects);
+    expect(state.country.journalEntries).toEqual(parsed.journalEntries);
+    expect(state.country.journalEntries[0]).not.toBe(sourceEntry);
+    expect(state.country.journalEntries[0]?.targetConditions).not.toBe(sourceEntry?.targetConditions);
+    expect(state.country.journalEntries[0]?.targetConditions[0]).not.toBe(sourceCondition);
+
+    const reward = state.country.journalEntries.find(
+      (entry) => entry.id === "col_pacification",
+    )?.rewardModifier;
+    const sourceReward = parsed.journalEntries.find(
+      (entry) => entry.id === "col_pacification",
+    )?.rewardModifier;
+    expect(reward).toBeDefined();
+    expect(reward).not.toBe(sourceReward);
+    expect(reward?.effects).not.toBe(sourceReward?.effects);
   });
 });
 

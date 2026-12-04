@@ -1,6 +1,10 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import type { CountryProfile } from "../schema/countryProfile";
 import type {
+  JournalEntry,
+  StructuralModifier,
+} from "../schema/journal";
+import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
   SectorGdpBillions,
@@ -50,6 +54,22 @@ function initialSectorGdp(profile: CountryProfile): SectorGdpBillions {
   };
 }
 
+/** Copia profunda de un modificador estructural para aislar el estado del perfil. */
+function copyStructuralModifier(modifier: StructuralModifier): StructuralModifier {
+  return { ...modifier, effects: { ...modifier.effects } };
+}
+
+/** Copia profunda de un objetivo de Journal, incluida su recompensa estructural. */
+function copyJournalEntry(entry: JournalEntry): JournalEntry {
+  return {
+    ...entry,
+    targetConditions: entry.targetConditions.map((condition) => ({ ...condition })),
+    ...(entry.rewardModifier
+      ? { rewardModifier: copyStructuralModifier(entry.rewardModifier) }
+      : {}),
+  };
+}
+
 /**
  * Construye el estado inicial del mes `startDate` del perfil sin mutarlo.
  * Los saldos y el crecimiento del "último tick" arrancan en 0: aún no hay
@@ -76,6 +96,9 @@ export function createInitialState(
     trade: { ...profile.trade },
     infrastructure: { ...profile.infrastructure },
     politics: { ...profile.politics },
+    security: { ...(profile.security ?? { securityIndex: 65, internalConflictSeverity: 0 }) },
+    structuralModifiers: (profile.structuralModifiers ?? []).map(copyStructuralModifier),
+    journalEntries: (profile.journalEntries ?? []).map(copyJournalEntry),
     sectorGdpBillions: initialSectorGdp(profile),
     investmentClimate: initialInvestmentClimate(profile, config),
     lastFiscalBalanceBillions: 0,

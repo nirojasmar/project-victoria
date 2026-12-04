@@ -65,6 +65,91 @@
     "governmentApproval": 52.0,
     "startingSituation": "Fin de la era Merkel y nueva coalición tripartita liderada por Olaf Scholz; alta dependencia del gas ruso justo antes de la crisis energética y la Zeitenwende de 2022."
   },
+  "security": {
+    "securityIndex": 88.0,
+    "internalConflictSeverity": 0.0
+  },
+  "structuralModifiers": [
+    {
+      "id": "deu_energy_dependence",
+      "name": "Dependencia energética importada",
+      "description": "La exposición a combustibles importados encarece la industria y eleva la volatilidad de precios.",
+      "severity": 0.45,
+      "effects": {
+        "investmentClimate": -5.0,
+        "inflationAnnual": 0.008,
+        "gdpGrowthAnnual": -0.003
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "deu_energy_transition",
+      "title": "Transición Energética",
+      "description": "Ampliar la generación renovable y la infraestructura eléctrica para reducir la dependencia externa.",
+      "category": "development",
+      "targetConditions": [
+        {
+          "metric": "energy",
+          "operator": ">=",
+          "threshold": 80.0,
+          "label": "Infraestructura energética ≥ 80"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.03,
+          "label": "Inflación ≤ 3%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "removesModifierId": "deu_energy_dependence",
+      "rewardModifier": {
+        "id": "deu_green_industry",
+        "name": "Industria verde competitiva",
+        "description": "Energía asequible y renovable fortalece la competitividad industrial.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 4.0,
+          "gdpGrowthAnnual": 0.003
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "deu_fiscal_consolidation",
+      "title": "Consolidación Fiscal",
+      "description": "Reducir la deuda y mantener el equilibrio presupuestario para preservar el espacio fiscal.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.6,
+          "label": "Deuda ≤ 60% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.02,
+          "label": "Déficit fiscal ≤ 2% del PIB"
+        }
+      ],
+      "requiredWeeks": 16,
+      "rewardModifier": {
+        "id": "deu_fiscal_buffer",
+        "name": "Colchón fiscal",
+        "description": "Un margen fiscal sólido amortigua shocks y sostiene la inversión pública.",
+        "severity": 0.35,
+        "effects": {
+          "stability": 2.0,
+          "investmentClimate": 3.0
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "arancel = TEC de la UE",
     "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 78.39% del PIB",

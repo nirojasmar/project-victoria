@@ -65,6 +65,92 @@
     "governmentApproval": 57.0,
     "startingSituation": "Deuda pública superior al 220% del PIB con tasas negativas y deflación persistente; tras Tokio 2021, el país se prepara para una revisión histórica de su doctrina de defensa."
   },
+  "security": {
+    "securityIndex": 92.0,
+    "internalConflictSeverity": 0.0
+  },
+  "structuralModifiers": [
+    {
+      "id": "jpn_demographic_drag",
+      "name": "Declive demográfico",
+      "description": "El envejecimiento y la contracción de la población activa limitan el crecimiento potencial y la base tributaria.",
+      "severity": 0.8,
+      "effects": {
+        "investmentClimate": -3.0,
+        "gdpGrowthAnnual": -0.006,
+        "stability": -2.0,
+        "taxCollection": -0.01
+      },
+      "isRemovable": false
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "jpn_reflation",
+      "title": "Reinflación Sostenida",
+      "description": "Salir de la deflación crónica con crecimiento nominal y salarios al alza.",
+      "category": "economy",
+      "targetConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": ">=",
+          "threshold": 0.01,
+          "label": "Inflación ≥ 1%"
+        },
+        {
+          "metric": "gdpGrowthAnnual",
+          "operator": ">=",
+          "threshold": 0.015,
+          "label": "Crecimiento ≥ 1.5%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "jpn_reflation_mod",
+        "name": "Ciclo de reinflación",
+        "description": "La inflación sana y el crecimiento sostienen el consumo y la inversión.",
+        "severity": 0.45,
+        "effects": {
+          "investmentClimate": 3.0,
+          "gdpGrowthAnnual": 0.003,
+          "taxCollection": 0.005
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "jpn_debt_stabilization",
+      "title": "Estabilización de la Deuda",
+      "description": "Contener la deuda pública y el déficit para preservar la sostenibilidad fiscal.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 2.0,
+          "label": "Deuda ≤ 200% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.03,
+          "label": "Déficit fiscal ≤ 3% del PIB"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "jpn_debt_anchor",
+        "name": "Ancla de deuda",
+        "description": "La estabilización de la deuda reduce la vulnerabilidad ante shocks de tasas.",
+        "severity": 0.35,
+        "effects": {
+          "stability": 3.0,
+          "investmentClimate": 2.0
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "informalityRate: Estimado (sin dato OIT 2021; economía altamente formalizada OCDE ~6-9%)",
     "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 235.10% del PIB",

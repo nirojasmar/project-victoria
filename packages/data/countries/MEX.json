@@ -65,6 +65,94 @@
     "governmentApproval": 58.0,
     "startingSituation": "Alta informalidad laboral (>57%) y bajo gasto en infraestructura pública, con consolidación del proyecto político del Ejecutivo y disputas energéticas dentro del T-MEC."
   },
+  "security": {
+    "securityIndex": 52.0,
+    "internalConflictSeverity": 0.25
+  },
+  "structuralModifiers": [
+    {
+      "id": "mex_insecurity",
+      "name": "Inseguridad y crimen organizado",
+      "description": "La violencia y la impunidad encarecen la operación, limitan la movilidad y desalientan la inversión.",
+      "severity": 0.6,
+      "effects": {
+        "securityIndex": -5.0,
+        "investmentClimate": -5.0,
+        "transport": -3.0,
+        "stability": -2.0
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "mex_security_strategy",
+      "title": "Seguridad y Estado de Derecho",
+      "description": "Reducir la violencia y recuperar el control territorial para atraer inversión y mejorar la logística.",
+      "category": "security",
+      "targetConditions": [
+        {
+          "metric": "securityIndex",
+          "operator": ">=",
+          "threshold": 65.0,
+          "label": "Índice de seguridad ≥ 65"
+        },
+        {
+          "metric": "internalConflictSeverity",
+          "operator": "<=",
+          "threshold": 0.1,
+          "label": "Conflicto interno ≤ 0.1"
+        }
+      ],
+      "requiredWeeks": 24,
+      "removesModifierId": "mex_insecurity",
+      "rewardModifier": {
+        "id": "mex_secure_investment",
+        "name": "Inversión en un entorno seguro",
+        "description": "La mejora de seguridad reactiva la inversión y reduce costos logísticos.",
+        "severity": 0.45,
+        "effects": {
+          "investmentClimate": 5.0,
+          "gdpGrowthAnnual": 0.003,
+          "stability": 2.0
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "mex_formalization",
+      "title": "Formalización y Energía",
+      "description": "Ampliar el empleo formal y la competitividad energética para elevar el crecimiento potencial.",
+      "category": "development",
+      "targetConditions": [
+        {
+          "metric": "informalityRate",
+          "operator": "<=",
+          "threshold": 0.45,
+          "label": "Informalidad ≤ 45%"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": "<=",
+          "threshold": 0.08,
+          "label": "Desempleo ≤ 8%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "mex_formal_economy",
+        "name": "Economía formal ampliada",
+        "description": "Más formalidad amplía la recaudación y la productividad.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 3.0,
+          "taxCollection": 0.008,
+          "gdpGrowthAnnual": 0.003
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "arancel: dato 2022 (no hay 2021)",
     "deuda=WEO 2021; bono 10a=FRED; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio; archivo OECD da 57.26% del PIB",

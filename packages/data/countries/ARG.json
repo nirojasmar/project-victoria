@@ -65,6 +65,94 @@
     "governmentApproval": 34.0,
     "startingSituation": "Inflación cercana al 50%, escasez de reservas internacionales, derrota oficialista en legislativas 2021 y renegociación crítica de deuda con el FMI en 2022."
   },
+  "security": {
+    "securityIndex": 70.0,
+    "internalConflictSeverity": 0.05
+  },
+  "structuralModifiers": [
+    {
+      "id": "arg_fx_controls",
+      "name": "Controles de cambio y cepo",
+      "description": "Restricciones cambiarias y múltiples tipos de cambio que desalientan la inversión extranjera y alimentan la inflación.",
+      "severity": 0.55,
+      "effects": {
+        "investmentClimate": -8.0,
+        "inflationAnnual": 0.03,
+        "gdpGrowthAnnual": -0.005,
+        "stability": -4.0
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "arg_stabilize_inflation",
+      "title": "Estabilización y Desarme del Cepo",
+      "description": "Reducir la inflación y el riesgo país para desmontar los controles de cambio y recuperar la confianza exportadora.",
+      "category": "economy",
+      "targetConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.15,
+          "label": "Inflación anual ≤ 15%"
+        },
+        {
+          "metric": "bondYield10y",
+          "operator": "<=",
+          "threshold": 0.09,
+          "label": "Riesgo país ≤ 9%"
+        }
+      ],
+      "requiredWeeks": 16,
+      "removesModifierId": "arg_fx_controls",
+      "rewardModifier": {
+        "id": "arg_export_recovery",
+        "name": "Confianza exportadora recuperada",
+        "description": "La normalización cambiaria reabre el financiamiento externo y reactiva las exportaciones.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 5.0,
+          "gdpGrowthAnnual": 0.004,
+          "taxCollection": 0.005
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "arg_rebuild_reserves",
+      "title": "Reconstrucción de Reservas",
+      "description": "Recomponer el colchón de reservas internacionales y ordenar las cuentas fiscales.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "reservesBillionsUsd",
+          "operator": ">=",
+          "threshold": 55.0,
+          "label": "Reservas ≥ 55 mil millones USD"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.02,
+          "label": "Déficit fiscal ≤ 2% del PIB"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "arg_fiscal_credibility",
+        "name": "Credibilidad fiscal recuperada",
+        "description": "Un colchón de reservas y un déficit contenido reducen la prima de riesgo soberano.",
+        "severity": 0.35,
+        "effects": {
+          "stability": 4.0,
+          "investmentClimate": 3.0,
+          "taxCollection": 0.003
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "deuda=WEO 2021; bono 10a=mercado USD; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio; bono 10a en USD; curva en pesos no comparable",
     "informalidad ICLS13 (def. anterior)"

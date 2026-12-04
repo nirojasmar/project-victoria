@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { ENGINE_CONFIG } from "../config/constants";
+import {
+  CountrySecuritySchema,
+  JournalEntrySchema,
+  StructuralModifierSchema,
+} from "./journal";
 
 /** Tolerancia al comprobar que las participaciones sectoriales suman 1.0. */
 const SECTOR_SHARE_SUM_TOLERANCE = 1e-4;
@@ -122,6 +127,12 @@ export const CountryProfileSchema = z
         startingSituation: z.string().min(1),
       })
       .strict(),
+    security: CountrySecuritySchema.default({
+      securityIndex: 65,
+      internalConflictSeverity: 0,
+    }),
+    structuralModifiers: z.array(StructuralModifierSchema).default([]),
+    journalEntries: z.array(JournalEntrySchema).default([]),
     dataNotes: z.array(z.string()),
   })
   .strict();

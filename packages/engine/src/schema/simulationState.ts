@@ -1,5 +1,6 @@
 import type { TrackedMetric } from "../core/tracked";
 import type { CountryProfile } from "./countryProfile";
+import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journal";
 
 /** Identificadores de los cinco sectores productivos. */
 export type SectorId = keyof CountryProfile["economy"]["sectors"];
@@ -26,6 +27,12 @@ export interface CountryRuntimeState {
   trade: CountryProfile["trade"];
   infrastructure: CountryProfile["infrastructure"];
   politics: CountryProfile["politics"];
+  /** Seguridad interior y severidad del conflicto interno. */
+  security: CountrySecurity;
+  /** Modificadores estructurales actualmente activos en el país. */
+  structuralModifiers: StructuralModifier[];
+  /** Objetivos de Journal y su progreso acumulado. */
+  journalEntries: JournalEntry[];
   sectorGdpBillions: SectorGdpBillions;
   /** Índice 0-100 de atractivo para la inversión privada. */
   investmentClimate: number;
