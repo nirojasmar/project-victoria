@@ -1,5 +1,6 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { getDifficultyPreset } from "../config/difficulty";
+import { CRISIS_LABELS, type CrisisId } from "../schema/crises";
 import type {
   CountryRuntimeState,
   MonthlyReport,
@@ -8,13 +9,16 @@ import type {
   WeekOfMonth,
 } from "../schema/simulationState";
 import type { WorldEventCatalog } from "../schema/worldEvents";
-import type {
-  CountryId,
-  WorldDecisions,
-  WorldMonthlyReport,
-  WorldState,
+import {
+  assertCountryId,
+  type CountryId,
+  type GameOverState,
+  type WorldDecisions,
+  type WorldMonthlyReport,
+  type WorldState,
 } from "../schema/worldState";
 import { decideAiPolicies } from "../systems/ai";
+import { stepCrises } from "../systems/crises";
 import { stepDemographics } from "../systems/demographics";
 import { stepEconomy, type EconomyStepResult } from "../systems/economy";
 import { stepEvents, type SectorGrowthShocks } from "../systems/events";
@@ -23,9 +27,11 @@ import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/g
 import { stepInflation } from "../systems/inflation";
 import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
 import { stepInvestmentClimate } from "../systems/investment";
+import { stepJournal } from "../systems/journal";
 import { stepLabor, type LaborStepResult } from "../systems/labor";
 import { applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
+import { stepSecurity } from "../systems/security";
 import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldTrade } from "../systems/worldTrade";
 import { historyDate } from "./history";
@@ -39,6 +45,8 @@ export interface WorldStepOptions {
   config?: EngineConfig;
   /** Catálogo de eventos; sólo se aplica en modo `historical_2022`. */
   eventCatalog?: WorldEventCatalog;
+  /** País jugador; si se omite se usa el guardado en `world.playerCountryId`. */
+  playerCountryId?: CountryId;
 }
 
 /** Resultado de un tick mundial. */
@@ -83,6 +91,52 @@ interface PreTradeStage {
   taxChangeDelta: number;
 }
 
+/** Crisis whose sustained activity ends the player's run. */
+const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
+
+/**
+ * Extiende una métrica del informe con los efectos de crisis del mismo tick.
+ * `extra.previous` es el valor ya calculado por `base`, así que la suma de
+ * drivers sigue explicando el valor final sin duplicar deltas.
+ */
+function mergeCrisisMetric(base: TrackedMetric, extra: TrackedMetric): TrackedMetric {
+  return createTrackedMetric(base.previous, [...base.drivers, ...extra.drivers]);
+}
+
+/** Derrota si una crisis letal sigue activa; hito de 10 años si no la hay. */
+function resolveGameStatus(
+  previous: GameOverState,
+  playerCountry: CountryRuntimeState | undefined,
+  defeatWeeks: number,
+  milestoneTicks: number,
+  nextTick: number,
+): GameOverState {
+  if (previous.status === "defeat") {
+    return previous;
+  }
+  if (playerCountry !== undefined) {
+    for (const crisisType of DEFEAT_CRISES) {
+      const crisis = playerCountry.crises[crisisType];
+      if (crisis.status === "active" && crisis.severityWeeks >= defeatWeeks) {
+        return {
+          status: "defeat",
+          reason: `${CRISIS_LABELS[crisisType]} se mantuvo activa durante ${crisis.severityWeeks} semanas consecutivas.`,
+          crisisType,
+          tick: nextTick,
+        };
+      }
+    }
+  }
+  if (nextTick === milestoneTicks && previous.status === "playing") {
+    return {
+      status: "milestone_reached",
+      reason: `Se alcanzaron 10 años de simulación (tick ${nextTick}). El mundo puede continuar en modo sandbox.`,
+      tick: nextTick,
+    };
+  }
+  return previous;
+}
+
 /**
  * Avanza el mundo un tick semanal completo con el orden estricto del plan de Fase 2:
  * eventos y estocasticidad, decisiones, bloques internos por país, mercados
@@ -115,6 +169,14 @@ export function stepWorld(
     );
   }
   const difficultyPreset = getDifficultyPreset(world.difficulty);
+  const previousGameStatus: GameOverState = world.gameStatus ?? { status: "playing" };
+  const playerCountryId = options.playerCountryId ?? world.playerCountryId;
+  if (playerCountryId !== undefined) {
+    assertCountryId(playerCountryId, "stepWorld.playerCountryId");
+    if (!Object.hasOwn(world.countries, playerCountryId)) {
+      throw new RangeError(`stepWorld: país del jugador desconocido "${playerCountryId}"`);
+    }
+  }
 
   // 1. Eventos históricos y estocasticidad global.
   const events = options.eventCatalog
@@ -260,17 +322,20 @@ export function stepWorld(
       config,
       { approvalDecayMultiplier: difficultyPreset.approvalDecayMultiplier },
     );
+    const security = stepSecurity(politics.country, config);
+    const journal = stepJournal(security.country, config);
+    const crises = stepCrises(journal.country, config, world.difficulty);
 
-    finalCountries[id] = politics.country;
+    finalCountries[id] = crises.country;
     countryReports[id] = {
       gdp: stage.economy.gdpMetric,
       inflationRate: inflation.inflationMetric,
       unemploymentRate: stage.labor.unemploymentMetric,
       informalityRate: stage.labor.informalityMetric,
       debtToGdpRatio: fiscal.debtToGdpRatioMetric,
-      investmentClimate: stage.investmentClimate,
-      governmentApproval: politics.governmentApproval,
-      socialStability: politics.socialStability,
+      investmentClimate: mergeCrisisMetric(stage.investmentClimate, crises.metrics.investmentClimate),
+      governmentApproval: mergeCrisisMetric(politics.governmentApproval, crises.metrics.governmentApproval),
+      socialStability: mergeCrisisMetric(politics.socialStability, crises.metrics.socialStability),
       fiscalBalance: fiscal.fiscalBalanceMetric,
       infrastructure: averageInfrastructureMetric(stage.infrastructure.metrics, config),
       infrastructureBreakdown: {
@@ -279,8 +344,9 @@ export function stepWorld(
         telecom: stage.infrastructure.metrics.telecom,
       },
       tradeBalance: detail.tradeBalanceMetric,
-      exchangeRateIndex: detail.exchangeRateMetric,
-      bondYield10y: fiscal.bondYield10yMetric,
+      exchangeRateIndex: mergeCrisisMetric(detail.exchangeRateMetric, crises.metrics.exchangeRateIndex),
+      bondYield10y: mergeCrisisMetric(fiscal.bondYield10yMetric, crises.metrics.bondYield10y),
+      securityIndex: security.securityMetric,
     };
   }
 
@@ -355,16 +421,34 @@ export function stepWorld(
   const month = isMonthEnd ? (world.month % monthsPerYear) + 1 : world.month;
   const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
+  const nextTick = world.tick + 1;
+  const defeatWeeks = Math.max(
+    1,
+    Math.round(
+      config.gameStatus.maxCrisisWeeksBeforeDefeat *
+        difficultyPreset.crisisThresholdMultiplier,
+    ),
+  );
+  const gameStatus = resolveGameStatus(
+    previousGameStatus,
+    playerCountryId === undefined ? undefined : finalCountries[playerCountryId],
+    defeatWeeks,
+    config.gameStatus.milestoneTicks,
+    nextTick,
+  );
+
   return {
     world: {
       ...postTradeWorld,
       global,
       countries: finalCountries,
       aiMemory,
-      tick: world.tick + 1,
+      tick: nextTick,
       year,
       month,
       week,
+      gameStatus,
+      ...(playerCountryId !== undefined ? { playerCountryId } : {}),
     },
     report,
   };

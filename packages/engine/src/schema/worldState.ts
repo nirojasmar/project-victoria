@@ -1,6 +1,7 @@
 import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
 import type { DifficultyLevel } from "../config/difficulty";
+import type { CrisisId } from "./crises";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
@@ -62,6 +63,20 @@ export interface AiCountryMemory {
   lastReasons: string[];
 }
 
+/** Situación global de la partida. */
+export type GameStatus = "playing" | "defeat" | "milestone_reached";
+
+/** Desenlace de la partida: derrota por colapso o hito de 10 años alcanzado. */
+export interface GameOverState {
+  status: GameStatus;
+  /** Explicación legible del desenlace, en español. */
+  reason?: string;
+  /** Crisis que provocó la derrota, si la hubo. */
+  crisisType?: CrisisId;
+  /** Tick en el que se alcanzó el desenlace. */
+  tick?: number;
+}
+
 /** Estado completo del mundo acoplado en el tick semanal en curso. */
 export interface WorldState {
   tick: number;
@@ -78,6 +93,10 @@ export interface WorldState {
   tradeFrictions: TradeFrictionMatrix;
   aiMemory: Record<CountryId, AiCountryMemory>;
   triggeredEvents: readonly ActiveEventRecord[];
+  /** Desenlace de la partida; `playing` mientras no haya derrota ni hito. */
+  gameStatus: GameOverState;
+  /** País controlado por el jugador; su colapso decide la derrota. */
+  playerCountryId?: CountryId;
 }
 
 /**

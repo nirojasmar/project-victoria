@@ -265,6 +265,7 @@ describe("contratos de mundo", () => {
         RDM: { lastActionTick: 0, lastReasons: [] },
       },
       triggeredEvents: [],
+      gameStatus: { status: "playing" },
     };
 
     expect(world.countryOrder).toEqual(["COL", "RDM"]);

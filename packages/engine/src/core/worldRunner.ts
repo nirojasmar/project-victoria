@@ -64,6 +64,7 @@ export function runWorldSimulation(
     mode: options.mode ?? "sandbox",
     difficulty: options.difficulty,
     config,
+    playerCountryId: options.playerCountryId,
   });
   const history = createWorldHistorySeries(world.countryOrder);
   appendWorldHistoryPoint(history, world);
@@ -92,6 +93,7 @@ export function runWorldSimulation(
     const result = stepWorld(world, playerDecisions, rng, {
       config,
       eventCatalog: options.eventCatalog,
+      playerCountryId,
     });
     world = result.world;
     lastReport = result.report;
