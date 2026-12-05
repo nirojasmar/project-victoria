@@ -101,6 +101,7 @@ export function createInitialState(
 
   const country: CountryRuntimeState = {
     id: profile.id,
+    name: profile.name,
     region: profile.region,
     playable: profile.playable,
     demographics: { ...profile.demographics },

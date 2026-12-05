@@ -8,6 +8,12 @@ import type {
   SectorId,
   WeekOfMonth,
 } from "../schema/simulationState";
+import type {
+  DynamicEventCatalog,
+  NewsTemplateCatalog,
+  PendingInteractiveEvent,
+  ResolvedInteractiveEvent,
+} from "../schema/interactiveEvents";
 import type { WorldEventCatalog } from "../schema/worldEvents";
 import {
   assertCountryId,
@@ -26,6 +32,8 @@ import { stepFiscal } from "../systems/fiscal";
 import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/globalMarkets";
 import { stepInflation } from "../systems/inflation";
 import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
+import { stepInteractiveEvents, type InteractiveMetricEffect } from "../systems/interactiveEvents";
+import { stepInbox } from "../systems/inbox";
 import { stepInvestmentClimate } from "../systems/investment";
 import { stepJournal } from "../systems/journal";
 import { stepLabor, type LaborStepResult } from "../systems/labor";
@@ -47,6 +55,12 @@ export interface WorldStepOptions {
   eventCatalog?: WorldEventCatalog;
   /** País jugador; si se omite se usa el guardado en `world.playerCountryId`. */
   playerCountryId?: CountryId;
+  /** Catálogo de eventos interactivos; sin él no se disparan eventos nuevos. */
+  dynamicEventCatalog?: DynamicEventCatalog;
+  /** Elecciones del jugador para eventos pendientes: `instanceId -> optionId`. */
+  eventChoices?: Record<string, string>;
+  /** Catálogo de plantillas del Buzón; sin él se usan textos fallback. */
+  newsTemplates?: NewsTemplateCatalog;
 }
 
 /** Resultado de un tick mundial. */
@@ -128,6 +142,133 @@ function mergeCrisisMetric(
     });
   }
   return createTrackedMetric(base.previous, [...merged.values()], clampRange);
+}
+
+/** Añade el delta de un evento interactivo como driver de la métrica del informe. */
+function addInteractiveDriver(
+  metric: TrackedMetric,
+  effect: InteractiveMetricEffect,
+  clampRange?: readonly [number, number],
+): TrackedMetric {
+  const extra = createTrackedMetric(
+    metric.value,
+    [{ id: effect.driverId, label: effect.label, delta: effect.delta }],
+    clampRange === undefined ? undefined : [clampRange[0], clampRange[1]],
+  );
+  return mergeCrisisMetric(metric, extra, clampRange);
+}
+
+/** Refleja en los informes por país los efectos ya aplicados por `stepInteractiveEvents`. */
+function mergeInteractiveEffects(
+  reports: Record<CountryId, MonthlyReport>,
+  effects: readonly InteractiveMetricEffect[],
+  config: EngineConfig,
+): void {
+  const infrastructureTouched = new Set<CountryId>();
+
+  for (const effect of effects) {
+    const report = reports[effect.countryId];
+    if (report === undefined) {
+      continue;
+    }
+
+    switch (effect.metric) {
+      case "gdp":
+        report.gdp = addInteractiveDriver(report.gdp, effect);
+        break;
+      case "inflationRate":
+        report.inflationRate = addInteractiveDriver(report.inflationRate, effect, [
+          config.inflation.minRate,
+          config.inflation.maxRate,
+        ]);
+        break;
+      case "unemploymentRate":
+        report.unemploymentRate = addInteractiveDriver(report.unemploymentRate, effect, [
+          config.labor.unemploymentMin,
+          config.labor.unemploymentMax,
+        ]);
+        break;
+      case "debtToGdpRatio":
+        report.debtToGdpRatio = addInteractiveDriver(report.debtToGdpRatio, effect);
+        break;
+      case "investmentClimate":
+        report.investmentClimate = addInteractiveDriver(report.investmentClimate, effect, [
+          config.investmentClimate.minIndex,
+          config.investmentClimate.maxIndex,
+        ]);
+        break;
+      case "governmentApproval":
+        report.governmentApproval = addInteractiveDriver(report.governmentApproval, effect, [
+          config.politics.minIndex,
+          config.politics.maxIndex,
+        ]);
+        break;
+      case "socialStability":
+        report.socialStability = addInteractiveDriver(report.socialStability, effect, [
+          config.politics.minIndex,
+          config.politics.maxIndex,
+        ]);
+        break;
+      case "fiscalBalance":
+        report.fiscalBalance = addInteractiveDriver(report.fiscalBalance, effect);
+        break;
+      case "exchangeRateIndex":
+        report.exchangeRateIndex = addInteractiveDriver(report.exchangeRateIndex, effect, [
+          config.crises.minExchangeRateIndex,
+          config.crises.maxExchangeRateIndex,
+        ]);
+        break;
+      case "bondYield10y":
+        report.bondYield10y = addInteractiveDriver(report.bondYield10y, effect, [
+          config.events.minBondYield,
+          config.crises.maxBondYield,
+        ]);
+        break;
+      case "securityIndex":
+        if (report.securityIndex !== undefined) {
+          report.securityIndex = addInteractiveDriver(report.securityIndex, effect, [
+            config.security.minIndex,
+            config.security.maxIndex,
+          ]);
+        }
+        break;
+      case "infrastructureEnergy":
+        report.infrastructureBreakdown.energy = addInteractiveDriver(
+          report.infrastructureBreakdown.energy,
+          effect,
+          [config.infrastructure.minIndex, config.infrastructure.maxIndex],
+        );
+        infrastructureTouched.add(effect.countryId);
+        break;
+      case "infrastructureTransport":
+        report.infrastructureBreakdown.transport = addInteractiveDriver(
+          report.infrastructureBreakdown.transport,
+          effect,
+          [config.infrastructure.minIndex, config.infrastructure.maxIndex],
+        );
+        infrastructureTouched.add(effect.countryId);
+        break;
+      case "infrastructureTelecom":
+        report.infrastructureBreakdown.telecom = addInteractiveDriver(
+          report.infrastructureBreakdown.telecom,
+          effect,
+          [config.infrastructure.minIndex, config.infrastructure.maxIndex],
+        );
+        infrastructureTouched.add(effect.countryId);
+        break;
+      default: {
+        const exhaustive: never = effect.metric;
+        throw new Error(`Métrica interactiva no contemplada: ${String(exhaustive)}`);
+      }
+    }
+  }
+
+  for (const countryId of infrastructureTouched) {
+    const report = reports[countryId];
+    if (report !== undefined) {
+      report.infrastructure = averageInfrastructureMetric(report.infrastructureBreakdown, config);
+    }
+  }
 }
 
 /** Derrota si una crisis letal sigue activa; hito de 10 años si no la hay. */
@@ -401,6 +542,38 @@ export function stepWorld(
     };
   }
 
+  // 5b. Eventos interactivos: expiración, elecciones del jugador y disparos.
+  let interactiveWorld: WorldState = postTradeWorld;
+  let interactiveTriggered: readonly PendingInteractiveEvent[] = [];
+  let interactiveResolved: readonly ResolvedInteractiveEvent[] = [];
+
+  if (
+    options.dynamicEventCatalog !== undefined ||
+    options.eventChoices !== undefined ||
+    world.activeTemporaryModifiers.length > 0
+  ) {
+    const interactive = stepInteractiveEvents(
+      { ...postTradeWorld, countries: finalCountries },
+      {
+        ...(options.dynamicEventCatalog !== undefined ? { catalog: options.dynamicEventCatalog } : {}),
+        ...(options.eventChoices !== undefined ? { eventChoices: options.eventChoices } : {}),
+        ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+        config,
+      },
+      rng,
+    );
+    interactiveWorld = interactive.world;
+    interactiveTriggered = interactive.triggered;
+    interactiveResolved = interactive.resolved;
+    mergeInteractiveEffects(countryReports, interactive.effects, config);
+    for (const id of events.world.countryOrder) {
+      const updated = interactive.world.countries[id];
+      if (updated !== undefined) {
+        finalCountries[id] = updated;
+      }
+    }
+  }
+
   // 6. Cierre de tick: agregados del mundo con el estado final del mes.
   let worldGdp = 0;
   let weightedInflation = 0;
@@ -463,6 +636,10 @@ export function stepWorld(
     countries: countryReports,
     aiActions,
     eventsTriggered: events.triggered,
+    interactiveEvents: {
+      triggered: interactiveTriggered,
+      resolved: interactiveResolved,
+    },
   };
 
   const weeksPerMonth = config.time.weeksPerMonth;
@@ -496,18 +673,39 @@ export function stepWorld(
     nextTick,
   );
 
+  const finalWorld: WorldState = {
+    ...interactiveWorld,
+    global,
+    countries: finalCountries,
+    aiMemory,
+    tick: nextTick,
+    year,
+    month,
+    week,
+    gameStatus,
+    ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+  };
+
+  if (playerCountryId === undefined) {
+    return { world: finalWorld, report };
+  }
+
+  const inbox = stepInbox({
+    previousWorld: world,
+    world: finalWorld,
+    report,
+    eventsTriggered: events.triggered,
+    interactiveTriggered,
+    playerCountryId,
+    ...(options.newsTemplates !== undefined ? { newsTemplates: options.newsTemplates } : {}),
+    config,
+  });
+
   return {
     world: {
-      ...postTradeWorld,
-      global,
-      countries: finalCountries,
-      aiMemory,
-      tick: nextTick,
-      year,
-      month,
-      week,
-      gameStatus,
-      ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+      ...finalWorld,
+      inbox: inbox.inbox,
+      inboxCooldowns: inbox.inboxCooldowns,
     },
     report,
   };

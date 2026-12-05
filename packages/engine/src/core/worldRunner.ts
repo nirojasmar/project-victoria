@@ -1,6 +1,7 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import type { DifficultyLevel } from "../config/difficulty";
 import type { CountryProfile } from "../schema/countryProfile";
+import type { DynamicEventCatalog, NewsTemplateCatalog } from "../schema/interactiveEvents";
 import type { PolicyDecisions } from "../schema/simulationState";
 import type { WorldEventCatalog } from "../schema/worldEvents";
 import type {
@@ -35,6 +36,12 @@ export interface WorldRunOptions {
   /** Decisiones mensuales del jugador; por defecto no cambia políticas. */
   playerPolicyProvider?: WorldPolicyProvider;
   eventCatalog?: WorldEventCatalog;
+  /** Catálogo de eventos interactivos aplicado en cada tick. */
+  dynamicEventCatalog?: DynamicEventCatalog;
+  /** Catálogo de plantillas del Buzón; sin él se usan textos fallback. */
+  newsTemplates?: NewsTemplateCatalog;
+  /** Elecciones del jugador reutilizadas en cada tick. */
+  eventChoices?: Record<string, string>;
   config?: EngineConfig;
 }
 
@@ -93,6 +100,9 @@ export function runWorldSimulation(
     const result = stepWorld(world, playerDecisions, rng, {
       config,
       eventCatalog: options.eventCatalog,
+      dynamicEventCatalog: options.dynamicEventCatalog,
+      newsTemplates: options.newsTemplates,
+      eventChoices: options.eventChoices,
       playerCountryId,
     });
     world = result.world;

@@ -303,6 +303,12 @@ describe("contratos de mundo", () => {
         RDM: { lastActionTick: 0, lastReasons: [] },
       },
       triggeredEvents: [],
+      pendingEvents: [],
+      resolvedEvents: [],
+      interactiveEventCooldowns: {},
+      activeTemporaryModifiers: [],
+      inbox: [],
+      inboxCooldowns: {},
       gameStatus: { status: "playing" },
     };
 

@@ -3,6 +3,12 @@ import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
 import type { DifficultyLevel } from "../config/difficulty";
 import { CrisisIdSchema, type CrisisId } from "./crises";
+import type { InboxMessage } from "./inbox";
+import type {
+  ActiveTemporaryModifier,
+  PendingInteractiveEvent,
+  ResolvedInteractiveEvent,
+} from "./interactiveEvents";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
@@ -107,6 +113,21 @@ export interface WorldState {
   tradeFrictions: TradeFrictionMatrix;
   aiMemory: Record<CountryId, AiCountryMemory>;
   triggeredEvents: readonly ActiveEventRecord[];
+  /** Eventos interactivos esperando una decisión del jugador. */
+  pendingEvents: readonly PendingInteractiveEvent[];
+  /** Historial acotado de eventos interactivos resueltos (jugador o IA). */
+  resolvedEvents: readonly ResolvedInteractiveEvent[];
+  /**
+   * Tick de expiración del cooldown por país y evento (`tick >= valor` vuelve a
+   * estar elegible). Determinista y serializable.
+   */
+  interactiveEventCooldowns: Record<CountryId, Record<string, number>>;
+  /** Modificadores estructurales temporales con expiración automática. */
+  activeTemporaryModifiers: readonly ActiveTemporaryModifier[];
+  /** Buzón del jugador, acotado a los mensajes más recientes. */
+  inbox: readonly InboxMessage[];
+  /** Tick de expiración por clave de aviso (`tick >= valor` vuelve a ser elegible). */
+  inboxCooldowns: Record<string, number>;
   /** Desenlace de la partida; `playing` mientras no haya derrota ni hito. */
   gameStatus: GameOverState;
   /** País controlado por el jugador; su colapso decide la derrota. */
@@ -136,6 +157,11 @@ export interface WorldMonthlyReport {
     { applied: boolean; decisions: PolicyDecisions; reasons: string[] }
   >;
   eventsTriggered: readonly ActiveEventRecord[];
+  /** Eventos interactivos disparados o resueltos en este tick. */
+  interactiveEvents?: {
+    triggered: readonly PendingInteractiveEvent[];
+    resolved: readonly ResolvedInteractiveEvent[];
+  };
 }
 
 const ISO3_PATTERN = /^[A-Z]{3}$/;
