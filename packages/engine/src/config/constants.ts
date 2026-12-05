@@ -516,6 +516,37 @@ export const ENGINE_CONFIG = {
     },
   },
 
+  inbox: {
+    /** Máximo de mensajes conservados en el Buzón (ventana deslizante). */
+    maxMessages: 60,
+    /** Número de socios comerciales principales analizados por tick. */
+    mainPartnerCount: 3,
+    /** Contracción mensual del socio (decimal) que activa una alerta de contagio. */
+    partnerContractionThreshold: 0.01,
+    /** Caída relativa de exportaciones bilaterales considerada relevante. */
+    exportDropThreshold: 0.05,
+    /** Subida del arancel medio del socio (decimal) considerada brusca. */
+    tariffHikeThreshold: 0.02,
+    /** Subida de la tasa de política de un emisor de reserva (decimal). */
+    reserveRateHikeThreshold: 0.0025,
+    /** Variación de la tasa libre de riesgo global (decimal) considerada relevante. */
+    riskFreeRateChangeThreshold: 0.0015,
+    /** Variación relativa del precio del petróleo considerada shock. */
+    oilShockThreshold: 0.15,
+    /** Países afectados mínimos para considerar un evento histórico de impacto global. */
+    globalEventMinAffectedCountries: 3,
+    /** Cooldown por defecto de avisos generales (semanas). */
+    defaultCooldownWeeks: 4,
+    /** Cooldown de alertas de crisis (semanas). */
+    crisisCooldownWeeks: 8,
+    /** Cooldown de objetivos del Journal (semanas). */
+    journalCooldownWeeks: 12,
+    /** Cooldown de alertas de contagio externo (semanas). */
+    foreignImpactCooldownWeeks: 6,
+    /** Cooldown del resumen mensual de ministros (semanas). */
+    monthlyReportCooldownWeeks: 4,
+  },
+
   ai: {
     /** Ticks semanales entre revisiones ordinarias de política de cada país (12 sem = 1 trimestre). */
     reviewIntervalTicks: 12,

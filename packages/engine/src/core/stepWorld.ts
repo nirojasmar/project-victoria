@@ -10,6 +10,7 @@ import type {
 } from "../schema/simulationState";
 import type {
   DynamicEventCatalog,
+  NewsTemplateCatalog,
   PendingInteractiveEvent,
   ResolvedInteractiveEvent,
 } from "../schema/interactiveEvents";
@@ -32,6 +33,7 @@ import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/g
 import { stepInflation } from "../systems/inflation";
 import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
 import { stepInteractiveEvents, type InteractiveMetricEffect } from "../systems/interactiveEvents";
+import { stepInbox } from "../systems/inbox";
 import { stepInvestmentClimate } from "../systems/investment";
 import { stepJournal } from "../systems/journal";
 import { stepLabor, type LaborStepResult } from "../systems/labor";
@@ -57,6 +59,8 @@ export interface WorldStepOptions {
   dynamicEventCatalog?: DynamicEventCatalog;
   /** Elecciones del jugador para eventos pendientes: `instanceId -> optionId`. */
   eventChoices?: Record<string, string>;
+  /** Catálogo de plantillas del Buzón; sin él se usan textos fallback. */
+  newsTemplates?: NewsTemplateCatalog;
 }
 
 /** Resultado de un tick mundial. */
@@ -668,18 +672,36 @@ export function stepWorld(
     nextTick,
   );
 
+  const finalWorld: WorldState = {
+    ...interactiveWorld,
+    global,
+    countries: finalCountries,
+    aiMemory,
+    tick: nextTick,
+    year,
+    month,
+    week,
+    gameStatus,
+    ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+  };
+
+  const inbox = stepInbox({
+    previousWorld: world,
+    world: finalWorld,
+    report,
+    eventsTriggered: events.triggered,
+    interactiveTriggered,
+    interactiveResolved,
+    ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+    ...(options.newsTemplates !== undefined ? { newsTemplates: options.newsTemplates } : {}),
+    config,
+  });
+
   return {
     world: {
-      ...interactiveWorld,
-      global,
-      countries: finalCountries,
-      aiMemory,
-      tick: nextTick,
-      year,
-      month,
-      week,
-      gameStatus,
-      ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+      ...finalWorld,
+      inbox: inbox.inbox,
+      inboxCooldowns: inbox.inboxCooldowns,
     },
     report,
   };

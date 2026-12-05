@@ -3,6 +3,7 @@ import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
 import type { DifficultyLevel } from "../config/difficulty";
 import { CrisisIdSchema, type CrisisId } from "./crises";
+import type { InboxMessage } from "./inbox";
 import type {
   ActiveTemporaryModifier,
   PendingInteractiveEvent,
@@ -123,6 +124,10 @@ export interface WorldState {
   interactiveEventCooldowns: Record<CountryId, Record<string, number>>;
   /** Modificadores estructurales temporales con expiración automática. */
   activeTemporaryModifiers: readonly ActiveTemporaryModifier[];
+  /** Buzón del jugador, acotado a los mensajes más recientes. */
+  inbox: readonly InboxMessage[];
+  /** Tick de expiración por clave de aviso (`tick >= valor` vuelve a ser elegible). */
+  inboxCooldowns: Record<string, number>;
   /** Desenlace de la partida; `playing` mientras no haya derrota ni hito. */
   gameStatus: GameOverState;
   /** País controlado por el jugador; su colapso decide la derrota. */

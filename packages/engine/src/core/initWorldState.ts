@@ -225,6 +225,8 @@ export function createInitialWorldState(
     resolvedEvents: [],
     interactiveEventCooldowns: {},
     activeTemporaryModifiers: [],
+    inbox: [],
+    inboxCooldowns: {},
     gameStatus: { status: "playing" },
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
