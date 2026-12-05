@@ -432,7 +432,7 @@ export const ENGINE_CONFIG = {
     informalitySensitivity: 8,
     inflationNeutral: 0.03,
     inflationSpan: 0.05,
-    inflationSensitivity: 3,
+    inflationSensitivity: 5,
     /** Puntos de índice perdidos con severidad de conflicto interna = 1. */
     conflictPenalty: 15,
     /** Seguridad a partir de la cual el conflicto interno empieza a reducirse. */
@@ -464,9 +464,9 @@ export const ENGINE_CONFIG = {
       bondYieldWarningThreshold: 0.14,
       bondYieldCriticalThreshold: 0.18,
       /** Deuda alta combinada con déficit anualizado extremo también activa. */
-      chronicDeficitDebtThreshold: 3.5,
-      deficitToGdpWarningThreshold: 0.06,
-      deficitToGdpCriticalThreshold: 0.1,
+      chronicDeficitDebtThreshold: 1.5,
+      deficitToGdpWarningThreshold: 0.08,
+      deficitToGdpCriticalThreshold: 0.12,
       effects: {
         // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
         investmentClimate: { warning: 0, active: 4 },
@@ -474,7 +474,7 @@ export const ENGINE_CONFIG = {
         bondYieldPremium: { warning: 0, active: 0.004 },
         /** Salto único de prima de riesgo al pasar a crisis activa. */
         activationBondYieldJump: 0.03,
-        gdpGrowthAnnual: { warning: 0, active: 0.006 },
+        gdpGrowthAnnual: { warning: 0, active: -0.06 },
       },
     },
     reserves: {
@@ -493,7 +493,7 @@ export const ENGINE_CONFIG = {
       effects: {
         governmentApproval: { warning: 0, active: 2.5 },
         socialStability: { warning: 0, active: 2 },
-        gdpGrowthAnnual: { warning: 0, active: 0.01 },
+        gdpGrowthAnnual: { warning: 0, active: -0.1 },
       },
     },
     social: {
@@ -504,7 +504,7 @@ export const ENGINE_CONFIG = {
       effects: {
         investmentClimate: { warning: 0, active: 5 },
         governmentApproval: { warning: 0, active: 0.5 },
-        gdpGrowthAnnual: { warning: 0, active: 0.012 },
+        gdpGrowthAnnual: { warning: 0, active: -0.08 },
       },
     },
   },

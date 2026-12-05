@@ -91,7 +91,7 @@ interface PreTradeStage {
   taxChangeDelta: number;
 }
 
-/** Crisis whose sustained activity ends the player's run. */
+/** Crisis cuya actividad sostenida termina la partida del jugador. */
 const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
 
 /**
@@ -99,14 +99,31 @@ const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
  * `extra.previous` es el valor ya calculado por `base`, así que la suma de
  * drivers sigue explicando el valor final sin duplicar deltas.
  */
-function mergeCrisisMetric(base: TrackedMetric, extra: TrackedMetric): TrackedMetric {
-  return createTrackedMetric(base.previous, [...base.drivers, ...extra.drivers]);
+function mergeCrisisMetric(
+  base: TrackedMetric,
+  extra: TrackedMetric,
+  clampRange?: readonly [number, number],
+): TrackedMetric {
+  const merged = new Map<string, Driver>();
+  for (const driver of [...base.drivers, ...extra.drivers]) {
+    // El recorte final se recalcula al aplicar el rango, no se hereda.
+    if (driver.id === "range_cap") {
+      continue;
+    }
+    const existing = merged.get(driver.id);
+    merged.set(
+      driver.id,
+      existing ? { ...existing, delta: existing.delta + driver.delta } : driver,
+    );
+  }
+  return createTrackedMetric(base.previous, [...merged.values()], clampRange);
 }
 
 /** Derrota si una crisis letal sigue activa; hito de 10 años si no la hay. */
 function resolveGameStatus(
   previous: GameOverState,
   playerCountry: CountryRuntimeState | undefined,
+  activeWeeks: number,
   defeatWeeks: number,
   milestoneTicks: number,
   nextTick: number,
@@ -117,10 +134,11 @@ function resolveGameStatus(
   if (playerCountry !== undefined) {
     for (const crisisType of DEFEAT_CRISES) {
       const crisis = playerCountry.crises[crisisType];
-      if (crisis.status === "active" && crisis.severityWeeks >= defeatWeeks) {
+      const weeksActive = crisis.severityWeeks - activeWeeks + 1;
+      if (crisis.status === "active" && weeksActive >= defeatWeeks) {
         return {
           status: "defeat",
-          reason: `${CRISIS_LABELS[crisisType]} se mantuvo activa durante ${crisis.severityWeeks} semanas consecutivas.`,
+          reason: `${CRISIS_LABELS[crisisType]} se mantuvo activa durante ${weeksActive} semanas consecutivas.`,
           crisisType,
           tick: nextTick,
         };
@@ -323,19 +341,31 @@ export function stepWorld(
       { approvalDecayMultiplier: difficultyPreset.approvalDecayMultiplier },
     );
     const security = stepSecurity(politics.country, config);
-    const journal = stepJournal(security.country, config);
-    const crises = stepCrises(journal.country, config, world.difficulty);
+    const crises = stepCrises(security.country, config, world.difficulty);
+    const journal = stepJournal(crises.country, config);
 
-    finalCountries[id] = crises.country;
+    finalCountries[id] = journal.country;
     countryReports[id] = {
-      gdp: stage.economy.gdpMetric,
+      gdp: mergeCrisisMetric(stage.economy.gdpMetric, crises.metrics.gdp),
       inflationRate: inflation.inflationMetric,
       unemploymentRate: stage.labor.unemploymentMetric,
       informalityRate: stage.labor.informalityMetric,
       debtToGdpRatio: fiscal.debtToGdpRatioMetric,
-      investmentClimate: mergeCrisisMetric(stage.investmentClimate, crises.metrics.investmentClimate),
-      governmentApproval: mergeCrisisMetric(politics.governmentApproval, crises.metrics.governmentApproval),
-      socialStability: mergeCrisisMetric(politics.socialStability, crises.metrics.socialStability),
+      investmentClimate: mergeCrisisMetric(
+        stage.investmentClimate,
+        crises.metrics.investmentClimate,
+        [config.investmentClimate.minIndex, config.investmentClimate.maxIndex],
+      ),
+      governmentApproval: mergeCrisisMetric(
+        politics.governmentApproval,
+        crises.metrics.governmentApproval,
+        [config.politics.minIndex, config.politics.maxIndex],
+      ),
+      socialStability: mergeCrisisMetric(
+        politics.socialStability,
+        crises.metrics.socialStability,
+        [config.politics.minIndex, config.politics.maxIndex],
+      ),
       fiscalBalance: fiscal.fiscalBalanceMetric,
       infrastructure: averageInfrastructureMetric(stage.infrastructure.metrics, config),
       infrastructureBreakdown: {
@@ -344,9 +374,19 @@ export function stepWorld(
         telecom: stage.infrastructure.metrics.telecom,
       },
       tradeBalance: detail.tradeBalanceMetric,
-      exchangeRateIndex: mergeCrisisMetric(detail.exchangeRateMetric, crises.metrics.exchangeRateIndex),
-      bondYield10y: mergeCrisisMetric(fiscal.bondYield10yMetric, crises.metrics.bondYield10y),
+      exchangeRateIndex: mergeCrisisMetric(
+        detail.exchangeRateMetric,
+        crises.metrics.exchangeRateIndex,
+        [config.crises.minExchangeRateIndex, config.crises.maxExchangeRateIndex],
+      ),
+      bondYield10y: mergeCrisisMetric(
+        fiscal.bondYield10yMetric,
+        crises.metrics.bondYield10y,
+        [0, config.crises.maxBondYield],
+      ),
       securityIndex: security.securityMetric,
+      crisisAlerts: crises.alerts,
+      newlyCompletedJournalIds: journal.newlyCompletedEntries.map((entry) => entry.id),
     };
   }
 
@@ -422,6 +462,13 @@ export function stepWorld(
   const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
   const nextTick = world.tick + 1;
+  const activeWeeks = Math.max(
+    1,
+    Math.round(
+      config.crises.activePersistenceWeeks *
+        difficultyPreset.crisisThresholdMultiplier,
+    ),
+  );
   const defeatWeeks = Math.max(
     1,
     Math.round(
@@ -432,6 +479,7 @@ export function stepWorld(
   const gameStatus = resolveGameStatus(
     previousGameStatus,
     playerCountryId === undefined ? undefined : finalCountries[playerCountryId],
+    activeWeeks,
     defeatWeeks,
     config.gameStatus.milestoneTicks,
     nextTick,
