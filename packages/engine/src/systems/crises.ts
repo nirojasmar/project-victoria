@@ -253,14 +253,12 @@ function advanceCrisis(
     previous.severityWeeks,
     "stepCrises(severityWeeks)",
   );
-  const warningWeeks =
-    signal === "warning" && previous.status !== "active"
-      ? Math.min(previousWeeks + 1, Math.max(0, activeWeeks - 1))
-      : previousWeeks + 1;
   const severityWeeks =
     signal === "none"
       ? Math.max(0, previousWeeks - config.crises.recoveryStepWeeks)
-      : warningWeeks;
+      : signal === "warning"
+        ? Math.min(previousWeeks + 1, Math.max(0, activeWeeks - 1))
+        : previousWeeks + 1;
 
   const status: CrisisStatus =
     severityWeeks === 0
@@ -531,7 +529,9 @@ export function stepCrises(
   const nextGdp = previousGdp * gdpFactor;
   const gdpDelta = nextGdp - previousGdp;
   const gdpScale =
-    rawGrowthDelta !== 0 ? gdpDelta / (previousGdp * rawGrowthDelta) : 0;
+    rawGrowthDelta !== 0 && previousGdp > 0
+      ? gdpDelta / (previousGdp * rawGrowthDelta)
+      : 0;
   const gdp = createTrackedMetric(
     previousGdp,
     growthDrivers.map((driver) => ({

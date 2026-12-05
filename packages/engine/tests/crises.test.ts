@@ -136,6 +136,12 @@ describe("stepCrises", () => {
     expect(activated.crises.debt.severityWeeks).toBe(
       ENGINE_CONFIG.crises.activePersistenceWeeks,
     );
+
+    const cooledToWarning = stepCrises(withDebtMetrics(activated.country, 1.45, 0.15));
+    expect(cooledToWarning.crises.debt.status).toBe("warning");
+    expect(cooledToWarning.crises.debt.severityWeeks).toBe(
+      ENGINE_CONFIG.crises.activePersistenceWeeks - 1,
+    );
   });
 
   it("mide la cobertura de reservas en meses reales de importaciones", () => {

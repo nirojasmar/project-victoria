@@ -105,16 +105,27 @@ function mergeCrisisMetric(
   clampRange?: readonly [number, number],
 ): TrackedMetric {
   const merged = new Map<string, Driver>();
+  let nonCapSum = 0;
   for (const driver of [...base.drivers, ...extra.drivers]) {
-    // El recorte final se recalcula al aplicar el rango, no se hereda.
     if (driver.id === "range_cap") {
       continue;
     }
+    nonCapSum += driver.delta;
     const existing = merged.get(driver.id);
     merged.set(
       driver.id,
       existing ? { ...existing, delta: existing.delta + driver.delta } : driver,
     );
+  }
+  // Conserva cualquier recorte previo en `base` o posterior en `extra` en un único `range_cap`
+  // para que el valor del informe siempre coincida exactamente con el estado final `extra.value`.
+  const capDelta = extra.value - (base.previous + nonCapSum);
+  if (capDelta !== 0) {
+    merged.set("range_cap", {
+      id: "range_cap",
+      label: "Límite de rango",
+      delta: capDelta,
+    });
   }
   return createTrackedMetric(base.previous, [...merged.values()], clampRange);
 }
