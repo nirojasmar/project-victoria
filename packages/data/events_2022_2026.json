@@ -1,0 +1,638 @@
+{
+  "description": "Catálogo histórico/contextual 2022–2026. Conserva los 8 eventos base de events_2022.json y añade hitos mundiales y regionales de 2023–2026 para el modo histórico.",
+  "events": [
+    {
+      "id": "rus_ukr_invasion_2022",
+      "date": "2022-02",
+      "title": "Invasión a gran escala de Ucrania y choque energético global",
+      "affectedCountries": ["RUS", "DEU", "GBR", "ESP", "USA", "SAU", "COL"],
+      "suggestedEffects": {
+        "globalOilPriceMultiplier": 1.35,
+        "DEU": {
+          "energyInfraShock": -8,
+          "inflationShock": 0.035,
+          "defenseBudgetPressure": 0.01
+        },
+        "RUS": {
+          "tariffAndSanctionPenalty": 0.25,
+          "exchangeRateShock": 15
+        }
+      }
+    },
+    {
+      "id": "deu_zeitenwende_2022",
+      "date": "2022-02",
+      "title": "Discurso Zeitenwende y fondo especial de defensa",
+      "affectedCountries": ["DEU"],
+      "suggestedEffects": {
+        "DEU": {
+          "specialDefenseFundBillionsUsd": 108,
+          "energyTransitionPriority": true
+        }
+      }
+    },
+    {
+      "id": "esp_sahara_algeria_2022",
+      "date": "2022-03",
+      "title": "Giro diplomático en el Sáhara Occidental y tensión energética con Argelia",
+      "affectedCountries": ["ESP"],
+      "suggestedEffects": {
+        "ESP": {
+          "energyCostShock": 0.01,
+          "socialStabilityDelta": -2
+        }
+      }
+    },
+    {
+      "id": "chn_covid_zero_2022",
+      "date": "2022-04",
+      "title": "Confinamientos estrictos de 'COVID Cero'",
+      "affectedCountries": ["CHN"],
+      "suggestedEffects": {
+        "CHN": {
+          "servicesGrowthShock": -0.015,
+          "industryGrowthShock": -0.01,
+          "socialStabilityDelta": -4
+        }
+      }
+    },
+    {
+      "id": "col_election_2022",
+      "date": "2022-06",
+      "title": "Elecciones presidenciales de 2022 y viraje político en Colombia",
+      "affectedCountries": ["COL"],
+      "suggestedEffects": {
+        "COL": {
+          "investmentClimateShock": -5,
+          "governmentApprovalReset": 52,
+          "oilTransitionDebate": true
+        }
+      }
+    },
+    {
+      "id": "gbr_exec_turbulence_2022",
+      "date": "2022-07",
+      "title": "Crisis ejecutiva británica (dimisiones de Johnson y Truss)",
+      "affectedCountries": ["GBR"],
+      "suggestedEffects": {
+        "GBR": {
+          "bondYieldShock": 0.015,
+          "socialStabilityDelta": -5,
+          "governmentApprovalDelta": -8
+        }
+      }
+    },
+    {
+      "id": "jpn_defense_shift_2022",
+      "date": "2022-07",
+      "title": "Magnicidio de Shinzo Abe y actualización de la doctrina de defensa",
+      "affectedCountries": ["JPN"],
+      "suggestedEffects": {
+        "JPN": {
+          "defenseTargetPctGdp": 0.02,
+          "socialStabilityDelta": -3
+        }
+      }
+    },
+    {
+      "id": "bra_election_2022",
+      "date": "2022-10",
+      "title": "Elecciones presidenciales polarizadas en Brasil",
+      "affectedCountries": ["BRA"],
+      "suggestedEffects": {
+        "BRA": {
+          "socialStabilityDelta": -5,
+          "governmentApprovalReset": 48
+        }
+      }
+    },
+    {
+      "id": "deu_energy_recession_2023",
+      "date": "2023-01",
+      "title": "Recesión industrial alemana por el encarecimiento energético",
+      "affectedCountries": ["DEU"],
+      "suggestedEffects": {
+        "DEU": {
+          "energyCostShock": 0.012,
+          "industryGrowthShock": -0.01,
+          "socialStabilityDelta": -2
+        }
+      }
+    },
+    {
+      "id": "gbr_inflation_strikes_2023",
+      "date": "2023-02",
+      "title": "Huelgas del sector público y persistencia inflacionaria en Reino Unido",
+      "affectedCountries": ["GBR"],
+      "suggestedEffects": {
+        "GBR": {
+          "inflationShock": 0.02,
+          "socialStabilityDelta": -4,
+          "bondYieldShock": 0.008
+        }
+      }
+    },
+    {
+      "id": "usa_banking_stress_2023",
+      "date": "2023-03",
+      "title": "Tensión bancaria regional en Estados Unidos",
+      "affectedCountries": ["USA"],
+      "suggestedEffects": {
+        "USA": {
+          "investmentClimateShock": -4,
+          "bondYieldShock": -0.004,
+          "governmentApprovalDelta": -3
+        }
+      }
+    },
+    {
+      "id": "mex_nearshoring_2023",
+      "date": "2023-03",
+      "title": "Ola de relocalización industrial hacia México",
+      "affectedCountries": ["MEX"],
+      "suggestedEffects": {
+        "MEX": {
+          "investmentClimateShock": 5,
+          "industryGrowthShock": 0.008,
+          "governmentApprovalDelta": 2
+        }
+      }
+    },
+    {
+      "id": "col_pension_reform_2023",
+      "date": "2023-03",
+      "title": "Debate de la reforma pensional en Colombia",
+      "affectedCountries": ["COL"],
+      "suggestedEffects": {
+        "COL": {
+          "socialStabilityDelta": -2,
+          "investmentClimateShock": -2,
+          "governmentApprovalDelta": -3
+        }
+      }
+    },
+    {
+      "id": "sau_opec_cuts_2023",
+      "date": "2023-04",
+      "title": "Recortes coordinados de producción de la OPEP+",
+      "affectedCountries": ["SAU"],
+      "suggestedEffects": {
+        "globalOilPriceMultiplier": 1.12,
+        "SAU": {
+          "governmentApprovalDelta": 3
+        }
+      }
+    },
+    {
+      "id": "rus_prigozhin_mutiny_2023",
+      "date": "2023-06",
+      "title": "Motín armado y sacudida política en Rusia",
+      "affectedCountries": ["RUS"],
+      "suggestedEffects": {
+        "RUS": {
+          "socialStabilityDelta": -5,
+          "governmentApprovalDelta": -6,
+          "exchangeRateShock": 8
+        }
+      }
+    },
+    {
+      "id": "bra_tax_reform_2023",
+      "date": "2023-07",
+      "title": "Aprobación de la reforma tributaria en Brasil",
+      "affectedCountries": ["BRA"],
+      "suggestedEffects": {
+        "BRA": {
+          "investmentClimateShock": 4,
+          "governmentApprovalDelta": 3
+        }
+      }
+    },
+    {
+      "id": "esp_snap_election_2023",
+      "date": "2023-07",
+      "title": "Elecciones generales anticipadas en España",
+      "affectedCountries": ["ESP"],
+      "suggestedEffects": {
+        "ESP": {
+          "socialStabilityDelta": -2,
+          "governmentApprovalReset": 50
+        }
+      }
+    },
+    {
+      "id": "jpn_yield_control_2023",
+      "date": "2023-07",
+      "title": "Ajuste del control de la curva de rendimientos en Japón",
+      "affectedCountries": ["JPN"],
+      "suggestedEffects": {
+        "JPN": {
+          "bondYieldShock": 0.003,
+          "exchangeRateShock": 3
+        }
+      }
+    },
+    {
+      "id": "chn_property_crisis_2023",
+      "date": "2023-08",
+      "title": "Crisis del sector inmobiliario chino",
+      "affectedCountries": ["CHN"],
+      "suggestedEffects": {
+        "CHN": {
+          "investmentClimateShock": -6,
+          "industryGrowthShock": -0.006,
+          "servicesGrowthShock": -0.004
+        }
+      }
+    },
+    {
+      "id": "arg_inflation_crisis_2023",
+      "date": "2023-12",
+      "title": "Estallido inflacionario y cambio de gobierno en Argentina",
+      "affectedCountries": ["ARG"],
+      "suggestedEffects": {
+        "ARG": {
+          "inflationShock": 0.4,
+          "exchangeRateShock": 60,
+          "investmentClimateShock": -6,
+          "governmentApprovalReset": 55
+        }
+      }
+    },
+    {
+      "id": "sau_capacity_expansion_2024",
+      "date": "2024-01",
+      "title": "Ampliación de capacidad petrolera y presión sobre precios",
+      "affectedCountries": ["SAU"],
+      "suggestedEffects": {
+        "globalOilPriceMultiplier": 0.98,
+        "SAU": {
+          "investmentClimateShock": 2
+        }
+      }
+    },
+    {
+      "id": "jpn_rate_normalization_2024",
+      "date": "2024-03",
+      "title": "Fin de las tasas negativas en Japón",
+      "affectedCountries": ["JPN"],
+      "suggestedEffects": {
+        "JPN": {
+          "bondYieldShock": 0.004,
+          "exchangeRateShock": 3,
+          "investmentClimateShock": 1
+        }
+      }
+    },
+    {
+      "id": "arg_stabilization_2024",
+      "date": "2024-04",
+      "title": "Primer superávit fiscal y desinflación en Argentina",
+      "affectedCountries": ["ARG"],
+      "suggestedEffects": {
+        "ARG": {
+          "inflationShock": -0.05,
+          "investmentClimateShock": 4,
+          "governmentApprovalDelta": 4
+        }
+      }
+    },
+    {
+      "id": "bra_floods_2024",
+      "date": "2024-05",
+      "title": "Inundaciones históricas en el sur de Brasil",
+      "affectedCountries": ["BRA"],
+      "suggestedEffects": {
+        "BRA": {
+          "socialStabilityDelta": -4,
+          "industryGrowthShock": -0.006,
+          "investmentClimateShock": -3,
+          "governmentApprovalDelta": -3
+        }
+      }
+    },
+    {
+      "id": "mex_election_2024",
+      "date": "2024-06",
+      "title": "Elecciones generales en México",
+      "affectedCountries": ["MEX"],
+      "suggestedEffects": {
+        "MEX": {
+          "governmentApprovalReset": 58,
+          "socialStabilityDelta": -2,
+          "investmentClimateShock": -2
+        }
+      }
+    },
+    {
+      "id": "global_rate_cuts_2024",
+      "date": "2024-06",
+      "title": "Inicio del ciclo de recortes de tasas en economías avanzadas",
+      "affectedCountries": ["USA", "DEU", "GBR", "ESP", "JPN"],
+      "suggestedEffects": {
+        "USA": { "bondYieldShock": -0.004, "investmentClimateShock": 2 },
+        "DEU": { "bondYieldShock": -0.004, "investmentClimateShock": 2 },
+        "GBR": { "bondYieldShock": -0.004, "investmentClimateShock": 2 },
+        "ESP": { "bondYieldShock": -0.004, "investmentClimateShock": 2 },
+        "JPN": { "bondYieldShock": -0.003, "investmentClimateShock": 2 }
+      }
+    },
+    {
+      "id": "deu_industrial_weakness_2024",
+      "date": "2024-09",
+      "title": "Debilidad persistente de la industria alemana",
+      "affectedCountries": ["DEU"],
+      "suggestedEffects": {
+        "DEU": {
+          "industryGrowthShock": -0.008,
+          "investmentClimateShock": -3
+        }
+      }
+    },
+    {
+      "id": "chn_stimulus_2024",
+      "date": "2024-09",
+      "title": "Paquete de estímulo económico en China",
+      "affectedCountries": ["CHN"],
+      "suggestedEffects": {
+        "CHN": {
+          "investmentClimateShock": 4,
+          "industryGrowthShock": 0.006,
+          "servicesGrowthShock": 0.004
+        }
+      }
+    },
+    {
+      "id": "esp_dana_floods_2024",
+      "date": "2024-10",
+      "title": "Inundaciones por DANA en el este de España",
+      "affectedCountries": ["ESP"],
+      "suggestedEffects": {
+        "ESP": {
+          "socialStabilityDelta": -4,
+          "energyInfraShock": -2,
+          "governmentApprovalDelta": -4
+        }
+      }
+    },
+    {
+      "id": "usa_election_2024",
+      "date": "2024-11",
+      "title": "Elecciones presidenciales y giro arancelario en Estados Unidos",
+      "affectedCountries": ["USA", "MEX", "CHN", "DEU"],
+      "suggestedEffects": {
+        "USA": {
+          "governmentApprovalReset": 50,
+          "investmentClimateShock": -2,
+          "tariffAndSanctionPenalty": 0.04
+        },
+        "MEX": { "investmentClimateShock": -2, "exchangeRateShock": 4 },
+        "CHN": { "investmentClimateShock": -2 },
+        "DEU": { "industryGrowthShock": -0.004 }
+      }
+    },
+    {
+      "id": "global_ai_boom_2025",
+      "date": "2025-01",
+      "title": "Boom global de inversión en inteligencia artificial",
+      "affectedCountries": ["USA", "CHN", "JPN"],
+      "suggestedEffects": {
+        "USA": { "investmentClimateShock": 5, "servicesGrowthShock": 0.004 },
+        "CHN": { "investmentClimateShock": 3, "industryGrowthShock": 0.003 },
+        "JPN": { "investmentClimateShock": 2 }
+      }
+    },
+    {
+      "id": "col_security_offensive_2025",
+      "date": "2025-02",
+      "title": "Ofensiva de seguridad en Colombia",
+      "affectedCountries": ["COL"],
+      "suggestedEffects": {
+        "COL": {
+          "socialStabilityDelta": 2,
+          "investmentClimateShock": 2,
+          "governmentApprovalDelta": 3
+        }
+      }
+    },
+    {
+      "id": "mex_tariff_tension_2025",
+      "date": "2025-02",
+      "title": "Tensión arancelaria entre México y Estados Unidos",
+      "affectedCountries": ["MEX", "USA"],
+      "suggestedEffects": {
+        "MEX": {
+          "tariffAndSanctionPenalty": 0.08,
+          "investmentClimateShock": -4,
+          "exchangeRateShock": 6
+        },
+        "USA": { "investmentClimateShock": -1 }
+      }
+    },
+    {
+      "id": "deu_defense_expansion_2025",
+      "date": "2025-03",
+      "title": "Expansión del gasto de defensa alemán",
+      "affectedCountries": ["DEU"],
+      "suggestedEffects": {
+        "DEU": {
+          "defenseBudgetPressure": 0.01,
+          "governmentApprovalDelta": 2,
+          "specialDefenseFundBillionsUsd": 25
+        }
+      }
+    },
+    {
+      "id": "usa_tariff_shock_2025",
+      "date": "2025-04",
+      "title": "Arancel global estadounidense y represalias comerciales",
+      "affectedCountries": ["USA", "CHN", "MEX", "DEU", "JPN"],
+      "suggestedEffects": {
+        "USA": { "tariffAndSanctionPenalty": 0.1 },
+        "CHN": {
+          "exchangeRateShock": 10,
+          "investmentClimateShock": -4,
+          "industryGrowthShock": -0.006
+        },
+        "MEX": { "investmentClimateShock": -4 },
+        "DEU": { "industryGrowthShock": -0.008 },
+        "JPN": { "industryGrowthShock": -0.005 }
+      }
+    },
+    {
+      "id": "gbr_fiscal_pressure_2025",
+      "date": "2025-06",
+      "title": "Presión fiscal y encarecimiento de la deuda británica",
+      "affectedCountries": ["GBR"],
+      "suggestedEffects": {
+        "GBR": {
+          "bondYieldShock": 0.008,
+          "investmentClimateShock": -3
+        }
+      }
+    },
+    {
+      "id": "bra_rate_cuts_2025",
+      "date": "2025-06",
+      "title": "Ciclo de recortes de tasas en Brasil",
+      "affectedCountries": ["BRA"],
+      "suggestedEffects": {
+        "BRA": {
+          "bondYieldShock": -0.01,
+          "investmentClimateShock": 3
+        }
+      }
+    },
+    {
+      "id": "esp_growth_upgrade_2025",
+      "date": "2025-06",
+      "title": "Revisión al alza del crecimiento español",
+      "affectedCountries": ["ESP"],
+      "suggestedEffects": {
+        "ESP": {
+          "investmentClimateShock": 3,
+          "servicesGrowthShock": 0.005
+        }
+      }
+    },
+    {
+      "id": "chn_taiwan_tensions_2025",
+      "date": "2025-08",
+      "title": "Tensiones geopolíticas en el estrecho de Taiwán",
+      "affectedCountries": ["CHN", "JPN", "USA"],
+      "suggestedEffects": {
+        "CHN": {
+          "socialStabilityDelta": -2,
+          "investmentClimateShock": -2
+        },
+        "JPN": { "defenseBudgetPressure": 0.004 },
+        "USA": { "defenseBudgetPressure": 0.005 }
+      }
+    },
+    {
+      "id": "arg_midterm_2025",
+      "date": "2025-10",
+      "title": "Elecciones legislativas de medio mandato en Argentina",
+      "affectedCountries": ["ARG"],
+      "suggestedEffects": {
+        "ARG": {
+          "governmentApprovalReset": 55,
+          "socialStabilityDelta": -2
+        }
+      }
+    },
+    {
+      "id": "global_trade_fragmentation_2026",
+      "date": "2026-01",
+      "title": "Fragmentación del comercio global y bloques regionales",
+      "affectedCountries": ["USA", "CHN", "DEU", "JPN", "MEX", "BRA"],
+      "suggestedEffects": {
+        "USA": { "investmentClimateShock": -3, "industryGrowthShock": -0.005 },
+        "CHN": { "investmentClimateShock": -3, "industryGrowthShock": -0.005 },
+        "DEU": { "investmentClimateShock": -3, "industryGrowthShock": -0.005 },
+        "JPN": { "investmentClimateShock": -3, "industryGrowthShock": -0.005 },
+        "MEX": { "investmentClimateShock": -3, "industryGrowthShock": -0.005 },
+        "BRA": { "investmentClimateShock": -3, "industryGrowthShock": -0.005 }
+      }
+    },
+    {
+      "id": "arg_reform_consolidation_2026",
+      "date": "2026-03",
+      "title": "Consolidación de las reformas económicas en Argentina",
+      "affectedCountries": ["ARG"],
+      "suggestedEffects": {
+        "ARG": {
+          "investmentClimateShock": 3,
+          "inflationShock": -0.03
+        }
+      }
+    },
+    {
+      "id": "deu_energy_transition_2026",
+      "date": "2026-03",
+      "title": "Hito de la transición energética alemana",
+      "affectedCountries": ["DEU"],
+      "suggestedEffects": {
+        "DEU": {
+          "energyInfraShock": 5,
+          "industryGrowthShock": 0.004,
+          "energyTransitionPriority": true
+        }
+      }
+    },
+    {
+      "id": "jpn_aging_fiscal_2026",
+      "date": "2026-04",
+      "title": "Presión fiscal por el envejecimiento poblacional en Japón",
+      "affectedCountries": ["JPN"],
+      "suggestedEffects": {
+        "JPN": {
+          "bondYieldShock": 0.006,
+          "governmentApprovalDelta": -3
+        }
+      }
+    },
+    {
+      "id": "sau_diversification_2026",
+      "date": "2026-04",
+      "title": "Avance de la diversificación económica saudí",
+      "affectedCountries": ["SAU"],
+      "suggestedEffects": {
+        "SAU": {
+          "investmentClimateShock": 4,
+          "servicesGrowthShock": 0.006
+        }
+      }
+    },
+    {
+      "id": "col_election_2026",
+      "date": "2026-05",
+      "title": "Elecciones presidenciales de 2026 en Colombia",
+      "affectedCountries": ["COL"],
+      "suggestedEffects": {
+        "COL": {
+          "governmentApprovalReset": 52,
+          "socialStabilityDelta": -2
+        }
+      }
+    },
+    {
+      "id": "mex_world_cup_2026",
+      "date": "2026-06",
+      "title": "Mundial de fútbol 2026 y auge de servicios",
+      "affectedCountries": ["MEX", "USA"],
+      "suggestedEffects": {
+        "MEX": {
+          "servicesGrowthShock": 0.008,
+          "investmentClimateShock": 3,
+          "governmentApprovalDelta": 3
+        },
+        "USA": { "servicesGrowthShock": 0.004 }
+      }
+    },
+    {
+      "id": "bra_election_2026",
+      "date": "2026-10",
+      "title": "Elecciones generales de 2026 en Brasil",
+      "affectedCountries": ["BRA"],
+      "suggestedEffects": {
+        "BRA": {
+          "governmentApprovalReset": 50,
+          "socialStabilityDelta": -3
+        }
+      }
+    },
+    {
+      "id": "usa_midterms_2026",
+      "date": "2026-11",
+      "title": "Elecciones de medio mandato en Estados Unidos",
+      "affectedCountries": ["USA"],
+      "suggestedEffects": {
+        "USA": {
+          "governmentApprovalReset": 48,
+          "socialStabilityDelta": -2
+        }
+      }
+    }
+  ]
+}
