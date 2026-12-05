@@ -4,7 +4,7 @@ import {
   getDifficultyPreset,
   type DifficultyLevel,
 } from "../config/difficulty";
-import { assertFinite } from "../core/math";
+import { annualToWeeklyRate, assertFinite, clamp } from "../core/math";
 import {
   createTrackedMetric,
   type Driver,
@@ -28,6 +28,8 @@ export interface CrisisEffectMetrics {
   bondYield10y: TrackedMetric;
   exchangeRateIndex: TrackedMetric;
   monthlyGdpGrowth: TrackedMetric;
+  /** PIB real del tick, en miles de millones USD, con la contracción de crisis. */
+  gdp: TrackedMetric;
 }
 
 /** Resultado del paso semanal de crisis agudas. */
@@ -157,7 +159,7 @@ function reservesSignal(
     return "none";
   }
 
-  const monthlyImports = imports / config.time.ticksPerYear;
+  const monthlyImports = imports / config.time.monthsPerYear;
   if (monthlyImports <= 0) {
     return "none";
   }
@@ -251,10 +253,14 @@ function advanceCrisis(
     previous.severityWeeks,
     "stepCrises(severityWeeks)",
   );
+  const warningWeeks =
+    signal === "warning" && previous.status !== "active"
+      ? Math.min(previousWeeks + 1, Math.max(0, activeWeeks - 1))
+      : previousWeeks + 1;
   const severityWeeks =
     signal === "none"
       ? Math.max(0, previousWeeks - config.crises.recoveryStepWeeks)
-      : previousWeeks + 1;
+      : warningWeeks;
 
   const status: CrisisStatus =
     severityWeeks === 0
@@ -372,6 +378,10 @@ export function stepCrises(
     country.lastMonthlyGdpGrowth,
     `stepCrises(${country.id}).lastMonthlyGdpGrowth`,
   );
+  const previousGdp = assertFinite(
+    country.economy.gdpBillionsUsd,
+    `stepCrises(${country.id}).gdpBillionsUsd`,
+  );
 
   const investmentDrivers: Driver[] = [];
   const stabilityDrivers: Driver[] = [];
@@ -405,10 +415,9 @@ export function stepCrises(
     growthDrivers.push({
       id: "crisis_debt_growth",
       label: CRISIS_LABELS.debt,
-      delta:
-        (-effectMagnitude(limits.gdpGrowthAnnual, debtStatus) *
-          shockMultiplier) /
-        config.time.monthsPerYear,
+      delta: annualToWeeklyRate(
+        effectMagnitude(limits.gdpGrowthAnnual, debtStatus) * shockMultiplier,
+      ),
     });
   }
 
@@ -453,10 +462,9 @@ export function stepCrises(
     growthDrivers.push({
       id: "crisis_hyperinflation_growth",
       label: CRISIS_LABELS.hyperinflation,
-      delta:
-        (-effectMagnitude(limits.gdpGrowthAnnual, hyperinflationStatus) *
-          shockMultiplier) /
-        config.time.monthsPerYear,
+      delta: annualToWeeklyRate(
+        effectMagnitude(limits.gdpGrowthAnnual, hyperinflationStatus) * shockMultiplier,
+      ),
     });
   }
 
@@ -477,9 +485,9 @@ export function stepCrises(
     growthDrivers.push({
       id: "crisis_social_growth",
       label: CRISIS_LABELS.social,
-      delta:
-        (-effectMagnitude(limits.gdpGrowthAnnual, socialStatus) * shockMultiplier) /
-        config.time.monthsPerYear,
+      delta: annualToWeeklyRate(
+        effectMagnitude(limits.gdpGrowthAnnual, socialStatus) * shockMultiplier,
+      ),
     });
   }
 
@@ -504,7 +512,40 @@ export function stepCrises(
     exchangeDrivers,
     [config.crises.minExchangeRateIndex, config.crises.maxExchangeRateIndex],
   );
-  const monthlyGdpGrowth = createTrackedMetric(previousGrowth, growthDrivers);
+  const rawGrowthDelta = growthDrivers.reduce(
+    (total, driver) => total + driver.delta,
+    0,
+  );
+  const crisisGrowthDelta = clamp(rawGrowthDelta, -0.25, 0);
+  const actualGrowthDelta = (1 + previousGrowth) * (1 + crisisGrowthDelta) - 1;
+  const growthScale =
+    rawGrowthDelta !== 0
+      ? (actualGrowthDelta - previousGrowth) / rawGrowthDelta
+      : 0;
+  const monthlyGdpGrowth = createTrackedMetric(
+    previousGrowth,
+    growthDrivers.map((driver) => ({ ...driver, delta: driver.delta * growthScale })),
+  );
+
+  const gdpFactor = 1 + crisisGrowthDelta;
+  const nextGdp = previousGdp * gdpFactor;
+  const gdpDelta = nextGdp - previousGdp;
+  const gdpScale =
+    rawGrowthDelta !== 0 ? gdpDelta / (previousGdp * rawGrowthDelta) : 0;
+  const gdp = createTrackedMetric(
+    previousGdp,
+    growthDrivers.map((driver) => ({
+      ...driver,
+      delta: previousGdp * driver.delta * gdpScale,
+    })),
+  );
+  const sectorGdpBillions: CountryRuntimeState["sectorGdpBillions"] = {
+    agriculture: country.sectorGdpBillions.agriculture * gdpFactor,
+    oilAndMining: country.sectorGdpBillions.oilAndMining * gdpFactor,
+    industry: country.sectorGdpBillions.industry * gdpFactor,
+    services: country.sectorGdpBillions.services * gdpFactor,
+    technology: country.sectorGdpBillions.technology * gdpFactor,
+  };
 
   const alerts: CrisisAlert[] = [];
   const debtAlert = alertFor("debt", crises.debt);
@@ -554,10 +595,13 @@ export function stepCrises(
   return {
     country: {
       ...country,
+      sectorGdpBillions,
       investmentClimate: investmentClimate.value,
       lastMonthlyGdpGrowth: monthlyGdpGrowth.value,
       economy: {
         ...country.economy,
+        gdpBillionsUsd: gdp.value,
+        gdpPerCapitaPppUsd: country.economy.gdpPerCapitaPppUsd * gdpFactor,
         exchangeRateIndex: exchangeRateIndex.value,
       },
       fiscal: {
@@ -582,6 +626,7 @@ export function stepCrises(
       bondYield10y,
       exchangeRateIndex,
       monthlyGdpGrowth,
+      gdp,
     },
   };
 }

@@ -17,6 +17,8 @@ import { CountryProfileSchema, type CountryProfile } from "../src/schema/country
 import {
   assertCountryId,
   createZeroBilateralMatrix,
+  GameOverStateSchema,
+  GameStatusSchema,
   getBilateralValue,
   isCountryId,
   MAX_TRADE_FRICTION,
@@ -222,6 +224,42 @@ describe("CountryId", () => {
 
     expect(assertCountryId("USA")).toBe("USA");
     expect(() => assertCountryId("usa")).toThrow(RangeError);
+  });
+});
+
+describe("GameStatus y GameOverState", () => {
+  it("acepta los estados y desenlaces válidos", () => {
+    for (const status of ["playing", "defeat", "milestone_reached"] as const) {
+      expect(GameStatusSchema.parse(status)).toBe(status);
+    }
+
+    expect(
+      GameOverStateSchema.parse({
+        status: "defeat",
+        reason: "Crisis de deuda soberana.",
+        crisisType: "debt",
+        tick: 42,
+      }),
+    ).toEqual({
+      status: "defeat",
+      reason: "Crisis de deuda soberana.",
+      crisisType: "debt",
+      tick: 42,
+    });
+    expect(GameOverStateSchema.parse({ status: "playing" })).toEqual({ status: "playing" });
+  });
+
+  it("rechaza estados inválidos y campos extra", () => {
+    expect(() => GameStatusSchema.parse("win")).toThrow();
+    expect(() => GameOverStateSchema.parse({ status: "win" })).toThrow();
+    expect(() =>
+      GameOverStateSchema.parse({ status: "defeat", crisisType: "unknown" }),
+    ).toThrow();
+    expect(() => GameOverStateSchema.parse({ status: "defeat", tick: -1 })).toThrow();
+    expect(() => GameOverStateSchema.parse({ status: "defeat", tick: 1.5 })).toThrow();
+    expect(() =>
+      GameOverStateSchema.parse({ status: "playing", extra: true }),
+    ).toThrow();
   });
 });
 

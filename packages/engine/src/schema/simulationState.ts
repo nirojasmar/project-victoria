@@ -1,6 +1,6 @@
 import type { TrackedMetric } from "../core/tracked";
 import type { CountryProfile } from "./countryProfile";
-import type { CountryCrisesState } from "./crises";
+import type { CountryCrisesState, CrisisAlert } from "./crises";
 import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journal";
 
 /** Identificadores de los cinco sectores productivos. */
@@ -106,4 +106,8 @@ export interface MonthlyReport {
   bondYield10y: TrackedMetric;
   /** Índice de seguridad interior del tick, cuando el mundo lo calcula. */
   securityIndex?: TrackedMetric;
+  /** Alertas de crisis vigentes al cierre del tick. */
+  crisisAlerts?: CrisisAlert[];
+  /** Objetivos de Journal completados en este tick. */
+  newlyCompletedJournalIds?: string[];
 }

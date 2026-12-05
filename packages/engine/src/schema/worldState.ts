@@ -1,7 +1,8 @@
+import { z } from "zod";
 import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
 import type { DifficultyLevel } from "../config/difficulty";
-import type { CrisisId } from "./crises";
+import { CrisisIdSchema, type CrisisId } from "./crises";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
@@ -76,6 +77,19 @@ export interface GameOverState {
   /** Tick en el que se alcanzó el desenlace. */
   tick?: number;
 }
+
+/** Validación estricta del estado de la partida. */
+export const GameStatusSchema = z.enum(["playing", "defeat", "milestone_reached"]);
+
+/** Validación estricta del desenlace de la partida. */
+export const GameOverStateSchema = z
+  .object({
+    status: GameStatusSchema,
+    reason: z.string().optional(),
+    crisisType: CrisisIdSchema.optional(),
+    tick: z.number().int().nonnegative().optional(),
+  })
+  .strict();
 
 /** Estado completo del mundo acoplado en el tick semanal en curso. */
 export interface WorldState {

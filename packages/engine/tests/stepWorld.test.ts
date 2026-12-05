@@ -16,6 +16,7 @@ import { createRng } from "../src/core/rng";
 import { createInitialWorldState } from "../src/core/initWorldState";
 import { stepWorld } from "../src/core/stepWorld";
 import { runWorldSimulation } from "../src/core/worldRunner";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
 import type { TrackedMetric } from "../src/core/tracked";
@@ -60,6 +61,19 @@ function expectDriversExplain(metric: TrackedMetric, label: string): void {
   expect(Math.abs(driverSum - (metric.value - metric.previous)), `${label}.drivers`).toBeLessThan(
     1e-6,
   );
+}
+
+function expectUniqueDriverIds(metric: TrackedMetric, label: string): void {
+  const ids = metric.drivers.map((driver) => driver.id);
+  expect(new Set(ids).size, `${label}.drivers duplicados`).toBe(ids.length);
+}
+
+/** Aísla hitos y derrotas de los shocks estocásticos para probar solo la mecánica. */
+function deterministicConfig(): EngineConfig {
+  return {
+    ...structuredClone(ENGINE_CONFIG),
+    stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+  } as unknown as EngineConfig;
 }
 
 function expectFiniteNumbers(value: unknown, path = "state"): void {
@@ -423,6 +437,7 @@ describe("stepWorld: seguridad, journal y crisis", () => {
     expect(
       journalCountry?.structuralModifiers.some((modifier) => modifier.id === "test_journal_reward"),
     ).toBe(true);
+    expect(journalStep.report.countries.USA?.newlyCompletedJournalIds).toContain("test_journal");
   });
 
   it("aplica los efectos de una crisis activa con trazabilidad en el informe", () => {
@@ -449,25 +464,140 @@ describe("stepWorld: seguridad, journal y crisis", () => {
     expectDriversExplain(countryReport.governmentApproval, "USA.governmentApproval");
     expectDriversExplain(countryReport.bondYield10y, "USA.bondYield10y");
     expectDriversExplain(countryReport.exchangeRateIndex, "USA.exchangeRateIndex");
+    expectDriversExplain(countryReport.gdp, "USA.gdp");
+    expect(countryReport.gdp.value).toBeCloseTo(country.economy.gdpBillionsUsd, 9);
+    expect(
+      countryReport.gdp.drivers.some((driver) => driver.id === "crisis_debt_growth"),
+    ).toBe(true);
+    expect(countryReport.crisisAlerts?.some((alert) => alert.crisis === "debt")).toBe(true);
+
+    for (const metric of [
+      countryReport.gdp,
+      countryReport.investmentClimate,
+      countryReport.socialStability,
+      countryReport.governmentApproval,
+      countryReport.bondYield10y,
+      countryReport.exchangeRateIndex,
+    ]) {
+      expectUniqueDriverIds(metric, "USA.metric");
+    }
+
+    const sectorSum = Object.values(country.sectorGdpBillions).reduce(
+      (sum, value) => sum + value,
+      0,
+    );
+    expect(sectorSum).toBeCloseTo(country.economy.gdpBillionsUsd, 9);
   });
 
-  it("declara derrota cuando la crisis de deuda del jugador se sostiene", () => {
+  it("consolida el recorte de rango sin duplicar drivers ni separarse del país", () => {
     const world = smallWorld();
     const usa = world.countries.USA;
     if (!usa) throw new Error("USA ausente");
-    usa.fiscal.debtToGdpRatio = 2;
-    usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 2;
+    usa.politics.governmentApproval = 1;
+    usa.politics.socialStability = 1;
+    usa.crises.social = { status: "active", severityWeeks: 4 };
+
+    const { world: stepped, report } = stepWorld(world, {}, createRng("clamp-crisis"));
+    const country = stepped.countries.USA;
+    if (!country) throw new Error("USA ausente tras el tick");
+    const countryReport = report.countries.USA;
+    if (!countryReport) throw new Error("USA ausente en el informe");
+
+    for (const metric of [
+      countryReport.governmentApproval,
+      countryReport.socialStability,
+    ]) {
+      expect(metric.value).toBeGreaterThanOrEqual(0);
+      expect(metric.value).toBeLessThanOrEqual(100);
+      expectUniqueDriverIds(metric, "USA.metric");
+    }
+    expect(countryReport.governmentApproval.value).toBeCloseTo(
+      country.politics.governmentApproval,
+      9,
+    );
+    expect(countryReport.socialStability.value).toBeCloseTo(
+      country.politics.socialStability,
+      9,
+    );
+  });
+
+  it("recorre deuda: inactiva -> advertencia -> activa -> derrota sin inyectar semanas", () => {
+    let world = smallWorld();
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.fiscal.debtToGdpRatio = 1.9;
+    usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 1.9;
     usa.fiscal.bondYield10y = 0.2;
-    usa.crises.debt = { status: "active", severityWeeks: 30 };
 
-    const first = stepWorld(world, {}, createRng("step-defeat"));
-    expect(first.world.gameStatus.status).toBe("defeat");
-    expect(first.world.gameStatus.crisisType).toBe("debt");
-    expect(first.world.gameStatus.tick).toBe(1);
-    expect(first.world.gameStatus.reason).toMatch(/deuda/i);
+    const decisions = {
+      USA: {
+        taxRates: { income: 0, corporate: 0, consumption: 0 },
+        budgetPctGdp: {
+          infrastructure: 0.85,
+          education: 0.85,
+          healthAndSocial: 0.85,
+          researchAndDev: 0.85,
+          defense: 0.85,
+          adminAndJustice: 0.85,
+        },
+      },
+    };
 
-    const second = stepWorld(first.world, {}, createRng("step-defeat-2"));
-    expect(second.world.gameStatus).toEqual(first.world.gameStatus);
+    let sawWarning = false;
+    let sawActive = false;
+    for (let tick = 0; tick < 45 && world.gameStatus.status === "playing"; tick += 1) {
+      const step = stepWorld(world, decisions, createRng(`stress-debt-${tick}`));
+      world = step.world;
+      const status = world.countries.USA?.crises.debt.status;
+      if (status === "warning") sawWarning = true;
+      if (status === "active") sawActive = true;
+    }
+
+    expect(sawWarning).toBe(true);
+    expect(sawActive).toBe(true);
+    expect(world.gameStatus.status).toBe("defeat");
+    expect(world.gameStatus.crisisType).toBe("debt");
+    expect(world.gameStatus.tick).toBeGreaterThan(0);
+    expect(world.gameStatus.reason).toMatch(/deuda/i);
+  });
+
+  it("recorre estallido social: inactiva -> advertencia -> activa -> derrota sin inyectar semanas", () => {
+    let world = smallWorld();
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.politics.socialStability = 5;
+    usa.politics.governmentApproval = 5;
+
+    const decisions = {
+      USA: {
+        taxRates: { income: 0.7, corporate: 0.7, consumption: 0.7 },
+        budgetPctGdp: {
+          infrastructure: 0,
+          education: 0,
+          healthAndSocial: 0,
+          researchAndDev: 0,
+          defense: 0,
+          adminAndJustice: 0,
+        },
+      },
+    };
+
+    let sawWarning = false;
+    let sawActive = false;
+    for (let tick = 0; tick < 45 && world.gameStatus.status === "playing"; tick += 1) {
+      const step = stepWorld(world, decisions, createRng(`stress-social-${tick}`));
+      world = step.world;
+      const status = world.countries.USA?.crises.social.status;
+      if (status === "warning") sawWarning = true;
+      if (status === "active") sawActive = true;
+    }
+
+    expect(sawWarning).toBe(true);
+    expect(sawActive).toBe(true);
+    expect(world.gameStatus.status).toBe("defeat");
+    expect(world.gameStatus.crisisType).toBe("social");
+    expect(world.gameStatus.tick).toBeGreaterThan(0);
+    expect(world.gameStatus.reason).toMatch(/social|Estallido/i);
   });
 
   it("modula la derrota según la dificultad", () => {
@@ -476,9 +606,9 @@ describe("stepWorld: seguridad, journal y crisis", () => {
       const usa = world.countries.USA;
       if (!usa) throw new Error("USA ausente");
       usa.fiscal.debtToGdpRatio = 2;
-    usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 2;
+      usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 2;
       usa.fiscal.bondYield10y = 0.2;
-      usa.crises.debt = { status: "active", severityWeeks: 25 };
+      usa.crises.debt = { status: "active", severityWeeks: 30 };
       return world;
     };
 
@@ -495,7 +625,7 @@ describe("stepWorld: hito de diez años", () => {
     const at480 = runWorldSimulation(SMALL_PROFILES, {
       months: 480,
       seed: "milestone",
-      playerCountryId: "USA",
+      config: deterministicConfig(),
     });
 
     expect(at480.finalState.tick).toBe(480);

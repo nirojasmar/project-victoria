@@ -3,6 +3,7 @@ import COL from "../../data/countries/COL.json";
 import { ENGINE_CONFIG } from "../src/config/constants";
 import type { DifficultyLevel } from "../src/config/difficulty";
 import { createInitialState } from "../src/core/initState";
+import { annualToWeeklyRate } from "../src/core/math";
 import type { TrackedMetric } from "../src/core/tracked";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import {
@@ -123,10 +124,35 @@ describe("stepCrises", () => {
     expect(atThreshold.alerts[0]?.status).toBe("warning");
   });
 
+  it("no acumula semanas activas durante una advertencia prolongada", () => {
+    const warned = runCrisisWeeks(withDebtMetrics(baseCountry, 1.4, 0.14), 40);
+    expect(warned.crises.debt.status).toBe("warning");
+    expect(warned.crises.debt.severityWeeks).toBe(
+      ENGINE_CONFIG.crises.activePersistenceWeeks - 1,
+    );
+
+    const activated = stepCrises(withDebtMetrics(warned.country, 1.9, 0.19));
+    expect(activated.crises.debt.status).toBe("active");
+    expect(activated.crises.debt.severityWeeks).toBe(
+      ENGINE_CONFIG.crises.activePersistenceWeeks,
+    );
+  });
+
+  it("mide la cobertura de reservas en meses reales de importaciones", () => {
+    const monthlyImports = 10;
+    const imports = monthlyImports * ENGINE_CONFIG.time.monthsPerYear;
+
+    const critical = stepCrises(withReserves(baseCountry, monthlyImports, imports));
+    expect(critical.crises.reserves.status).toBe("warning");
+
+    const safe = stepCrises(withReserves(baseCountry, monthlyImports * 4, imports));
+    expect(safe.crises.reserves.status).toBe("inactive");
+  });
+
   it("activa la crisis de reservas y deprecia el tipo de cambio", () => {
-    const stressed = withReserves(baseCountry, 1, 76.01);
+    const stressed = withReserves(baseCountry, 10, 120);
     expect(stressed.fiscal.reservesBillionsUsd).toBeLessThan(
-      (stressed.trade.importsBillionsUsd / ENGINE_CONFIG.time.ticksPerYear) * 1.5,
+      (stressed.trade.importsBillionsUsd / ENGINE_CONFIG.time.monthsPerYear) * 1.5,
     );
 
     const result = runCrisisWeeks(stressed, 4);
@@ -157,6 +183,16 @@ describe("stepCrises", () => {
       stressed.politics.socialStability,
     );
     expect(result.country.lastMonthlyGdpGrowth).toBeLessThan(0);
+    expect(result.country.economy.gdpBillionsUsd).toBeLessThan(
+      stressed.economy.gdpBillionsUsd,
+    );
+    expect(
+      result.metrics.monthlyGdpGrowth.value - result.metrics.monthlyGdpGrowth.previous,
+    ).toBeCloseTo(
+      annualToWeeklyRate(ENGINE_CONFIG.crises.hyperinflation.effects.gdpGrowthAnnual.active) *
+        (1 + result.metrics.monthlyGdpGrowth.previous),
+      9,
+    );
   });
 
   it("activa el estallido social con su contador persistente y parálisis productiva", () => {
@@ -172,6 +208,35 @@ describe("stepCrises", () => {
     expect(result.country.lastMonthlyGdpGrowth).toBeLessThan(0);
     expect(hasDriver(result.metrics.investmentClimate, "crisis_social_investment")).toBe(
       true,
+    );
+    expect(
+      result.metrics.monthlyGdpGrowth.value - result.metrics.monthlyGdpGrowth.previous,
+    ).toBeCloseTo(
+      annualToWeeklyRate(ENGINE_CONFIG.crises.social.effects.gdpGrowthAnnual.active) *
+        (1 + result.metrics.monthlyGdpGrowth.previous),
+      9,
+    );
+
+    const sectorSum = Object.values(result.country.sectorGdpBillions).reduce(
+      (sum, value) => sum + value,
+      0,
+    );
+    expect(result.country.economy.gdpBillionsUsd).toBeLessThan(
+      stressed.economy.gdpBillionsUsd,
+    );
+    expect(sectorSum).toBeCloseTo(result.country.economy.gdpBillionsUsd, 9);
+    expect(result.metrics.gdp.value).toBeCloseTo(
+      result.country.economy.gdpBillionsUsd,
+      9,
+    );
+    expect(hasDriver(result.metrics.gdp, "crisis_social_growth")).toBe(true);
+    const gdpDriverDelta = result.metrics.gdp.drivers.reduce(
+      (sum, driver) => sum + driver.delta,
+      0,
+    );
+    expect(gdpDriverDelta).toBeCloseTo(
+      result.metrics.gdp.value - result.metrics.gdp.previous,
+      6,
     );
   });
 
