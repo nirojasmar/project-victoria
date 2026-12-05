@@ -1,0 +1,587 @@
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import {
+  DEFAULT_DIFFICULTY,
+  getDifficultyPreset,
+  type DifficultyLevel,
+} from "../config/difficulty";
+import { assertFinite } from "../core/math";
+import {
+  createTrackedMetric,
+  type Driver,
+  type TrackedMetric,
+} from "../core/tracked";
+import {
+  CRISIS_LABELS,
+  type CountryCrisesState,
+  type CrisisAlert,
+  type CrisisId,
+  type CrisisState,
+  type CrisisStatus,
+} from "../schema/crises";
+import type { CountryRuntimeState } from "../schema/simulationState";
+
+/** Métricas trazables de los canales que las crisis modifican directamente. */
+export interface CrisisEffectMetrics {
+  investmentClimate: TrackedMetric;
+  socialStability: TrackedMetric;
+  governmentApproval: TrackedMetric;
+  bondYield10y: TrackedMetric;
+  exchangeRateIndex: TrackedMetric;
+  monthlyGdpGrowth: TrackedMetric;
+}
+
+/** Resultado del paso semanal de crisis agudas. */
+export interface CrisesStepResult {
+  /** País actualizado (nuevo objeto, la entrada no se muta). */
+  country: CountryRuntimeState;
+  /** Estado persistente de las cuatro crisis tras el tick. */
+  crises: CountryCrisesState;
+  /** Alertas de crisis en aviso o activas, ordenadas por `CRISIS_IDS`. */
+  alerts: CrisisAlert[];
+  /** Crisis que pasaron a `active` en este tick. */
+  activated: CrisisId[];
+  /** Crisis que volvieron a `inactive` en este tick. */
+  resolved: CrisisId[];
+  /** Efectos aplicados este tick, con sus drivers. */
+  metrics: CrisisEffectMetrics;
+}
+
+type CrisisSignal = "none" | "warning" | "critical";
+
+interface CrisisTransition {
+  state: CrisisState;
+  activated: boolean;
+  resolved: boolean;
+}
+
+interface EffectRange {
+  warning: number;
+  active: number;
+}
+
+function scaleUpperThreshold(threshold: number, multiplier: number): number {
+  return threshold * multiplier;
+}
+
+/** Los umbrales de mínima (cobertura, estabilidad, aprobación) bajan en fácil. */
+function scaleLowerThreshold(threshold: number, multiplier: number): number {
+  return threshold / (multiplier > 0 ? multiplier : 1);
+}
+
+/** En fácil la crisis tarda más semanas en declararse; en difícil, menos. */
+function scaledActiveWeeks(config: EngineConfig, multiplier: number): number {
+  const safeMultiplier = multiplier > 0 ? multiplier : 1;
+  return Math.max(1, Math.round(config.crises.activePersistenceWeeks * safeMultiplier));
+}
+
+function effectMagnitude(effect: EffectRange, status: CrisisStatus): number {
+  if (status === "active") {
+    return effect.active;
+  }
+  if (status === "warning") {
+    return effect.warning;
+  }
+  return 0;
+}
+
+/**
+ * Umbrales de deuda: deuda y bono altos a la vez, o deuda elevada con déficit
+ * anualizado extremo. El déficit sale del saldo fiscal del último tick.
+ */
+function debtSignal(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+  thresholdMultiplier: number,
+): CrisisSignal {
+  const limits = config.crises.debt;
+  const debt = assertFinite(
+    country.fiscal.debtToGdpRatio,
+    `stepCrises(${country.id}).debtToGdpRatio`,
+  );
+  const bondYield = assertFinite(
+    country.fiscal.bondYield10y,
+    `stepCrises(${country.id}).bondYield10y`,
+  );
+  const gdp = assertFinite(
+    country.economy.gdpBillionsUsd,
+    `stepCrises(${country.id}).gdp`,
+  );
+  const balance = assertFinite(
+    country.lastFiscalBalanceBillions,
+    `stepCrises(${country.id}).lastFiscalBalance`,
+  );
+  const safeGdp = gdp > 0 ? gdp : 1e-9;
+  const annualDeficitShare =
+    (Math.max(0, -balance) * config.time.ticksPerYear) / safeGdp;
+
+  const debtBondWarning =
+    debt >= scaleUpperThreshold(limits.debtToGdpWarningThreshold, thresholdMultiplier) &&
+    bondYield >= scaleUpperThreshold(limits.bondYieldWarningThreshold, thresholdMultiplier);
+  const debtBondCritical =
+    debt >= scaleUpperThreshold(limits.debtToGdpCriticalThreshold, thresholdMultiplier) &&
+    bondYield >= scaleUpperThreshold(limits.bondYieldCriticalThreshold, thresholdMultiplier);
+
+  const chronicDebt =
+    debt >= scaleUpperThreshold(limits.chronicDeficitDebtThreshold, thresholdMultiplier);
+  const deficitWarning =
+    annualDeficitShare >=
+    scaleUpperThreshold(limits.deficitToGdpWarningThreshold, thresholdMultiplier);
+  const deficitCritical =
+    annualDeficitShare >=
+    scaleUpperThreshold(limits.deficitToGdpCriticalThreshold, thresholdMultiplier);
+
+  if (debtBondCritical || (chronicDebt && deficitCritical)) {
+    return "critical";
+  }
+  if (debtBondWarning || (chronicDebt && deficitWarning)) {
+    return "warning";
+  }
+  return "none";
+}
+
+/** Cobertura de reservas en meses de importación (importaciones anualizadas). */
+function reservesSignal(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+  thresholdMultiplier: number,
+): CrisisSignal {
+  const imports = assertFinite(
+    country.trade.importsBillionsUsd,
+    `stepCrises(${country.id}).imports`,
+  );
+  const reserves = assertFinite(
+    country.fiscal.reservesBillionsUsd,
+    `stepCrises(${country.id}).reserves`,
+  );
+  if (imports <= 0) {
+    return "none";
+  }
+
+  const monthlyImports = imports / config.time.ticksPerYear;
+  if (monthlyImports <= 0) {
+    return "none";
+  }
+  const coverageMonths = Math.max(0, reserves) / monthlyImports;
+  const limits = config.crises.reserves;
+
+  if (
+    coverageMonths <=
+    scaleLowerThreshold(limits.importCoverageCriticalMonths, thresholdMultiplier)
+  ) {
+    return "critical";
+  }
+  if (
+    coverageMonths <=
+    scaleLowerThreshold(limits.importCoverageWarningMonths, thresholdMultiplier)
+  ) {
+    return "warning";
+  }
+  return "none";
+}
+
+function hyperinflationSignal(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+  thresholdMultiplier: number,
+): CrisisSignal {
+  const inflation = assertFinite(
+    country.economy.inflationRate,
+    `stepCrises(${country.id}).inflationRate`,
+  );
+  const limits = config.crises.hyperinflation;
+
+  if (
+    inflation >=
+    scaleUpperThreshold(limits.inflationCriticalThreshold, thresholdMultiplier)
+  ) {
+    return "critical";
+  }
+  if (
+    inflation >=
+    scaleUpperThreshold(limits.inflationWarningThreshold, thresholdMultiplier)
+  ) {
+    return "warning";
+  }
+  return "none";
+}
+
+function socialSignal(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+  thresholdMultiplier: number,
+): CrisisSignal {
+  const stability = assertFinite(
+    country.politics.socialStability,
+    `stepCrises(${country.id}).socialStability`,
+  );
+  const approval = assertFinite(
+    country.politics.governmentApproval,
+    `stepCrises(${country.id}).governmentApproval`,
+  );
+  const limits = config.crises.social;
+
+  const critical =
+    stability <=
+      scaleLowerThreshold(limits.socialStabilityCriticalThreshold, thresholdMultiplier) &&
+    approval <=
+      scaleLowerThreshold(limits.governmentApprovalCriticalThreshold, thresholdMultiplier);
+  if (critical) {
+    return "critical";
+  }
+
+  const warning =
+    stability <=
+      scaleLowerThreshold(limits.socialStabilityWarningThreshold, thresholdMultiplier) &&
+    approval <=
+      scaleLowerThreshold(limits.governmentApprovalWarningThreshold, thresholdMultiplier);
+  return warning ? "warning" : "none";
+}
+
+/**
+ * Avanza el contador persistente. Las condiciones de riesgo suman una semana;
+ * la ausencia de condiciones lo reduce hasta cero para permitir la desescalada.
+ */
+function advanceCrisis(
+  previous: CrisisState,
+  signal: CrisisSignal,
+  activeWeeks: number,
+  config: EngineConfig,
+): CrisisTransition {
+  const previousWeeks = assertFinite(
+    previous.severityWeeks,
+    "stepCrises(severityWeeks)",
+  );
+  const severityWeeks =
+    signal === "none"
+      ? Math.max(0, previousWeeks - config.crises.recoveryStepWeeks)
+      : previousWeeks + 1;
+
+  const status: CrisisStatus =
+    severityWeeks === 0
+      ? "inactive"
+      : signal === "critical" && severityWeeks >= activeWeeks
+        ? "active"
+        : "warning";
+
+  return {
+    state: { status, severityWeeks },
+    activated: previous.status !== "active" && status === "active",
+    resolved: previous.status !== "inactive" && status === "inactive",
+  };
+}
+
+function alertFor(id: CrisisId, state: CrisisState): CrisisAlert | undefined {
+  if (state.status === "inactive") {
+    return undefined;
+  }
+  const label = CRISIS_LABELS[id];
+  const message =
+    state.status === "active"
+      ? `${label} activa tras ${state.severityWeeks} semanas consecutivas de riesgo.`
+      : `${label} en aviso: ${state.severityWeeks} semanas consecutivas bajo umbrales de riesgo.`;
+  return {
+    crisis: id,
+    label,
+    status: state.status,
+    severityWeeks: state.severityWeeks,
+    message,
+  };
+}
+
+/**
+ * Evalúa y aplica las cuatro crisis agudas de Fase 3.5 en escala semanal.
+ *
+ * Cada crisis tiene umbrales y efectos calibrables en `ENGINE_CONFIG.crises`,
+ * modulados por dificultad: el multiplicador de umbrales decide cuándo se
+ * enciende y el de shocks cuánto duele. Los efectos se aplican directamente
+ * sobre los índices y el crecimiento del último tick, y se devuelven como
+ * `TrackedMetric` para que el reporte explique cada cambio.
+ *
+ * Función pura y determinista: no muta `country`, no usa reloj ni aleatoriedad.
+ */
+export function stepCrises(
+  country: CountryRuntimeState,
+  config: EngineConfig = ENGINE_CONFIG,
+  difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+): CrisesStepResult {
+  const preset = getDifficultyPreset(difficulty);
+  const thresholdMultiplier = preset.crisisThresholdMultiplier;
+  const shockMultiplier = preset.shockSeverityMultiplier;
+  const activeWeeks = scaledActiveWeeks(config, thresholdMultiplier);
+
+  const signals: Record<CrisisId, CrisisSignal> = {
+    debt: debtSignal(country, config, thresholdMultiplier),
+    reserves: reservesSignal(country, config, thresholdMultiplier),
+    hyperinflation: hyperinflationSignal(country, config, thresholdMultiplier),
+    social: socialSignal(country, config, thresholdMultiplier),
+  };
+
+  const debtTransition = advanceCrisis(
+    country.crises.debt,
+    signals.debt,
+    activeWeeks,
+    config,
+  );
+  const reservesTransition = advanceCrisis(
+    country.crises.reserves,
+    signals.reserves,
+    activeWeeks,
+    config,
+  );
+  const hyperinflationTransition = advanceCrisis(
+    country.crises.hyperinflation,
+    signals.hyperinflation,
+    activeWeeks,
+    config,
+  );
+  const socialTransition = advanceCrisis(
+    country.crises.social,
+    signals.social,
+    activeWeeks,
+    config,
+  );
+
+  const crises: CountryCrisesState = {
+    debt: debtTransition.state,
+    reserves: reservesTransition.state,
+    hyperinflation: hyperinflationTransition.state,
+    social: socialTransition.state,
+  };
+
+  const previousInvestment = assertFinite(
+    country.investmentClimate,
+    `stepCrises(${country.id}).investmentClimate`,
+  );
+  const previousStability = assertFinite(
+    country.politics.socialStability,
+    `stepCrises(${country.id}).socialStability`,
+  );
+  const previousApproval = assertFinite(
+    country.politics.governmentApproval,
+    `stepCrises(${country.id}).governmentApproval`,
+  );
+  const previousBondYield = assertFinite(
+    country.fiscal.bondYield10y,
+    `stepCrises(${country.id}).bondYield10y`,
+  );
+  const previousExchangeRate = assertFinite(
+    country.economy.exchangeRateIndex,
+    `stepCrises(${country.id}).exchangeRateIndex`,
+  );
+  const previousGrowth = assertFinite(
+    country.lastMonthlyGdpGrowth,
+    `stepCrises(${country.id}).lastMonthlyGdpGrowth`,
+  );
+
+  const investmentDrivers: Driver[] = [];
+  const stabilityDrivers: Driver[] = [];
+  const approvalDrivers: Driver[] = [];
+  const bondDrivers: Driver[] = [];
+  const exchangeDrivers: Driver[] = [];
+  const growthDrivers: Driver[] = [];
+
+  const debtStatus = crises.debt.status;
+  if (debtStatus !== "inactive") {
+    const limits = config.crises.debt.effects;
+    investmentDrivers.push({
+      id: "crisis_debt_investment",
+      label: CRISIS_LABELS.debt,
+      delta: -effectMagnitude(limits.investmentClimate, debtStatus) * shockMultiplier,
+    });
+    stabilityDrivers.push({
+      id: "crisis_debt_stability",
+      label: CRISIS_LABELS.debt,
+      delta: -effectMagnitude(limits.socialStability, debtStatus) * shockMultiplier,
+    });
+    bondDrivers.push({
+      id: "crisis_debt_risk_premium",
+      label: CRISIS_LABELS.debt,
+      delta:
+        effectMagnitude(limits.bondYieldPremium, debtStatus) * shockMultiplier +
+        (debtTransition.activated
+          ? limits.activationBondYieldJump * shockMultiplier
+          : 0),
+    });
+    growthDrivers.push({
+      id: "crisis_debt_growth",
+      label: CRISIS_LABELS.debt,
+      delta:
+        (-effectMagnitude(limits.gdpGrowthAnnual, debtStatus) *
+          shockMultiplier) /
+        config.time.monthsPerYear,
+    });
+  }
+
+  const reservesStatus = crises.reserves.status;
+  if (reservesStatus !== "inactive") {
+    const limits = config.crises.reserves.effects;
+    const depreciation =
+      effectMagnitude(limits.exchangeRateDepreciation, reservesStatus) *
+        shockMultiplier +
+      (reservesTransition.activated
+        ? limits.activationExchangeRateJump * shockMultiplier
+        : 0);
+    exchangeDrivers.push({
+      id: "crisis_reserves_exchange_rate",
+      label: CRISIS_LABELS.reserves,
+      delta: previousExchangeRate * depreciation,
+    });
+    investmentDrivers.push({
+      id: "crisis_reserves_investment",
+      label: CRISIS_LABELS.reserves,
+      delta: -effectMagnitude(limits.investmentClimate, reservesStatus) * shockMultiplier,
+    });
+  }
+
+  const hyperinflationStatus = crises.hyperinflation.status;
+  if (hyperinflationStatus !== "inactive") {
+    const limits = config.crises.hyperinflation.effects;
+    approvalDrivers.push({
+      id: "crisis_hyperinflation_approval",
+      label: CRISIS_LABELS.hyperinflation,
+      delta:
+        -effectMagnitude(limits.governmentApproval, hyperinflationStatus) *
+        shockMultiplier,
+    });
+    stabilityDrivers.push({
+      id: "crisis_hyperinflation_stability",
+      label: CRISIS_LABELS.hyperinflation,
+      delta:
+        -effectMagnitude(limits.socialStability, hyperinflationStatus) *
+        shockMultiplier,
+    });
+    growthDrivers.push({
+      id: "crisis_hyperinflation_growth",
+      label: CRISIS_LABELS.hyperinflation,
+      delta:
+        (-effectMagnitude(limits.gdpGrowthAnnual, hyperinflationStatus) *
+          shockMultiplier) /
+        config.time.monthsPerYear,
+    });
+  }
+
+  const socialStatus = crises.social.status;
+  if (socialStatus !== "inactive") {
+    const limits = config.crises.social.effects;
+    investmentDrivers.push({
+      id: "crisis_social_investment",
+      label: CRISIS_LABELS.social,
+      delta: -effectMagnitude(limits.investmentClimate, socialStatus) * shockMultiplier,
+    });
+    approvalDrivers.push({
+      id: "crisis_social_approval",
+      label: CRISIS_LABELS.social,
+      delta:
+        -effectMagnitude(limits.governmentApproval, socialStatus) * shockMultiplier,
+    });
+    growthDrivers.push({
+      id: "crisis_social_growth",
+      label: CRISIS_LABELS.social,
+      delta:
+        (-effectMagnitude(limits.gdpGrowthAnnual, socialStatus) * shockMultiplier) /
+        config.time.monthsPerYear,
+    });
+  }
+
+  const investmentClimate = createTrackedMetric(previousInvestment, investmentDrivers, [
+    config.investmentClimate.minIndex,
+    config.investmentClimate.maxIndex,
+  ]);
+  const socialStability = createTrackedMetric(previousStability, stabilityDrivers, [
+    config.politics.minIndex,
+    config.politics.maxIndex,
+  ]);
+  const governmentApproval = createTrackedMetric(previousApproval, approvalDrivers, [
+    config.politics.minIndex,
+    config.politics.maxIndex,
+  ]);
+  const bondYield10y = createTrackedMetric(previousBondYield, bondDrivers, [
+    0,
+    config.crises.maxBondYield,
+  ]);
+  const exchangeRateIndex = createTrackedMetric(
+    previousExchangeRate,
+    exchangeDrivers,
+    [config.crises.minExchangeRateIndex, config.crises.maxExchangeRateIndex],
+  );
+  const monthlyGdpGrowth = createTrackedMetric(previousGrowth, growthDrivers);
+
+  const alerts: CrisisAlert[] = [];
+  const debtAlert = alertFor("debt", crises.debt);
+  if (debtAlert) {
+    alerts.push(debtAlert);
+  }
+  const reservesAlert = alertFor("reserves", crises.reserves);
+  if (reservesAlert) {
+    alerts.push(reservesAlert);
+  }
+  const hyperinflationAlert = alertFor("hyperinflation", crises.hyperinflation);
+  if (hyperinflationAlert) {
+    alerts.push(hyperinflationAlert);
+  }
+  const socialAlert = alertFor("social", crises.social);
+  if (socialAlert) {
+    alerts.push(socialAlert);
+  }
+
+  const activated: CrisisId[] = [];
+  const resolved: CrisisId[] = [];
+  if (debtTransition.activated) {
+    activated.push("debt");
+  }
+  if (reservesTransition.activated) {
+    activated.push("reserves");
+  }
+  if (hyperinflationTransition.activated) {
+    activated.push("hyperinflation");
+  }
+  if (socialTransition.activated) {
+    activated.push("social");
+  }
+  if (debtTransition.resolved) {
+    resolved.push("debt");
+  }
+  if (reservesTransition.resolved) {
+    resolved.push("reserves");
+  }
+  if (hyperinflationTransition.resolved) {
+    resolved.push("hyperinflation");
+  }
+  if (socialTransition.resolved) {
+    resolved.push("social");
+  }
+
+  return {
+    country: {
+      ...country,
+      investmentClimate: investmentClimate.value,
+      lastMonthlyGdpGrowth: monthlyGdpGrowth.value,
+      economy: {
+        ...country.economy,
+        exchangeRateIndex: exchangeRateIndex.value,
+      },
+      fiscal: {
+        ...country.fiscal,
+        bondYield10y: bondYield10y.value,
+      },
+      politics: {
+        ...country.politics,
+        governmentApproval: governmentApproval.value,
+        socialStability: socialStability.value,
+      },
+      crises,
+    },
+    crises,
+    alerts,
+    activated,
+    resolved,
+    metrics: {
+      investmentClimate,
+      socialStability,
+      governmentApproval,
+      bondYield10y,
+      exchangeRateIndex,
+      monthlyGdpGrowth,
+    },
+  };
+}
