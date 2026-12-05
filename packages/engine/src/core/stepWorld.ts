@@ -686,13 +686,17 @@ export function stepWorld(
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 
+  if (playerCountryId === undefined) {
+    return { world: finalWorld, report };
+  }
+
   const inbox = stepInbox({
     previousWorld: world,
     world: finalWorld,
     report,
     eventsTriggered: events.triggered,
     interactiveTriggered,
-    ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+    playerCountryId,
     ...(options.newsTemplates !== undefined ? { newsTemplates: options.newsTemplates } : {}),
     config,
   });
