@@ -104,4 +104,6 @@ export interface MonthlyReport {
   exchangeRateIndex: TrackedMetric;
   /** Rendimiento anual del bono soberano a 10 años, en decimal. */
   bondYield10y: TrackedMetric;
+  /** Índice de seguridad interior del tick, cuando el mundo lo calcula. */
+  securityIndex?: TrackedMetric;
 }

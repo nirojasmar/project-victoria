@@ -10,6 +10,13 @@ export const ENGINE_CONFIG = {
     ticksPerYear: 48,
   },
 
+  gameStatus: {
+    /** Semanas consecutivas de crisis activa que provocan la derrota (× dificultad). */
+    maxCrisisWeeksBeforeDefeat: 30,
+    /** Hito de 10 años: 10 × ticksPerYear. */
+    milestoneTicks: 480,
+  },
+
   global: {
     /**
      * Ancla neutral de la tasa libre de riesgo. El emisor de divisa de reserva
@@ -425,7 +432,7 @@ export const ENGINE_CONFIG = {
     informalitySensitivity: 8,
     inflationNeutral: 0.03,
     inflationSpan: 0.05,
-    inflationSensitivity: 5,
+    inflationSensitivity: 3,
     /** Puntos de índice perdidos con severidad de conflicto interna = 1. */
     conflictPenalty: 15,
     /** Seguridad a partir de la cual el conflicto interno empieza a reducirse. */
@@ -457,35 +464,36 @@ export const ENGINE_CONFIG = {
       bondYieldWarningThreshold: 0.14,
       bondYieldCriticalThreshold: 0.18,
       /** Deuda alta combinada con déficit anualizado extremo también activa. */
-      chronicDeficitDebtThreshold: 1.3,
+      chronicDeficitDebtThreshold: 3.5,
       deficitToGdpWarningThreshold: 0.06,
       deficitToGdpCriticalThreshold: 0.1,
       effects: {
-        investmentClimate: { warning: 1.5, active: 4 },
-        socialStability: { warning: 0.3, active: 1.2 },
-        bondYieldPremium: { warning: 0.001, active: 0.004 },
+        // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
+        investmentClimate: { warning: 0, active: 4 },
+        socialStability: { warning: 0, active: 1.2 },
+        bondYieldPremium: { warning: 0, active: 0.004 },
         /** Salto único de prima de riesgo al pasar a crisis activa. */
         activationBondYieldJump: 0.03,
-        gdpGrowthAnnual: { warning: 0.002, active: 0.006 },
+        gdpGrowthAnnual: { warning: 0, active: 0.006 },
       },
     },
     reserves: {
       importCoverageWarningMonths: 3,
       importCoverageCriticalMonths: 1.5,
       effects: {
-        exchangeRateDepreciation: { warning: 0.002, active: 0.01 },
+        exchangeRateDepreciation: { warning: 0, active: 0.005 },
         /** Depreciación única al declararse la crisis cambiaria. */
-        activationExchangeRateJump: 0.12,
-        investmentClimate: { warning: 1, active: 3 },
+        activationExchangeRateJump: 0.06,
+        investmentClimate: { warning: 0, active: 3 },
       },
     },
     hyperinflation: {
       inflationWarningThreshold: 0.4,
       inflationCriticalThreshold: 0.6,
       effects: {
-        governmentApproval: { warning: 0.6, active: 2.5 },
-        socialStability: { warning: 0.5, active: 2 },
-        gdpGrowthAnnual: { warning: 0.002, active: 0.01 },
+        governmentApproval: { warning: 0, active: 2.5 },
+        socialStability: { warning: 0, active: 2 },
+        gdpGrowthAnnual: { warning: 0, active: 0.01 },
       },
     },
     social: {
@@ -494,9 +502,9 @@ export const ENGINE_CONFIG = {
       governmentApprovalWarningThreshold: 25,
       governmentApprovalCriticalThreshold: 20,
       effects: {
-        investmentClimate: { warning: 2, active: 5 },
-        governmentApproval: { warning: 0.2, active: 0.5 },
-        gdpGrowthAnnual: { warning: 0.003, active: 0.012 },
+        investmentClimate: { warning: 0, active: 5 },
+        governmentApproval: { warning: 0, active: 0.5 },
+        gdpGrowthAnnual: { warning: 0, active: 0.012 },
       },
     },
   },
