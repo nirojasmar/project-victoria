@@ -4,6 +4,7 @@ import RDM from "../../data/countries/RDM.json";
 import USA from "../../data/countries/USA.json";
 import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { createInitialWorldState } from "../src/core/initWorldState";
+import { annualToWeeklyRate } from "../src/core/math";
 import { createRng } from "../src/core/rng";
 import { stepWorld } from "../src/core/stepWorld";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
@@ -477,7 +478,7 @@ describe("stepInteractiveEvents", () => {
     expect(country.fiscal.debtBillionsUsd).toBeGreaterThanOrEqual(0);
     expect(country.fiscal.reservesBillionsUsd).toBeGreaterThanOrEqual(0);
     expect(country.economy.exchangeRateIndex).toBeGreaterThanOrEqual(
-      runtime.events.exchangeRateIndexMin,
+      runtime.crises.minExchangeRateIndex,
     );
     expect(country.economy.inflationRate).toBeLessThanOrEqual(runtime.inflation.maxRate);
     expect(country.fiscal.bondYield10y).toBeLessThanOrEqual(runtime.crises.maxBondYield);
@@ -486,6 +487,179 @@ describe("stepInteractiveEvents", () => {
         expect(Number.isFinite(value)).toBe(true);
       }
     }
+  });
+
+  it("convierte gdpGrowthShock anual a tasa semanal y sincroniza debtToGdpRatio", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "gdp-annual",
+        options: [option("a", { gdpGrowthShock: 0.12 }), option("b")],
+        cooldownWeeks: 10,
+      }),
+    ]);
+    const pendingWorld = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("gdp-anual"),
+    ).world;
+    const before = pendingWorld.countries.COL;
+    const pending = pendingWorld.pendingEvents.find(
+      (candidate) => candidate.eventId === "gdp-annual",
+    );
+    expect(before).toBeDefined();
+    expect(pending).toBeDefined();
+    if (before === undefined || pending === undefined) {
+      return;
+    }
+
+    const chosen = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "a" }, config: config() },
+      createRng("gdp-anual"),
+    );
+    const after = chosen.world.countries.COL;
+    if (after === undefined) throw new Error("COL ausente");
+
+    const applied = after.lastMonthlyGdpGrowth - before.lastMonthlyGdpGrowth;
+    expect(applied).toBeCloseTo(annualToWeeklyRate(0.12), 12);
+    expect(applied).toBeLessThan(0.01);
+    expect(after.fiscal.debtToGdpRatio).toBeCloseTo(
+      after.fiscal.debtBillionsUsd / after.economy.gdpBillionsUsd,
+      12,
+    );
+    expect(
+      chosen.effects.some(
+        (effect) => effect.countryId === "COL" && effect.metric === "debtToGdpRatio",
+      ),
+    ).toBe(true);
+  });
+
+  it("persiste el costo fiscal en la deuda y evita doble conteo", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "fiscal-shock",
+        options: [
+          option("only", { fiscalBalanceBillionsUsd: -3 }),
+          option("both", { fiscalBalanceBillionsUsd: -3, debtBillionsUsd: 3 }),
+        ],
+        cooldownWeeks: 10,
+      }),
+    ]);
+    const pendingWorld = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("fiscal"),
+    ).world;
+    const before = pendingWorld.countries.COL;
+    const pending = pendingWorld.pendingEvents.find(
+      (candidate) => candidate.eventId === "fiscal-shock",
+    );
+    expect(before).toBeDefined();
+    expect(pending).toBeDefined();
+    if (before === undefined || pending === undefined) {
+      return;
+    }
+
+    const only = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "only" }, config: config() },
+      createRng("fiscal"),
+    );
+    const onlyCountry = only.world.countries.COL;
+    if (onlyCountry === undefined) throw new Error("COL ausente");
+    expect(onlyCountry.fiscal.debtBillionsUsd - before.fiscal.debtBillionsUsd).toBeCloseTo(3, 9);
+    expect(onlyCountry.fiscal.debtToGdpRatio).toBeCloseTo(
+      onlyCountry.fiscal.debtBillionsUsd / onlyCountry.economy.gdpBillionsUsd,
+      12,
+    );
+    expect(
+      only.effects.some(
+        (effect) => effect.countryId === "COL" && effect.metric === "debtToGdpRatio",
+      ),
+    ).toBe(true);
+
+    const both = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "both" }, config: config() },
+      createRng("fiscal"),
+    );
+    const bothCountry = both.world.countries.COL;
+    if (bothCountry === undefined) throw new Error("COL ausente");
+    expect(bothCountry.fiscal.debtBillionsUsd - before.fiscal.debtBillionsUsd).toBeCloseTo(3, 9);
+  });
+
+  it("acota el tipo de cambio al piso compartido y consolida range_cap", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "fx-floor",
+        options: [option("a", { exchangeRateShock: -1e9 }), option("b")],
+        cooldownWeeks: 10,
+      }),
+    ]);
+    const runtime = config();
+    const triggered = stepWorld(makeWorld("COL"), {}, createRng("fx-piso"), {
+      config: runtime,
+      dynamicEventCatalog: dynamicEvents,
+      playerCountryId: "COL",
+    });
+    const pending = triggered.world.pendingEvents[0];
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      return;
+    }
+
+    const resolved = stepWorld(triggered.world, {}, createRng("fx-piso"), {
+      config: runtime,
+      dynamicEventCatalog: dynamicEvents,
+      eventChoices: { [pending.instanceId]: "a" },
+      playerCountryId: "COL",
+    });
+    const state = resolved.world.countries.COL;
+    const metric = resolved.report.countries.COL?.exchangeRateIndex;
+    expect(state).toBeDefined();
+    expect(metric).toBeDefined();
+    if (state === undefined || metric === undefined) {
+      return;
+    }
+    expect(state.economy.exchangeRateIndex).toBe(runtime.crises.minExchangeRateIndex);
+    expect(metric.value).toBe(state.economy.exchangeRateIndex);
+    const driverIds = metric.drivers.map((driver) => driver.id);
+    expect(new Set(driverIds).size).toBe(driverIds.length);
+    expect(driverIds.filter((id) => id === "range_cap").length).toBeLessThanOrEqual(1);
+  });
+
+  it("escala los shocks negativos según la dificultad", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "difficulty-shock",
+        options: [option("a", { governmentApprovalDelta: -10 }), option("b")],
+        cooldownWeeks: 10,
+      }),
+    ]);
+    const approvalAfter = (difficulty: "easy" | "standard" | "hard"): number => {
+      const pendingWorld = stepInteractiveEvents(
+        { ...makeWorld("COL"), difficulty },
+        { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+        createRng("dificultad"),
+      ).world;
+      const pending = pendingWorld.pendingEvents.find(
+        (candidate) => candidate.eventId === "difficulty-shock",
+      );
+      if (pending === undefined) throw new Error("Evento no disparado");
+      const chosen = stepInteractiveEvents(
+        pendingWorld,
+        { eventChoices: { [pending.instanceId]: "a" }, config: config() },
+        createRng("dificultad"),
+      );
+      const country = chosen.world.countries.COL;
+      if (country === undefined) throw new Error("COL ausente");
+      return country.politics.governmentApproval;
+    };
+
+    const initialApproval = makeWorld("COL").countries.COL?.politics.governmentApproval ?? 0;
+    expect(approvalAfter("standard")).toBeCloseTo(initialApproval - 10, 6);
+    expect(approvalAfter("easy")).toBeGreaterThan(approvalAfter("standard"));
+    expect(approvalAfter("hard")).toBeLessThan(approvalAfter("standard"));
   });
 
   it("integra disparo y resolución en stepWorld y en el informe", () => {
@@ -546,6 +720,11 @@ describe("stepInteractiveEvents", () => {
     const approvalA = resolved.report.countries.COL?.governmentApproval.value ?? 0;
     const approvalB = alternative.report.countries.COL?.governmentApproval.value ?? 0;
     expect(approvalA).toBeGreaterThan(approvalB);
+    // El reporte debe reflejar exactamente el estado final también con drivers base.
+    expect(approvalA).toBeCloseTo(
+      resolved.world.countries.COL?.politics.governmentApproval ?? 0,
+      10,
+    );
     expect(
       alternative.report.countries.COL?.governmentApproval.drivers.some((driver) =>
         driver.id.startsWith("interactive_event:"),

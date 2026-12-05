@@ -150,11 +150,12 @@ function addInteractiveDriver(
   effect: InteractiveMetricEffect,
   clampRange?: readonly [number, number],
 ): TrackedMetric {
-  return createTrackedMetric(
-    metric.previous,
-    [...metric.drivers, { id: effect.driverId, label: effect.label, delta: effect.delta }],
+  const extra = createTrackedMetric(
+    metric.value,
+    [{ id: effect.driverId, label: effect.label, delta: effect.delta }],
     clampRange === undefined ? undefined : [clampRange[0], clampRange[1]],
   );
+  return mergeCrisisMetric(metric, extra, clampRange);
 }
 
 /** Refleja en los informes por país los efectos ya aplicados por `stepInteractiveEvents`. */
@@ -691,7 +692,6 @@ export function stepWorld(
     report,
     eventsTriggered: events.triggered,
     interactiveTriggered,
-    interactiveResolved,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
     ...(options.newsTemplates !== undefined ? { newsTemplates: options.newsTemplates } : {}),
     config,

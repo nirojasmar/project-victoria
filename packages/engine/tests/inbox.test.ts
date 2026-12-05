@@ -159,7 +159,7 @@ describe("stepInbox", () => {
 
     expect(result.generated.map((item) => item.category)).toEqual(["event", "news"]);
     expect(result.generated[0]?.severity).toBe("warning");
-    expect(result.generated[1]?.body).toContain("USA, RDM, DEU");
+    expect(result.generated[1]?.body).toContain("Estados Unidos, Resto del Mundo, DEU");
   });
 
   it("avisa de crisis activadas o en advertencia y de objetivos completados", () => {
@@ -224,9 +224,9 @@ describe("stepInbox", () => {
     });
 
     const message = result.generated.find((item) => item.category === "foreign_impact");
-    expect(message?.title).toBe("Contracción en USA");
-    expect(message?.body).toContain("La economía de USA entró en recesión");
-    expect(message?.body).toContain("exportaciones de COL");
+    expect(message?.title).toBe("Contracción en Estados Unidos");
+    expect(message?.body).toContain("La economía de Estados Unidos entró en recesión");
+    expect(message?.body).toContain("exportaciones de Colombia");
     expect(message?.body).toContain("20.0%");
   });
 
@@ -248,7 +248,108 @@ describe("stepInbox", () => {
     const message = result.generated.find(
       (item) => item.category === "foreign_impact" && item.title.includes("aranceles"),
     );
-    expect(message?.body).toContain("USA modificó sus aranceles");
+    expect(message?.body).toContain("Estados Unidos modificó sus aranceles");
+  });
+
+  it("detecta al socio principal con el comercio previo aunque su comercio se desplome", () => {
+    const previous = makeWorld();
+    const next = cloneWithChanges(previous);
+    const row = previous.bilateralTrade.COL;
+    if (!row) throw new Error("Fila COL ausente");
+    row.USA = 100;
+    row.RDM = 1;
+    next.bilateralTrade.COL = { ...row, USA: 0 };
+    country(next, "USA").lastMonthlyGdpGrowth = 0;
+
+    const result = stepInbox({
+      previousWorld: previous,
+      world: next,
+      report: reportFor(),
+      eventsTriggered: [],
+      interactiveTriggered: [],
+      playerCountryId: "COL",
+      newsTemplates: TEMPLATES,
+    });
+
+    const message = result.generated.find(
+      (item) => item.category === "foreign_impact" && item.title.includes("Contagio externo"),
+    );
+    expect(message?.title).toBe("Contagio externo desde Estados Unidos");
+    expect(message?.body).toContain("canal comercial");
+    expect(message?.body).toContain("Colombia");
+    expect(message?.body).toContain("100.0%");
+  });
+
+  it("anualiza la contracción del socio antes de compararla con el umbral", () => {
+    const previous = makeWorld();
+    const next = cloneWithChanges(previous);
+    const row = previous.bilateralTrade.COL;
+    if (!row) throw new Error("Fila COL ausente");
+    row.USA = 100;
+    row.RDM = 1;
+    next.bilateralTrade.COL = { ...row };
+    country(next, "USA").lastMonthlyGdpGrowth = -0.001;
+
+    const result = stepInbox({
+      previousWorld: previous,
+      world: next,
+      report: reportFor(),
+      eventsTriggered: [],
+      interactiveTriggered: [],
+      playerCountryId: "COL",
+      newsTemplates: TEMPLATES,
+    });
+
+    const message = result.generated.find(
+      (item) => item.category === "foreign_impact" && item.title.includes("Contracción"),
+    );
+    expect(message?.title).toBe("Contracción en Estados Unidos");
+    expect(message?.body).toContain("La economía de Estados Unidos entró en recesión");
+  });
+
+  it("no se auto-alerta cuando el jugador controla al emisor de reserva", () => {
+    const previous = createInitialWorldState(PROFILES, {
+      config: config(),
+      playerCountryId: "USA",
+    });
+    const next = cloneWithChanges(previous);
+    country(next, "USA").economy.centralBankRate =
+      country(previous, "USA").economy.centralBankRate + 0.01;
+    next.global.globalRiskFreeRate = previous.global.globalRiskFreeRate + 0.01;
+
+    const result = stepInbox({
+      previousWorld: previous,
+      world: next,
+      report: reportFor(),
+      eventsTriggered: [],
+      interactiveTriggered: [],
+      playerCountryId: "USA",
+      newsTemplates: TEMPLATES,
+    });
+
+    expect(result.generated.filter((item) => item.category === "foreign_impact")).toHaveLength(0);
+  });
+
+  it("reporta el resumen mensual con tasas anualizadas", () => {
+    const previous = makeWorld();
+    previous.week = 4;
+    const next = cloneWithChanges(previous);
+    next.week = 1;
+    country(next, "COL").lastMonthlyGdpGrowth = 0.001;
+
+    const result = stepInbox({
+      previousWorld: previous,
+      world: next,
+      report: reportFor(3),
+      eventsTriggered: [],
+      interactiveTriggered: [],
+      playerCountryId: "COL",
+      newsTemplates: TEMPLATES,
+    });
+
+    const summary = result.generated.find((item) => item.category === "minister");
+    expect(summary?.body).toContain("4.91%");
+    expect(summary?.body).toContain("-96.00% anual del PIB");
   });
 
   it("detecta una subida de tasa del emisor de reserva y un shock petrolero", () => {

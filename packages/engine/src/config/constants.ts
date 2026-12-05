@@ -521,7 +521,7 @@ export const ENGINE_CONFIG = {
     maxMessages: 60,
     /** Número de socios comerciales principales analizados por tick. */
     mainPartnerCount: 3,
-    /** Contracción mensual del socio (decimal) que activa una alerta de contagio. */
+    /** Contracción anualizada del socio (decimal, ej. 0.02 = -2% anual) que activa una alerta de contagio. */
     partnerContractionThreshold: 0.01,
     /** Caída relativa de exportaciones bilaterales considerada relevante. */
     exportDropThreshold: 0.05,

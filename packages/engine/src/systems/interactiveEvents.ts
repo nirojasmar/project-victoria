@@ -1,6 +1,7 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { getDifficultyPreset } from "../config/difficulty";
 import { historyDate } from "../core/history";
-import { assertFinite, clamp } from "../core/math";
+import { annualToWeeklyRate, assertFinite, clamp } from "../core/math";
 import type { Rng } from "../core/rng";
 import {
   type ActiveTemporaryModifier,
@@ -83,6 +84,15 @@ function cloneCountry(country: CountryRuntimeState): CountryRuntimeState {
 
 function safeRatio(numerator: number, denominator: number): number {
   return denominator > 0 ? numerator / denominator : 0;
+}
+
+/** Escala un shock negativo por el multiplicador de dificultad (neutro si es positivo o 1). */
+function scaleNegativeShock(value: number, multiplier: number, isNegativeWhenPositive = false): number {
+  if (multiplier === 1) {
+    return value;
+  }
+  const isNegative = isNegativeWhenPositive ? value > 0 : value < 0;
+  return isNegative ? value * multiplier : value;
 }
 
 /** Resuelve una métrica del catálogo con la misma semántica que el Journal. */
@@ -209,6 +219,7 @@ function applyOptionEffects(
   option: DynamicEventOption,
   instanceId: string,
   config: EngineConfig,
+  shockMultiplier: number,
 ): EffectApplication {
   const next = cloneCountry(country);
   const effects: InteractiveMetricEffect[] = [];
@@ -229,7 +240,10 @@ function applyOptionEffects(
   };
 
   const e = option.effects;
-  const approvalDelta = finite(e.governmentApprovalDelta, `${sourceId}.governmentApprovalDelta`);
+  const approvalDelta = scaleNegativeShock(
+    finite(e.governmentApprovalDelta, `${sourceId}.governmentApprovalDelta`),
+    shockMultiplier,
+  );
   if (approvalDelta !== 0) {
     const before = next.politics.governmentApproval;
     const after = clamp(before + approvalDelta, config.politics.minIndex, config.politics.maxIndex);
@@ -237,7 +251,10 @@ function applyOptionEffects(
     record("governmentApproval", before, after, "governmentApproval");
   }
 
-  const stabilityDelta = finite(e.socialStabilityDelta, `${sourceId}.socialStabilityDelta`);
+  const stabilityDelta = scaleNegativeShock(
+    finite(e.socialStabilityDelta, `${sourceId}.socialStabilityDelta`),
+    shockMultiplier,
+  );
   if (stabilityDelta !== 0) {
     const before = next.politics.socialStability;
     const after = clamp(before + stabilityDelta, config.politics.minIndex, config.politics.maxIndex);
@@ -245,7 +262,10 @@ function applyOptionEffects(
     record("socialStability", before, after, "socialStability");
   }
 
-  const securityDelta = finite(e.securityIndexDelta, `${sourceId}.securityIndexDelta`);
+  const securityDelta = scaleNegativeShock(
+    finite(e.securityIndexDelta, `${sourceId}.securityIndexDelta`),
+    shockMultiplier,
+  );
   if (securityDelta !== 0) {
     const before = next.security.securityIndex;
     const after = clamp(before + securityDelta, config.security.minIndex, config.security.maxIndex);
@@ -253,7 +273,10 @@ function applyOptionEffects(
     record("securityIndex", before, after, "securityIndex");
   }
 
-  const investmentDelta = finite(e.investmentClimateDelta, `${sourceId}.investmentClimateDelta`);
+  const investmentDelta = scaleNegativeShock(
+    finite(e.investmentClimateDelta, `${sourceId}.investmentClimateDelta`),
+    shockMultiplier,
+  );
   if (investmentDelta !== 0) {
     const before = next.investmentClimate;
     const after = clamp(
@@ -265,7 +288,11 @@ function applyOptionEffects(
     record("investmentClimate", before, after, "investmentClimate");
   }
 
-  const inflationShock = finite(e.inflationShock, `${sourceId}.inflationShock`);
+  const inflationShock = scaleNegativeShock(
+    finite(e.inflationShock, `${sourceId}.inflationShock`),
+    shockMultiplier,
+    true,
+  );
   if (inflationShock !== 0) {
     const before = next.economy.inflationRate;
     const after = clamp(before + inflationShock, config.inflation.minRate, config.inflation.maxRate);
@@ -273,7 +300,11 @@ function applyOptionEffects(
     record("inflationRate", before, after, "inflationRate");
   }
 
-  const unemploymentDelta = finite(e.unemploymentDelta, `${sourceId}.unemploymentDelta`);
+  const unemploymentDelta = scaleNegativeShock(
+    finite(e.unemploymentDelta, `${sourceId}.unemploymentDelta`),
+    shockMultiplier,
+    true,
+  );
   if (unemploymentDelta !== 0) {
     const before = next.economy.unemploymentRate;
     const after = clamp(
@@ -285,19 +316,26 @@ function applyOptionEffects(
     record("unemploymentRate", before, after, "unemploymentRate");
   }
 
-  const exchangeShock = finite(e.exchangeRateShock, `${sourceId}.exchangeRateShock`);
+  const exchangeShock = scaleNegativeShock(
+    finite(e.exchangeRateShock, `${sourceId}.exchangeRateShock`),
+    shockMultiplier,
+  );
   if (exchangeShock !== 0) {
     const before = next.economy.exchangeRateIndex;
     const after = clamp(
       before + exchangeShock,
-      config.events.exchangeRateIndexMin,
+      config.crises.minExchangeRateIndex,
       config.crises.maxExchangeRateIndex,
     );
     next.economy = { ...next.economy, exchangeRateIndex: after };
     record("exchangeRateIndex", before, after, "exchangeRateIndex");
   }
 
-  const bondShock = finite(e.bondYieldShock, `${sourceId}.bondYieldShock`);
+  const bondShock = scaleNegativeShock(
+    finite(e.bondYieldShock, `${sourceId}.bondYieldShock`),
+    shockMultiplier,
+    true,
+  );
   if (bondShock !== 0) {
     const before = next.fiscal.bondYield10y;
     const after = clamp(
@@ -309,7 +347,10 @@ function applyOptionEffects(
     record("bondYield10y", before, after, "bondYield10y");
   }
 
-  const fiscalDelta = finite(e.fiscalBalanceBillionsUsd, `${sourceId}.fiscalBalanceBillionsUsd`);
+  const fiscalDelta = scaleNegativeShock(
+    finite(e.fiscalBalanceBillionsUsd, `${sourceId}.fiscalBalanceBillionsUsd`),
+    shockMultiplier,
+  );
   if (fiscalDelta !== 0) {
     const before = next.lastFiscalBalanceBillions;
     const after = assertFinite(
@@ -318,9 +359,25 @@ function applyOptionEffects(
     );
     next.lastFiscalBalanceBillions = after;
     record("fiscalBalance", before, after, "fiscalBalance");
+    // Un flujo fiscal sin deuda explícita se financia con deuda; `stepFiscal` reemplaza
+    // `lastFiscalBalanceBillions` cada tick, así que el costo desaparecería sin este asiento.
+    if (e.debtBillionsUsd === undefined) {
+      const beforeRatio = next.fiscal.debtToGdpRatio;
+      const debt = Math.max(config.fiscal.minDebtBillions, next.fiscal.debtBillionsUsd - fiscalDelta);
+      const ratio = assertFinite(
+        safeRatio(debt, next.economy.gdpBillionsUsd),
+        `stepInteractiveEvents(${country.id}).debtToGdpRatio`,
+      );
+      next.fiscal = { ...next.fiscal, debtBillionsUsd: debt, debtToGdpRatio: ratio };
+      record("debtToGdpRatio", beforeRatio, ratio, "debtToGdpRatio");
+    }
   }
 
-  const debtDelta = finite(e.debtBillionsUsd, `${sourceId}.debtBillionsUsd`);
+  const debtDelta = scaleNegativeShock(
+    finite(e.debtBillionsUsd, `${sourceId}.debtBillionsUsd`),
+    shockMultiplier,
+    true,
+  );
   if (debtDelta !== 0) {
     const beforeRatio = next.fiscal.debtToGdpRatio;
     const debt = Math.max(config.fiscal.minDebtBillions, next.fiscal.debtBillionsUsd + debtDelta);
@@ -332,17 +389,23 @@ function applyOptionEffects(
     record("debtToGdpRatio", beforeRatio, ratio, "debtToGdpRatio");
   }
 
-  const reservesDelta = finite(e.reservesBillionsUsd, `${sourceId}.reservesBillionsUsd`);
+  const reservesDelta = scaleNegativeShock(
+    finite(e.reservesBillionsUsd, `${sourceId}.reservesBillionsUsd`),
+    shockMultiplier,
+  );
   if (reservesDelta !== 0) {
     const reserves = Math.max(0, next.fiscal.reservesBillionsUsd + reservesDelta);
     next.fiscal = { ...next.fiscal, reservesBillionsUsd: reserves };
   }
 
-  const gdpShock = finite(e.gdpGrowthShock, `${sourceId}.gdpGrowthShock`);
+  const gdpShock = scaleNegativeShock(
+    finite(e.gdpGrowthShock, `${sourceId}.gdpGrowthShock`),
+    shockMultiplier,
+  );
   if (gdpShock !== 0) {
     const growthBefore = next.lastMonthlyGdpGrowth;
     const growthAfter = clamp(
-      growthBefore + gdpShock,
+      growthBefore + annualToWeeklyRate(gdpShock),
       config.economy.minMonthlyGrowth,
       config.economy.maxMonthlyGrowth,
     );
@@ -358,6 +421,15 @@ function applyOptionEffects(
       Object.entries(next.sectorGdpBillions).map(([sector, value]) => [sector, value * factor]),
     ) as CountryRuntimeState["sectorGdpBillions"];
     record("gdp", gdpBefore, gdpAfter, "gdp");
+    // El shock de PIB altera el denominador del ratio: se re-sincroniza el invariante
+    // `debtToGdpRatio === debtBillionsUsd / gdpBillionsUsd` en el mismo tick.
+    const beforeRatio = next.fiscal.debtToGdpRatio;
+    const ratio = assertFinite(
+      safeRatio(next.fiscal.debtBillionsUsd, gdpAfter),
+      `stepInteractiveEvents(${country.id}).debtToGdpRatio`,
+    );
+    next.fiscal = { ...next.fiscal, debtToGdpRatio: ratio };
+    record("debtToGdpRatio", beforeRatio, ratio, "debtToGdpRatio");
   }
 
   const infraFields: {
@@ -370,7 +442,10 @@ function applyOptionEffects(
     { field: "telecomInfraDelta", key: "telecom", metric: "infrastructureTelecom" },
   ];
   for (const entry of infraFields) {
-    const delta = finite(e[entry.field], `${sourceId}.${entry.field}`);
+    const delta = scaleNegativeShock(
+      finite(e[entry.field], `${sourceId}.${entry.field}`),
+      shockMultiplier,
+    );
     if (delta === 0) {
       continue;
     }
@@ -420,41 +495,90 @@ function applyTemporaryModifiers(
   return { active: nextActive, country: nextCountry };
 }
 
+/** Pesos y umbrales de la puntuación IA, centralizados para calibrar sin tocar la lógica. */
+const SCORE_WEIGHTS = {
+  approval: 1,
+  stability: 1,
+  security: 1,
+  investmentClimate: 1,
+  fiscalBalancePct: 1,
+  debtPct: 1,
+  inflationPct: 1,
+  unemploymentPct: 1,
+  exchangeRate: 0.1,
+  bondYield: 10,
+  gdpGrowth: 100,
+  reservesPct: 1,
+  temporaryStability: 1,
+  temporaryInvestmentClimate: 1,
+  temporarySecurity: 1,
+  temporaryGdpAnnual: 20,
+  temporaryInflationAnnual: 20,
+  debtPressureMax: 2,
+  inflationPressureBase: 0.15,
+  inflationPressureMax: 2,
+  stabilityComfort: 60,
+  securityComfort: 60,
+  investmentComfort: 55,
+  approvalComfort: 50,
+} as const;
+
 /** Puntúa una opción para la IA con el estado del país; determinista y sin azar. */
 function scoreOption(option: DynamicEventOption, country: CountryRuntimeState): number {
   const e = option.effects;
   const gdp = Math.max(country.economy.gdpBillionsUsd, 1e-9);
-  const debtPressure = clamp(country.fiscal.debtToGdpRatio, 0, 2);
-  const inflationPressure = clamp(country.economy.inflationRate / 0.15, 0, 2);
-  const stabilityGap = clamp((60 - country.politics.socialStability) / 60, 0, 1);
-  const securityGap = clamp((60 - country.security.securityIndex) / 60, 0, 1);
-  const investmentGap = clamp((55 - country.investmentClimate) / 55, 0, 1);
-  const approvalGap = clamp((50 - country.politics.governmentApproval) / 50, 0, 1);
+  const w = SCORE_WEIGHTS;
+  const debtPressure = clamp(country.fiscal.debtToGdpRatio, 0, w.debtPressureMax);
+  const inflationPressure = clamp(
+    country.economy.inflationRate / w.inflationPressureBase,
+    0,
+    w.inflationPressureMax,
+  );
+  const stabilityGap = clamp((w.stabilityComfort - country.politics.socialStability) / w.stabilityComfort, 0, 1);
+  const securityGap = clamp((w.securityComfort - country.security.securityIndex) / w.securityComfort, 0, 1);
+  const investmentGap = clamp((w.investmentComfort - country.investmentClimate) / w.investmentComfort, 0, 1);
+  const approvalGap = clamp((w.approvalComfort - country.politics.governmentApproval) / w.approvalComfort, 0, 1);
 
   let score = 0;
-  score += finite(e.governmentApprovalDelta, "ai.governmentApprovalDelta") * (1 + approvalGap);
-  score += finite(e.socialStabilityDelta, "ai.socialStabilityDelta") * (1 + stabilityGap);
-  score += finite(e.securityIndexDelta, "ai.securityIndexDelta") * (1 + securityGap);
-  score += finite(e.investmentClimateDelta, "ai.investmentClimateDelta") * (1 + investmentGap);
-  score += (finite(e.fiscalBalanceBillionsUsd, "ai.fiscalBalance") / gdp) * 100 * (1 + debtPressure);
-  score -= (finite(e.debtBillionsUsd, "ai.debt") / gdp) * 100;
-  score -= finite(e.inflationShock, "ai.inflationShock") * 100 * (1 + inflationPressure);
-  score -= finite(e.unemploymentDelta, "ai.unemployment") * 100;
-  score += finite(e.exchangeRateShock, "ai.exchangeRateShock") * 0.1;
-  score -= finite(e.bondYieldShock, "ai.bondYieldShock") * 10;
-  score += finite(e.gdpGrowthShock, "ai.gdpGrowthShock") * 100;
-  score += (finite(e.reservesBillionsUsd, "ai.reserves") / gdp) * 100;
+  score += finite(e.governmentApprovalDelta, "ai.governmentApprovalDelta") * w.approval * (1 + approvalGap);
+  score += finite(e.socialStabilityDelta, "ai.socialStabilityDelta") * w.stability * (1 + stabilityGap);
+  score += finite(e.securityIndexDelta, "ai.securityIndexDelta") * w.security * (1 + securityGap);
+  score += finite(e.investmentClimateDelta, "ai.investmentClimateDelta") * w.investmentClimate * (1 + investmentGap);
+  score += (finite(e.fiscalBalanceBillionsUsd, "ai.fiscalBalance") / gdp) * 100 * w.fiscalBalancePct * (1 + debtPressure);
+  score -= (finite(e.debtBillionsUsd, "ai.debt") / gdp) * 100 * w.debtPct;
+  score -= finite(e.inflationShock, "ai.inflationShock") * 100 * w.inflationPct * (1 + inflationPressure);
+  score -= finite(e.unemploymentDelta, "ai.unemployment") * 100 * w.unemploymentPct;
+  score += finite(e.exchangeRateShock, "ai.exchangeRateShock") * w.exchangeRate;
+  score -= finite(e.bondYieldShock, "ai.bondYieldShock") * w.bondYield;
+  score += finite(e.gdpGrowthShock, "ai.gdpGrowthShock") * w.gdpGrowth;
+  score += (finite(e.reservesBillionsUsd, "ai.reserves") / gdp) * 100 * w.reservesPct;
 
   for (const temporary of option.temporaryModifiers) {
     const me = temporary.effects;
-    score += finite(me.stability, "ai.temp.stability") * (1 + stabilityGap) * temporary.durationWeeks;
+    score +=
+      finite(me.stability, "ai.temp.stability") *
+      w.temporaryStability *
+      (1 + stabilityGap) *
+      temporary.durationWeeks;
     score +=
       finite(me.investmentClimate, "ai.temp.investmentClimate") *
+      w.temporaryInvestmentClimate *
       (1 + investmentGap) *
       temporary.durationWeeks;
-    score += finite(me.securityIndex, "ai.temp.securityIndex") * (1 + securityGap) * temporary.durationWeeks;
-    score += finite(me.gdpGrowthAnnual, "ai.temp.gdpGrowthAnnual") * 20 * temporary.durationWeeks;
-    score -= finite(me.inflationAnnual, "ai.temp.inflationAnnual") * 20 * (1 + inflationPressure) * temporary.durationWeeks;
+    score +=
+      finite(me.securityIndex, "ai.temp.securityIndex") *
+      w.temporarySecurity *
+      (1 + securityGap) *
+      temporary.durationWeeks;
+    score +=
+      finite(me.gdpGrowthAnnual, "ai.temp.gdpGrowthAnnual") *
+      w.temporaryGdpAnnual *
+      temporary.durationWeeks;
+    score -=
+      finite(me.inflationAnnual, "ai.temp.inflationAnnual") *
+      w.temporaryInflationAnnual *
+      (1 + inflationPressure) *
+      temporary.durationWeeks;
   }
 
   return assertFinite(score, `stepInteractiveEvents(${country.id}).aiScore`);
@@ -510,6 +634,7 @@ export function stepInteractiveEvents(
 ): InteractiveEventsStepResult {
   const config = options.config ?? ENGINE_CONFIG;
   const tick = world.tick;
+  const shockMultiplier = getDifficultyPreset(world.difficulty).shockSeverityMultiplier;
   const date = historyDate(world.year, world.month, world.week);
   const playerCountryId = options.playerCountryId ?? world.playerCountryId;
 
@@ -559,7 +684,13 @@ export function stepInteractiveEvents(
       remainingPending.push(pending);
       continue;
     }
-    const country = applyOptionEffects(getCountry(pending.countryId), option, pending.instanceId, config);
+    const country = applyOptionEffects(
+      getCountry(pending.countryId),
+      option,
+      pending.instanceId,
+      config,
+      shockMultiplier,
+    );
     drafts[pending.countryId] = country.country;
     effects.push(...country.effects);
 
@@ -649,7 +780,13 @@ export function stepInteractiveEvents(
 
         const option = chooseAiOption(event, getCountry(countryId));
         const instanceId = `${event.id}:${countryId}:${tick}`;
-        const country = applyOptionEffects(getCountry(countryId), option, instanceId, config);
+        const country = applyOptionEffects(
+          getCountry(countryId),
+          option,
+          instanceId,
+          config,
+          shockMultiplier,
+        );
         drafts[countryId] = country.country;
         effects.push(...country.effects);
 
