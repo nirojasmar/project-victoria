@@ -225,7 +225,7 @@ export class SimulationSession {
       throw invalid("INIT_WORLD.playerCountryId es obligatorio");
     }
 
-    const world = createInitialWorldState(COUNTRY_PROFILES, { mode });
+    const world = createInitialWorldState(COUNTRY_PROFILES, { mode, playerCountryId });
     const country = world.countries[playerCountryId];
     if (!country) {
       throw invalid(`INIT_WORLD: país desconocido "${playerCountryId}"`);

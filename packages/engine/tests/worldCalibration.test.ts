@@ -138,6 +138,8 @@ describe.each(["sandbox", "historical_2022"] as const)(
         expect(value.fiscal.debtToGdpRatio).toBeLessThanOrEqual(3);
         expect(value.economy.exchangeRateIndex).toBeGreaterThan(60);
         expect(value.economy.exchangeRateIndex).toBeLessThan(200);
+        expect(value.crises.debt.status).not.toBe("active");
+        expect(value.crises.social.status).not.toBe("active");
       }
     });
 
@@ -154,17 +156,28 @@ describe.each(["sandbox", "historical_2022"] as const)(
     });
 
     it("distingue trayectorias según estructura sectorial e infraestructura", () => {
-      const cagrs = EMERGING.map((id) => {
+      const trajectories = EMERGING.map((id) => {
         const value = country(scenario, id);
         expect(value.economy.gdpBillionsUsd).toBeGreaterThan(0);
         expect(value.economy.inflationRate).toBeLessThan(0.15);
-        return annualCagr(
-          scenario.initial.countries[id]?.economy.gdpBillionsUsd ?? 0,
-          value.economy.gdpBillionsUsd,
-        );
+        return {
+          id,
+          cagr: annualCagr(
+            scenario.initial.countries[id]?.economy.gdpBillionsUsd ?? 0,
+            value.economy.gdpBillionsUsd,
+          ),
+          // Una crisis activa de deuda, hiperinflación o social contrae el PIB.
+          inCrisis: (["debt", "hyperinflation", "social"] as const).some(
+            (crisis) => value.crises[crisis].status === "active",
+          ),
+        };
       });
-      for (const cagr of cagrs) {
-        expect(cagr).toBeGreaterThan(0.005);
+      for (const { id, cagr, inCrisis } of trajectories) {
+        if (inCrisis) {
+          expect(cagr, `${id} en crisis no debe colapsar a cero`).toBeGreaterThan(-0.03);
+        } else {
+          expect(cagr, `${id} sin crisis`).toBeGreaterThan(0.005);
+        }
         expect(cagr).toBeLessThan(0.04);
       }
 
@@ -177,7 +190,9 @@ describe.each(["sandbox", "historical_2022"] as const)(
       expect(country(scenario, "MEX").economy.informalityRate).toBeGreaterThan(0.5);
       expect(country(scenario, "RUS").fiscal.debtToGdpRatio).toBeLessThan(0.5);
 
-      const distinctGrowth = new Set(cagrs.map((value) => value.toFixed(3))).size;
+      const distinctGrowth = new Set(
+        trajectories.filter((trajectory) => !trajectory.inCrisis).map((trajectory) => trajectory.cagr.toFixed(3)),
+      ).size;
       expect(distinctGrowth).toBeGreaterThanOrEqual(3);
     });
 
@@ -220,5 +235,12 @@ describe("calibración mundial · largo horizonte", () => {
     expect(final.global.globalRiskFreeRate).toBeLessThan(
       initial.global.globalRiskFreeRate + 0.02,
     );
+
+    for (const id of DEVELOPED) {
+      const value = final.countries[id];
+      if (!value) throw new Error(`${id} ausente`);
+      expect(value.crises.debt.status).not.toBe("active");
+      expect(value.crises.social.status).not.toBe("active");
+    }
   });
 });

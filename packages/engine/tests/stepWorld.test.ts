@@ -16,6 +16,7 @@ import { createRng } from "../src/core/rng";
 import { createInitialWorldState } from "../src/core/initWorldState";
 import { stepWorld } from "../src/core/stepWorld";
 import { runWorldSimulation } from "../src/core/worldRunner";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
 import type { TrackedMetric } from "../src/core/tracked";
@@ -60,6 +61,19 @@ function expectDriversExplain(metric: TrackedMetric, label: string): void {
   expect(Math.abs(driverSum - (metric.value - metric.previous)), `${label}.drivers`).toBeLessThan(
     1e-6,
   );
+}
+
+function expectUniqueDriverIds(metric: TrackedMetric, label: string): void {
+  const ids = metric.drivers.map((driver) => driver.id);
+  expect(new Set(ids).size, `${label}.drivers duplicados`).toBe(ids.length);
+}
+
+/** Aísla hitos y derrotas de los shocks estocásticos para probar solo la mecánica. */
+function deterministicConfig(): EngineConfig {
+  return {
+    ...structuredClone(ENGINE_CONFIG),
+    stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+  } as unknown as EngineConfig;
 }
 
 function expectFiniteNumbers(value: unknown, path = "state"): void {
@@ -359,5 +373,295 @@ describe("runWorldSimulation", () => {
     expect(result.finalState.tick).toBe(120);
     expect(elapsed).toBeLessThan(350);
     expectFiniteNumbers(result.finalState, "finalState");
+  });
+});
+
+const SMALL_PROFILES: CountryProfile[] = [
+  CountryProfileSchema.parse(USA),
+  CountryProfileSchema.parse(RDM),
+];
+
+function smallWorld(
+  playerCountryId = "USA",
+  difficulty: WorldState["difficulty"] = "standard",
+): WorldState {
+  return createInitialWorldState(SMALL_PROFILES, { playerCountryId, difficulty });
+}
+
+function cloneWorld(world: WorldState): WorldState {
+  return structuredClone(world);
+}
+
+describe("stepWorld: seguridad, journal y crisis", () => {
+  it("integra seguridad y journal en la corrida oficial", () => {
+    const world = createInitialWorldState(profiles, { playerCountryId: "USA" });
+    const { world: next, report } = stepWorld(world, {}, createRng("step-security-journal"));
+
+    const countryReport = report.countries.USA;
+    const country = next.countries.USA;
+    expect(countryReport?.securityIndex).toBeDefined();
+    expect(country).toBeDefined();
+    if (!countryReport?.securityIndex || !country) return;
+
+    expect(countryReport.securityIndex.value).toBe(country.security.securityIndex);
+    expectDriversExplain(countryReport.securityIndex, "USA.securityIndex");
+
+    const withJournal = cloneWorld(world);
+    const usa = withJournal.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.journalEntries = [
+      {
+        id: "test_journal",
+        title: "Objetivo de prueba",
+        description: "Se completa de inmediato.",
+        category: "economy",
+        targetConditions: [{ metric: "inflationRate", operator: ">=", threshold: -1 }],
+        requiredWeeks: 1,
+        status: "active",
+        weeksMet: 0,
+        progressPct: 0,
+        rewardModifier: {
+          id: "test_journal_reward",
+          name: "Recompensa de prueba",
+          description: "Modificador temporal de prueba.",
+          severity: 0.1,
+          effects: { stability: 1 },
+          isRemovable: true,
+        },
+      },
+    ];
+
+    const journalStep = stepWorld(withJournal, {}, createRng("step-journal"));
+    const journalCountry = journalStep.world.countries.USA;
+    expect(journalCountry?.journalEntries[0]?.status).toBe("completed");
+    expect(
+      journalCountry?.structuralModifiers.some((modifier) => modifier.id === "test_journal_reward"),
+    ).toBe(true);
+    expect(journalStep.report.countries.USA?.newlyCompletedJournalIds).toContain("test_journal");
+  });
+
+  it("aplica los efectos de una crisis activa con trazabilidad en el informe", () => {
+    const world = smallWorld();
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.fiscal.debtToGdpRatio = 2;
+    usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 2;
+    usa.fiscal.bondYield10y = 0.2;
+    usa.crises.debt = { status: "active", severityWeeks: 4 };
+
+    const { world: next, report } = stepWorld(world, {}, createRng("step-crisis"));
+    const countryReport = report.countries.USA;
+    const country = next.countries.USA;
+    expect(countryReport).toBeDefined();
+    expect(country?.crises.debt.status).toBe("active");
+    if (!countryReport || !country) return;
+
+    expect(
+      countryReport.investmentClimate.drivers.some((driver) => driver.id.startsWith("crisis_debt_")),
+    ).toBe(true);
+    expectDriversExplain(countryReport.investmentClimate, "USA.investmentClimate");
+    expectDriversExplain(countryReport.socialStability, "USA.socialStability");
+    expectDriversExplain(countryReport.governmentApproval, "USA.governmentApproval");
+    expectDriversExplain(countryReport.bondYield10y, "USA.bondYield10y");
+    expectDriversExplain(countryReport.exchangeRateIndex, "USA.exchangeRateIndex");
+    expectDriversExplain(countryReport.gdp, "USA.gdp");
+    expect(countryReport.gdp.value).toBeCloseTo(country.economy.gdpBillionsUsd, 9);
+    expect(
+      countryReport.gdp.drivers.some((driver) => driver.id === "crisis_debt_growth"),
+    ).toBe(true);
+    expect(countryReport.crisisAlerts?.some((alert) => alert.crisis === "debt")).toBe(true);
+
+    for (const metric of [
+      countryReport.gdp,
+      countryReport.investmentClimate,
+      countryReport.socialStability,
+      countryReport.governmentApproval,
+      countryReport.bondYield10y,
+      countryReport.exchangeRateIndex,
+    ]) {
+      expectUniqueDriverIds(metric, "USA.metric");
+    }
+
+    const sectorSum = Object.values(country.sectorGdpBillions).reduce(
+      (sum, value) => sum + value,
+      0,
+    );
+    expect(sectorSum).toBeCloseTo(country.economy.gdpBillionsUsd, 9);
+  });
+
+  it("consolida el recorte de rango sin duplicar drivers ni separarse del país", () => {
+    const world = smallWorld();
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.politics.governmentApproval = 1;
+    usa.politics.socialStability = 1;
+    usa.crises.social = { status: "active", severityWeeks: 4 };
+
+    const { world: stepped, report } = stepWorld(world, {}, createRng("clamp-crisis"));
+    const country = stepped.countries.USA;
+    if (!country) throw new Error("USA ausente tras el tick");
+    const countryReport = report.countries.USA;
+    if (!countryReport) throw new Error("USA ausente en el informe");
+
+    for (const metric of [
+      countryReport.governmentApproval,
+      countryReport.socialStability,
+    ]) {
+      expect(metric.value).toBeGreaterThanOrEqual(0);
+      expect(metric.value).toBeLessThanOrEqual(100);
+      expectUniqueDriverIds(metric, "USA.metric");
+    }
+    expect(countryReport.governmentApproval.value).toBeCloseTo(
+      country.politics.governmentApproval,
+      9,
+    );
+    expect(countryReport.socialStability.value).toBeCloseTo(
+      country.politics.socialStability,
+      9,
+    );
+  });
+
+  it("recorre deuda: inactiva -> advertencia -> activa -> derrota sin inyectar semanas", () => {
+    let world = smallWorld();
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.fiscal.debtToGdpRatio = 1.9;
+    usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 1.9;
+    usa.fiscal.bondYield10y = 0.2;
+
+    const decisions = {
+      USA: {
+        taxRates: { income: 0, corporate: 0, consumption: 0 },
+        budgetPctGdp: {
+          infrastructure: 0.85,
+          education: 0.85,
+          healthAndSocial: 0.85,
+          researchAndDev: 0.85,
+          defense: 0.85,
+          adminAndJustice: 0.85,
+        },
+      },
+    };
+
+    let sawWarning = false;
+    let sawActive = false;
+    for (let tick = 0; tick < 45 && world.gameStatus.status === "playing"; tick += 1) {
+      const step = stepWorld(world, decisions, createRng(`stress-debt-${tick}`));
+      world = step.world;
+      const status = world.countries.USA?.crises.debt.status;
+      if (status === "warning") sawWarning = true;
+      if (status === "active") sawActive = true;
+    }
+
+    expect(sawWarning).toBe(true);
+    expect(sawActive).toBe(true);
+    expect(world.gameStatus.status).toBe("defeat");
+    expect(world.gameStatus.crisisType).toBe("debt");
+    expect(world.gameStatus.tick).toBeGreaterThan(0);
+    expect(world.gameStatus.reason).toMatch(/deuda/i);
+  });
+
+  it("recorre estallido social: inactiva -> advertencia -> activa -> derrota sin inyectar semanas", () => {
+    let world = smallWorld();
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.politics.socialStability = 5;
+    usa.politics.governmentApproval = 5;
+
+    const decisions = {
+      USA: {
+        taxRates: { income: 0.7, corporate: 0.7, consumption: 0.7 },
+        budgetPctGdp: {
+          infrastructure: 0,
+          education: 0,
+          healthAndSocial: 0,
+          researchAndDev: 0,
+          defense: 0,
+          adminAndJustice: 0,
+        },
+      },
+    };
+
+    let sawWarning = false;
+    let sawActive = false;
+    for (let tick = 0; tick < 45 && world.gameStatus.status === "playing"; tick += 1) {
+      const step = stepWorld(world, decisions, createRng(`stress-social-${tick}`));
+      world = step.world;
+      const status = world.countries.USA?.crises.social.status;
+      if (status === "warning") sawWarning = true;
+      if (status === "active") sawActive = true;
+    }
+
+    expect(sawWarning).toBe(true);
+    expect(sawActive).toBe(true);
+    expect(world.gameStatus.status).toBe("defeat");
+    expect(world.gameStatus.crisisType).toBe("social");
+    expect(world.gameStatus.tick).toBeGreaterThan(0);
+    expect(world.gameStatus.reason).toMatch(/social|Estallido/i);
+  });
+
+  it("modula la derrota según la dificultad", () => {
+    const makeWorld = (difficulty: WorldState["difficulty"]): WorldState => {
+      const world = smallWorld("USA", difficulty);
+      const usa = world.countries.USA;
+      if (!usa) throw new Error("USA ausente");
+      usa.fiscal.debtToGdpRatio = 2;
+      usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 2;
+      usa.fiscal.bondYield10y = 0.2;
+      usa.crises.debt = { status: "active", severityWeeks: 30 };
+      return world;
+    };
+
+    const hard = stepWorld(makeWorld("hard"), {}, createRng("step-defeat-hard"));
+    expect(hard.world.gameStatus.status).toBe("defeat");
+
+    const easy = stepWorld(makeWorld("easy"), {}, createRng("step-defeat-easy"));
+    expect(easy.world.gameStatus.status).toBe("playing");
+  });
+});
+
+describe("stepWorld: hito de diez años", () => {
+  it("marca el hito en el tick 480 y permite continuar en sandbox", () => {
+    const at480 = runWorldSimulation(SMALL_PROFILES, {
+      months: 480,
+      seed: "milestone",
+      config: deterministicConfig(),
+    });
+
+    expect(at480.finalState.tick).toBe(480);
+    expect(at480.finalState.gameStatus.status).toBe("milestone_reached");
+    expect(at480.finalState.gameStatus.tick).toBe(480);
+
+    const after = stepWorld(at480.finalState, {}, createRng("milestone-after"));
+    expect(after.world.tick).toBe(481);
+    expect(after.world.gameStatus.status).toBe("milestone_reached");
+    expect(after.world.gameStatus.tick).toBe(480);
+  });
+
+  it("valida el país del jugador al inicializar y al avanzar", () => {
+    expect(() => createInitialWorldState(SMALL_PROFILES, { playerCountryId: "XXX" })).toThrow(
+      RangeError,
+    );
+    expect(() => createInitialWorldState(SMALL_PROFILES, { playerCountryId: "usa" })).toThrow(
+      RangeError,
+    );
+
+    const world = smallWorld();
+    expect(() =>
+      stepWorld(world, {}, createRng("bad-player"), { playerCountryId: "XXX" }),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("stepWorld: inmutabilidad y determinismo con condiciones de derrota", () => {
+  it("no muta la entrada y es determinista", () => {
+    const world = createInitialWorldState(profiles, { playerCountryId: "USA" });
+    const snapshot = structuredClone(world);
+
+    const first = stepWorld(world, {}, createRng("deterministic-defeat"));
+    expect(world).toEqual(snapshot);
+
+    const second = stepWorld(world, {}, createRng("deterministic-defeat"));
+    expect(second).toEqual(first);
   });
 });

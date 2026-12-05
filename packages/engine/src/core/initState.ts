@@ -1,5 +1,6 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import type { CountryProfile } from "../schema/countryProfile";
+import { createInitialCrisesState } from "../schema/crises";
 import type {
   JournalEntry,
   StructuralModifier,
@@ -116,6 +117,7 @@ export function createInitialState(
     infrastructure: { ...profile.infrastructure },
     politics: { ...profile.politics },
     security,
+    crises: createInitialCrisesState(),
     structuralModifiers,
     journalEntries,
     sectorGdpBillions: initialSectorGdp(profile),

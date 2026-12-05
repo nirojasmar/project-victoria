@@ -10,6 +10,13 @@ export const ENGINE_CONFIG = {
     ticksPerYear: 48,
   },
 
+  gameStatus: {
+    /** Semanas consecutivas de crisis activa que provocan la derrota (× dificultad). */
+    maxCrisisWeeksBeforeDefeat: 30,
+    /** Hito de 10 años: 10 × ticksPerYear. */
+    milestoneTicks: 480,
+  },
+
   global: {
     /**
      * Ancla neutral de la tasa libre de riesgo. El emisor de divisa de reserva
@@ -440,6 +447,66 @@ export const ENGINE_CONFIG = {
     signalBound: 2,
     minIndex: 0,
     maxIndex: 100,
+  },
+
+  crises: {
+    /** Semanas consecutivas en umbral crítico antes de declarar la crisis activa. */
+    activePersistenceWeeks: 4,
+    /** Semanas que cede el contador por cada semana sin condiciones de riesgo. */
+    recoveryStepWeeks: 1,
+    /** Techo del rendimiento soberano tras los saltos de prima de riesgo. */
+    maxBondYield: 1,
+    minExchangeRateIndex: 1,
+    maxExchangeRateIndex: 1000,
+    debt: {
+      debtToGdpWarningThreshold: 1.4,
+      debtToGdpCriticalThreshold: 1.6,
+      bondYieldWarningThreshold: 0.14,
+      bondYieldCriticalThreshold: 0.18,
+      /** Deuda alta combinada con déficit anualizado extremo también activa. */
+      chronicDeficitDebtThreshold: 1.5,
+      deficitToGdpWarningThreshold: 0.08,
+      deficitToGdpCriticalThreshold: 0.12,
+      effects: {
+        // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
+        investmentClimate: { warning: 0, active: 4 },
+        socialStability: { warning: 0, active: 1.2 },
+        bondYieldPremium: { warning: 0, active: 0.004 },
+        /** Salto único de prima de riesgo al pasar a crisis activa. */
+        activationBondYieldJump: 0.03,
+        gdpGrowthAnnual: { warning: 0, active: -0.06 },
+      },
+    },
+    reserves: {
+      importCoverageWarningMonths: 3,
+      importCoverageCriticalMonths: 1.5,
+      effects: {
+        exchangeRateDepreciation: { warning: 0, active: 0.005 },
+        /** Depreciación única al declararse la crisis cambiaria. */
+        activationExchangeRateJump: 0.06,
+        investmentClimate: { warning: 0, active: 3 },
+      },
+    },
+    hyperinflation: {
+      inflationWarningThreshold: 0.4,
+      inflationCriticalThreshold: 0.6,
+      effects: {
+        governmentApproval: { warning: 0, active: 2.5 },
+        socialStability: { warning: 0, active: 2 },
+        gdpGrowthAnnual: { warning: 0, active: -0.1 },
+      },
+    },
+    social: {
+      socialStabilityWarningThreshold: 25,
+      socialStabilityCriticalThreshold: 20,
+      governmentApprovalWarningThreshold: 25,
+      governmentApprovalCriticalThreshold: 20,
+      effects: {
+        investmentClimate: { warning: 0, active: 5 },
+        governmentApproval: { warning: 0, active: 0.5 },
+        gdpGrowthAnnual: { warning: 0, active: -0.08 },
+      },
+    },
   },
 
   ai: {

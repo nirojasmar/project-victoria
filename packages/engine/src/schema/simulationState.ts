@@ -1,5 +1,6 @@
 import type { TrackedMetric } from "../core/tracked";
 import type { CountryProfile } from "./countryProfile";
+import type { CountryCrisesState, CrisisAlert } from "./crises";
 import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journal";
 
 /** Identificadores de los cinco sectores productivos. */
@@ -29,6 +30,8 @@ export interface CountryRuntimeState {
   politics: CountryProfile["politics"];
   /** Seguridad interior y severidad del conflicto interno. */
   security: CountrySecurity;
+  /** Estado persistente de las crisis agudas (deuda, reservas, inflación, social). */
+  crises: CountryCrisesState;
   /** Modificadores estructurales actualmente activos en el país. */
   structuralModifiers: StructuralModifier[];
   /** Objetivos de Journal y su progreso acumulado. */
@@ -101,4 +104,10 @@ export interface MonthlyReport {
   exchangeRateIndex: TrackedMetric;
   /** Rendimiento anual del bono soberano a 10 años, en decimal. */
   bondYield10y: TrackedMetric;
+  /** Índice de seguridad interior del tick, cuando el mundo lo calcula. */
+  securityIndex?: TrackedMetric;
+  /** Alertas de crisis vigentes al cierre del tick. */
+  crisisAlerts?: CrisisAlert[];
+  /** Objetivos de Journal completados en este tick. */
+  newlyCompletedJournalIds?: string[];
 }
