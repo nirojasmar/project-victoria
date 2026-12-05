@@ -27,6 +27,7 @@ export * from "./systems/fiscal";
 export * from "./systems/globalMarkets";
 export * from "./systems/inflation";
 export * from "./systems/infrastructure";
+export * from "./systems/interactiveEvents";
 export * from "./systems/investment";
 export * from "./systems/journal";
 export * from "./systems/labor";

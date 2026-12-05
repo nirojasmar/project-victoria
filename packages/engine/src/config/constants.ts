@@ -366,6 +366,13 @@ export const ENGINE_CONFIG = {
     minBondYield: 0,
   },
 
+  interactiveEvents: {
+    /** Máximo de eventos interactivos simultáneos pendientes para el jugador. */
+    maxPendingEvents: 3,
+    /** Máximo de eventos resueltos que se conservan en el estado del mundo. */
+    maxResolvedEvents: 60,
+  },
+
   stochastic: {
     /** Interruptor global de los micro-shocks pseudoaleatorios. */
     enabled: true,

@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { JournalMetricKeySchema, StructuralModifierEffectsSchema } from "./journal";
+import {
+  JournalMetricKeySchema,
+  StructuralModifierEffectsSchema,
+  StructuralModifierSchema,
+} from "./journal";
 
 /** Número finito: descarta NaN e Infinity, que romperían los cálculos del motor. */
 const finiteNumber = z.number().finite();
@@ -379,3 +383,54 @@ export const NewsTemplateCatalogSchema = z
   });
 
 export type NewsTemplateCatalog = z.infer<typeof NewsTemplateCatalogSchema>;
+
+/** Evento dinámico pendiente de decisión del jugador. */
+export const PendingInteractiveEventSchema = z
+  .object({
+    /** ID determinista de la instancia: `${eventId}:${countryId}:${tick}`. */
+    instanceId: z.string().min(1),
+    eventId: z.string().min(1),
+    countryId: z.string().min(1),
+    /** Tick en el que se disparó el evento. */
+    tick: z.number().int().nonnegative(),
+    /** Fecha del tick en formato `YYYY-MM`. */
+    date: z.string().min(1),
+    title: z.string().min(1),
+    description: z.string().min(1),
+    category: DynamicEventCategorySchema,
+    /** Copia congelada de las opciones del catálogo al dispararse. */
+    options: z.array(DynamicEventOptionSchema).min(1),
+  })
+  .strict();
+
+export type PendingInteractiveEvent = z.infer<typeof PendingInteractiveEventSchema>;
+
+/** Registro de un evento interactivo ya resuelto. */
+export const ResolvedInteractiveEventSchema = z
+  .object({
+    instanceId: z.string().min(1),
+    eventId: z.string().min(1),
+    countryId: z.string().min(1),
+    optionId: z.string().min(1),
+    optionLabel: z.string().min(1),
+    resolvedBy: z.enum(["player", "ai"]),
+    tick: z.number().int().nonnegative(),
+    date: z.string().min(1),
+  })
+  .strict();
+
+export type ResolvedInteractiveEvent = z.infer<typeof ResolvedInteractiveEventSchema>;
+
+/** Modificador estructural temporal activo, con su tick de expiración. */
+export const ActiveTemporaryModifierSchema = z
+  .object({
+    instanceId: z.string().min(1),
+    countryId: z.string().min(1),
+    modifierId: z.string().min(1),
+    /** Tick a partir del cual deja de aplicarse (exclusivo). */
+    expiresTick: z.number().int().nonnegative(),
+    modifier: StructuralModifierSchema,
+  })
+  .strict();
+
+export type ActiveTemporaryModifier = z.infer<typeof ActiveTemporaryModifierSchema>;

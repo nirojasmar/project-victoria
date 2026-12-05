@@ -221,6 +221,10 @@ export function createInitialWorldState(
     tradeFrictions: createZeroBilateralMatrix(countryOrder),
     aiMemory,
     triggeredEvents: [],
+    pendingEvents: [],
+    resolvedEvents: [],
+    interactiveEventCooldowns: {},
+    activeTemporaryModifiers: [],
     gameStatus: { status: "playing" },
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };

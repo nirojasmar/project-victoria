@@ -1,0 +1,566 @@
+import { describe, expect, it } from "vitest";
+import COL from "../../data/countries/COL.json";
+import RDM from "../../data/countries/RDM.json";
+import USA from "../../data/countries/USA.json";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
+import { createInitialWorldState } from "../src/core/initWorldState";
+import { createRng } from "../src/core/rng";
+import { stepWorld } from "../src/core/stepWorld";
+import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
+import {
+  DynamicEventCatalogSchema,
+  type DynamicEvent,
+  type DynamicEventCatalog,
+  type DynamicEventOption,
+  type DynamicEventTemporaryModifier,
+} from "../src/schema/interactiveEvents";
+import { stepInteractiveEvents } from "../src/systems/interactiveEvents";
+
+const PROFILES: CountryProfile[] = [COL, RDM, USA].map((raw) =>
+  CountryProfileSchema.parse(raw),
+);
+
+const config = (): EngineConfig =>
+  ({
+    ...structuredClone(ENGINE_CONFIG),
+    stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+  }) as unknown as EngineConfig;
+
+function makeWorld(playerCountryId?: string) {
+  return createInitialWorldState(PROFILES, {
+    config: config(),
+    ...(playerCountryId !== undefined ? { playerCountryId } : {}),
+  });
+}
+
+function option(
+  id: string,
+  effects: DynamicEventOption["effects"] = {},
+  temporaryModifiers: DynamicEventOption["temporaryModifiers"] = [],
+): DynamicEventOption {
+  return {
+    id,
+    label: `Opción ${id}`,
+    description: "Descripción de prueba",
+    tradeoffSummary: "Compromiso de prueba",
+    effects,
+    temporaryModifiers,
+  };
+}
+
+function event(
+  partial: Partial<DynamicEvent> & Pick<DynamicEvent, "id" | "options">,
+): DynamicEvent {
+  return {
+    title: `Evento ${partial.id}`,
+    description: "Evento de prueba",
+    category: "economy",
+    triggerConditions: [],
+    weeklyProbability: 1,
+    cooldownWeeks: 0,
+    ...partial,
+  };
+}
+
+function catalog(events: DynamicEvent[]): DynamicEventCatalog {
+  return DynamicEventCatalogSchema.parse({ description: "Catálogo de prueba", events });
+}
+
+describe("stepInteractiveEvents", () => {
+  it("es determinista con la misma semilla y no muta la entrada", () => {
+    const world = makeWorld("COL");
+    const snapshot = structuredClone(world);
+    const dynamicEvents = catalog([
+      event({
+        id: "probabilistic",
+        options: [option("a"), option("b")],
+        weeklyProbability: 0.5,
+        cooldownWeeks: 3,
+      }),
+    ]);
+
+    const first = stepInteractiveEvents(
+      world,
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("misma-semilla"),
+    );
+    const second = stepInteractiveEvents(
+      world,
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("misma-semilla"),
+    );
+
+    expect(first.world).toEqual(second.world);
+    expect(first.effects).toEqual(second.effects);
+    expect(world).toEqual(snapshot);
+  });
+
+  it("diverge con semillas distintas según el sorteo de probabilidad", () => {
+    const world = makeWorld("COL");
+    const seedA = "semilla-alfa";
+    const seedB = "semilla-beta";
+    const valueA = createRng(seedA).next();
+    const valueB = createRng(seedB).next();
+    expect(valueA).not.toBe(valueB);
+    const dynamicEvents = catalog([
+      event({
+        id: "coin",
+        options: [option("a"), option("b")],
+        weeklyProbability: (valueA + valueB) / 2,
+        cooldownWeeks: 10,
+      }),
+    ]);
+
+    const first = stepInteractiveEvents(
+      world,
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng(seedA),
+    );
+    const second = stepInteractiveEvents(
+      world,
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng(seedB),
+    );
+
+    expect(first.triggered.length).not.toBe(second.triggered.length);
+    expect(first.triggered.length + second.triggered.length).toBe(1);
+  });
+
+  it("evalúa condiciones de país, sectoriales y globales", () => {
+    const world = makeWorld();
+    const col = world.countries.COL;
+    expect(col).toBeDefined();
+    if (col === undefined) {
+      return;
+    }
+
+    const dynamicEvents = catalog([
+      event({
+        id: "country-true",
+        triggerConditions: [
+          { metric: "governmentApproval", operator: ">=", threshold: col.politics.governmentApproval },
+        ],
+        options: [option("a"), option("b")],
+      }),
+      event({
+        id: "country-false",
+        triggerConditions: [{ metric: "socialStability", operator: ">", threshold: 100 }],
+        options: [option("a"), option("b")],
+      }),
+      event({
+        id: "sector-true",
+        triggerConditions: [
+          {
+            metric: "agricultureShare",
+            operator: ">=",
+            threshold: col.economy.sectors.agriculture,
+          },
+        ],
+        options: [option("a"), option("b")],
+      }),
+      event({
+        id: "global-true",
+        triggerConditions: [
+          { metric: "globalOilPriceIndex", operator: "<=", threshold: world.global.globalOilPriceIndex },
+        ],
+        options: [option("a"), option("b")],
+      }),
+      event({
+        id: "global-false",
+        triggerConditions: [
+          {
+            metric: "globalDemandGrowthAnnual",
+            operator: ">",
+            threshold: world.global.globalDemandGrowthAnnual + 1,
+          },
+        ],
+        options: [option("a"), option("b")],
+      }),
+    ]);
+
+    const result = stepInteractiveEvents(
+      world,
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("condiciones"),
+    );
+    const triggeredIds = result.triggered.map((pending) => pending.eventId);
+
+    expect(triggeredIds).toContain("country-true");
+    expect(triggeredIds).toContain("sector-true");
+    expect(triggeredIds).toContain("global-true");
+    expect(triggeredIds).not.toContain("country-false");
+    expect(triggeredIds).not.toContain("global-false");
+  });
+
+  it("respeta cooldownWeeks de forma estricta", () => {
+    const dynamicEvents = catalog([
+      event({ id: "cooldown", options: [option("a"), option("b")], cooldownWeeks: 2 }),
+    ]);
+
+    const tick0 = stepInteractiveEvents(
+      makeWorld(),
+      { catalog: dynamicEvents, config: config() },
+      createRng("cooldown"),
+    );
+    // Sin jugador, COL y USA resuelven como IA; RDM no es jugable.
+    expect(tick0.resolved.filter((resolved) => resolved.eventId === "cooldown")).toHaveLength(2);
+
+    const tick1 = stepInteractiveEvents(
+      { ...tick0.world, tick: 1 },
+      { catalog: dynamicEvents, config: config() },
+      createRng("cooldown"),
+    );
+    expect(tick1.resolved.filter((resolved) => resolved.eventId === "cooldown")).toHaveLength(0);
+
+    const tick2 = stepInteractiveEvents(
+      { ...tick1.world, tick: 2 },
+      { catalog: dynamicEvents, config: config() },
+      createRng("cooldown"),
+    );
+    expect(tick2.resolved.filter((resolved) => resolved.eventId === "cooldown")).toHaveLength(2);
+  });
+
+  it("produce estados divergentes y trazables según la opción elegida", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "choice",
+        options: [
+          option("a", { governmentApprovalDelta: 5, socialStabilityDelta: 2 }),
+          option("b", { governmentApprovalDelta: -5, socialStabilityDelta: -2 }),
+        ],
+        cooldownWeeks: 10,
+      }),
+    ]);
+
+    const pendingWorld = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("eleccion"),
+    ).world;
+    const pending = pendingWorld.pendingEvents.find((candidate) => candidate.eventId === "choice");
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      return;
+    }
+
+    const runA = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "a" }, config: config() },
+      createRng("eleccion"),
+    );
+    const runB = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "b" }, config: config() },
+      createRng("eleccion"),
+    );
+
+    const approvalA = runA.world.countries.COL?.politics.governmentApproval ?? 0;
+    const approvalB = runB.world.countries.COL?.politics.governmentApproval ?? 0;
+    expect(approvalA).toBeGreaterThan(approvalB);
+    expect(runA.resolved[0]?.resolvedBy).toBe("player");
+    expect(runB.resolved[0]?.resolvedBy).toBe("player");
+    expect(runA.resolved[0]?.optionId).toBe("a");
+    expect(runB.resolved[0]?.optionId).toBe("b");
+
+    const effectA = runA.effects.find(
+      (effect) => effect.countryId === "COL" && effect.metric === "governmentApproval",
+    );
+    const effectB = runB.effects.find(
+      (effect) => effect.countryId === "COL" && effect.metric === "governmentApproval",
+    );
+    expect(effectA?.delta).toBeCloseTo(5, 6);
+    expect(effectB?.delta).toBeCloseTo(-5, 6);
+    expect(runA.world.pendingEvents.some((item) => item.instanceId === pending.instanceId)).toBe(
+      false,
+    );
+  });
+
+  it("activa y expira modificadores temporales tras durationWeeks", () => {
+    const temporary: DynamicEventTemporaryModifier = {
+      id: "boom",
+      name: "Auge temporal",
+      description: "Impulso de inversión",
+      durationWeeks: 2,
+      effects: { investmentClimate: 10 },
+    };
+    const dynamicEvents = catalog([
+      event({
+        id: "temporary",
+        options: [option("a", {}, [temporary]), option("b")],
+        cooldownWeeks: 10,
+      }),
+    ]);
+
+    const pendingWorld = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("temporal"),
+    ).world;
+    const pending = pendingWorld.pendingEvents.find((candidate) => candidate.eventId === "temporary");
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      return;
+    }
+
+    const chosen = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "a" }, config: config() },
+      createRng("temporal"),
+    );
+    const colModifiers = chosen.world.activeTemporaryModifiers.filter(
+      (modifier) => modifier.countryId === "COL",
+    );
+    expect(colModifiers).toHaveLength(1);
+    const structural = chosen.world.countries.COL?.structuralModifiers.find((modifier) =>
+      modifier.id.startsWith("temp:"),
+    );
+    expect(structural?.effects.investmentClimate).toBe(10);
+
+    const tick1 = stepInteractiveEvents(
+      { ...chosen.world, tick: 1 },
+      { config: config() },
+      createRng("temporal"),
+    );
+    expect(
+      tick1.world.activeTemporaryModifiers.some((modifier) => modifier.countryId === "COL"),
+    ).toBe(true);
+    expect(
+      tick1.world.countries.COL?.structuralModifiers.some(
+        (modifier) => modifier.id === structural?.id,
+      ),
+    ).toBe(true);
+
+    const tick2 = stepInteractiveEvents(
+      { ...tick1.world, tick: 2 },
+      { config: config() },
+      createRng("temporal"),
+    );
+    expect(
+      tick2.world.activeTemporaryModifiers.some((modifier) => modifier.countryId === "COL"),
+    ).toBe(false);
+    expect(
+      tick2.world.countries.COL?.structuralModifiers.some(
+        (modifier) => modifier.id === structural?.id,
+      ),
+    ).toBe(false);
+  });
+
+  it("refleja los modificadores temporales en el informe del tick siguiente", () => {
+    const temporary: DynamicEventTemporaryModifier = {
+      id: "invest",
+      name: "Impulso de inversión",
+      description: "Mejora temporal del clima",
+      durationWeeks: 4,
+      effects: { investmentClimate: 10 },
+    };
+    const dynamicEvents = catalog([
+      event({
+        id: "invest-event",
+        options: [option("a", {}, [temporary]), option("b")],
+        cooldownWeeks: 10,
+      }),
+    ]);
+
+    const pendingWorld = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("informe"),
+    ).world;
+    const pending = pendingWorld.pendingEvents.find(
+      (candidate) => candidate.eventId === "invest-event",
+    );
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      return;
+    }
+    const chosen = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "a" }, config: config() },
+      createRng("informe"),
+    );
+
+    const result = stepWorld(chosen.world, {}, createRng("siguiente"), { config: config() });
+    const drivers = result.report.countries.COL?.investmentClimate.drivers ?? [];
+    expect(drivers.some((driver) => driver.id.startsWith("structural_modifier:temp:"))).toBe(true);
+  });
+
+  it("resuelve automáticamente los eventos IA sin añadirlos a pendientes", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "ai-event",
+        options: [
+          option("a", { governmentApprovalDelta: 3 }),
+          option("b", { governmentApprovalDelta: -3 }),
+        ],
+        cooldownWeeks: 10,
+      }),
+    ]);
+
+    const first = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("ia"),
+    );
+    const second = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("ia"),
+    );
+
+    expect(first.resolved).toEqual(second.resolved);
+    const aiResolved = first.resolved.filter((resolved) => resolved.countryId === "USA");
+    expect(aiResolved).toHaveLength(1);
+    expect(aiResolved[0]?.resolvedBy).toBe("ai");
+    expect(first.world.pendingEvents.some((pending) => pending.countryId === "USA")).toBe(false);
+    expect(first.resolved.some((resolved) => resolved.countryId === "RDM")).toBe(false);
+    expect(first.world.pendingEvents.some((pending) => pending.countryId === "COL")).toBe(true);
+  });
+
+  it("ignora elecciones inválidas y acota efectos fuera de rango", () => {
+    const extreme = option("extreme", {
+      governmentApprovalDelta: 1e9,
+      socialStabilityDelta: -1e9,
+      debtBillionsUsd: -1e12,
+      reservesBillionsUsd: -1e12,
+      exchangeRateShock: 1e9,
+      inflationShock: 1e9,
+      bondYieldShock: 1e9,
+      gdpGrowthShock: 1e9,
+      energyInfraDelta: 1e9,
+    });
+    const dynamicEvents = catalog([
+      event({
+        id: "safety",
+        options: [extreme, option("safe")],
+        cooldownWeeks: 10,
+      }),
+    ]);
+
+    const pendingWorld = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("seguridad"),
+    ).world;
+    const pending = pendingWorld.pendingEvents.find((candidate) => candidate.eventId === "safety");
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      return;
+    }
+
+    const invalid = stepInteractiveEvents(
+      pendingWorld,
+      {
+        eventChoices: { [pending.instanceId]: "no-existe", "instancia-inexistente": "a" },
+        config: config(),
+      },
+      createRng("seguridad"),
+    );
+    expect(invalid.resolved).toHaveLength(0);
+    expect(invalid.world.pendingEvents.some((item) => item.instanceId === pending.instanceId)).toBe(
+      true,
+    );
+    expect(invalid.world).toEqual(pendingWorld);
+
+    const applied = stepInteractiveEvents(
+      pendingWorld,
+      { eventChoices: { [pending.instanceId]: "extreme" }, config: config() },
+      createRng("seguridad"),
+    );
+    const country = applied.world.countries.COL;
+    expect(country).toBeDefined();
+    if (country === undefined) {
+      return;
+    }
+    const runtime = config();
+    expect(country.politics.governmentApproval).toBeLessThanOrEqual(runtime.politics.maxIndex);
+    expect(country.politics.socialStability).toBeGreaterThanOrEqual(runtime.politics.minIndex);
+    expect(country.fiscal.debtBillionsUsd).toBeGreaterThanOrEqual(0);
+    expect(country.fiscal.reservesBillionsUsd).toBeGreaterThanOrEqual(0);
+    expect(country.economy.exchangeRateIndex).toBeGreaterThanOrEqual(
+      runtime.events.exchangeRateIndexMin,
+    );
+    expect(country.economy.inflationRate).toBeLessThanOrEqual(runtime.inflation.maxRate);
+    expect(country.fiscal.bondYield10y).toBeLessThanOrEqual(runtime.crises.maxBondYield);
+    for (const value of Object.values(country.economy)) {
+      if (typeof value === "number") {
+        expect(Number.isFinite(value)).toBe(true);
+      }
+    }
+  });
+
+  it("integra disparo y resolución en stepWorld y en el informe", () => {
+    const dynamicEvents = catalog([
+      event({
+        id: "integrated",
+        options: [
+          option("a", { governmentApprovalDelta: 4 }),
+          option("b", { governmentApprovalDelta: -4 }),
+        ],
+        cooldownWeeks: 10,
+      }),
+    ]);
+    const runtime = config();
+    const initial = makeWorld("COL");
+
+    const triggered = stepWorld(initial, {}, createRng("integracion"), {
+      config: runtime,
+      dynamicEventCatalog: dynamicEvents,
+      playerCountryId: "COL",
+    });
+    expect(triggered.report.interactiveEvents?.triggered).toHaveLength(1);
+    expect(triggered.world.pendingEvents).toHaveLength(1);
+    const pending = triggered.world.pendingEvents[0];
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      return;
+    }
+
+    const resolved = stepWorld(
+      triggered.world,
+      {},
+      createRng("integracion"),
+      {
+        config: runtime,
+        dynamicEventCatalog: dynamicEvents,
+        eventChoices: { [pending.instanceId]: "a" },
+        playerCountryId: "COL",
+      },
+    );
+    expect(resolved.report.interactiveEvents?.resolved).toHaveLength(1);
+    expect(resolved.report.interactiveEvents?.resolved[0]?.optionId).toBe("a");
+    expect(resolved.world.pendingEvents).toHaveLength(0);
+    const drivers = resolved.report.countries.COL?.governmentApproval.drivers ?? [];
+    expect(drivers.some((driver) => driver.id.startsWith("interactive_event:"))).toBe(true);
+
+    const alternative = stepWorld(
+      triggered.world,
+      {},
+      createRng("integracion"),
+      {
+        config: runtime,
+        dynamicEventCatalog: dynamicEvents,
+        eventChoices: { [pending.instanceId]: "b" },
+        playerCountryId: "COL",
+      },
+    );
+    const approvalA = resolved.report.countries.COL?.governmentApproval.value ?? 0;
+    const approvalB = alternative.report.countries.COL?.governmentApproval.value ?? 0;
+    expect(approvalA).toBeGreaterThan(approvalB);
+    expect(
+      alternative.report.countries.COL?.governmentApproval.drivers.some((driver) =>
+        driver.id.startsWith("interactive_event:"),
+      ),
+    ).toBe(true);
+  });
+
+  it("mantiene la trayectoria sin catálogo y expone eventos vacíos", () => {
+    const runtime = config();
+    const withoutCatalog = stepWorld(makeWorld("COL"), {}, createRng("compat"), {
+      config: runtime,
+      playerCountryId: "COL",
+    });
+    expect(withoutCatalog.report.interactiveEvents).toEqual({ triggered: [], resolved: [] });
+    expect(withoutCatalog.world.pendingEvents).toEqual([]);
+    expect(withoutCatalog.world.activeTemporaryModifiers).toEqual([]);
+  });
+});
