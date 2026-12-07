@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { historyDate, type PolicyDecisions } from "@victoria/engine";
+import { historyDate, type DifficultyLevel, type PolicyDecisions } from "@victoria/engine";
 import { formatDateLabel, formatWeekProgress } from "../../lib/formatters";
 import { getCountryProfile } from "../../lib/countryCatalog";
 import { getCountryFlag } from "../../lib/icons";
@@ -8,7 +8,15 @@ import { MVP_GOAL_WEEKS, selectors, useGameStore } from "../../store/useGameStor
 export interface TopBarProps {
   /** Sustituye la descarga rápida por el modal de guardado de la Ola 5. */
   onOpenSaveModal?: () => void;
+  onOpenGlossary?: () => void;
+  onOpenTutorial?: () => void;
 }
+
+const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  easy: "Fácil",
+  standard: "Estándar",
+  hard: "Realista",
+};
 
 /** Número de cambios de política definidos en el borrador. */
 function countStagedPolicies(policies: PolicyDecisions): number {
@@ -22,11 +30,12 @@ function countStagedPolicies(policies: PolicyDecisions): number {
 
 const SPEEDS = [1, 2, 4] as const;
 
-export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
+export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopBarProps = {}) {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const seed = useGameStore(selectors.seed);
   const mode = useGameStore(selectors.mode);
+  const difficulty = useGameStore(selectors.difficulty);
   const stagedPolicies = useGameStore(selectors.stagedPolicies);
   const isSimulating = useGameStore(selectors.isSimulating);
   const isPlaying = useGameStore(selectors.isPlaying);
@@ -112,6 +121,12 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
             >
               {mode === "sandbox" ? "Sandbox" : "Historia 2022"}
             </span>
+            <span
+              data-testid="difficulty-badge"
+              className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-300"
+            >
+              {DIFFICULTY_LABELS[difficulty]}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
@@ -167,6 +182,24 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
               {isSimulating ? "Simulando…" : isPlaying ? `En marcha · ${speed}x` : "En pausa"}
             </p>
             <div className="flex items-center gap-2">
+              {onOpenGlossary ? (
+                <button
+                  type="button"
+                  onClick={onOpenGlossary}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                >
+                  Glosario
+                </button>
+              ) : null}
+              {onOpenTutorial ? (
+                <button
+                  type="button"
+                  onClick={onOpenTutorial}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                >
+                  Tutorial
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void handleSave()}

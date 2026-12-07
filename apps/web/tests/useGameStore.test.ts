@@ -436,6 +436,36 @@ describe("continuidad de partida", () => {
 
     disposeClients(clients);
   });
+
+  it("propaga la dificultad elegida y la restaura desde el guardado", async () => {
+    const clients: SimulationClient[] = [];
+    const inject = (client: SimulationClient): void => {
+      clients.push(client);
+      setSimulationClient(client);
+    };
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().startNewGame({ ...NEW_GAME, difficulty: "hard" });
+    expect(state().difficulty).toBe("hard");
+    expect(state().world?.difficulty).toBe("hard");
+
+    const snapshot = await state().exportSaveSnapshot();
+    if (!snapshot) {
+      throw new Error("No se pudo exportar el guardado de prueba");
+    }
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().loadFromSave(snapshot, { playerCountryId: NEW_GAME.playerCountryId });
+    expect(state().difficulty).toBe("hard");
+
+    disposeClients(clients);
+  });
+
+  it("usa dificultad estándar cuando la partida no la especifica", async () => {
+    setSimulationClient(createSyntheticClient());
+    await state().startNewGame(NEW_GAME);
+    expect(state().difficulty).toBe("standard");
+  });
 });
 
 describe("robustez de sesión", () => {

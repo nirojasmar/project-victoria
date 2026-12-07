@@ -171,6 +171,74 @@ describe("CountrySelectScreen", () => {
     client.dispose();
   });
 
+  it("muestra banderas y la vista previa de modificadores estructurales", () => {
+    render(<CountrySelectScreen />);
+
+    const colombia = PROFILES.find((profile) => profile.id === "COL")!;
+    const card = screen
+      .getAllByTestId("country-card")
+      .find((element) => element.getAttribute("data-country-id") === "COL");
+    expect(card).toHaveTextContent("🇨🇴");
+    expect(card).toHaveTextContent(colombia.structuralModifiers[0]!.name);
+
+    const expectedBadges = PROFILES.filter(
+      (profile) => profile.structuralModifiers.length > 0,
+    ).length;
+    expect(screen.getAllByTestId("structural-badge")).toHaveLength(expectedBadges);
+
+    selectCountry("COL");
+    const detail = screen.getByTestId("country-detail");
+    expect(detail).toHaveTextContent("🇨🇴");
+    expect(detail).toHaveTextContent("Modificadores estructurales");
+    expect(detail).toHaveTextContent(colombia.structuralModifiers[0]!.description);
+    expect(screen.getAllByTestId("structural-modifier")).toHaveLength(
+      colombia.structuralModifiers.length,
+    );
+  });
+
+  it("usa dificultad estándar por defecto y la envía al motor", async () => {
+    const client = createSimulationClient({ inMemory: true });
+    setSimulationClient(client);
+    render(<CountrySelectScreen />);
+
+    expect(screen.getByLabelText(/Estándar/)).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
+    await waitFor(
+      () => {
+        expect(state().screen).toBe("dashboard");
+      },
+      { timeout: 10_000 },
+    );
+
+    expect(state().difficulty).toBe("standard");
+    expect(state().world?.difficulty).toBe("standard");
+
+    client.dispose();
+  });
+
+  it("permite elegir dificultad Realista y la propaga a la simulación", async () => {
+    const client = createSimulationClient({ inMemory: true });
+    setSimulationClient(client);
+    render(<CountrySelectScreen />);
+
+    fireEvent.click(screen.getByLabelText(/Realista/));
+    expect(screen.getByLabelText(/Realista/)).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
+    await waitFor(
+      () => {
+        expect(state().screen).toBe("dashboard");
+      },
+      { timeout: 10_000 },
+    );
+
+    expect(state().difficulty).toBe("hard");
+    expect(state().world?.difficulty).toBe("hard");
+
+    client.dispose();
+  });
+
   it("muestra un error controlado al importar un JSON inválido", async () => {
     render(<CountrySelectScreen />);
 

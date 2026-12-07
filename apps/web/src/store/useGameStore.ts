@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { DEFAULT_DIFFICULTY } from "@victoria/engine";
 import type {
   CountryId,
+  DifficultyLevel,
   PolicyDecisions,
   SimulationMode,
   WorldHistorySeries,
@@ -22,6 +24,8 @@ export interface NewGameConfig {
   playerCountryId: CountryId;
   mode: SimulationMode;
   seed: string | number;
+  /** Si se omite, se usa `DEFAULT_DIFFICULTY` ("standard"). */
+  difficulty?: DifficultyLevel;
 }
 
 /** Metadatos que un guardado no incluye y el store conserva en memoria. */
@@ -35,6 +39,7 @@ export interface GameData {
   playerCountryId: CountryId | null;
   mode: SimulationMode;
   seed: string | number;
+  difficulty: DifficultyLevel;
   world: WorldState | null;
   history: WorldHistorySeries | null;
   /** Últimos `CAUSAL_LOG_MONTHS` informes, del más antiguo al más reciente. */
@@ -78,6 +83,7 @@ const INITIAL_DATA: GameData = {
   playerCountryId: null,
   mode: "sandbox",
   seed: 42,
+  difficulty: DEFAULT_DIFFICULTY,
   world: null,
   history: null,
   causalLog: [],
@@ -230,12 +236,12 @@ function withoutSubmittedPolicies(
 export const useGameStore = create<GameState>()((set, get) => ({
   ...INITIAL_DATA,
 
-  startNewGame: async ({ playerCountryId, mode, seed }) => {
+  startNewGame: async ({ playerCountryId, mode, seed, difficulty = DEFAULT_DIFFICULTY }) => {
     const epoch = sessionEpoch;
     const initSeq = ++initRequestSeq;
     set({ isSimulating: true, isPlaying: false, error: null });
     try {
-      const payload = await requireClient().initWorld({ playerCountryId, mode, seed });
+      const payload = await requireClient().initWorld({ playerCountryId, mode, seed, difficulty });
       if (epoch !== sessionEpoch || initSeq !== initRequestSeq) {
         return;
       }
@@ -248,6 +254,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
         playerCountryId,
         mode,
         seed,
+        difficulty,
         ...stateData(payload),
         stagedPolicies: {},
         isSimulating: false,
@@ -378,6 +385,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
         playerCountryId,
         mode: result.world.mode,
         seed: meta?.seed ?? get().seed,
+        difficulty: result.world.difficulty ?? DEFAULT_DIFFICULTY,
         ...stateData(result),
         stagedPolicies: {},
         isSimulating: false,
@@ -428,6 +436,7 @@ export const selectors = {
   playerCountryId: (state: GameState) => state.playerCountryId,
   mode: (state: GameState) => state.mode,
   seed: (state: GameState) => state.seed,
+  difficulty: (state: GameState) => state.difficulty,
   world: (state: GameState) => state.world,
   history: (state: GameState) => state.history,
   causalLog: (state: GameState) => state.causalLog,
