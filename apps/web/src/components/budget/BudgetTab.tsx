@@ -157,7 +157,7 @@ export function BudgetTab() {
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Rango válido: {formatPercentPrecise(TOTAL_MIN)} – {formatPercentPrecise(TOTAL_MAX)} del
-            PIB. Los cambios se aplican al motor al avanzar el mes.
+            PIB. Los cambios se aplican al motor al avanzar la semana.
           </p>
         </div>
       </section>

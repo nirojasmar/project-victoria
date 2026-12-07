@@ -83,7 +83,7 @@ function RealRateBadge({
 
 /**
  * Controles de política monetaria y fiscal. Sólo preparan el borrador del
- * jugador: el motor aplica los cambios al avanzar el mes.
+ * jugador: el motor aplica los cambios al avanzar la semana.
  */
 export function PolicySliders({
   country,
@@ -120,7 +120,7 @@ export function PolicySliders({
             Política monetaria e impuestos
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            El borrador no altera el mundo hasta que avanzas el mes.
+            El borrador no altera el mundo hasta que avanzas la semana.
           </p>
         </div>
         <button
@@ -200,7 +200,7 @@ export function PolicySliders({
           data-testid="staged-policy-badge"
           className="mt-3 rounded-lg border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-200"
         >
-          Hay cambios en borrador. Se aplicarán al avanzar el mes.
+          Hay cambios en borrador. Se aplicarán al avanzar la semana.
         </p>
       ) : null}
     </section>
