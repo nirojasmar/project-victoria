@@ -4,6 +4,7 @@ import {
   formatSignedPp,
 } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
+import { NumericSlider } from "../common/NumericSlider";
 import { FiscalSummary } from "./FiscalSummary";
 import { InfrastructurePanel } from "./InfrastructurePanel";
 
@@ -20,6 +21,21 @@ const BUDGET_ITEMS: readonly { key: BudgetKey; label: string }[] = [
 
 const TOTAL_MIN = POLICY_LIMITS.budgetTotalMin;
 const TOTAL_MAX = POLICY_LIMITS.budgetTotalMax;
+
+const BUDGET_TOOLTIPS: Record<BudgetKey, string> = {
+  infrastructure:
+    "Financia carreteras, energía y telecomunicaciones; eleva los índices de infraestructura y la productividad. Su efecto es decreciente y depende de la eficiencia del gasto; subir esta partida sin recortar otra aumenta el gasto total y la presión fiscal.",
+  education:
+    "Financia educación y formación; mejora el capital humano, la productividad y la estabilidad social a largo plazo. Compite por recursos con el resto de partidas y eleva el gasto total si no se compensa.",
+  healthAndSocial:
+    "Financia sanidad y protección social; mejora el bienestar, la aprobación social y la estabilidad. Aumenta el gasto público y puede presionar el déficit si no se compensa con otras partidas o ingresos.",
+  researchAndDev:
+    "Financia I+D e innovación; impulsa la productividad y el crecimiento de largo plazo. Sus resultados tardan en llegar y compite por fondos con infraestructura, sanidad o defensa.",
+  defense:
+    "Financia defensa y seguridad exterior; refuerza la seguridad y la posición geopolítica. Detrae recursos de partidas sociales o productivas y eleva el gasto total.",
+  adminAndJustice:
+    "Financia administración pública, justicia y seguridad interior; mejora la calidad institucional y la estabilidad social. Aumenta el gasto corriente y compite con el gasto de inversión.",
+};
 
 export function BudgetTab() {
   const world = useGameStore(selectors.world);
@@ -51,9 +67,9 @@ export function BudgetTab() {
         ? `El borrador está por debajo del mínimo de ${formatPercentPrecise(TOTAL_MIN)} del PIB; el motor lo elevará al aplicarlo.`
         : "Dentro del rango permitido.";
 
-  const stageShare = (key: BudgetKey, percentValue: number) => {
+  const stageShare = (key: BudgetKey, share: number) => {
     const patch: Partial<CountryRuntimeState["fiscal"]["budgetPctGdp"]> = {};
-    patch[key] = percentValue / 100;
+    patch[key] = share;
     stagePolicyChange({ budgetPctGdp: patch });
   };
 
@@ -79,51 +95,23 @@ export function BudgetTab() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
-          {BUDGET_ITEMS.map(({ key, label }) => {
-            const share = effectiveShare(key);
-            const delta = share - baseBudget[key];
-            return (
-              <div key={key}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <label
-                    htmlFor={`budget-slider-${key}`}
-                    className="text-sm font-medium text-slate-200"
-                  >
-                    {label}
-                  </label>
-                  <span className="text-sm font-semibold tabular-nums text-slate-100">
-                    {formatPercentPrecise(share)}
-                  </span>
-                </div>
-                <input
-                  id={`budget-slider-${key}`}
-                  data-testid={`budget-slider-${key}`}
-                  type="range"
-                  min={0}
-                  max={TOTAL_MAX * 100}
-                  step={0.01}
-                  value={Math.round(share * 10_000) / 100}
-                  onChange={(event) => stageShare(key, Number(event.target.value))}
-                  className="mt-2 w-full accent-sky-500"
-                />
-                <p className="mt-1 text-xs text-slate-400">
-                  Vigente {formatPercentPrecise(baseBudget[key])} ·{" "}
-                  <span
-                    data-testid={`budget-slider-${key}-delta`}
-                    className={
-                      Math.abs(delta) < 1e-9
-                        ? "text-slate-500"
-                        : delta > 0
-                          ? "text-amber-300"
-                          : "text-emerald-300"
-                    }
-                  >
-                    {formatSignedPp(delta)} vs vigente
-                  </span>
-                </p>
-              </div>
-            );
-          })}
+          {BUDGET_ITEMS.map(({ key, label }) => (
+            <NumericSlider
+              key={key}
+              id={`budget-slider-${key}`}
+              label={label}
+              tooltip={BUDGET_TOOLTIPS[key]}
+              value={effectiveShare(key)}
+              currentValue={baseBudget[key]}
+              min={0}
+              max={TOTAL_MAX}
+              step={0.0001}
+              precision={2}
+              testId={`budget-slider-${key}`}
+              formatValue={formatPercentPrecise}
+              onChange={(value) => stageShare(key, value)}
+            />
+          ))}
         </div>
 
         <div className="mt-5 border-t border-slate-800 pt-4">

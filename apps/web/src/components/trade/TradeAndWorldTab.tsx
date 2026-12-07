@@ -1,13 +1,9 @@
 import { POLICY_LIMITS } from "@victoria/engine";
 import { getCountryProfile } from "../../lib/countryCatalog";
-import {
-  formatBillionsUsd,
-  formatIndex,
-  formatPercent,
-  formatSignedPp,
-} from "../../lib/formatters";
+import { formatBillionsUsd, formatIndex, formatPercent } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { CausalTooltip } from "../common/CausalTooltip";
+import { NumericSlider } from "../common/NumericSlider";
 import { BilateralPartnersPanel } from "./BilateralPartnersPanel";
 import { WorldRankingTable } from "./WorldRankingTable";
 
@@ -31,7 +27,6 @@ export function TradeAndWorldTab() {
   const countryName = getCountryProfile(playerCountryId)?.name ?? playerCountryId;
   const currentTariff = country.trade.avgTariffRate;
   const draftTariff = stagedPolicies.avgTariffRate ?? currentTariff;
-  const tariffDelta = draftTariff - currentTariff;
   const hasTariffDraft = stagedPolicies.avgTariffRate !== undefined;
   const rdm = world.countries.RDM;
   const rdmProfile = getCountryProfile("RDM");
@@ -138,44 +133,22 @@ export function TradeAndWorldTab() {
             </p>
           </div>
 
-          <div className="mt-4 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <label htmlFor="trade-tariff-rate" className="text-sm font-medium text-slate-200">
-                Arancel medio
-              </label>
-              <span className="text-sm font-semibold tabular-nums text-slate-100">
-                {formatPercent(draftTariff)}
-              </span>
-            </div>
-            <input
+          <div className="mt-4">
+            <NumericSlider
               id="trade-tariff-rate"
-              data-testid="trade-tariff-slider"
-              type="range"
-              min={POLICY_LIMITS.tariffRateMin * 100}
-              max={POLICY_LIMITS.tariffRateMax * 100}
-              step={0.1}
-              value={draftTariff * 100}
-              onChange={(event) =>
-                stagePolicyChange({ avgTariffRate: Number(event.target.value) / 100 })
-              }
-              className="mt-2 w-full accent-sky-500"
+              label="Arancel medio"
+              tooltip="Grava las importaciones. Protege a los productores locales, mejora la balanza comercial y genera recaudación, pero encarece los bienes importados, reduce el volumen de comercio y puede provocar represalias de los socios comerciales."
+              value={draftTariff}
+              currentValue={currentTariff}
+              min={POLICY_LIMITS.tariffRateMin}
+              max={POLICY_LIMITS.tariffRateMax}
+              step={0.001}
+              testId="trade-tariff-slider"
+              deltaTestId="trade-tariff-delta"
+              onChange={(value) => stagePolicyChange({ avgTariffRate: value })}
             />
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-              <span>
-                Vigente {formatPercent(currentTariff)} ·{" "}
-                <span
-                  data-testid="trade-tariff-delta"
-                  className={
-                    Math.abs(tariffDelta) < 1e-9
-                      ? "text-slate-500"
-                      : tariffDelta > 0
-                        ? "text-amber-300"
-                        : "text-emerald-300"
-                  }
-                >
-                  {formatSignedPp(tariffDelta)} vs vigente
-                </span>
-              </span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <p>El cambio se aplica al motor al avanzar el mes.</p>
               <button
                 type="button"
                 data-testid="trade-discard-draft"
@@ -186,9 +159,6 @@ export function TradeAndWorldTab() {
                 Descartar borrador comercial
               </button>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              El cambio se aplica al motor al avanzar el mes.
-            </p>
           </div>
         </section>
 
