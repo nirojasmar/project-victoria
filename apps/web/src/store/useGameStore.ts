@@ -16,7 +16,7 @@ import type { SimulationSavePayload, SimulationStatePayload } from "../worker/pr
 export const MVP_GOAL_WEEKS = 480;
 
 export type GameScreen = "select_country" | "dashboard";
-export type DashboardTab = "overview" | "economy" | "budget" | "trade" | "charts";
+export type DashboardTab = "overview" | "economy" | "budget" | "trade" | "charts" | "inbox";
 export type SimulationSpeed = 1 | 2 | 4;
 
 /** Datos necesarios para iniciar una partida nueva. */
@@ -49,6 +49,8 @@ export interface GameData {
   isPlaying: boolean;
   speed: SimulationSpeed;
   activeTab: DashboardTab;
+  /** Pausa automáticamente el reloj al quedar un evento interactivo pendiente. */
+  autoPauseOnEvent: boolean;
   error: string | null;
   /** Se alcanzó la semana 480 del MVP. */
   mvpGoalReached: boolean;
@@ -64,10 +66,20 @@ export interface GameActions {
   resetStagedPolicies: () => void;
   /** Descarta sólo el borrador de una sección, preservando el de las demás. */
   resetStagedSection: (section: "economy" | "budget" | "trade") => void;
-  advanceMonths: (count: number) => Promise<void>;
+  advanceMonths: (
+    count: number,
+    options?: { eventChoices?: Record<string, string> },
+  ) => Promise<void>;
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: SimulationSpeed) => void;
   setActiveTab: (tab: DashboardTab) => void;
+  setAutoPauseOnEvent: (enabled: boolean) => void;
+  /** Envía la elección al motor y avanza la semana en la que se resuelve el evento. */
+  resolveInboxEvent: (instanceId: string, optionId: string) => Promise<void>;
+  /** Persiste en la sesión del motor que un mensaje fue leído. */
+  markInboxRead: (messageId: string) => Promise<void>;
+  /** Reanuda la partida tras el hito de 10 años en modo sandbox libre. */
+  continueAfterMilestone: () => Promise<void>;
   loadFromSave: (payload: SimulationSavePayload, meta?: LoadGameMeta) => Promise<void>;
   exportSaveSnapshot: () => Promise<SimulationSavePayload | null>;
   /** Reconoce el aviso de la semana 480 y permite seguir avanzando manualmente. */
@@ -92,6 +104,7 @@ const INITIAL_DATA: GameData = {
   isPlaying: false,
   speed: 1,
   activeTab: "overview",
+  autoPauseOnEvent: true,
   error: null,
   mvpGoalReached: false,
   mvpGoalAcknowledged: false,
@@ -159,6 +172,19 @@ function isPlayableSavedCountry(payload: SimulationSavePayload, countryId: Count
 
 function stateData(payload: SimulationStatePayload): Pick<GameData, "world" | "history" | "causalLog"> {
   return { world: payload.world, history: payload.history, causalLog: payload.causalLog };
+}
+
+/** Hay una decisión interactiva del jugador aún sin resolver. */
+function hasPlayerPendingEvent(
+  world: WorldState | null,
+  playerCountryId: CountryId | null,
+): boolean {
+  return (
+    world !== null &&
+    playerCountryId !== null &&
+    Array.isArray(world.pendingEvents) &&
+    world.pendingEvents.some((event) => event.countryId === playerCountryId)
+  );
 }
 
 /** Fusión inmutable de un parche de políticas sobre el borrador actual. */
@@ -294,7 +320,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     });
   },
 
-  advanceMonths: async (count) => {
+  advanceMonths: async (count, options) => {
     const state = get();
     if (state.isSimulating || !state.world || !state.playerCountryId) {
       return;
@@ -311,6 +337,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
       const payload = await requireClient().stepMonths({
         count,
         playerDecisions: { [state.playerCountryId]: staged },
+        ...(options?.eventChoices ? { eventChoices: options.eventChoices } : {}),
       });
       if (epoch !== sessionEpoch) {
         return;
@@ -319,13 +346,16 @@ export const useGameStore = create<GameState>()((set, get) => ({
       set((current) => {
         const reachedGoal =
           !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_WEEKS;
+        const pauseForEvent =
+          current.autoPauseOnEvent &&
+          hasPlayerPendingEvent(payload.world, current.playerCountryId);
         return {
           ...stateData(payload),
           stagedPolicies: withoutSubmittedPolicies(current.stagedPolicies, staged),
           isSimulating: false,
           mvpGoalReached: current.mvpGoalReached || reachedGoal,
           simulationStepsApplied: current.simulationStepsApplied + 1,
-          ...(reachedGoal ? { isPlaying: false } : {}),
+          ...(reachedGoal || pauseForEvent ? { isPlaying: false } : {}),
         };
       });
     } catch (error) {
@@ -339,8 +369,11 @@ export const useGameStore = create<GameState>()((set, get) => ({
   },
 
   setPlaying: (playing) => {
-    const { world, mvpGoalReached } = get();
+    const { world, playerCountryId, mvpGoalReached, autoPauseOnEvent } = get();
     if (playing && !world) {
+      return;
+    }
+    if (playing && autoPauseOnEvent && hasPlayerPendingEvent(world, playerCountryId)) {
       return;
     }
     if (playing && mvpGoalReached) {
@@ -350,12 +383,67 @@ export const useGameStore = create<GameState>()((set, get) => ({
     set({ isPlaying: playing });
   },
 
+  setAutoPauseOnEvent: (autoPauseOnEvent) => {
+    set({ autoPauseOnEvent });
+  },
+
   setSpeed: (speed) => {
     set({ speed });
   },
 
   setActiveTab: (activeTab) => {
     set({ activeTab });
+  },
+
+  resolveInboxEvent: async (instanceId, optionId) => {
+    if (!instanceId || !optionId) {
+      return;
+    }
+    await get().advanceMonths(1, { eventChoices: { [instanceId]: optionId } });
+  },
+
+  markInboxRead: async (messageId) => {
+    const state = get();
+    if (!state.world || !messageId) {
+      return;
+    }
+    const epoch = sessionEpoch;
+    try {
+      const payload = await requireClient().markInboxRead({ messageId });
+      if (epoch === sessionEpoch) {
+        set(stateData(payload));
+      }
+    } catch (error) {
+      if (epoch !== sessionEpoch) {
+        return;
+      }
+      releaseOwnedClientAfterFatal(error);
+      set({ error: describeError(error) });
+    }
+  },
+
+  continueAfterMilestone: async () => {
+    const state = get();
+    if (!state.world) {
+      return;
+    }
+    const epoch = sessionEpoch;
+    try {
+      const payload = await requireClient().continueGame();
+      if (epoch !== sessionEpoch) {
+        return;
+      }
+      set({
+        ...stateData(payload),
+        mvpGoalAcknowledged: true,
+      });
+    } catch (error) {
+      if (epoch !== sessionEpoch) {
+        return;
+      }
+      releaseOwnedClientAfterFatal(error);
+      set({ error: describeError(error) });
+    }
   },
 
   loadFromSave: async (payload, meta) => {
@@ -445,6 +533,7 @@ export const selectors = {
   isPlaying: (state: GameState) => state.isPlaying,
   speed: (state: GameState) => state.speed,
   activeTab: (state: GameState) => state.activeTab,
+  autoPauseOnEvent: (state: GameState) => state.autoPauseOnEvent,
   error: (state: GameState) => state.error,
   mvpGoalReached: (state: GameState) => state.mvpGoalReached,
   mvpGoalAcknowledged: (state: GameState) => state.mvpGoalAcknowledged,

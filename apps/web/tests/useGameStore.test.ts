@@ -63,6 +63,8 @@ function createSyntheticClient(startTick = 0): RecordingClient {
       rngState: {} as RngState,
     }),
     dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
   };
 }
 
@@ -79,6 +81,8 @@ function createRecordingClient(inner: SimulationClient): RecordingClient {
     loadSave: (payload) => inner.loadSave(payload),
     getSaveSnapshot: () => inner.getSaveSnapshot(),
     dispose: () => inner.dispose(),
+    markInboxRead: (payload) => inner.markInboxRead(payload),
+    continueGame: () => inner.continueGame(),
   };
 }
 
@@ -93,6 +97,8 @@ function createFailingClient(): SimulationClient {
       throw new Error("fallo simulado");
     },
     dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
   };
 }
 
@@ -107,6 +113,8 @@ function createInitFailingClient(): SimulationClient {
       throw new Error("init fallido");
     },
     dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
   };
 }
 
@@ -344,6 +352,8 @@ describe("advanceMonths", () => {
         rngState: {} as RngState,
       }),
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -381,6 +391,8 @@ describe("advanceMonths", () => {
         rngState: {} as RngState,
       }),
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -538,6 +550,8 @@ describe("robustez de sesión", () => {
         rngState: {} as RngState,
       }),
       dispose,
+      markInboxRead: async () => syntheticState(0),
+      continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -560,6 +574,8 @@ describe("robustez de sesión", () => {
           rejectSnapshot = reject;
         }),
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -584,6 +600,8 @@ describe("robustez de sesión", () => {
       loadSave: synthetic.loadSave,
       getSaveSnapshot: synthetic.getSaveSnapshot,
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -616,6 +634,8 @@ describe("robustez de sesión", () => {
       loadSave: synthetic.loadSave,
       getSaveSnapshot: synthetic.getSaveSnapshot,
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -660,6 +680,8 @@ describe("robustez de sesión", () => {
         rngState: {} as RngState,
       }),
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     const first = state().startNewGame({ playerCountryId: "COL", mode: "sandbox", seed: 1 });
@@ -687,6 +709,8 @@ describe("robustez de sesión", () => {
       loadSave: synthetic.loadSave,
       getSaveSnapshot: synthetic.getSaveSnapshot,
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await state().startNewGame(NEW_GAME);
@@ -715,6 +739,8 @@ describe("robustez de sesión", () => {
         loadSave,
         getSaveSnapshot: async () => savePayloadWithCountries({ COL: { playable: true } }),
         dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
       });
 
       await state().loadFromSave(savePayloadWithCountries({ COL: { playable: true } }), {
@@ -807,6 +833,8 @@ describe("useSimulationClock", () => {
       loadSave: synthetic.loadSave,
       getSaveSnapshot: synthetic.getSaveSnapshot,
       dispose: () => undefined,
+    markInboxRead: async () => syntheticState(0),
+    continueGame: async () => syntheticState(0),
     });
 
     await act(async () => {

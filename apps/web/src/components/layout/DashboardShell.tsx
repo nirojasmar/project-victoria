@@ -16,6 +16,8 @@ import { BudgetTab } from "../budget/BudgetTab";
 import { TradeAndWorldTab } from "../trade/TradeAndWorldTab";
 import { ChartsTab } from "../charts/ChartsTab";
 import { WorldFeedPanel } from "../news/WorldFeedPanel";
+import { InboxTab } from "../inbox/InboxTab";
+import { GameOverModal } from "../modals/GameOverModal";
 
 export interface DashboardShellProps {
   /** Sustituye la descarga rápida de guardado por el modal de la Ola 5. */
@@ -33,14 +35,17 @@ const TABS: readonly TabDefinition[] = [
   { id: "budget", label: "Presupuesto e Infraestructura" },
   { id: "trade", label: "Comercio y Mundo" },
   { id: "charts", label: "Gráficas" },
+  { id: "inbox", label: "Buzón" },
 ];
 
 export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
   const activeTab = useGameStore(selectors.activeTab);
+  const world = useGameStore(selectors.world);
   const setActiveTab = useGameStore((state) => state.setActiveTab);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(() => !hasCompletedOnboarding());
+  const unreadCount = world?.inbox.filter((message) => !message.read).length ?? 0;
 
   const closeTour = () => {
     setTourOpen(false);
@@ -115,6 +120,14 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
                 {TAB_ICONS[tab.id]}
               </span>
               {tab.label}
+              {tab.id === "inbox" && unreadCount > 0 ? (
+                <span
+                  data-testid="inbox-unread-count"
+                  className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-xs font-bold text-white"
+                >
+                  {unreadCount}
+                </span>
+              ) : null}
             </button>
           ))}
         </nav>
@@ -132,12 +145,15 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <BudgetTab />
           ) : activeTab === "trade" ? (
             <TradeAndWorldTab />
-          ) : (
+          ) : activeTab === "charts" ? (
             <ChartsTab />
+          ) : (
+            <InboxTab />
           )}
         </div>
       </main>
       <WorldFeedPanel />
+      <GameOverModal />
       <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
       <OnboardingTour open={tourOpen} onClose={closeTour} />
     </div>
