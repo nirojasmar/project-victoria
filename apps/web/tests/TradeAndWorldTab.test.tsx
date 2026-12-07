@@ -57,13 +57,13 @@ describe("TradeAndWorldTab", () => {
     expect(screen.getByTestId("trade-exports")).not.toHaveTextContent("—");
     expect(screen.getByTestId("trade-imports")).not.toHaveTextContent("—");
     expect(screen.getByTestId("trade-balance")).toHaveTextContent("—");
-    expect(screen.getAllByText("Sin cierre mensual aún").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sin cierre semanal aún").length).toBeGreaterThan(0);
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Desglose causal de Balanza comercial mensual" }),
+      screen.getByRole("button", { name: "Desglose causal de Balanza comercial semanal" }),
     );
     expect(
-      screen.getByRole("dialog", { name: "Desglose causal de Balanza comercial mensual" }),
+      screen.getByRole("dialog", { name: "Desglose causal de Balanza comercial semanal" }),
     ).toHaveTextContent("Estado inicial de enero 2022");
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Tipo de cambio" }));
@@ -94,7 +94,7 @@ describe("TradeAndWorldTab", () => {
     await startGame();
     await clickAdvance("+1 Sem", 1);
 
-    expect(screen.queryByText("Sin cierre mensual aún")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sin cierre semanal aún")).not.toBeInTheDocument();
 
     const report = state().causalLog.at(-1)?.countries.COL;
     if (!report) throw new Error("No hay reporte del último tick");
@@ -103,20 +103,20 @@ describe("TradeAndWorldTab", () => {
     );
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Desglose causal de Balanza comercial mensual" }),
+      screen.getByRole("button", { name: "Desglose causal de Balanza comercial semanal" }),
     );
     const balanceDialog = screen.getByRole("dialog", {
-      name: "Desglose causal de Balanza comercial mensual",
+      name: "Desglose causal de Balanza comercial semanal",
     });
     expect(balanceDialog).not.toHaveTextContent("Estado inicial de enero 2022");
-    expect(balanceDialog).toHaveTextContent("Causas del mes");
+    expect(balanceDialog).toHaveTextContent("Causas de la semana");
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Tipo de cambio" }));
     const exchangeDialog = screen.getByRole("dialog", {
       name: "Desglose causal de Tipo de cambio",
     });
     expect(exchangeDialog).not.toHaveTextContent("Estado inicial de enero 2022");
-    expect(exchangeDialog).toHaveTextContent("Causas del mes");
+    expect(exchangeDialog).toHaveTextContent("Causas de la semana");
   });
 
   it("señala fricciones direccionales distintas en exportaciones e importaciones", async () => {

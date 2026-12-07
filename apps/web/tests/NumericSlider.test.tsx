@@ -113,4 +113,39 @@ describe("NumericSlider", () => {
     fireEvent.blur(trigger);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
+
+  it("cierra el tooltip fijado al hacer clic fuera del disparador", () => {
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Explicación de Tasa de prueba" });
+
+    fireEvent.click(trigger);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("cierra el tooltip fijado con Escape aunque el foco esté fuera", () => {
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Explicación de Tasa de prueba" });
+
+    fireEvent.click(trigger);
+    fireEvent.blur(trigger);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("cierra el tooltip al pulsar de nuevo ? mientras el ratón sigue encima", () => {
+    render(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Explicación de Tasa de prueba" });
+
+    fireEvent.mouseEnter(trigger);
+    fireEvent.click(trigger);
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
 });

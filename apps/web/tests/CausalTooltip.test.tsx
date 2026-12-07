@@ -144,7 +144,7 @@ describe("CausalTooltip", () => {
     openTooltip();
 
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Estado inicial de enero 2022 — avanza 1 mes para ver drivers",
+      "Estado inicial de enero 2022 — avanza 1 semana para ver drivers",
     );
   });
 
@@ -159,7 +159,7 @@ describe("CausalTooltip", () => {
     openTooltip();
 
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Sin cambios registrados este mes")).toBeInTheDocument();
+    expect(within(dialog).getByText("Sin cambios registrados esta semana")).toBeInTheDocument();
   });
 
   it("alinea el popover a la derecha cuando align es right", () => {
@@ -220,7 +220,7 @@ describe("KpiCard", () => {
 
     openTooltip();
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Estado inicial de enero 2022 — avanza 1 mes para ver drivers",
+      "Estado inicial de enero 2022 — avanza 1 semana para ver drivers",
     );
   });
 

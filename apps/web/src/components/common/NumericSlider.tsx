@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatPercent, formatSignedPp } from "../../lib/formatters";
 
 export interface NumericSliderProps {
@@ -71,6 +71,7 @@ export function NumericSlider({
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const tooltipId = useId();
+  const tooltipContainerRef = useRef<HTMLSpanElement>(null);
   const open = hovered || focused || pinned;
   const delta = currentValue === undefined ? null : value - currentValue;
 
@@ -100,6 +101,27 @@ export function NumericSlider({
     setPinned(false);
   };
 
+  // Cierra el tooltip abierto con clic fuera del disparador o con Escape global.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (!tooltipContainerRef.current?.contains(event.target as Node)) {
+        closeTooltip();
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeTooltip();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   return (
     <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -108,6 +130,7 @@ export function NumericSlider({
             {label}
           </label>
           <span
+            ref={tooltipContainerRef}
             className="relative inline-flex"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
@@ -121,8 +144,7 @@ export function NumericSlider({
               aria-describedby={open ? tooltipId : undefined}
               onClick={() => {
                 if (pinned) {
-                  setPinned(false);
-                  setFocused(false);
+                  closeTooltip();
                 } else {
                   setPinned(true);
                 }

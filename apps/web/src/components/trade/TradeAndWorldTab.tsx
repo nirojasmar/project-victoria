@@ -76,13 +76,13 @@ export function TradeAndWorldTab() {
 
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <CausalTooltip
-              label="Balanza comercial mensual"
+              label="Balanza comercial semanal"
               metric={report?.tradeBalance}
               unit="billionsUsd"
             >
               <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Balanza comercial mensual
+                  Balanza comercial semanal
                 </p>
                 <p
                   data-testid="trade-balance"
@@ -91,7 +91,7 @@ export function TradeAndWorldTab() {
                   {report ? formatBillionsUsd(report.tradeBalance.value) : "—"}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  {report ? "Último cierre mensual" : "Sin cierre mensual aún"}
+                  {report ? "Último cierre semanal" : "Sin cierre semanal aún"}
                 </p>
               </div>
             </CausalTooltip>
@@ -148,7 +148,7 @@ export function TradeAndWorldTab() {
               onChange={(value) => stagePolicyChange({ avgTariffRate: value })}
             />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-              <p>El cambio se aplica al motor al avanzar el mes.</p>
+              <p>El cambio se aplica al motor al avanzar la semana.</p>
               <button
                 type="button"
                 data-testid="trade-discard-draft"
