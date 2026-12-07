@@ -1,10 +1,29 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GlossaryModal } from "../src/components/modals/GlossaryModal";
+import { GLOSSARY_TERMS } from "../src/lib/glossaryData";
 
 afterEach(cleanup);
 
+function glossaryTerm(id: string) {
+  const entry = GLOSSARY_TERMS.find((term) => term.id === id);
+  if (!entry) {
+    throw new Error(`Falta la entrada de glosario ${id}`);
+  }
+  return entry;
+}
+
 describe("GlossaryModal", () => {
+  it("explica la dirección del tipo de cambio y las unidades del saldo fiscal", () => {
+    const exchangeRate = glossaryTerm("exchange-rate").details;
+    expect(exchangeRate).toMatch(/índice mayor implica una moneda local más depreciada/i);
+    expect(exchangeRate).not.toMatch(/índice mayor implica una moneda más apreciada/i);
+
+    const fiscalBalance = glossaryTerm("fiscal-balance").details;
+    expect(fiscalBalance).toContain("MM US$");
+    expect(fiscalBalance).toContain("por semana");
+  });
+
   it("no renderiza nada mientras está cerrado", () => {
     render(<GlossaryModal open={false} onClose={() => undefined} />);
     expect(screen.queryByTestId("glossary-modal")).not.toBeInTheDocument();
