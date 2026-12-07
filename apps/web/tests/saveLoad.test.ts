@@ -69,6 +69,29 @@ afterEach(() => {
 });
 
 describe("determinismo de guardado y carga", () => {
+  it("conserva la semana en curso al serializar y reanudar la partida", async () => {
+    await startGame("semanal-5-3");
+    await act(async () => {
+      await state().advanceMonths(1);
+    });
+    const saved = await snapshot();
+    expect(saved.world.tick).toBe(1);
+    const week = saved.world.week;
+    expect([1, 2, 3, 4]).toContain(week);
+
+    const parsed = parseSaveFile(serializeSave(makeSave(saved)));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value.world.week).toBe(week);
+    }
+
+    const client = createSimulationClient({ inMemory: true });
+    const loaded = await client.loadSave(saved);
+    expect(loaded.world.tick).toBe(1);
+    expect(loaded.world.week).toBe(week);
+    client.dispose();
+  });
+
   it("continúa desde el mes 24 y coincide con una corrida continua de 36 meses", async () => {
     await startGame();
     await act(async () => {
@@ -98,6 +121,118 @@ describe("determinismo de guardado y carga", () => {
 });
 
 describe("SaveGameSchema", () => {
+  it("serializa y deserializa v0.2.0 con dificultad, semana, seguridad, journal, crisis, eventos, buzón y gameStatus", async () => {
+    await startGame("esquema-5-3");
+    await act(async () => {
+      await state().advanceMonths(1);
+    });
+    const save = makeSave(await snapshot());
+    const country = save.world.countries.COL;
+    if (!country) {
+      throw new Error("Falta Colombia en la partida de prueba.");
+    }
+
+    expect(save.saveVersion).toBe("0.2.0");
+    expect(SAVE_VERSION).toBe("0.2.0");
+    expect(save.world.week).toBeGreaterThanOrEqual(1);
+    expect(save.world.week).toBeLessThanOrEqual(4);
+    expect(save.world.difficulty).toBe("standard");
+    expect(country.security.securityIndex).toBeGreaterThanOrEqual(0);
+    expect(Array.isArray(country.structuralModifiers)).toBe(true);
+    expect(country.structuralModifiers.length).toBeGreaterThan(0);
+    expect(Array.isArray(country.journalEntries)).toBe(true);
+    expect(country.journalEntries.length).toBeGreaterThan(0);
+    expect(country.crises.debt.status).toBe("inactive");
+    expect(Array.isArray(save.world.pendingEvents)).toBe(true);
+    expect(Array.isArray(save.world.inbox)).toBe(true);
+    expect(save.world.gameStatus.status).toBe("playing");
+
+    const parsed = parseSaveFile(serializeSave(save));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.value).toEqual(save);
+    }
+  });
+
+  it("rechaza con un mensaje claro los guardados v0.1.0 y valida cada campo nuevo", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    const legacy = { ...save, saveVersion: "0.1.0" };
+
+    expect(SaveGameSchema.safeParse(legacy).success).toBe(false);
+    const parsed = parseSaveFile(JSON.stringify(legacy));
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.error).toMatch(/0\.1\.0/);
+      expect(parsed.error).toMatch(/no son compatibles/i);
+    }
+
+    expect(SaveGameSchema.safeParse({ ...save, world: { ...save.world, week: 5 } }).success).toBe(
+      false,
+    );
+    expect(
+      SaveGameSchema.safeParse({ ...save, world: { ...save.world, difficulty: "imposible" } })
+        .success,
+    ).toBe(false);
+    expect(
+      SaveGameSchema.safeParse({
+        ...save,
+        world: {
+          ...save.world,
+          countries: {
+            ...save.world.countries,
+            COL: { ...save.world.countries.COL!, security: { securityIndex: 200 } },
+          },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      SaveGameSchema.safeParse({
+        ...save,
+        world: {
+          ...save.world,
+          countries: {
+            ...save.world.countries,
+            COL: { ...save.world.countries.COL!, crises: {} },
+          },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      SaveGameSchema.safeParse({
+        ...save,
+        world: {
+          ...save.world,
+          countries: {
+            ...save.world.countries,
+            COL: { ...save.world.countries.COL!, structuralModifiers: "no" },
+          },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      SaveGameSchema.safeParse({
+        ...save,
+        world: {
+          ...save.world,
+          countries: {
+            ...save.world.countries,
+            COL: { ...save.world.countries.COL!, journalEntries: {} },
+          },
+        },
+      }).success,
+    ).toBe(false);
+    expect(SaveGameSchema.safeParse({ ...save, world: { ...save.world, pendingEvents: {} } }).success).toBe(
+      false,
+    );
+    expect(SaveGameSchema.safeParse({ ...save, world: { ...save.world, inbox: {} } }).success).toBe(
+      false,
+    );
+    expect(SaveGameSchema.safeParse({ ...save, world: { ...save.world, gameStatus: {} } }).success).toBe(
+      false,
+    );
+  });
+
   it("acepta un guardado válido y rechaza versiones, campos y estructuras inválidas", async () => {
     await startGame();
     const save = makeSave(await snapshot());

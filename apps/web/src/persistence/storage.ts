@@ -165,7 +165,9 @@ export function parseSaveFile(text: string): StorageResult<SaveGame> {
   ) {
     return {
       ok: false,
-      error: `La versión del guardado no es compatible (se esperaba ${SAVE_VERSION}).`,
+      error: `El guardado usa la versión ${String(
+        (parsed as { saveVersion?: unknown }).saveVersion,
+      )}; esta app requiere ${SAVE_VERSION}. Los guardados de versiones anteriores, como v0.1.0, no son compatibles.`,
     };
   }
   const result = SaveGameSchema.safeParse(parsed);

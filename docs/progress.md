@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-12-02
+**Última actualización:** 2026-12-07
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -33,6 +33,7 @@ Documentos de diseño:
 | 1. Motor headless de un país | Terminada | Motor determinista + CLI de 10 años con tabla, CSV y JSON. Verificado con 204 tests. Falta fusionar `fase-1` a `main`. |
 | 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 405 tests al cierre (382 engine + 23 CLI) y 1 `it.fails` documentado, con calibración global a 120 y 240 meses. |
 | 3. Dashboard jugable — MVP v0.1 | Terminada | `@victoria/web` con motor en Web Worker, selección de país, KPIs con desglose causal, paneles de gestión, gráficas, comercio, guardado/carga y flujo completo de 120 meses. Verificado con 578 tests en total. |
+| 3.5. Jugabilidad, ritmo semanal, crisis y *Buzón* — v0.2 Jugable | Terminada | Calendario semanal de 480 ticks (10 años), dificultad, seguridad, modificadores estructurales, *Journal*, crisis/derrota, eventos interactivos, *Buzón*, precisión numérica y guardado `v0.2.0`. Verificado con 801 tests. Cierre formal el 2026-12-07. |
 | 4--6 | No iniciadas | Profundidad socioeconómica, I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -308,7 +309,56 @@ pnpm dev  # dashboard en http://localhost:5173
   canal directo aranceles → PIB sectorial ausente (`it.fails`), reservas de USA en cero y aprobación
   de ARG en cero.
 
+### 2.14. Fase 3.5 — v0.2 Jugable (2026-12-07)
 
+La Fase 3.5 convirtió el MVP v0.1 en una partida semanal con más decisiones, riesgos y
+consecuencias visibles. Se ejecutaron las seis olas del plan `plan_de_ejecucion_fase_3_5.md`:
+
+0. **Ritmo semanal y dificultad:** calendario de 48 ticks por año (480 ticks = 10 años), tasas y
+   flujos reescalados, `week` 1–4, presets `easy`/`standard`/`hard`, CLI con `--weeks` y
+   `--difficulty`, y recalibración a 480 ticks.
+1. **Seguridad y *Journal*:** índice de seguridad, modificadores estructurales, objetivos con
+   condiciones y progreso semanal, y recompensas/retirada de modificadores.
+2. **Crisis y derrota:** alertas de deuda, reservas, hiperinflación y conflicto social; estados
+   `playing`, `defeat` y `milestone_reached`.
+3. **Eventos y *Buzón*:** catálogo histórico 2022–2026, eventos dinámicos con opciones y
+   *trade-offs*, mensajes de ministerios/crisis/exterior/diario y alertas de contagio.
+4. **UX:** iconografía, reloj semanal, presupuesto visible en la tira de KPIs, sliders con entrada
+   numérica exacta, *tooltips*, onboarding, glosario y selector de dificultad.
+5. **Cierre:** pestaña *Buzón*, modal de derrota/hito, pestaña *Journal* con seguridad y
+   modificadores, guardado `SaveGameSchema v0.2.0`, tests de integración y documentación.
+
+Puntos de entrada nuevos o ampliados:
+
+| Ruta | Contenido |
+| --- | --- |
+| `packages/engine/src/schema/{journal,crises,inbox}.ts` | Seguridad, modificadores, *Journal*, crisis y mensajes. |
+| `packages/engine/src/systems/{security,journal,crises,interactiveEvents,inbox}.ts` | Sistemas semanales de la Fase 3.5. |
+| `packages/data/dynamic_events.json` | Eventos dinámicos con condiciones y opciones. |
+| `apps/web/src/components/inbox/InboxTab.tsx` | Buzón de dos columnas y resolución de eventos. |
+| `apps/web/src/components/journal/JournalTab.tsx` | Modificadores, objetivos y panel de seguridad. |
+| `apps/web/src/components/modals/GameOverModal.tsx` | Derrota y hito de 10 años. |
+| `apps/web/src/persistence/saveSchema.ts` | Guardado `v0.2.0` con todos los campos nuevos. |
+| `apps/web/tests/{saveLoad,gameFlow.integration}.test.*` | Persistencia y flujo completo semanal. |
+| `docs/calibracion_fase3_5.md` | Resultados reales de calibración a 480 ticks. |
+
+**Evidencia de cierre:**
+
+- `pnpm typecheck`: correcto en engine, CLI y web, 0 errores.
+- `pnpm test`: **801 tests pasados** (541 engine + 27 CLI + 233 web), más 1 `it.fails`
+  documentado. La Fase 3.5 añadió 223 tests respecto de los 578 del MVP v0.1.
+- `pnpm --filter @victoria/web build`: build de producción correcto (Vite), con advertencia no
+  bloqueante de tamaño de chunk.
+- El guardado `v0.2.0` valida `week`, `difficulty`, `security`, `structuralModifiers`,
+  `journalEntries`, `crises`, `pendingEvents`, `inbox` y `gameStatus`; los archivos `v0.1.0` se
+  rechazan con un mensaje claro en español.
+- Tests de integración: dificultad, entrada numérica exacta, avance semanal, evento resuelto desde
+  el *Buzón*, *Journal* con seguridad y modificadores, y guardado/recarga determinista.
+- Resultados de calibración (seed 42, 480 ticks): PIB mundial 97 100.0 → 124 442.9 MM USD
+  (2.5 % anual), comercio 18 203.2 → 22 615.9, tasa libre 2.0 % y suma de balanzas 0.00. El detalle
+  y las limitaciones están en `docs/calibracion_fase3_5.md`.
+
+Con esto queda cerrada formalmente la **Fase 3.5 (v0.2 Jugable)**.
 
 ## 3. Bitácora
 
@@ -388,3 +438,22 @@ pnpm dev  # dashboard en http://localhost:5173
 -   Pendiente no bloqueante para fases posteriores: las limitaciones de calibración heredadas
     (vector fiscal y tasa libre únicos, eventos solo de 2022, comercio agregado, reservas de USA y
     aprobación de ARG) y la limpieza de ramas de trabajo.
+
+### 2026-12-07 --- Fase 3.5 completada y v0.2 Jugable
+
+-   Se cerraron las seis olas de Fase 3.5: simulación semanal de 48 ticks/año, dificultad,
+    seguridad y modificadores estructurales, *Journal* de objetivos, crisis/derrota, eventos
+    interactivos, *Buzón*, mejoras de precisión/onboarding y persistencia `v0.2.0`.
+-   El guardado `SaveGameSchema v0.2.0` valida semana, dificultad, seguridad, modificadores,
+    *Journal*, crisis, eventos pendientes, buzón y estado de partida. Los guardados `v0.1.0` se
+    rechazan con un mensaje claro; serialización y recarga son deterministas.
+-   Tests de integración nuevos: selección de dificultad, entrada numérica exacta, avance semanal,
+    resolución de un evento desde el *Buzón*, visualización del *Journal* con seguridad y
+    modificadores, y guardado/recarga determinista.
+-   Calibración de referencia a 480 ticks (seed 42): PIB mundial 97 100.0 → 124 442.9 MM USD
+    (2.5 % anual), comercio 18 203.2 → 22 615.9, tasa libre 2.0 % y suma de balanzas 0.00. El
+    detalle, la comparativa por país y las limitaciones están en `docs/calibracion_fase3_5.md`.
+-   Conteo actualizado: **801 tests pasados** (541 engine + 27 CLI + 233 web) y 1 `it.fails`
+    documentado; la Fase 3.5 añadió 223 tests respecto del MVP v0.1.
+-   Compuertas en verde: `pnpm typecheck`, `pnpm test` y `pnpm --filter @victoria/web build`.
+    La **Fase 3.5 (v0.2 Jugable)** queda cerrada formalmente.
