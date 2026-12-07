@@ -1,6 +1,13 @@
-import { RAW_COUNTRY_PROFILES, RAW_EVENTS_2022 } from "@victoria/data";
+import {
+  RAW_COUNTRY_PROFILES,
+  RAW_DYNAMIC_EVENTS,
+  RAW_EVENTS_2022,
+  RAW_NEWS_TEMPLATES,
+} from "@victoria/data";
 import {
   CountryProfileSchema,
+  DynamicEventCatalogSchema,
+  NewsTemplateCatalogSchema,
   WorldEventCatalogSchema,
   appendWorldHistoryPoint,
   createInitialWorldState,
@@ -8,8 +15,11 @@ import {
   createWorldHistorySeries,
   DEFAULT_DIFFICULTY,
   isDifficultyLevel,
+  markInboxMessageRead,
   restoreRng,
   stepWorld,
+  type DynamicEventCatalog,
+  type NewsTemplateCatalog,
   type Rng,
   type WorldDecisions,
   type WorldEventCatalog,
@@ -22,6 +32,7 @@ import {
   CAUSAL_LOG_MONTHS,
   isSimulationRequest,
   type InitWorldPayload,
+  type MarkInboxReadPayload,
   type SimulationErrorCode,
   type SimulationRequest,
   type SimulationResponse,
@@ -37,6 +48,12 @@ const COUNTRY_PROFILES = Object.freeze(
 
 /** Catálogo histórico validado una sola vez al cargar el módulo del worker. */
 const EVENT_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022);
+
+/** Eventos interactivos y plantillas del Buzón, validados una sola vez. */
+const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog =
+  DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+const NEWS_TEMPLATE_CATALOG: NewsTemplateCatalog =
+  NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
 
 /** Error controlado que el worker traduce a una respuesta `ERROR`. */
 export class SimulationSessionError extends Error {
@@ -264,6 +281,13 @@ export class SimulationSession {
     if (payload.playerDecisions !== undefined && !isRecord(payload.playerDecisions)) {
       throw invalid("STEP_MONTHS.playerDecisions debe ser un objeto");
     }
+    if (
+      payload.eventChoices !== undefined &&
+      (!isRecord(payload.eventChoices) ||
+        Object.values(payload.eventChoices).some((value) => typeof value !== "string"))
+    ) {
+      throw invalid("STEP_MONTHS.eventChoices debe ser un objeto de textos");
+    }
 
     const playerDecisions = payload.playerDecisions ?? {};
     // El parche de política solo se aplica en el primer mes: en los meses
@@ -280,6 +304,10 @@ export class SimulationSession {
         active.rng,
         {
           eventCatalog: EVENT_CATALOG,
+          dynamicEventCatalog: DYNAMIC_EVENT_CATALOG,
+          newsTemplates: NEWS_TEMPLATE_CATALOG,
+          playerCountryId: active.world.playerCountryId,
+          eventChoices: index === 0 ? payload.eventChoices : undefined,
         },
       );
       // Se confirma cada mes completo: un fallo del motor deja el estado en el
@@ -317,6 +345,28 @@ export class SimulationSession {
       lastReport: causalLog.at(-1) ?? null,
     };
     return toStatePayload(this.active);
+  }
+
+  markInboxRead(payload: MarkInboxReadPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload) || typeof payload.messageId !== "string" || payload.messageId.length === 0) {
+      throw invalid("MARK_INBOX_READ.messageId es obligatorio");
+    }
+    active.world = {
+      ...active.world,
+      inbox: markInboxMessageRead(active.world.inbox, payload.messageId),
+    };
+    return toStatePayload(active);
+  }
+
+  continueAfterMilestone(): SimulationStatePayload {
+    const active = this.requireActive();
+    if (active.world.gameStatus.status !== "milestone_reached") {
+      throw invalid("CONTINUE_GAME solo está disponible tras alcanzar el hito");
+    }
+    // Semana 480 ya quedó atrás: el hito no vuelve a dispararse.
+    active.world = { ...active.world, gameStatus: { status: "playing" } };
+    return toStatePayload(active);
   }
 
   getSaveSnapshot(): SimulationSavePayload {
@@ -380,6 +430,18 @@ export function handleSimulationRequest(
           type: "STATE_UPDATED",
           requestId: request.requestId,
           payload: session.loadSave(request.payload),
+        };
+      case "MARK_INBOX_READ":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.markInboxRead(request.payload),
+        };
+      case "CONTINUE_GAME":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.continueAfterMilestone(),
         };
       case "GET_SAVE_SNAPSHOT":
         return {

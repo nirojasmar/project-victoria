@@ -207,6 +207,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     const overview = screen.getByRole("tab", { name: "Resumen" });
     const economy = screen.getByRole("tab", { name: "Economía" });
     const charts = screen.getByRole("tab", { name: "Gráficas" });
+    const inbox = screen.getByRole("tab", { name: "Buzón" });
     expect(overview).toHaveAttribute("tabindex", "0");
     expect(economy).toHaveAttribute("tabindex", "-1");
 
@@ -219,13 +220,13 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(overview).toHaveFocus();
 
     fireEvent.keyDown(overview, { key: "ArrowLeft" });
-    expect(charts).toHaveFocus();
-    fireEvent.keyDown(charts, { key: "ArrowRight" });
+    expect(inbox).toHaveFocus();
+    fireEvent.keyDown(inbox, { key: "ArrowRight" });
     expect(overview).toHaveFocus();
 
     fireEvent.keyDown(overview, { key: "End" });
-    expect(charts).toHaveFocus();
-    fireEvent.keyDown(charts, { key: "Home" });
+    expect(inbox).toHaveFocus();
+    fireEvent.keyDown(inbox, { key: "Home" });
     expect(overview).toHaveFocus();
 
     economy.focus();
@@ -241,7 +242,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByTestId("charts-tab")).toBeInTheDocument();
   });
 
-  it("navega entre las cinco pestañas del dashboard", async () => {
+  it("navega entre las seis pestañas del dashboard", async () => {
     await startGame("COL");
 
     fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
@@ -274,6 +275,9 @@ describe("DashboardShell — TopBar y KPIs", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "Resumen" }));
     expect(screen.getByTestId("overview-alerts")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Buzón" }));
+    expect(screen.getByRole("region", { name: "Buzón" })).toBeInTheDocument();
   });
 });
 

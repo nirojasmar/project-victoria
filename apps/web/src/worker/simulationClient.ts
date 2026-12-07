@@ -1,6 +1,7 @@
 import {
   isSimulationResponse,
   type InitWorldPayload,
+  type MarkInboxReadPayload,
   type SimulationErrorCode,
   type SimulationRequest,
   type SimulationResponse,
@@ -34,6 +35,8 @@ export interface SimulationClient {
   stepMonths(payload: StepMonthsPayload): Promise<SimulationStatePayload>;
   loadSave(payload: SimulationSavePayload): Promise<SimulationStatePayload>;
   getSaveSnapshot(): Promise<SimulationSavePayload>;
+  markInboxRead(payload: MarkInboxReadPayload): Promise<SimulationStatePayload>;
+  continueGame(): Promise<SimulationStatePayload>;
   dispose(): void;
 }
 
@@ -205,6 +208,17 @@ class SimulationClientImpl implements SimulationClient {
 
   getSaveSnapshot(): Promise<SimulationSavePayload> {
     return this.request((requestId) => ({ type: "GET_SAVE_SNAPSHOT", requestId }), expectSnapshot);
+  }
+
+  markInboxRead(payload: MarkInboxReadPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "MARK_INBOX_READ", requestId, payload }),
+      expectState,
+    );
+  }
+
+  continueGame(): Promise<SimulationStatePayload> {
+    return this.request((requestId) => ({ type: "CONTINUE_GAME", requestId }), expectState);
   }
 
   dispose(): void {
