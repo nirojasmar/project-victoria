@@ -18,6 +18,8 @@ import {
   formatIndex,
   formatPercent,
   formatPopulationMillions,
+  formatSignedMetricDelta,
+  formatSignedPp,
   formatUsdPerCapita,
 } from "../../lib/formatters";
 import { useGameStore } from "../../store/useGameStore";
@@ -76,10 +78,9 @@ function describeStructuralEffects(
       if (value === undefined || value === 0) {
         return [];
       }
-      const sign = value > 0 ? "+" : "";
       const formatted = INDEX_EFFECTS.has(key)
-        ? `${sign}${value} pts`
-        : `${sign}${(value * 100).toFixed(1)} pp`;
+        ? formatSignedMetricDelta(value, "index")
+        : formatSignedPp(value);
       return [{ label: STRUCTURAL_EFFECT_LABELS[key], value: formatted }];
     });
 }

@@ -98,7 +98,7 @@ export const GLOSSARY_TERMS: readonly GlossaryTerm[] = [
     category: "finanzas_publicas",
     summary: "Diferencia entre los ingresos y los gastos del gobierno en un período.",
     details:
-      "Un saldo negativo es déficit y obliga a endeudarse; un saldo positivo es superávit y permite reducir deuda. Se muestra como porcentaje del PIB.",
+      "Un saldo negativo es déficit y obliga a endeudarse; un saldo positivo es superávit y permite reducir deuda. Se muestra en miles de millones USD (MM US$) por semana.",
     keywords: ["deficit", "superavit", "presupuesto", "balance fiscal", "saldo presupuestario"],
   },
   {
@@ -161,7 +161,7 @@ export const GLOSSARY_TERMS: readonly GlossaryTerm[] = [
     category: "comercio_mundial",
     summary: "Precio relativo de la moneda local frente a una canasta de referencia, con base 100.",
     details:
-      "Un índice mayor implica una moneda más apreciada: abarata importar pero encarece exportar. Un índice menor deprecia la moneda y puede elevar la inflación importada.",
+      "Un índice mayor implica una moneda local más depreciada: abarata exportar, encarece importar y puede elevar la inflación importada. Un índice menor implica apreciación: abarata importar y encarece exportar.",
     keywords: ["divisa", "moneda", "depreciacion", "apreciacion", "tipo de cambio real", "fx"],
   },
   {

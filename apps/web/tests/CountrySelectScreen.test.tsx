@@ -194,6 +194,12 @@ describe("CountrySelectScreen", () => {
     expect(screen.getAllByTestId("structural-modifier")).toHaveLength(
       colombia.structuralModifiers.length,
     );
+
+    // Formato español con signo: índices en puntos y tasas en puntos porcentuales.
+    expect(detail).toHaveTextContent(/Seguridad:\s*-6,0 pts/);
+    expect(detail).toHaveTextContent(/Clima de inversión:\s*-10,0 pts/);
+    expect(detail).toHaveTextContent(/Crecimiento anual:\s*-0,6 pp/);
+    expect(detail).toHaveTextContent(/Recaudación:\s*-1,0 pp/);
   });
 
   it("usa dificultad estándar por defecto y la envía al motor", async () => {
