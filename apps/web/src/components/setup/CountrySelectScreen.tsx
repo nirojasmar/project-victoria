@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { type CountryId, type CountryProfile, type SimulationMode } from "@victoria/engine";
+import {
+  DEFAULT_DIFFICULTY,
+  DIFFICULTY_PRESETS,
+  type CountryId,
+  type CountryProfile,
+  type DifficultyLevel,
+  type SimulationMode,
+  type StructuralModifier,
+} from "@victoria/engine";
 import {
   PLAYABLE_COUNTRY_PROFILES,
   PLAYABLE_REGIONS,
 } from "../../lib/countryCatalog";
+import { getCountryFlag } from "../../lib/icons";
 import {
   formatBillionsUsd,
   formatIndex,
@@ -30,6 +39,50 @@ const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
 
 const DEFAULT_COUNTRY_ID: CountryId | null =
   sortProfiles(PLAYABLE_COUNTRY_PROFILES, "gdp")[0]?.id ?? null;
+
+/** Etiquetas de la UI: `hard` se presenta como "Realista". */
+const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  easy: "Fácil",
+  standard: "Estándar",
+  hard: "Realista",
+};
+
+const DIFFICULTY_ORDER: readonly DifficultyLevel[] = ["easy", "standard", "hard"];
+
+const STRUCTURAL_EFFECT_LABELS: Record<keyof StructuralModifier["effects"], string> = {
+  investmentClimate: "Clima de inversión",
+  gdpGrowthAnnual: "Crecimiento anual",
+  inflationAnnual: "Inflación",
+  securityIndex: "Seguridad",
+  taxCollection: "Recaudación",
+  stability: "Estabilidad",
+  transport: "Transporte",
+};
+
+const INDEX_EFFECTS: ReadonlySet<keyof StructuralModifier["effects"]> = new Set([
+  "investmentClimate",
+  "securityIndex",
+  "stability",
+  "transport",
+]);
+
+/** Resume `effects` con las mismas unidades que muestra el resto de la UI. */
+function describeStructuralEffects(
+  modifier: StructuralModifier,
+): ReadonlyArray<{ label: string; value: string }> {
+  return (Object.keys(STRUCTURAL_EFFECT_LABELS) as Array<keyof StructuralModifier["effects"]>)
+    .flatMap((key) => {
+      const value = modifier.effects[key];
+      if (value === undefined || value === 0) {
+        return [];
+      }
+      const sign = value > 0 ? "+" : "";
+      const formatted = INDEX_EFFECTS.has(key)
+        ? `${sign}${value} pts`
+        : `${sign}${(value * 100).toFixed(1)} pp`;
+      return [{ label: STRUCTURAL_EFFECT_LABELS[key], value: formatted }];
+    });
+}
 
 function sortProfiles(profiles: readonly CountryProfile[], key: SortKey): CountryProfile[] {
   const sorted = [...profiles];
@@ -97,6 +150,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
   const [sortKey, setSortKey] = useState<SortKey>("gdp");
   const [selectedId, setSelectedId] = useState<CountryId | null>(DEFAULT_COUNTRY_ID);
   const [mode, setMode] = useState<SimulationMode>("sandbox");
+  const [difficulty, setDifficulty] = useState<DifficultyLevel>(DEFAULT_DIFFICULTY);
   const [seed, setSeed] = useState("42");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [localSave, setLocalSave] = useState<LocalSave | null>(null);
@@ -183,7 +237,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
     if (!selectedId || isSimulating || seed.trim() === "") {
       return;
     }
-    void startNewGame({ playerCountryId: selectedId, mode, seed: seed.trim() });
+    void startNewGame({ playerCountryId: selectedId, mode, difficulty, seed: seed.trim() });
   }
 
   const canStart = selectedId !== null && seed.trim() !== "" && !isSimulating;
@@ -260,7 +314,8 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                     }`}
                   >
                     <span className="flex items-baseline justify-between gap-2">
-                      <span className="text-base font-semibold text-slate-50">
+                      <span className="flex items-baseline gap-2 text-base font-semibold text-slate-50">
+                        <span aria-hidden="true">{getCountryFlag(profile.id)}</span>
                         {profile.name}
                       </span>
                       <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[11px] text-slate-300">
@@ -268,6 +323,19 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                       </span>
                     </span>
                     <span className="mt-0.5 block text-xs text-sky-300">{profile.region}</span>
+                    {profile.structuralModifiers.length > 0 ? (
+                      <span
+                        data-testid="structural-badge"
+                        className="mt-2 inline-flex items-center gap-1 rounded-full bg-amber-950/60 px-2 py-0.5 text-[11px] text-amber-300"
+                        title={profile.structuralModifiers.map((modifier) => modifier.name).join(" · ")}
+                      >
+                        <span aria-hidden="true">⚠</span>
+                        {profile.structuralModifiers[0]?.name}
+                        {profile.structuralModifiers.length > 1
+                          ? ` +${profile.structuralModifiers.length - 1}`
+                          : ""}
+                      </span>
+                    ) : null}
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                       <div>
                         <dt className="text-slate-500">PIB 2021</dt>
@@ -323,7 +391,10 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                 <p className="text-xs font-semibold uppercase tracking-widest text-emerald-400">
                   País seleccionado
                 </p>
-                <h2 className="mt-1 text-2xl font-bold text-slate-50">{selectedProfile.name}</h2>
+                <h2 className="mt-1 text-2xl font-bold text-slate-50">
+                  <span aria-hidden="true">{getCountryFlag(selectedProfile.id)}</span>{" "}
+                  {selectedProfile.name}
+                </h2>
                 <p className="text-sm text-slate-400">
                   {selectedProfile.region} · {selectedProfile.id} · base {selectedProfile.baselineYear}
                 </p>
@@ -332,6 +403,42 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
               <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-sm leading-relaxed text-slate-300">
                 {selectedProfile.politics.startingSituation}
               </p>
+
+              {selectedProfile.structuralModifiers.length > 0 ? (
+                <section aria-label="Modificadores estructurales iniciales" className="space-y-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-widest text-amber-400">
+                    Modificadores estructurales
+                  </h3>
+                  {selectedProfile.structuralModifiers.map((modifier) => (
+                    <article
+                      key={modifier.id}
+                      data-testid="structural-modifier"
+                      className="rounded-lg border border-amber-900/60 bg-amber-950/20 p-3"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <h4 className="text-sm font-semibold text-amber-200">{modifier.name}</h4>
+                        <span className="text-[11px] text-amber-400">
+                          Severidad {Math.round(modifier.severity * 100)}%
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-slate-300">{modifier.description}</p>
+                      <dl className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                        {describeStructuralEffects(modifier).map((effect) => (
+                          <div key={effect.label} className="flex gap-1">
+                            <dt>{effect.label}:</dt>
+                            <dd className="font-medium text-amber-300">{effect.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        {modifier.isRemovable
+                          ? "Removible mediante reformas y objetivos del Journal."
+                          : "Permanente durante toda la partida."}
+                      </p>
+                    </article>
+                  ))}
+                </section>
+              ) : null}
 
               <dl className="grid grid-cols-2 gap-3 text-sm">
                 <div>
@@ -377,6 +484,33 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
           )}
 
           <div className="space-y-4 border-t border-slate-800 pt-5">
+            <fieldset>
+              <legend className="text-xs font-semibold uppercase tracking-widest text-slate-400">
+                Dificultad
+              </legend>
+              <div className="mt-2 space-y-2 text-sm">
+                {DIFFICULTY_ORDER.map((level) => {
+                  const preset = DIFFICULTY_PRESETS[level];
+                  return (
+                    <label key={level} className="flex items-start gap-2">
+                      <input
+                        type="radio"
+                        name="difficulty-level"
+                        value={level}
+                        checked={difficulty === level}
+                        onChange={() => setDifficulty(level)}
+                        className="mt-1 accent-sky-500"
+                      />
+                      <span>
+                        <span className="font-medium text-slate-100">{DIFFICULTY_LABELS[level]}</span>
+                        <span className="block text-xs text-slate-500">{preset.description}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
             <fieldset>
               <legend className="text-xs font-semibold uppercase tracking-widest text-slate-400">
                 Modo de partida

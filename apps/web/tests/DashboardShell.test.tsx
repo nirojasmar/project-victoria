@@ -9,6 +9,7 @@ import {
   createSimulationClient,
   type SimulationClient,
 } from "../src/worker/simulationClient";
+import { ONBOARDING_STORAGE_KEY } from "../src/components/modals/OnboardingTour";
 
 const state = () => useGameStore.getState();
 
@@ -317,6 +318,33 @@ describe("OverviewTab", () => {
     expect(screen.getAllByTestId("overview-ai-action")).toHaveLength(
       Math.min(6, aiActions.length),
     );
+  });
+});
+
+describe("Glosario, tutorial y dificultad", () => {
+  it("muestra el badge de dificultad y abre el glosario desde el TopBar", async () => {
+    await startGame("COL");
+
+    expect(screen.getByTestId("difficulty-badge")).toHaveTextContent("Estándar");
+
+    fireEvent.click(screen.getByRole("button", { name: "Glosario" }));
+    expect(screen.getByRole("dialog", { name: "Glosario" })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Glosario" })).not.toBeInTheDocument();
+  });
+
+  it("abre el tutorial la primera vez, lo omite y permite reabrirlo", async () => {
+    await startGame("COL");
+
+    expect(screen.getByTestId("onboarding-tour")).toHaveTextContent("Paso 1 de 4");
+    fireEvent.click(screen.getByRole("button", { name: "Omitir" }));
+    expect(screen.queryByTestId("onboarding-tour")).not.toBeInTheDocument();
+    expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
+    expect(screen.getByTestId("onboarding-tour")).toHaveTextContent("Paso 1 de 4");
+    expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
   });
 });
 
