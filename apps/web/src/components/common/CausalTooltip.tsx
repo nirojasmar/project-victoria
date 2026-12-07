@@ -28,8 +28,8 @@ export interface CausalTooltipProps {
 /** Deltas por debajo de este umbral se consideran ruido de redondeo. */
 const NOISE_EPSILON = 1e-7;
 
-const INITIAL_STATE_MESSAGE = "Estado inicial de enero 2022 — avanza 1 mes para ver drivers";
-const NO_DRIVERS_MESSAGE = "Sin cambios registrados este mes";
+const INITIAL_STATE_MESSAGE = "Estado inicial de enero 2022 — avanza 1 semana para ver drivers";
+const NO_DRIVERS_MESSAGE = "Sin cambios registrados esta semana";
 
 /** Clase de color semántico para un delta, respetando `invertColor`. */
 export function deltaToneClass(delta: number, invertColor = false): string {
@@ -165,7 +165,7 @@ export function CausalTooltip({
 
               <div className="mt-3 border-t border-slate-800 pt-2">
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  Causas del mes
+                  Causas de la semana
                 </p>
                 {drivers.length === 0 ? (
                   <p className="text-slate-400">{NO_DRIVERS_MESSAGE}</p>

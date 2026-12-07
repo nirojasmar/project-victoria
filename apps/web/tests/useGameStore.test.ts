@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RngState, WorldHistorySeries, WorldMonthlyReport, WorldState } from "@victoria/engine";
 import { useSimulationClock } from "../src/hooks/useSimulationClock";
 import {
-  MVP_GOAL_MONTHS,
+  MVP_GOAL_WEEKS,
   setSimulationClient,
   useGameStore,
 } from "../src/store/useGameStore";
@@ -436,6 +436,36 @@ describe("continuidad de partida", () => {
 
     disposeClients(clients);
   });
+
+  it("propaga la dificultad elegida y la restaura desde el guardado", async () => {
+    const clients: SimulationClient[] = [];
+    const inject = (client: SimulationClient): void => {
+      clients.push(client);
+      setSimulationClient(client);
+    };
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().startNewGame({ ...NEW_GAME, difficulty: "hard" });
+    expect(state().difficulty).toBe("hard");
+    expect(state().world?.difficulty).toBe("hard");
+
+    const snapshot = await state().exportSaveSnapshot();
+    if (!snapshot) {
+      throw new Error("No se pudo exportar el guardado de prueba");
+    }
+
+    inject(createSimulationClient({ inMemory: true }));
+    await state().loadFromSave(snapshot, { playerCountryId: NEW_GAME.playerCountryId });
+    expect(state().difficulty).toBe("hard");
+
+    disposeClients(clients);
+  });
+
+  it("usa dificultad estándar cuando la partida no la especifica", async () => {
+    setSimulationClient(createSyntheticClient());
+    await state().startNewGame(NEW_GAME);
+    expect(state().difficulty).toBe("standard");
+  });
 });
 
 describe("robustez de sesión", () => {
@@ -699,12 +729,12 @@ describe("robustez de sesión", () => {
   );
 
   it("acknowledgeMvpGoal permite seguir avanzando sin volver a pausar", async () => {
-    const client = createSyntheticClient(MVP_GOAL_MONTHS - 1);
+    const client = createSyntheticClient(MVP_GOAL_WEEKS - 1);
     setSimulationClient(client);
     await state().startNewGame(NEW_GAME);
     await state().advanceMonths(1);
 
-    expect(state().world?.tick).toBe(MVP_GOAL_MONTHS);
+    expect(state().world?.tick).toBe(MVP_GOAL_WEEKS);
     expect(state().mvpGoalReached).toBe(true);
     expect(state().mvpGoalAcknowledged).toBe(false);
     expect(state().isPlaying).toBe(false);
@@ -716,7 +746,7 @@ describe("robustez de sesión", () => {
     expect(state().isPlaying).toBe(true);
 
     await state().advanceMonths(1);
-    expect(state().world?.tick).toBe(MVP_GOAL_MONTHS + 1);
+    expect(state().world?.tick).toBe(MVP_GOAL_WEEKS + 1);
     expect(state().mvpGoalReached).toBe(true);
     expect(state().isPlaying).toBe(true);
   });
@@ -810,13 +840,13 @@ describe("useSimulationClock", () => {
     unmount();
   });
 
-  it("pausa al mes 120 y permite continuar en modo libre", async () => {
-    const client = createSyntheticClient(MVP_GOAL_MONTHS - 1);
+  it("pausa al alcanzar la semana 480 y permite continuar en modo libre", async () => {
+    const client = createSyntheticClient(MVP_GOAL_WEEKS - 1);
     setSimulationClient(client);
     await act(async () => {
       await state().startNewGame(NEW_GAME);
     });
-    expect(state().world?.tick).toBe(119);
+    expect(state().world?.tick).toBe(MVP_GOAL_WEEKS - 1);
     state().setPlaying(true);
 
     const { unmount } = renderHook(() => useSimulationClock());
@@ -824,7 +854,7 @@ describe("useSimulationClock", () => {
       await vi.advanceTimersByTimeAsync(1200);
     });
 
-    expect(state().world?.tick).toBe(MVP_GOAL_MONTHS);
+    expect(state().world?.tick).toBe(MVP_GOAL_WEEKS);
     expect(state().isPlaying).toBe(false);
     expect(state().mvpGoalReached).toBe(true);
     expect(state().mvpGoalAcknowledged).toBe(false);
@@ -847,7 +877,7 @@ describe("useSimulationClock", () => {
         await vi.advanceTimersByTimeAsync(1200);
       });
     }
-    expect(state().world?.tick).toBe(122);
+    expect(state().world?.tick).toBe(MVP_GOAL_WEEKS + 2);
     expect(state().isPlaying).toBe(true);
     expect(state().mvpGoalReached).toBe(true);
     unmount();

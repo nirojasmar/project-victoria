@@ -25,6 +25,8 @@ export interface KpiCardProps {
   formatDelta?: (delta: number) => string;
   /** Alineación del desglose causal; `right` para tarjetas del borde derecho. */
   align?: "left" | "right";
+  /** Icono decorativo de la tarjeta (emoji de `icons.ts`). */
+  icon?: string;
 }
 
 export function KpiCard({
@@ -37,6 +39,7 @@ export function KpiCard({
   format,
   formatDelta,
   align,
+  icon,
 }: KpiCardProps) {
   const formatValue = format ?? ((current: number) => formatMetricValue(current, unit));
   const formatDeltaValue =
@@ -58,6 +61,11 @@ export function KpiCard({
       >
         <div className="flex flex-col gap-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            {icon ? (
+              <span aria-hidden="true" className="mr-1.5">
+                {icon}
+              </span>
+            ) : null}
             {label}
           </span>
           <span className="text-2xl font-semibold tabular-nums text-slate-50">
@@ -71,7 +79,7 @@ export function KpiCard({
                 data-testid="kpi-delta"
                 className={`font-medium tabular-nums ${deltaToneClass(delta, invertColor)}`}
               >
-                {formatDeltaValue(delta)} vs mes anterior
+                {formatDeltaValue(delta)} vs semana anterior
               </span>
             )}
             {subtitle ? <span className="text-slate-500">{subtitle}</span> : null}

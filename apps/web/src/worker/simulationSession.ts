@@ -6,6 +6,8 @@ import {
   createInitialWorldState,
   createRng,
   createWorldHistorySeries,
+  DEFAULT_DIFFICULTY,
+  isDifficultyLevel,
   restoreRng,
   stepWorld,
   type Rng,
@@ -214,7 +216,7 @@ export class SimulationSession {
     if (!isRecord(payload)) {
       throw invalid("INIT_WORLD requiere un payload");
     }
-    const { seed, mode, playerCountryId } = payload;
+    const { seed, mode, playerCountryId, difficulty } = payload;
     if (typeof seed !== "string" && !(typeof seed === "number" && Number.isFinite(seed))) {
       throw invalid("INIT_WORLD.seed debe ser texto o número finito");
     }
@@ -224,8 +226,15 @@ export class SimulationSession {
     if (typeof playerCountryId !== "string" || playerCountryId.length === 0) {
       throw invalid("INIT_WORLD.playerCountryId es obligatorio");
     }
+    if (difficulty !== undefined && !isDifficultyLevel(difficulty)) {
+      throw invalid(`INIT_WORLD.difficulty desconocida: "${String(difficulty)}"`);
+    }
 
-    const world = createInitialWorldState(COUNTRY_PROFILES, { mode, playerCountryId });
+    const world = createInitialWorldState(COUNTRY_PROFILES, {
+      mode,
+      playerCountryId,
+      difficulty: difficulty ?? DEFAULT_DIFFICULTY,
+    });
     const country = world.countries[playerCountryId];
     if (!country) {
       throw invalid(`INIT_WORLD: país desconocido "${playerCountryId}"`);

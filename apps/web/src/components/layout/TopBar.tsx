@@ -1,13 +1,22 @@
 import { useState } from "react";
-import { historyDate, type PolicyDecisions } from "@victoria/engine";
-import { formatDateLabel } from "../../lib/formatters";
+import { historyDate, type DifficultyLevel, type PolicyDecisions } from "@victoria/engine";
+import { formatDateLabel, formatWeekProgress } from "../../lib/formatters";
 import { getCountryProfile } from "../../lib/countryCatalog";
-import { MVP_GOAL_MONTHS, selectors, useGameStore } from "../../store/useGameStore";
+import { getCountryFlag } from "../../lib/icons";
+import { MVP_GOAL_WEEKS, selectors, useGameStore } from "../../store/useGameStore";
 
 export interface TopBarProps {
   /** Sustituye la descarga rápida por el modal de guardado de la Ola 5. */
   onOpenSaveModal?: () => void;
+  onOpenGlossary?: () => void;
+  onOpenTutorial?: () => void;
 }
+
+const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  easy: "Fácil",
+  standard: "Estándar",
+  hard: "Realista",
+};
 
 /** Número de cambios de política definidos en el borrador. */
 function countStagedPolicies(policies: PolicyDecisions): number {
@@ -21,11 +30,12 @@ function countStagedPolicies(policies: PolicyDecisions): number {
 
 const SPEEDS = [1, 2, 4] as const;
 
-export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
+export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopBarProps = {}) {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const seed = useGameStore(selectors.seed);
   const mode = useGameStore(selectors.mode);
+  const difficulty = useGameStore(selectors.difficulty);
   const stagedPolicies = useGameStore(selectors.stagedPolicies);
   const isSimulating = useGameStore(selectors.isSimulating);
   const isPlaying = useGameStore(selectors.isPlaying);
@@ -76,7 +86,7 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
       url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `victoria-${playerCountryId}-mes-${currentTick}.json`;
+      anchor.download = `victoria-${playerCountryId}-sem-${currentTick}.json`;
       document.body.append(anchor);
       anchor.click();
       anchor.remove();
@@ -98,6 +108,7 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
                 País gobernado
               </p>
               <p className="flex items-baseline gap-2 text-lg font-semibold text-slate-50">
+                <span aria-hidden="true">{getCountryFlag(playerCountryId)}</span>
                 <span data-testid="topbar-country">{profile?.name ?? playerCountryId}</span>
                 <span className="text-xs font-medium text-slate-400">
                   {playerCountryId} · {country.region}
@@ -110,15 +121,19 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
             >
               {mode === "sandbox" ? "Sandbox" : "Historia 2022"}
             </span>
+            <span
+              data-testid="difficulty-badge"
+              className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-300"
+            >
+              {DIFFICULTY_LABELS[difficulty]}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
             <div className="text-right">
               <p data-testid="topbar-date" className="text-sm font-semibold text-slate-100">
-                {formatDateLabel(historyDate(world.year, world.month, world.week))}
-              </p>
-              <p data-testid="topbar-month" className="text-xs text-slate-400">
-                Mes {world.tick}/{MVP_GOAL_MONTHS}
+                {formatDateLabel(historyDate(world.year, world.month, world.week))} ·{" "}
+                {formatWeekProgress(world.tick, MVP_GOAL_WEEKS)}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -135,15 +150,15 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
                 disabled={isSimulating}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                +1 Mes
+                +1 Sem
               </button>
               <button
                 type="button"
-                onClick={() => void advanceMonths(3)}
+                onClick={() => void advanceMonths(4)}
                 disabled={isSimulating}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                +3 Meses
+                +4 Sem
               </button>
             </div>
             <div className="flex items-center gap-1" role="group" aria-label="Velocidad de simulación">
@@ -167,6 +182,24 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
               {isSimulating ? "Simulando…" : isPlaying ? `En marcha · ${speed}x` : "En pausa"}
             </p>
             <div className="flex items-center gap-2">
+              {onOpenGlossary ? (
+                <button
+                  type="button"
+                  onClick={onOpenGlossary}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                >
+                  Glosario
+                </button>
+              ) : null}
+              {onOpenTutorial ? (
+                <button
+                  type="button"
+                  onClick={onOpenTutorial}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                >
+                  Tutorial
+                </button>
+              ) : null}
               <button
                 type="button"
                 onClick={() => void handleSave()}
@@ -200,7 +233,7 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
               disabled={isSimulating}
               className="rounded-md border border-amber-600 bg-amber-900/60 px-2.5 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Aplicar en próximo mes
+              Aplicar en próxima semana
             </button>
             <button
               type="button"
@@ -218,7 +251,7 @@ export function TopBar({ onOpenSaveModal }: TopBarProps = {}) {
             className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-200"
           >
             <span>
-              Has completado los {MVP_GOAL_MONTHS} meses del objetivo MVP. Puedes continuar en
+              Has completado las {MVP_GOAL_WEEKS} semanas del objetivo MVP. Puedes continuar en
               modo libre.
             </span>
             <button

@@ -1,5 +1,6 @@
 import type {
   CountryId,
+  DifficultyLevel,
   RngState,
   SimulationMode,
   WorldDecisions,
@@ -42,6 +43,8 @@ export interface InitWorldPayload {
   seed: string | number;
   mode: SimulationMode;
   playerCountryId: CountryId;
+  /** Si se omite, el motor usa `DEFAULT_DIFFICULTY` ("standard"). */
+  difficulty?: DifficultyLevel;
 }
 
 /** Datos de `STEP_MONTHS`. */
