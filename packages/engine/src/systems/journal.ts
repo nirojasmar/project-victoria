@@ -40,12 +40,13 @@ function copyJournalEntry(entry: JournalEntry): JournalEntry {
 /**
  * Valor actual de una métrica del Journal. Las métricas anualizadas derivan del
  * último tick semanal con `config.time.ticksPerYear` (48), coherente con el
- * resto del motor.
+ * resto del motor. Exportada para que la interfaz muestre el valor evaluado
+ * sin duplicar fórmulas.
  */
-function resolveMetric(
+export function resolveJournalMetric(
   country: CountryRuntimeState,
   metric: JournalMetricKey,
-  config: EngineConfig,
+  config: EngineConfig = ENGINE_CONFIG,
 ): number {
   switch (metric) {
     case "securityIndex":
@@ -162,7 +163,7 @@ function meetsCondition(
   config: EngineConfig,
 ): boolean {
   const current = assertFinite(
-    resolveMetric(country, condition.metric, config),
+    resolveJournalMetric(country, condition.metric, config),
     `stepJournal(${country.id}).${condition.metric}`,
   );
   const threshold = assertFinite(

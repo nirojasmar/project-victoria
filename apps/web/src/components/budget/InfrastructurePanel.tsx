@@ -1,6 +1,6 @@
 import { ENGINE_CONFIG, type CountryRuntimeState } from "@victoria/engine";
 import { CausalTooltip } from "../common/CausalTooltip";
-import { formatIndex } from "../../lib/formatters";
+import { formatIndex, formatPercent } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 
 type InfrastructureKey = keyof CountryRuntimeState["infrastructure"];
@@ -82,6 +82,48 @@ export function InfrastructurePanel() {
             </CausalTooltip>
           );
         })}
+      </div>
+
+      <div className="mt-4 border-t border-slate-800 pt-4">
+        <CausalTooltip
+          label="Seguridad interior"
+          metric={report?.securityIndex ?? null}
+          unit="index"
+        >
+          <div data-testid="infrastructure-security">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-sm font-medium text-slate-200">Seguridad interior</span>
+              <span
+                data-testid="infrastructure-security-value"
+                className="text-sm font-semibold tabular-nums text-slate-100"
+              >
+                {formatIndex(country.security.securityIndex)} / 100
+              </span>
+            </div>
+            <div
+              role="meter"
+              aria-label="Índice de seguridad interior"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={country.security.securityIndex}
+              className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800"
+            >
+              <div
+                className={`h-full rounded-full ${
+                  country.security.securityIndex < 50 ? "bg-amber-500" : "bg-sky-500"
+                }`}
+                style={{
+                  width: `${Math.min(Math.max(country.security.securityIndex, 0), 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+        </CausalTooltip>
+        {country.security.internalConflictSeverity > 0 ? (
+          <p data-testid="infrastructure-security-conflict" className="mt-2 text-xs text-amber-300">
+            Conflicto interno: {formatPercent(country.security.internalConflictSeverity)}
+          </p>
+        ) : null}
       </div>
 
       {bottlenecks.length > 0 ? (
