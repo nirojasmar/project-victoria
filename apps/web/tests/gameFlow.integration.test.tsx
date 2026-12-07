@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { InboxMessage, PendingInteractiveEvent } from "@victoria/engine";
 import App from "../src/App";
 import { createSaveGame, SaveGameSchema } from "../src/persistence/saveSchema";
 import { loadFromSlot, saveToSlot } from "../src/persistence/storage";
@@ -42,7 +43,10 @@ async function advanceUi(button: string, expectedTick: number): Promise<void> {
   await waitFor(() => expect(state().world?.tick).toBe(expectedTick), { timeout: 10_000 });
 }
 
-async function startFromCountryScreen(seed: string): Promise<SimulationClient> {
+async function startFromCountryScreen(
+  seed: string,
+  difficultyLabel = "Estándar",
+): Promise<SimulationClient> {
   const client = createSimulationClient({ inMemory: true });
   setSimulationClient(client);
   render(<App />);
@@ -54,6 +58,7 @@ async function startFromCountryScreen(seed: string): Promise<SimulationClient> {
   }
   fireEvent.click(colombia);
   fireEvent.click(screen.getByRole("radio", { name: /^Sandbox Puro/ }));
+  fireEvent.click(screen.getByRole("radio", { name: new RegExp(`^${difficultyLabel}`) }));
   fireEvent.change(screen.getByLabelText("Semilla reproducible"), { target: { value: seed } });
   fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
 
@@ -75,6 +80,50 @@ async function advanceStore(months: number): Promise<void> {
   await act(async () => {
     await state().advanceMonths(months);
   });
+}
+
+const PENDING_EVENT: PendingInteractiveEvent = {
+  instanceId: "recession:COL:0",
+  eventId: "recession",
+  countryId: "COL",
+  tick: 0,
+  date: "2022-01-S1",
+  title: "Recesión industrial",
+  description: "La industria pide una respuesta urgente.",
+  category: "economy",
+  options: [
+    {
+      id: "stimulus",
+      label: "Estímulo fiscal",
+      description: "Aumentar el gasto público.",
+      tradeoffSummary: "+PIB y aprobación, más deuda",
+      effects: { fiscalBalanceBillionsUsd: -8, governmentApprovalDelta: 3 },
+      temporaryModifiers: [],
+    },
+    {
+      id: "austerity",
+      label: "Ajuste fiscal",
+      description: "Recortar el gasto público.",
+      tradeoffSummary: "Menos deuda, caída de aprobación",
+      effects: { fiscalBalanceBillionsUsd: 6, governmentApprovalDelta: -4 },
+      temporaryModifiers: [],
+    },
+  ],
+};
+
+function eventMessage(): InboxMessage {
+  return {
+    id: "0:event:recession",
+    tick: 0,
+    date: "2022-01-S1",
+    category: "event",
+    sender: "economia",
+    title: "Decisión industrial",
+    body: "La industria pide una respuesta urgente.",
+    severity: "warning",
+    read: false,
+    linkedEventId: PENDING_EVENT.instanceId,
+  };
 }
 
 describe("flujo completo de juego", () => {
@@ -115,6 +164,100 @@ describe("flujo completo de juego", () => {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
     expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(8);
+  });
+
+  it("selecciona dificultad, admite entrada numérica exacta y avanza una semana", async () => {
+    client = await startFromCountryScreen("flujo-semanal-5-3", "Realista");
+
+    expect(state().difficulty).toBe("hard");
+    expect(state().world?.difficulty).toBe("hard");
+    expect(screen.getByTestId("difficulty-badge")).toHaveTextContent("Realista");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    await screen.findByTestId("economy-tab");
+    const rateInput = screen.getByTestId("slider-central-bank-rate-input");
+    fireEvent.change(rateInput, { target: { value: "12,5" } });
+    fireEvent.blur(rateInput);
+    expect(state().stagedPolicies.centralBankRate).toBeCloseTo(0.125, 10);
+
+    await advanceUi("+1 Sem", 1);
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Semana 1/480");
+    const world = state().world;
+    if (!world) {
+      throw new Error("La simulación no tiene WorldState tras avanzar");
+    }
+    expect(world.countries.COL?.economy.centralBankRate).toBeCloseTo(0.125, 10);
+    expect(world.week).toBeGreaterThanOrEqual(1);
+    expect(world.week).toBeLessThanOrEqual(4);
+    assertFinite(world);
+  });
+
+  it("resuelve un evento interactivo desde el Buzón", async () => {
+    client = await startFromCountryScreen("flujo-buzon-5-3");
+    const snapshot = await state().exportSaveSnapshot();
+    if (!snapshot) {
+      throw new Error("No se pudo exportar el snapshot");
+    }
+    const world = {
+      ...snapshot.world,
+      pendingEvents: [PENDING_EVENT],
+      inbox: [eventMessage(), ...snapshot.world.inbox],
+    };
+    await act(async () => {
+      await state().loadFromSave(
+        { ...snapshot, world },
+        { playerCountryId: "COL", seed: "flujo-buzon-5-3" },
+      );
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: /^Buzón/ }));
+    await screen.findByLabelText("Buzón");
+    fireEvent.click(screen.getByRole("button", { name: /Decisión industrial/ }));
+    expect(screen.getByTestId("inbox-event-pending")).toHaveTextContent("más deuda");
+    fireEvent.click(screen.getByRole("button", { name: /Estímulo fiscal/ }));
+
+    await waitFor(
+      () =>
+        expect(
+          state().world?.resolvedEvents.some(
+            (event) => event.instanceId === PENDING_EVENT.instanceId,
+          ),
+        ).toBe(true),
+      { timeout: 10_000 },
+    );
+    expect(state().world?.tick).toBe(1);
+    expect(
+      state().world?.pendingEvents.some(
+        (event) => event.instanceId === PENDING_EVENT.instanceId,
+      ),
+    ).toBe(false);
+    expect(
+      state().world?.resolvedEvents.find(
+        (event) => event.instanceId === PENDING_EVENT.instanceId,
+      )?.optionId,
+    ).toBe("stimulus");
+    expect(screen.getByText("Este evento ya fue resuelto.")).toBeInTheDocument();
+  }, 20_000);
+
+  it("muestra el Journal con modificadores estructurales, objetivos y seguridad", async () => {
+    client = await startFromCountryScreen("flujo-journal-5-3");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+    await screen.findByTestId("journal-tab");
+    expect(screen.getByTestId("structural-modifier-col_internal_conflict")).toHaveTextContent(
+      "Conflicto armado y control territorial",
+    );
+    expect(screen.getByTestId("journal-entry-col_pacification")).toHaveTextContent(
+      "Pacificación y Control Territorial",
+    );
+    expect(screen.getByTestId("journal-weeks-col_pacification")).toHaveTextContent("0/24");
+    expect(screen.getByTestId("security-panel")).toBeInTheDocument();
+    expect(screen.getByTestId("security-index-value")).toHaveTextContent(/\d/);
+    expect(screen.getByTestId("security-conflict-severity")).toHaveTextContent(/\d/);
+
+    await advanceUi("+1 Sem", 1);
+    expect(screen.getByTestId("journal-tab")).toBeInTheDocument();
+    expect(screen.getByTestId("security-index-value")).toHaveTextContent(/\d/);
   });
 
   it("aplica decisiones de economía y presupuesto desde la UI y avanza dos meses", async () => {
@@ -215,6 +358,10 @@ describe("flujo completo de juego", () => {
         "2026-01-01T00:00:00.000Z",
       );
       expect(SaveGameSchema.safeParse(save).success).toBe(true);
+      expect(save.saveVersion).toBe("0.2.0");
+      expect(save.world.difficulty).toBe("standard");
+      expect(save.world.week).toBeGreaterThanOrEqual(1);
+      expect(save.world.week).toBeLessThanOrEqual(4);
       expect(saveToSlot(1, save).ok).toBe(true);
 
       client.dispose();
