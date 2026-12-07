@@ -4,7 +4,13 @@ import { POLICY_LIMITS } from "@victoria/engine";
 import App from "../src/App";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
-import { formatIndex, formatPercentPrecise, formatSignedMetricDelta, formatSignedPp } from "../src/lib/formatters";
+import {
+  formatIndex,
+  formatPercent,
+  formatPercentPrecise,
+  formatSignedMetricDelta,
+  formatSignedPp,
+} from "../src/lib/formatters";
 
 const state = () => useGameStore.getState();
 
@@ -254,6 +260,23 @@ describe("BudgetTab — infraestructura", () => {
     const dialog = screen.getByRole("dialog", { name: "Desglose causal de Energía" });
     expect(within(dialog).getByTestId("causal-driver-depreciation")).toBeInTheDocument();
     expect(within(dialog).getByTestId("causal-driver-public_investment")).toBeInTheDocument();
+  });
+
+  it("expone el índice de seguridad interior con su desglose causal", async () => {
+    await startGame();
+    const country = state().world!.countries.COL!;
+
+    expect(screen.getByTestId("infrastructure-security-value")).toHaveTextContent(
+      txt(`${formatIndex(country.security.securityIndex)} / 100`),
+    );
+    expect(screen.getByTestId("infrastructure-security-conflict")).toHaveTextContent(
+      `Conflicto interno: ${txt(formatPercent(country.security.internalConflictSeverity))}`,
+    );
+
+    await clickAdvance("+1 Sem", 1);
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Seguridad interior" }));
+    const dialog = screen.getByRole("dialog", { name: "Desglose causal de Seguridad interior" });
+    expect(within(dialog).getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
   });
 });
 
