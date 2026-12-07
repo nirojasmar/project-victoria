@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { InboxMessage, NewsTemplateCategory } from "@victoria/engine";
 import { formatDateLabel } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
@@ -50,9 +50,13 @@ export function InboxTab() {
     (message) => message.linkedEventId !== undefined && pendingIds.has(message.linkedEventId),
   );
   const unreadCount = inbox.filter((message) => !message.read).length;
-  const visible = [...inbox]
-    .sort((a, b) => b.tick - a.tick || b.id.localeCompare(a.id))
-    .filter((message) => filter === "all" || message.category === filter);
+  const visible = useMemo(
+    () =>
+      [...inbox]
+        .sort((a, b) => b.tick - a.tick || b.id.localeCompare(a.id))
+        .filter((message) => filter === "all" || message.category === filter),
+    [inbox, filter],
+  );
 
   const selected = inbox.find((message) => message.id === selectedId) ?? null;
   const pendingEvent = selected?.linkedEventId
@@ -60,11 +64,11 @@ export function InboxTab() {
     : null;
 
   useEffect(() => {
-    if (selectedId && inbox.some((message) => message.id === selectedId)) {
+    if (selectedId && visible.some((message) => message.id === selectedId)) {
       return;
     }
     setSelectedId(visible[0]?.id ?? null);
-  }, [inbox, selectedId, visible]);
+  }, [selectedId, visible]);
 
   useEffect(() => {
     if (autoPause && hasPendingLinkedMessage && isPlaying) {

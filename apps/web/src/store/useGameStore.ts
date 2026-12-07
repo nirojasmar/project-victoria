@@ -187,6 +187,11 @@ function hasPlayerPendingEvent(
   );
 }
 
+/** El reloj no debe avanzar cuando la partida terminó o alcanzó el objetivo. */
+function isTerminalStatus(world: WorldState | null): boolean {
+  return world?.gameStatus?.status === "defeat" || world?.gameStatus?.status === "milestone_reached";
+}
+
 /** Fusión inmutable de un parche de políticas sobre el borrador actual. */
 function mergePolicies(current: PolicyDecisions, patch: PolicyDecisions): PolicyDecisions {
   const next: PolicyDecisions = { ...current };
@@ -325,7 +330,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     if (state.isSimulating || !state.world || !state.playerCountryId) {
       return;
     }
-    if (!Number.isInteger(count) || count <= 0) {
+    if (isTerminalStatus(state.world) || !Number.isInteger(count) || count <= 0) {
       return;
     }
 
@@ -355,7 +360,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
           isSimulating: false,
           mvpGoalReached: current.mvpGoalReached || reachedGoal,
           simulationStepsApplied: current.simulationStepsApplied + 1,
-          ...(reachedGoal || pauseForEvent ? { isPlaying: false } : {}),
+          ...(reachedGoal || pauseForEvent || isTerminalStatus(payload.world)
+            ? { isPlaying: false }
+            : {}),
         };
       });
     } catch (error) {
@@ -370,7 +377,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   setPlaying: (playing) => {
     const { world, playerCountryId, mvpGoalReached, autoPauseOnEvent } = get();
-    if (playing && !world) {
+    if (playing && (!world || isTerminalStatus(world))) {
       return;
     }
     if (playing && autoPauseOnEvent && hasPlayerPendingEvent(world, playerCountryId)) {

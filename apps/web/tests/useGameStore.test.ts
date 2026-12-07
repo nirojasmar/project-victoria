@@ -19,9 +19,16 @@ const state = () => useGameStore.getState();
 
 const NEW_GAME = { playerCountryId: "COL", mode: "sandbox", seed: "prueba" } as const;
 
-function syntheticState(tick: number): SimulationStatePayload {
+function syntheticState(
+  tick: number,
+  status?: WorldState["gameStatus"]["status"],
+): SimulationStatePayload {
   return {
-    world: { tick, mode: "sandbox" } as WorldState,
+    world: {
+      tick,
+      mode: "sandbox",
+      ...(status ? { gameStatus: { status } } : {}),
+    } as WorldState,
     history: {} as WorldHistorySeries,
     lastReport: null,
     causalLog: [] as WorldMonthlyReport[],
@@ -33,7 +40,10 @@ interface RecordingClient extends SimulationClient {
 }
 
 /** Cliente sintético determinista: solo incrementa el tick. */
-function createSyntheticClient(startTick = 0): RecordingClient {
+function createSyntheticClient(
+  startTick = 0,
+  status?: WorldState["gameStatus"]["status"],
+): RecordingClient {
   let tick = startTick;
   const stepCalls: StepMonthsPayload[] = [];
   return {
@@ -45,7 +55,7 @@ function createSyntheticClient(startTick = 0): RecordingClient {
     stepMonths: async (payload) => {
       stepCalls.push(payload);
       tick += payload.count;
-      return syntheticState(tick);
+      return syntheticState(tick, status);
     },
     loadSave: async (payload) => {
       tick = payload.world.tick;
@@ -335,6 +345,37 @@ describe("advanceMonths", () => {
     expect(client.stepCalls).toHaveLength(1);
     expect(state().isSimulating).toBe(false);
   });
+
+  it("bloquea avance y reanudación cuando la partida está en derrota", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    useGameStore.setState({
+      world: { ...state().world, gameStatus: { status: "defeat" } } as WorldState,
+    });
+
+    state().setPlaying(true);
+    await state().advanceMonths(1);
+
+    expect(state().isPlaying).toBe(false);
+    expect(client.stepCalls).toHaveLength(0);
+  });
+
+  it.each(["defeat", "milestone_reached"] as const)(
+    "detiene el reloj cuando el motor devuelve %s",
+    async (status) => {
+      setSimulationClient(createSyntheticClient(0, status));
+      await state().startNewGame(NEW_GAME);
+      state().setPlaying(true);
+
+      await state().advanceMonths(1);
+
+      expect(state().isPlaying).toBe(false);
+      expect(state().world?.gameStatus?.status).toBe(status);
+      state().setPlaying(true);
+      expect(state().isPlaying).toBe(false);
+    },
+  );
 
   it("conserva las ediciones hechas durante el avance y limpia sólo lo enviado", async () => {
     let resolveStep: (payload: SimulationStatePayload) => void = () => undefined;

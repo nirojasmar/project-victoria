@@ -27,7 +27,7 @@ import {
   type WorldMonthlyReport,
   type WorldState,
 } from "@victoria/engine";
-import { hasValidGlobalMetrics, isCausalLog } from "../persistence/saveSchema";
+import { isCausalLog, isWorldState } from "../persistence/saveSchema";
 import {
   CAUSAL_LOG_MONTHS,
   isSimulationRequest,
@@ -135,28 +135,14 @@ const SECTOR_HISTORY_KEYS = [
 /**
  * Valida la estructura de un guardado antes de reemplazar el estado activo.
  *
- * shortcut: comprobación estructural, no un esquema Zod completo de WorldState;
- * ampliar si los guardados empiezan a compartirse o editarse fuera de la app.
+ * Reutiliza `isWorldState` para exigir los mismos campos obligatorios que
+ * `SaveGameSchema`, incluidos los añadidos en la versión 0.2.0.
  */
 function assertValidSave(payload: SimulationSavePayload): void {
   const { world, history, causalLog, rngState } = payload;
 
-  if (
-    !isRecord(world) ||
-    !isRecord(world.countries) ||
-    !Array.isArray(world.countryOrder) ||
-    !Number.isInteger(world.tick) ||
-    world.tick < 0 ||
-    (world.mode !== "sandbox" && world.mode !== "historical_2022") ||
-    !hasValidGlobalMetrics(world.global)
-  ) {
+  if (!isWorldState(world)) {
     throw loadFailed("Guardado inválido: world incompleto");
-  }
-
-  for (const id of world.countryOrder) {
-    if (typeof id !== "string" || !isRecord(world.countries[id])) {
-      throw loadFailed(`Guardado inválido: falta el país "${String(id)}"`);
-    }
   }
 
   if (

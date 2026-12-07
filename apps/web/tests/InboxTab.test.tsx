@@ -222,6 +222,27 @@ describe("InboxTab — lectura, filtros y eventos", () => {
     expect(screen.queryByRole("button", { name: /Noticia exterior/ })).not.toBeInTheDocument();
   });
 
+  it("selecciona un mensaje visible al cambiar de filtro", async () => {
+    const world = worldWith([
+      makeMessage({ id: "1:news:one", title: "Noticia exterior" }),
+      makeMessage({ id: "1:crisis:one", category: "crisis", title: "Alerta de deuda" }),
+    ]);
+    mountWorld(world);
+
+    render(<InboxTab />);
+    expect(
+      screen.getByRole("article", { name: "Mensaje: Noticia exterior" }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Crisis" }));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("article", { name: "Mensaje: Alerta de deuda" }),
+      ).toBeInTheDocument(),
+    );
+  });
+
   it("resuelve un evento pendiente enviando la elección al cliente del motor", async () => {
     const message = makeMessage({
       id: "1:event:recession",
