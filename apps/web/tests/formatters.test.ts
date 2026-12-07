@@ -13,6 +13,7 @@ import {
   formatSignedMetricDelta,
   formatSignedPercent,
   formatSignedPp,
+  formatWeekProgress,
   formatUsdPerCapita,
 } from "../src/lib/formatters";
 
@@ -157,10 +158,12 @@ describe("formatIndex", () => {
 });
 
 describe("formatDateLabel", () => {
-  it("traduce el mes del motor a español", () => {
+  it("traduce el mes y la semana del motor a español", () => {
     expect(formatDateLabel("2022-01")).toBe("Ene 2022");
     expect(formatDateLabel("2022-12")).toBe("Dic 2022");
     expect(formatDateLabel("2032-06")).toBe("Jun 2032");
+    expect(formatDateLabel("2022-01-S1")).toBe("Ene 2022 · S1");
+    expect(formatDateLabel("2022-01-S4")).toBe("Ene 2022 · S4");
   });
 
   it("rechaza formatos y meses fuera de rango", () => {
@@ -170,6 +173,19 @@ describe("formatDateLabel", () => {
     expect(formatDateLabel("01-2022")).toBe("—");
     expect(formatDateLabel("")).toBe("—");
     expect(formatDateLabel("Enero 2022")).toBe("—");
+    expect(formatDateLabel("2022-01-S5")).toBe("—");
+  });
+});
+
+describe("formatWeekProgress", () => {
+  it("muestra el progreso semanal del objetivo", () => {
+    expect(formatWeekProgress(0, 480)).toBe("Semana 0/480");
+    expect(formatWeekProgress(8, 480)).toBe("Semana 8/480");
+  });
+
+  it("protege valores no finitos", () => {
+    expect(formatWeekProgress(Number.NaN, 480)).toBe("—");
+    expect(formatWeekProgress(1, Number.POSITIVE_INFINITY)).toBe("—");
   });
 });
 

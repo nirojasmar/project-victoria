@@ -10,8 +10,8 @@ import type {
 import { createSimulationClient, SimulationClientError, type SimulationClient } from "../worker/simulationClient";
 import type { SimulationSavePayload, SimulationStatePayload } from "../worker/protocol";
 
-/** Mes del objetivo MVP (Mes 0 = enero 2022). */
-export const MVP_GOAL_MONTHS = 120;
+/** Semanas del objetivo MVP: 10 años × 48 semanas (Semana 0 = enero 2022). */
+export const MVP_GOAL_WEEKS = 480;
 
 export type GameScreen = "select_country" | "dashboard";
 export type DashboardTab = "overview" | "economy" | "budget" | "trade" | "charts";
@@ -45,7 +45,7 @@ export interface GameData {
   speed: SimulationSpeed;
   activeTab: DashboardTab;
   error: string | null;
-  /** Se alcanzó el mes 120 del MVP. */
+  /** Se alcanzó la semana 480 del MVP. */
   mvpGoalReached: boolean;
   /** El jugador vio el aviso y continúa en modo libre. */
   mvpGoalAcknowledged: boolean;
@@ -65,7 +65,7 @@ export interface GameActions {
   setActiveTab: (tab: DashboardTab) => void;
   loadFromSave: (payload: SimulationSavePayload, meta?: LoadGameMeta) => Promise<void>;
   exportSaveSnapshot: () => Promise<SimulationSavePayload | null>;
-  /** Reconoce el aviso del mes 120 y permite seguir avanzando manualmente. */
+  /** Reconoce el aviso de la semana 480 y permite seguir avanzando manualmente. */
   acknowledgeMvpGoal: () => void;
   /** Devuelve el store a la selección de país y libera el cliente propio. */
   resetGame: () => void;
@@ -311,7 +311,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
       pendingSteps = Math.max(0, pendingSteps - 1);
       set((current) => {
         const reachedGoal =
-          !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_MONTHS;
+          !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_WEEKS;
         return {
           ...stateData(payload),
           stagedPolicies: withoutSubmittedPolicies(current.stagedPolicies, staged),
@@ -372,7 +372,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
       if (epoch !== sessionEpoch) {
         return;
       }
-      const goalReached = result.world.tick >= MVP_GOAL_MONTHS;
+      const goalReached = result.world.tick >= MVP_GOAL_WEEKS;
       set({
         screen: "dashboard",
         playerCountryId,

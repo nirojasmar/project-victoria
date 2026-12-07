@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { selectors, useGameStore, type SimulationSpeed } from "../store/useGameStore";
 
-/** Intervalo real entre meses simulados para cada velocidad. */
+/** Intervalo real entre semanas simuladas para cada velocidad. */
 export const SIMULATION_INTERVAL_MS: Record<SimulationSpeed, number> = {
   1: 1200,
   2: 600,
@@ -9,8 +9,8 @@ export const SIMULATION_INTERVAL_MS: Record<SimulationSpeed, number> = {
 };
 
 /**
- * Avanza un mes mientras la partida está en marcha y no hay una simulación en
- * curso. La pausa del mes 120 la decide el store, que también corta el intervalo.
+ * Avanza una semana mientras la partida está en marcha y no hay una simulación
+ * en curso. La pausa de la semana 480 la decide el store, que también corta el intervalo.
  */
 export function useSimulationClock(): void {
   const isPlaying = useGameStore(selectors.isPlaying);

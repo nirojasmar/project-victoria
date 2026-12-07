@@ -13,6 +13,8 @@ const KPI_LABELS = [
   "Inflación",
   "Desempleo",
   "Déficit / Deuda-PIB",
+  "Saldo Fiscal",
+  "Seguridad",
   "Aprobación",
   "Estabilidad Social",
 ] as const;
@@ -106,15 +108,16 @@ describe("flujo completo de juego", () => {
     expect(state().seed).toBe("flujo-5-2");
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
     expect(screen.getByTestId("mode-badge")).toHaveTextContent("Sandbox");
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022");
-    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 0/120");
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent(
+      "Ene 2022 · S1 · Semana 0/480",
+    );
     for (const label of KPI_LABELS) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(6);
+    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(8);
   });
 
-  it("aplica decisiones de economía y presupuesto desde la UI y avanza seis meses", async () => {
+  it("aplica decisiones de economía y presupuesto desde la UI y avanza dos meses", async () => {
     client = await startFromCountryScreen("flujo-decisiones-5-2");
 
     fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
@@ -131,8 +134,8 @@ describe("flujo completo de juego", () => {
     });
     expect(state().stagedPolicies.budgetPctGdp?.infrastructure).toBeCloseTo(0.4, 10);
 
-    await advanceUi("+3 Meses", 3);
-    await advanceUi("+3 Meses", 6);
+    await advanceUi("+4 Sem", 4);
+    await advanceUi("+4 Sem", 8);
 
     const world = state().world;
     if (!world) {
@@ -140,9 +143,10 @@ describe("flujo completo de juego", () => {
     }
     expect(world.countries.COL?.economy.centralBankRate).toBeCloseTo(0.2, 10);
     expect(world.countries.COL?.fiscal.budgetPctGdp.infrastructure).toBeCloseTo(0.4, 10);
-    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 6/120");
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Feb 2022 · S3");
-    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent(
+      "Mar 2022 · S1 · Semana 8/480",
+    );
+    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Energía" }));
     const dialog = await screen.findByRole("dialog");

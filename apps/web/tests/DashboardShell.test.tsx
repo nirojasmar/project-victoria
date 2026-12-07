@@ -48,17 +48,27 @@ afterEach(() => {
 });
 
 describe("DashboardShell — TopBar y KPIs", () => {
-  it("muestra país, modo, fecha inicial, mes y los 6 KPIs sin comparativa", async () => {
+  it("muestra país, modo, fecha inicial, semana y los 8 KPIs sin comparativa", async () => {
     await startGame("COL");
 
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
     expect(screen.getByTestId("mode-badge")).toHaveTextContent("Sandbox");
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022");
-    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 0/120");
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent(
+      "Ene 2022 · S1 · Semana 0/480",
+    );
 
-    expect(screen.getAllByTestId("causal-tooltip")).toHaveLength(6);
-    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(6);
-    for (const label of ["PIB", "Inflación", "Desempleo", "Aprobación", "Estabilidad Social"]) {
+    expect(screen.getAllByTestId("causal-tooltip")).toHaveLength(8);
+    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(8);
+    for (const label of [
+      "PIB",
+      "Inflación",
+      "Desempleo",
+      "Déficit / Deuda-PIB",
+      "Saldo Fiscal",
+      "Seguridad",
+      "Aprobación",
+      "Estabilidad Social",
+    ]) {
       expect(screen.getByRole("button", { name: `Desglose causal de ${label}` })).toBeInTheDocument();
     }
 
@@ -68,15 +78,16 @@ describe("DashboardShell — TopBar y KPIs", () => {
     );
   });
 
-  it("avanza un mes, actualiza fecha, mes, KPIs y drivers reales", async () => {
+  it("avanza una semana, actualiza fecha, semana, KPIs y drivers reales", async () => {
     await startGame("COL");
     expect(screen.queryAllByTestId("kpi-delta")).toHaveLength(0);
 
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022 · S2");
-    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 1/120");
-    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent(
+      "Ene 2022 · S2 · Semana 1/480",
+    );
+    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
 
     // Criterio 3 del MVP: PIB, inflación y aprobación muestran sus drivers reales.
     for (const label of ["PIB", "Inflación", "Aprobación"]) {
@@ -89,14 +100,15 @@ describe("DashboardShell — TopBar y KPIs", () => {
     }
   });
 
-  it("avanza tres meses de una vez", async () => {
+  it("avanza un mes completo de una vez", async () => {
     await startGame("COL");
 
-    await clickAdvance("+3 Meses", 3);
+    await clickAdvance("+4 Sem", 4);
 
-    expect(screen.getByTestId("topbar-date")).toHaveTextContent("Ene 2022 · S4");
-    expect(screen.getByTestId("topbar-month")).toHaveTextContent("Mes 3/120");
-    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(6);
+    expect(screen.getByTestId("topbar-date")).toHaveTextContent(
+      "Feb 2022 · S1 · Semana 4/480",
+    );
+    expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
   });
 
   it("controla pausa, reanudación y velocidad desde la barra superior", async () => {
@@ -121,16 +133,16 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByText("En pausa")).toBeInTheDocument();
   });
 
-  it("no muestra un balance mensual falso en el tick 0", async () => {
+  it("no muestra un balance semanal falso en el tick 0", async () => {
     await startGame("COL");
 
-    expect(screen.getByText("Sin cierre mensual aún")).toBeInTheDocument();
-    expect(screen.queryByText(/Balance mensual:/)).not.toBeInTheDocument();
+    expect(screen.getByText("Sin cierre semanal aún")).toBeInTheDocument();
+    expect(screen.queryByText(/Balance semanal:/)).not.toBeInTheDocument();
 
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
-    expect(screen.queryByText("Sin cierre mensual aún")).not.toBeInTheDocument();
-    expect(screen.getByText(/^Balance mensual: /)).toBeInTheDocument();
+    expect(screen.queryByText("Sin cierre semanal aún")).not.toBeInTheDocument();
+    expect(screen.getByText(/^Balance semanal: /)).toBeInTheDocument();
   });
 
   it("descarta los cambios de política en borrador", async () => {
@@ -171,7 +183,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByTestId("topbar-error")).toHaveTextContent("Fallo de prueba");
   });
 
-  it("muestra el borrador de política y lo aplica en el próximo mes", async () => {
+  it("muestra el borrador de política y lo aplica en la próxima semana", async () => {
     await startGame("COL");
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
 
@@ -182,7 +194,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
       "1 cambio de política en borrador",
     );
 
-    await clickAdvance("Aplicar en próximo mes", 1);
+    await clickAdvance("Aplicar en próxima semana", 1);
 
     expect(state().stagedPolicies).toEqual({});
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
@@ -284,8 +296,8 @@ describe("OverviewTab", () => {
 
   it("lista eventos históricos y acciones aplicadas por la IA tras avanzar", async () => {
     await startGame("COL", "historical_2022");
-    await clickAdvance("+3 Meses", 3);
-    await clickAdvance("+3 Meses", 6);
+    await clickAdvance("+4 Sem", 4);
+    await clickAdvance("+4 Sem", 8);
 
     const world = state().world;
     const causalLog = state().causalLog;
