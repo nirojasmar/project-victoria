@@ -92,7 +92,7 @@ describe("TradeAndWorldTab", () => {
 
   it("muestra los drivers reales de balanza y tipo de cambio tras avanzar un mes", async () => {
     await startGame();
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
     expect(screen.queryByText("Sin cierre mensual aún")).not.toBeInTheDocument();
 
@@ -161,7 +161,7 @@ describe("TradeAndWorldTab", () => {
 
   it("invierte el color del tipo de cambio: subir es depreciación", async () => {
     await startGame();
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
     const causalLog = state().causalLog;
     const last = causalLog.at(-1);

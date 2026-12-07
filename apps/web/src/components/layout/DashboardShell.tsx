@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from "react";
 import type { DashboardTab } from "../../store/useGameStore";
 import { selectors, useGameStore } from "../../store/useGameStore";
+import { TAB_ICONS } from "../../lib/icons";
 import { KpiStrip } from "./KpiStrip";
 import { TopBar } from "./TopBar";
 import { OverviewTab } from "../overview/OverviewTab";
@@ -93,6 +94,9 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
                   : "text-slate-300 hover:bg-slate-800 hover:text-slate-100"
               }`}
             >
+              <span aria-hidden="true" className="mr-1.5">
+                {TAB_ICONS[tab.id]}
+              </span>
               {tab.label}
             </button>
           ))}

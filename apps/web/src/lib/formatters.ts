@@ -110,6 +110,12 @@ export function formatDateLabel(date: string): string {
   return week ? `${name} ${year} · S${week}` : `${name} ${year}`;
 }
 
+/** Progreso del objetivo en semanas, p. ej. `Semana 0/480`. */
+export function formatWeekProgress(tick: number, totalWeeks: number): string {
+  if (!Number.isFinite(tick) || !Number.isFinite(totalWeeks)) return DASH;
+  return `Semana ${tick}/${totalWeeks}`;
+}
+
 /** Población en millones (`51,5 M`). */
 export function formatPopulationMillions(millions: number): string {
   if (!Number.isFinite(millions)) return DASH;
