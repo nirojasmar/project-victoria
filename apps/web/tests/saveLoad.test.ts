@@ -419,6 +419,40 @@ describe("validación de guardados corruptos", () => {
     expect(loaded.lastReport?.tick).toBe(2);
     client.dispose();
   });
+
+  it("rechaza un world v0.1.0 sin los campos obligatorios de v0.2.0", async () => {
+    await startGame();
+    const valid = makeSave(await snapshot());
+    const { week: _week, gameStatus: _gameStatus, ...worldSinV2 } = valid.world;
+    const country = valid.world.countries.COL;
+    if (!country) {
+      throw new Error("País COL ausente en el guardado de prueba.");
+    }
+    const {
+      security: _security,
+      crises: _crises,
+      structuralModifiers: _modifiers,
+      journalEntries: _journal,
+      ...countrySinV2
+    } = country;
+    const corrupt = {
+      ...valid,
+      world: {
+        ...worldSinV2,
+        countries: { ...valid.world.countries, COL: countrySinV2 },
+      },
+    } as unknown as SaveGame;
+
+    const client = createSimulationClient({ inMemory: true });
+    await client.initWorld({ playerCountryId: "COL", mode: "sandbox", seed: "determinismo-5-1" });
+    await client.stepMonths({ count: 3 });
+
+    await expect(
+      client.loadSave(corrupt as unknown as SimulationSavePayload),
+    ).rejects.toMatchObject({ code: "LOAD_FAILED" });
+    expect((await client.getSaveSnapshot()).world.tick).toBe(3);
+    client.dispose();
+  });
 });
 
 describe("SaveLoadModal", () => {

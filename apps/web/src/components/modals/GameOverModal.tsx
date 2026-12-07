@@ -73,7 +73,10 @@ export function GameOverModal() {
           </dl>
         ) : (
           <p className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-sm text-slate-300">
-            Semana {world.tick}/480 · {formatDateLabel(`${world.year}-${String(world.month).padStart(2, "0")}`)}
+            Semana {world.tick}/480 ·{" "}
+            {formatDateLabel(
+              `${world.year}-${String(world.month).padStart(2, "0")}-S${world.week}`,
+            )}
           </p>
         )}
 

@@ -90,7 +90,7 @@ export function hasValidGlobalMetrics(value: unknown): boolean {
 }
 
 /** Validación estructural del mundo: suficiente para rechazar archivos corruptos sin duplicar todo el modelo. */
-function isWorldState(value: unknown): value is WorldState {
+export function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value)) {
     return false;
   }
