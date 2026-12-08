@@ -51,6 +51,13 @@ export interface InitWorldPayload {
 export interface StepMonthsPayload {
   count: number;
   playerDecisions?: WorldDecisions;
+  /** Elección por `instanceId` para eventos interactivos pendientes. */
+  eventChoices?: Record<string, string>;
+}
+
+/** Datos de `MARK_INBOX_READ`. */
+export interface MarkInboxReadPayload {
+  messageId: string;
 }
 
 export type InitWorldRequest = {
@@ -76,11 +83,24 @@ export type GetSaveSnapshotRequest = {
   requestId: string;
 };
 
+export type MarkInboxReadRequest = {
+  type: "MARK_INBOX_READ";
+  requestId: string;
+  payload: MarkInboxReadPayload;
+};
+
+export type ContinueGameRequest = {
+  type: "CONTINUE_GAME";
+  requestId: string;
+};
+
 export type SimulationRequest =
   | InitWorldRequest
   | StepMonthsRequest
   | LoadSaveRequest
-  | GetSaveSnapshotRequest;
+  | GetSaveSnapshotRequest
+  | MarkInboxReadRequest
+  | ContinueGameRequest;
 
 /** El worker está cargado y listo para recibir peticiones. */
 export interface ReadyResponse {
@@ -120,6 +140,8 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set([
   "STEP_MONTHS",
   "LOAD_SAVE",
   "GET_SAVE_SNAPSHOT",
+  "MARK_INBOX_READ",
+  "CONTINUE_GAME",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -137,7 +159,11 @@ export function isSimulationRequest(value: unknown): value is SimulationRequest 
   ) {
     return false;
   }
-  return value.type === "GET_SAVE_SNAPSHOT" || isRecord(value.payload);
+  return (
+    value.type === "GET_SAVE_SNAPSHOT" ||
+    value.type === "CONTINUE_GAME" ||
+    isRecord(value.payload)
+  );
 }
 
 /** Valida la forma externa de una respuesta antes de correlacionarla. */

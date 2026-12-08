@@ -1,14 +1,22 @@
 import { z } from "zod";
-import type {
-  RngState,
-  SimulationMode,
-  WorldHistorySeries,
-  WorldMonthlyReport,
-  WorldState,
+import {
+  CountryCrisesStateSchema,
+  CountrySecuritySchema,
+  DifficultyLevelSchema,
+  GameOverStateSchema,
+  InboxMessageSchema,
+  JournalEntrySchema,
+  PendingInteractiveEventSchema,
+  StructuralModifierSchema,
+  type RngState,
+  type SimulationMode,
+  type WorldHistorySeries,
+  type WorldMonthlyReport,
+  type WorldState,
 } from "@victoria/engine";
 import type { SimulationSavePayload } from "../worker/protocol";
 
-export const SAVE_VERSION = "0.1.0";
+export const SAVE_VERSION = "0.2.0";
 
 const MODES = ["sandbox", "historical_2022"] as const;
 
@@ -82,7 +90,7 @@ export function hasValidGlobalMetrics(value: unknown): boolean {
 }
 
 /** Validación estructural del mundo: suficiente para rechazar archivos corruptos sin duplicar todo el modelo. */
-function isWorldState(value: unknown): value is WorldState {
+export function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value)) {
     return false;
   }
@@ -93,6 +101,12 @@ function isWorldState(value: unknown): value is WorldState {
     return false;
   }
   if (value.mode !== "sandbox" && value.mode !== "historical_2022") {
+    return false;
+  }
+  if (!Number.isInteger(value.week) || (value.week as number) < 1 || (value.week as number) > 4) {
+    return false;
+  }
+  if (!DifficultyLevelSchema.safeParse(value.difficulty).success) {
     return false;
   }
   if (
@@ -110,8 +124,40 @@ function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value.aiMemory) || !Array.isArray(value.triggeredEvents)) {
     return false;
   }
+  if (
+    !Array.isArray(value.pendingEvents) ||
+    !value.pendingEvents.every(
+      (event) => PendingInteractiveEventSchema.safeParse(event).success,
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.inbox) ||
+    !value.inbox.every((message) => InboxMessageSchema.safeParse(message).success)
+  ) {
+    return false;
+  }
+  if (!GameOverStateSchema.safeParse(value.gameStatus).success) {
+    return false;
+  }
   const countries = value.countries;
-  return value.countryOrder.every((id) => isRecord(countries[id as string]));
+  return value.countryOrder.every((id) => {
+    const country = countries[id as string];
+    return (
+      isRecord(country) &&
+      CountrySecuritySchema.safeParse(country.security).success &&
+      CountryCrisesStateSchema.safeParse(country.crises).success &&
+      Array.isArray(country.structuralModifiers) &&
+      country.structuralModifiers.every(
+        (modifier) => StructuralModifierSchema.safeParse(modifier).success,
+      ) &&
+      Array.isArray(country.journalEntries) &&
+      country.journalEntries.every(
+        (entry) => JournalEntrySchema.safeParse(entry).success,
+      )
+    );
+  });
 }
 
 function isHistorySeries(value: unknown, expectedPoints: number): boolean {

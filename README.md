@@ -6,7 +6,7 @@ El proyecto prioriza una simulación coherente y explicable antes que los gráfi
 
 ## Objetivo del MVP
 
-Crear una partida jugable de **enero de 2022 a diciembre de 2032**, con 120 turnos mensuales. El jugador podrá dirigir cualquiera de los 12 países iniciales y observar la evolución de su economía, sus finanzas públicas y su situación social.
+Crear una partida jugable de **enero de 2022 a diciembre de 2032**, con **480 turnos semanales** (48 por año). El jugador podrá dirigir cualquiera de los 12 países iniciales y observar la evolución de su economía, sus finanzas públicas y su situación social.
 
 El MVP se concentra en:
 
@@ -15,6 +15,8 @@ El MVP se concentra en:
 - Impuestos, presupuesto, deuda soberana y riesgo país.
 - Infraestructura de energía, transporte y telecomunicaciones como capacidad productiva y posibles cuellos de botella.
 - Inversión pública y privada, comercio bilateral básico y aprobación ciudadana.
+- Seguridad interna, crisis, modificadores estructurales y objetivos de *Journal*.
+- Eventos interactivos con decisiones y un *Buzón* que explica sus *trade-offs*.
 - Indicadores con explicaciones de sus principales causas, para que los cambios no sean una “caja negra”.
 
 La investigación y el gasto de defensa estarán representados de forma simplificada en el MVP. La investigación, la política avanzada, los mercados detallados y los conflictos quedan para fases posteriores.
@@ -47,9 +49,10 @@ La hoja de ruta avanza por entregas incrementales:
 2. **Motor headless para un país** (completada): tick mensual, sistemas económicos y fiscales, y un ejecutor de consola para partidas de diez años.
 3. **Mundo interconectado e IA básica** (completada): comercio entre los países y RdM, mercados globales, choques y eventos, y decisiones de los países controlados por la computadora.
 4. **Dashboard jugable — MVP v0.1** (completada): selección de país, indicadores, controles de gestión, explicaciones causales, gráficas e historial.
-5. **Profundidad socioeconómica y política:** bienes estratégicos, reformas, proyectos de infraestructura concretos y diplomacia económica.
-6. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
-7. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
+5. **Jugabilidad semanal, crisis y *Buzón* — v0.2 Jugable** (completada): 480 ticks, dificultad, seguridad, *Journal*, eventos interactivos, derrota/hito y guardado `v0.2.0`.
+6. **Profundidad socioeconómica y política:** bienes estratégicos, reformas, proyectos de infraestructura concretos y diplomacia económica.
+7. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
+8. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
 
 ### Fase 1: motor headless (completada)
 
@@ -76,9 +79,9 @@ La Fase 2 se ejecutó en seis olas:
 
 ## Estado actual
 
-Las Fases 1, 2 y 3 están completadas: el **MVP v0.1** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante 120 meses, con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país, avanzar meses, gestionar políticas, seguir los indicadores con explicaciones causales, ver gráficas e historial, y guardar/recargar partidas.
+Las Fases 1, 2, 3 y 3.5 están completadas: el **v0.2 Jugable** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante **480 ticks semanales** (10 años), con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país y dificultad, avanzar semanas, gestionar políticas, seguir los indicadores con explicaciones causales, ver gráficas e historial, resolver eventos desde el *Buzón*, consultar el *Journal* y guardar/recargar partidas `v0.2.0`.
 
-Los 13 perfiles se validan con Zod y la cobertura es de **578 pruebas** (398 del motor, 23 del CLI y 157 de la web), más un `it.fails` documentado. Incluye invariantes mundiales, conservación del comercio, contagio, eventos, calibración a 120 y 240 meses, simulación de 120 meses desde la UI y verificación de los criterios del MVP.
+Los 13 perfiles se validan con Zod y la cobertura es de **801 pruebas** (541 del motor, 27 del CLI y 233 de la web), más un `it.fails` documentado. Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego.
 
 Las dependencias están al día (Vitest 5.1.2 y Zod 4.6.7), con las alertas de seguridad resueltas.
 
@@ -95,12 +98,13 @@ pnpm dev
 # Build de producción del dashboard
 pnpm --filter @victoria/web build
 
-# Simulación de un país durante 10 años (2022-2032)
-pnpm sim -- --country COL --months 120
+# Simulación de un país durante 10 años (480 semanas, 2022-2032)
+pnpm sim -- --country COL --weeks 480
 
 # Simulación mundial (13 entidades, IA para el resto)
-pnpm sim -- --world --months 120
+pnpm sim -- --world --weeks 480
 pnpm sim -- --world --mode historical_2022 --player COL
+pnpm sim -- --world --player COL --weeks 480 --difficulty hard --seed 42
 
 # Exportaciones
 pnpm sim -- --country ARG --csv argentina.csv
@@ -108,17 +112,18 @@ pnpm sim -- --country USA --json usa.json
 pnpm sim -- --world --json world.json
 ```
 
-Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA. Flags: `--country`, `--world`, `--mode` (`sandbox` o `historical_2022`), `--player`, `--months` (por defecto 120), `--seed` (por defecto 42), `--csv`, `--json` y `--help`.
+Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA. Flags: `--country`, `--world`, `--mode` (`sandbox` o `historical_2022`), `--player`, `--weeks` (por defecto 480), `--difficulty` (`easy`, `standard` o `hard`), `--months` (alias retrocompatible), `--seed` (por defecto 42), `--csv`, `--json` y `--help`.
 
 ### Dashboard
 
-`pnpm dev` levanta la aplicación web. Al abrirla se elige uno de los 12 países jugables y se entra a una partida de 120 meses. Desde el dashboard se puede:
+`pnpm dev` levanta la aplicación web. Al abrirla se elige uno de los 12 países jugables, la dificultad y la semilla, y se entra a una partida de 480 semanas. Desde el dashboard se puede:
 
-- Avanzar mes a mes (o varios), pausar y cambiar la velocidad.
-- Consultar los seis KPIs principales; el desglose causal de PIB, inflación y aprobación explica qué factores empujaron el cambio del último mes.
-- Revisar avisos del país (inflación, deuda, infraestructura, aprobación), gráficas e historial.
-- Ajustar impuestos, gasto, infraestructura y política monetaria.
-- Guardar y recargar la partida sin perder la continuidad de la simulación.
+- Avanzar semana a semana (o un mes), pausar y cambiar la velocidad.
+- Consultar los KPIs principales; el desglose causal de PIB, inflación y aprobación explica qué factores empujaron el cambio del último tick.
+- Revisar avisos del país (inflación, deuda, infraestructura, aprobación, seguridad), gráficas e historial.
+- Ajustar impuestos, gasto, infraestructura y política monetaria con sliders e input numérico exacto.
+- Resolver eventos interactivos en el *Buzón* y seguir objetivos, modificadores y seguridad en el *Journal*.
+- Guardar y recargar la partida `v0.2.0` sin perder la continuidad de la simulación.
 
 El motor corre en un Web Worker; la interfaz solo lee estado y resultados. Para añadir un país jugable basta con un JSON en [`packages/data/countries/`](packages/data/countries/) y registrarlo en el manifiesto [`packages/data/src/index.ts`](packages/data/src/index.ts), sin tocar React ni el motor.
 
@@ -130,3 +135,4 @@ Los documentos de referencia son:
 - [Seguimiento del progreso](docs/progress.md)
 - [Calibración de Fase 1](docs/calibracion_fase1.md)
 - [Calibración de Fase 2](docs/calibracion_fase2.md)
+- [Calibración de Fase 3.5](docs/calibracion_fase3_5.md)
