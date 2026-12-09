@@ -1,0 +1,366 @@
+import { describe, expect, it } from "vitest";
+import {
+  NEWS_TEMPLATE_PLACEHOLDERS,
+  DynamicEventCatalogSchema,
+  DynamicEventSchema,
+  NewsTemplateCatalogSchema,
+  NewsTemplateSenderSchema,
+  NewsTemplateCategorySchema,
+} from "../src/schema/interactiveEvents";
+import type { DynamicEvent, NewsTemplate } from "../src/schema/interactiveEvents";
+import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
+import {
+  RAW_DYNAMIC_EVENTS,
+  RAW_EVENTS_2022,
+  RAW_EVENTS_2022_2026,
+  RAW_NEWS_TEMPLATES,
+} from "@victoria/data";
+import { CountryProfileSchema } from "../src/schema/countryProfile";
+import ARG from "../../data/countries/ARG.json";
+import BRA from "../../data/countries/BRA.json";
+import CHN from "../../data/countries/CHN.json";
+import COL from "../../data/countries/COL.json";
+import DEU from "../../data/countries/DEU.json";
+import ESP from "../../data/countries/ESP.json";
+import GBR from "../../data/countries/GBR.json";
+import JPN from "../../data/countries/JPN.json";
+import MEX from "../../data/countries/MEX.json";
+import RDM from "../../data/countries/RDM.json";
+import RUS from "../../data/countries/RUS.json";
+import SAU from "../../data/countries/SAU.json";
+import USA from "../../data/countries/USA.json";
+
+const dynamicCatalog = DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+const newsCatalog = NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
+const historicalCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026);
+const base2022Catalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022);
+
+const ISO3_CODES = new Set(
+  [
+    ARG,
+    BRA,
+    CHN,
+    COL,
+    DEU,
+    ESP,
+    GBR,
+    JPN,
+    MEX,
+    RDM,
+    RUS,
+    SAU,
+    USA,
+  ].map((profile) => CountryProfileSchema.parse(profile).id),
+);
+
+function firstDynamicEvent(): DynamicEvent {
+  const [event] = dynamicCatalog.events;
+  if (!event) throw new Error("el catálogo dinámico está vacío");
+  return event;
+}
+
+function firstNewsTemplate(): NewsTemplate {
+  const [template] = newsCatalog.templates;
+  if (!template) throw new Error("el catálogo de plantillas está vacío");
+  return template;
+}
+
+function catalogWithFirstDynamicEvent(
+  patch: (event: DynamicEvent) => Record<string, unknown>,
+): unknown {
+  return {
+    ...dynamicCatalog,
+    events: dynamicCatalog.events.map((event, index) =>
+      index === 0 ? patch(event) : event,
+    ),
+  };
+}
+
+function catalogWithFirstTemplate(patch: (template: NewsTemplate) => Record<string, unknown>): unknown {
+  return {
+    ...newsCatalog,
+    templates: newsCatalog.templates.map((template, index) =>
+      index === 0 ? patch(template) : template,
+    ),
+  };
+}
+
+describe("DynamicEventCatalogSchema — catálogo real", () => {
+  it("valida al menos 20 eventos dinámicos", () => {
+    expect(dynamicCatalog.events.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("tiene IDs de evento únicos", () => {
+    const ids = dynamicCatalog.events.map((event) => event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("cada evento ofrece entre 2 y 3 opciones con IDs únicos", () => {
+    for (const event of dynamicCatalog.events) {
+      expect(event.options.length).toBeGreaterThanOrEqual(2);
+      expect(event.options.length).toBeLessThanOrEqual(3);
+      const optionIds = event.options.map((option) => option.id);
+      expect(new Set(optionIds).size, event.id).toBe(optionIds.length);
+    }
+  });
+
+  it("declara probabilidades válidas en (0, 1] y cooldowns no negativos", () => {
+    for (const event of dynamicCatalog.events) {
+      expect(event.weeklyProbability, event.id).toBeGreaterThan(0);
+      expect(event.weeklyProbability, event.id).toBeLessThanOrEqual(1);
+      expect(Number.isInteger(event.cooldownWeeks), event.id).toBe(true);
+      expect(event.cooldownWeeks, event.id).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("todas las opciones declaran trade-offs legibles y efectos finitos", () => {
+    for (const event of dynamicCatalog.events) {
+      for (const option of event.options) {
+        expect(option.tradeoffSummary.length, `${event.id}/${option.id}`).toBeGreaterThan(0);
+        for (const value of Object.values(option.effects)) {
+          if (value !== undefined) {
+            expect(Number.isFinite(value), `${event.id}/${option.id}`).toBe(true);
+          }
+        }
+        for (const modifier of option.temporaryModifiers) {
+          expect(modifier.durationWeeks, `${event.id}/${modifier.id}`).toBeGreaterThan(0);
+          expect(Object.keys(modifier.effects).length, `${event.id}/${modifier.id}`).toBeGreaterThan(0);
+          for (const value of Object.values(modifier.effects)) {
+            if (value !== undefined) {
+              expect(Number.isFinite(value), `${event.id}/${modifier.id}`).toBe(true);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("acepta eventos generales con condiciones de disparo vacías", () => {
+    const general = { ...firstDynamicEvent(), triggerConditions: [] };
+    expect(DynamicEventSchema.safeParse(general).success).toBe(true);
+  });
+
+  it("no filtra por countryId: el catálogo es 100 % data-driven", () => {
+    expect(JSON.stringify(RAW_DYNAMIC_EVENTS)).not.toContain("countryId");
+    for (const event of dynamicCatalog.events) {
+      expect(Object.keys(event)).not.toContain("countryId");
+    }
+  });
+});
+
+describe("DynamicEventCatalogSchema — casos negativos", () => {
+  it("rechaza NaN o probabilidades fuera de rango", () => {
+    for (const weeklyProbability of [Number.NaN, 0, 1.1]) {
+      const invalid = catalogWithFirstDynamicEvent((event) => ({
+        ...event,
+        weeklyProbability,
+      }));
+      expect(DynamicEventCatalogSchema.safeParse(invalid).success).toBe(false);
+    }
+  });
+
+  it("rechaza eventos con menos de 2 opciones", () => {
+    const invalid = catalogWithFirstDynamicEvent((event) => ({
+      ...event,
+      options: event.options.slice(0, 1),
+    }));
+    expect(DynamicEventCatalogSchema.safeParse(invalid).success).toBe(false);
+  });
+
+  it("rechaza IDs de opción duplicados dentro de un evento", () => {
+    const invalid = catalogWithFirstDynamicEvent((event) => {
+      const [first] = event.options;
+      if (!first) throw new Error("el evento de prueba no tiene opciones");
+      return { ...event, options: [first, { ...first }] };
+    });
+    expect(DynamicEventCatalogSchema.safeParse(invalid).success).toBe(false);
+  });
+
+  it("rechaza IDs de evento duplicados", () => {
+    const first = firstDynamicEvent();
+    const invalid = { ...dynamicCatalog, events: [...dynamicCatalog.events, first] };
+    expect(DynamicEventCatalogSchema.safeParse(invalid).success).toBe(false);
+  });
+
+  it("rechaza operadores y métricas inválidas", () => {
+    const invalidOperator = catalogWithFirstDynamicEvent((event) => ({
+      ...event,
+      triggerConditions: [
+        { metric: "inflationRate", operator: "==", threshold: 0.1 },
+      ],
+    }));
+    const invalidMetric = catalogWithFirstDynamicEvent((event) => ({
+      ...event,
+      triggerConditions: [
+        { metric: "gdpPerCapita", operator: ">=", threshold: 1000 },
+      ],
+    }));
+    expect(DynamicEventCatalogSchema.safeParse(invalidOperator).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(invalidMetric).success).toBe(false);
+  });
+
+  it("rechaza NaN en los efectos y modificadores temporales inválidos", () => {
+    const nanEffect = catalogWithFirstDynamicEvent((event) => {
+      const [first] = event.options;
+      if (!first) throw new Error("el evento de prueba no tiene opciones");
+      return {
+        ...event,
+        options: [
+          { ...first, effects: { ...first.effects, fiscalBalanceBillionsUsd: Number.NaN } },
+          ...event.options.slice(1),
+        ],
+      };
+    });
+    const emptyModifierEffects = catalogWithFirstDynamicEvent((event) => {
+      const [first] = event.options;
+      if (!first) throw new Error("el evento de prueba no tiene opciones");
+      return {
+        ...event,
+        options: [
+          {
+            ...first,
+            temporaryModifiers: [
+              {
+                id: "empty",
+                name: "Vacío",
+                description: "Sin efectos",
+                durationWeeks: 4,
+                effects: {},
+              },
+            ],
+          },
+          ...event.options.slice(1),
+        ],
+      };
+    });
+    const duplicateModifier = catalogWithFirstDynamicEvent((event) => {
+      const [first] = event.options;
+      if (!first) throw new Error("el evento de prueba no tiene opciones");
+      const modifier = {
+        id: "dup",
+        name: "Duplicado",
+        description: "Repetido",
+        durationWeeks: 2,
+        effects: { stability: 1 },
+      };
+      return {
+        ...event,
+        options: [
+          { ...first, temporaryModifiers: [modifier, { ...modifier }] },
+          ...event.options.slice(1),
+        ],
+      };
+    });
+    expect(DynamicEventCatalogSchema.safeParse(nanEffect).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(emptyModifierEffects).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(duplicateModifier).success).toBe(false);
+  });
+});
+
+describe("NewsTemplateCatalogSchema — catálogo real", () => {
+  it("valida el banco de plantillas y sus IDs únicos", () => {
+    expect(newsCatalog.templates.length).toBeGreaterThanOrEqual(25);
+    const ids = newsCatalog.templates.map((template) => template.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("cubre todos los remitentes y categorías del Buzón", () => {
+    const senders = new Set(newsCatalog.templates.map((template) => template.sender));
+    for (const sender of NewsTemplateSenderSchema.options) {
+      expect(senders.has(sender), sender).toBe(true);
+    }
+    const categories = new Set(newsCatalog.templates.map((template) => template.category));
+    for (const category of NewsTemplateCategorySchema.options) {
+      expect(categories.has(category), category).toBe(true);
+    }
+  });
+
+  it("usa solo placeholders permitidos y sin llaves sueltas", () => {
+    const allowed = new Set<string>(NEWS_TEMPLATE_PLACEHOLDERS);
+    for (const template of newsCatalog.templates) {
+      for (const text of [template.title, template.body]) {
+        for (const match of text.matchAll(/\{([a-z_]+)\}/g)) {
+          expect(allowed.has(match[1] ?? ""), `${template.id}: ${match[0]}`).toBe(true);
+        }
+        expect(text.replace(/\{[a-z_]+\}/g, ""), template.id).not.toMatch(/[{}]/);
+      }
+    }
+  });
+});
+
+describe("NewsTemplateCatalogSchema — casos negativos", () => {
+  it("rechaza placeholders desconocidos y llaves desbalanceadas", () => {
+    const unknown = catalogWithFirstTemplate((template) => ({
+      ...template,
+      body: "Texto con {bogus} inválido.",
+    }));
+    const unbalanced = catalogWithFirstTemplate((template) => ({
+      ...template,
+      title: "Título con {country sin cerrar",
+    }));
+    expect(NewsTemplateCatalogSchema.safeParse(unknown).success).toBe(false);
+    expect(NewsTemplateCatalogSchema.safeParse(unbalanced).success).toBe(false);
+  });
+
+  it("rechaza IDs duplicados y la falta de un remitente del Buzón", () => {
+    const first = firstNewsTemplate();
+    const duplicated = { ...newsCatalog, templates: [...newsCatalog.templates, first] };
+    const withoutComercio = {
+      ...newsCatalog,
+      templates: newsCatalog.templates.filter((template) => template.sender !== "comercio"),
+    };
+    expect(NewsTemplateCatalogSchema.safeParse(duplicated).success).toBe(false);
+    expect(NewsTemplateCatalogSchema.safeParse(withoutComercio).success).toBe(false);
+  });
+});
+
+describe("WorldEventCatalogSchema — catálogo ampliado 2022–2026", () => {
+  it("valida el catálogo y conserva los 8 eventos base de 2022", () => {
+    const ids = new Set(historicalCatalog.events.map((event) => event.id));
+    for (const event of base2022Catalog.events) {
+      expect(ids.has(event.id), event.id).toBe(true);
+    }
+    expect(historicalCatalog.events.length).toBeGreaterThan(base2022Catalog.events.length);
+  });
+
+  it("cubre 2022, 2023, 2024, 2025 y 2026 con fechas dentro del rango", () => {
+    const years = new Set(historicalCatalog.events.map((event) => Number(event.date.slice(0, 4))));
+    for (const year of [2022, 2023, 2024, 2025, 2026]) {
+      expect(years.has(year), String(year)).toBe(true);
+    }
+    for (const event of historicalCatalog.events) {
+      expect(event.date >= "2022-01", event.id).toBe(true);
+      expect(event.date <= "2026-12", event.id).toBe(true);
+    }
+  });
+
+  it("solo referencia países del catálogo y no repite IDs", () => {
+    const ids = historicalCatalog.events.map((event) => event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const event of historicalCatalog.events) {
+      for (const code of event.affectedCountries) {
+        expect(ISO3_CODES.has(code), `${event.id}: ${code}`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("robustez compartida", () => {
+  it("no muta los catálogos crudos al validarlos", () => {
+    const dynamicSnapshot = JSON.stringify(RAW_DYNAMIC_EVENTS);
+    const newsSnapshot = JSON.stringify(RAW_NEWS_TEMPLATES);
+    const historicalSnapshot = JSON.stringify(RAW_EVENTS_2022_2026);
+    DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+    NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
+    WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026);
+    expect(JSON.stringify(RAW_DYNAMIC_EVENTS)).toBe(dynamicSnapshot);
+    expect(JSON.stringify(RAW_NEWS_TEMPLATES)).toBe(newsSnapshot);
+    expect(JSON.stringify(RAW_EVENTS_2022_2026)).toBe(historicalSnapshot);
+  });
+
+  it("es determinista: dos validaciones producen el mismo resultado", () => {
+    expect(DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS)).toEqual(dynamicCatalog);
+    expect(NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES)).toEqual(newsCatalog);
+    expect(WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026)).toEqual(historicalCatalog);
+  });
+});

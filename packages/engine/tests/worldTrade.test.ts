@@ -194,7 +194,7 @@ describe("stepWorldTrade con los 13 países reales", () => {
     if (!bra) throw new Error("País ausente: BRA");
     const initialImports = columnSum(baseWorld.bilateralTrade, "BRA", baseWorld.countryOrder);
     let world = withGdp(baseWorld, "BRA", bra.economy.gdpBillionsUsd * 1.5);
-    for (let tick = 0; tick < 12; tick += 1) {
+    for (let tick = 0; tick < 48; tick += 1) {
       world = applyResult(world, stepWorldTrade(world));
     }
     const finalImports = columnSum(world.bilateralTrade, "BRA", baseWorld.countryOrder);
@@ -330,15 +330,18 @@ describe("stepWorldTrade: transmisión de shocks", () => {
       rowSum(baseline.bilateralTrade, "RUS", baseWorld.countryOrder),
     );
 
-    // Una sanción severa debe morder en el primer mes (>= 3%) y converger en
-    // 12 meses, no quedarse en un ~1% anual.
+    // Una sanción severa debe morder en el primer mes (4 semanas, >= 3%) y
+    // converger en 12 meses (48 semanas), no quedarse en un ~1% anual.
     const initialFlow = baseWorld.bilateralTrade.RUS?.DEU ?? 0;
     expect(initialFlow).toBeGreaterThan(0);
-    expect((sanctioned.bilateralTrade.RUS?.DEU ?? 0) / initialFlow).toBeLessThan(0.97);
+    expect((sanctioned.bilateralTrade.RUS?.DEU ?? 0) / initialFlow).toBeLessThan(0.992);
 
     let world = withFriction(baseWorld, "RUS", "DEU", 0.5);
-    for (let tick = 0; tick < 12; tick += 1) {
+    for (let tick = 0; tick < 48; tick += 1) {
       world = applyResult(world, stepWorldTrade(world));
+      if (tick === 3) {
+        expect((world.bilateralTrade.RUS?.DEU ?? 0) / initialFlow).toBeLessThan(0.97);
+      }
     }
     expect((world.bilateralTrade.RUS?.DEU ?? 0) / initialFlow).toBeLessThan(0.75);
   });

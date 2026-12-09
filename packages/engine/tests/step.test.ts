@@ -45,13 +45,14 @@ function sectorTotal(state: SingleCountryWorldState): number {
 }
 
 describe("step", () => {
-  it("avanza tick y calendario y devuelve un informe completo", () => {
+  it("avanza tick y calendario semanal y devuelve un informe completo", () => {
     const initial = createInitialState(colProfile);
     const { state, report } = step(initial, {}, createRng("step-col"));
 
     expect(state.tick).toBe(initial.tick + 1);
     expect(state.year).toBe(2022);
-    expect(state.month).toBe(2);
+    expect(state.month).toBe(1);
+    expect(state.week).toBe(2);
 
     for (const key of REPORT_KEYS) {
       const metric = report[key];
@@ -140,15 +141,39 @@ describe("step", () => {
     expect(first).toEqual(second);
   });
 
-  it("pasa de diciembre a enero del año siguiente", () => {
+  it("pasa de la semana 4 de diciembre a la semana 1 de enero del año siguiente", () => {
     const initial = createInitialState(colProfile);
-    const december: SingleCountryWorldState = { ...initial, tick: 11, year: 2023, month: 12 };
+    const decemberWeek4: SingleCountryWorldState = {
+      ...initial,
+      tick: 47,
+      year: 2023,
+      month: 12,
+      week: 4,
+    };
 
-    const { state } = step(december, {}, createRng("rollover"));
+    const { state } = step(decemberWeek4, {}, createRng("rollover"));
 
-    expect(state.tick).toBe(12);
+    expect(state.tick).toBe(48);
+    expect(state.week).toBe(1);
     expect(state.month).toBe(1);
     expect(state.year).toBe(2024);
+  });
+
+  it("avanza exactamente 1 año en 48 ticks semanales (1->2->3->4->1)", () => {
+    let state = createInitialState(colProfile);
+    const rng = createRng("one-year");
+    const weeksSeen: number[] = [state.week];
+
+    for (let i = 0; i < 48; i += 1) {
+      state = step(state, {}, rng).state;
+      weeksSeen.push(state.week);
+    }
+
+    expect(weeksSeen.slice(0, 5)).toEqual([1, 2, 3, 4, 1]);
+    expect(state.tick).toBe(48);
+    expect(state.year).toBe(2023);
+    expect(state.month).toBe(1);
+    expect(state.week).toBe(1);
   });
 
   it("mantiene invariantes numéricos: PIB sectorial, participaciones e índices", () => {
@@ -176,4 +201,17 @@ describe("step", () => {
       3;
     expect(report.infrastructure.value).toBeCloseTo(infrastructureAverage, 6);
   });
+
+  it.each([0, 5, 1.5, Number.NaN])(
+    "rechaza con RangeError un valor inválido de week (%s)",
+    (invalidWeek) => {
+      const initial = createInitialState(colProfile);
+      const invalidState = {
+        ...initial,
+        week: invalidWeek as SingleCountryWorldState["week"],
+      };
+
+      expect(() => step(invalidState, {}, createRng("invalid-week"))).toThrow(RangeError);
+    },
+  );
 });

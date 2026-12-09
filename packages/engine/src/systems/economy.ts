@@ -1,5 +1,5 @@
 import type { EngineConfig } from "../config/constants";
-import { annualToMonthlyRate, assertFinite, clamp } from "../core/math";
+import { annualToWeeklyRate, assertFinite, clamp } from "../core/math";
 import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
 import type {
   CountryRuntimeState,
@@ -184,6 +184,35 @@ export function stepEconomy(
     },
   ];
 
+  // La seguridad aporta una tasa anual por punto de índice respecto del neutro;
+  // los modificadores estructurales ya traen su efecto anual calibrado.
+  const securityWeeklyGrowth = annualToWeeklyRate(
+    economy.security.growthAnnualSensitivity *
+      (assertFinite(
+        country.security.securityIndex,
+        `economy(${country.id}).securityIndex`,
+      ) -
+        economy.security.neutralIndex),
+  );
+  const modifierGrowth = country.structuralModifiers.flatMap((modifier) => {
+    const effect = modifier.effects.gdpGrowthAnnual;
+    if (effect === undefined) {
+      return [];
+    }
+    const weekly = annualToWeeklyRate(
+      assertFinite(effect, `economy(${country.id}).${modifier.id}.gdpGrowthAnnual`),
+    );
+    return weekly === 0
+      ? []
+      : [
+          {
+            id: `structural_modifier:${modifier.id}`,
+            label: modifier.name,
+            weekly,
+          },
+        ];
+  });
+
   const previousTotal = assertFinite(
     SECTOR_IDS.reduce((total, id) => total + country.sectorGdpBillions[id], 0),
     `economy(${country.id}).previousGdp`,
@@ -242,7 +271,8 @@ export function stepEconomy(
       },
     ];
 
-    const baseGrowth = annualToMonthlyRate(sectorConfig.baseGrowthAnnual);
+    const baseGrowth = annualToWeeklyRate(sectorConfig.baseGrowthAnnual);
+    const weeklySensitivity = economy.sensitivityScale / config.time.weeksPerMonth;
     let growth = baseGrowth;
     const sectorDeltas: Array<{ id: string; label: string; delta: number }> = [
       { id: "base_growth", label: "Crecimiento base", delta: previous * baseGrowth },
@@ -250,9 +280,24 @@ export function stepEconomy(
 
     for (const spec of specs) {
       const contribution =
-        spec.sign * sectorConfig[spec.beta] * spec.signal * economy.sensitivityScale;
+        spec.sign * sectorConfig[spec.beta] * spec.signal * weeklySensitivity;
       growth += contribution;
       sectorDeltas.push({ id: spec.id, label: spec.label, delta: previous * contribution });
+    }
+
+    growth += securityWeeklyGrowth;
+    sectorDeltas.push({
+      id: "security_index",
+      label: "Índice de seguridad",
+      delta: previous * securityWeeklyGrowth,
+    });
+    for (const modifier of modifierGrowth) {
+      growth += modifier.weekly;
+      sectorDeltas.push({
+        id: modifier.id,
+        label: modifier.label,
+        delta: previous * modifier.weekly,
+      });
     }
 
     const shock = assertFinite(
@@ -266,8 +311,8 @@ export function stepEconomy(
 
     const boundedGrowth = clamp(
       assertFinite(growth, `economy(${country.id}).${id}.growth`),
-      economy.minMonthlyGrowth,
-      economy.maxMonthlyGrowth,
+      economy.minMonthlyGrowth / config.time.weeksPerMonth,
+      economy.maxMonthlyGrowth / config.time.weeksPerMonth,
     );
 
     // Protege contra PIB sectorial no finito o no positivo: conserva el nivel previo.
@@ -315,11 +360,11 @@ export function stepEconomy(
   const monthlyGdpGrowth =
     previousTotal > 0 ? assertFinite(safeTotal / previousTotal - 1, "monthlyGdpGrowth") : 0;
 
-  const populationMonthlyGrowth = annualToMonthlyRate(
+  const populationWeeklyGrowth = annualToWeeklyRate(
     country.demographics.populationGrowthRate,
   );
   const realPerCapitaGrowth =
-    (1 + monthlyGdpGrowth) / Math.max(1 + populationMonthlyGrowth, 1e-9) - 1;
+    (1 + monthlyGdpGrowth) / Math.max(1 + populationWeeklyGrowth, 1e-9) - 1;
   const gdpPerCapitaPppUsd = assertFinite(
     country.economy.gdpPerCapitaPppUsd * (1 + realPerCapitaGrowth),
     `economy(${country.id}).gdpPerCapitaPppUsd`,

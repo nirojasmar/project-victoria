@@ -1,8 +1,13 @@
 import type { TrackedMetric } from "../core/tracked";
 import type { CountryProfile } from "./countryProfile";
+import type { CountryCrisesState, CrisisAlert } from "./crises";
+import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journal";
 
 /** Identificadores de los cinco sectores productivos. */
 export type SectorId = keyof CountryProfile["economy"]["sectors"];
+
+/** Semana dentro del mes comercial de 4 semanas (`1..4`). */
+export type WeekOfMonth = 1 | 2 | 3 | 4;
 
 /** PIB sectorial absoluto del mes en curso, en miles de millones USD. */
 export type SectorGdpBillions = Record<SectorId, number>;
@@ -13,6 +18,8 @@ export type SectorGdpBillions = Record<SectorId, number>;
  */
 export interface CountryRuntimeState {
   id: string;
+  /** Nombre legible del país (ej. "Colombia"); los estados antiguos pueden carecer de él. */
+  name?: string;
   /** Región geográfica/económica declarada en el perfil (ej. "Europa", "Global"). */
   region: string;
   /** Si el país es jugable o queda bajo control de la IA. */
@@ -23,6 +30,14 @@ export interface CountryRuntimeState {
   trade: CountryProfile["trade"];
   infrastructure: CountryProfile["infrastructure"];
   politics: CountryProfile["politics"];
+  /** Seguridad interior y severidad del conflicto interno. */
+  security: CountrySecurity;
+  /** Estado persistente de las crisis agudas (deuda, reservas, inflación, social). */
+  crises: CountryCrisesState;
+  /** Modificadores estructurales actualmente activos en el país. */
+  structuralModifiers: StructuralModifier[];
+  /** Objetivos de Journal y su progreso acumulado. */
+  journalEntries: JournalEntry[];
   sectorGdpBillions: SectorGdpBillions;
   /** Índice 0-100 de atractivo para la inversión privada. */
   investmentClimate: number;
@@ -48,11 +63,12 @@ export interface GlobalEnvironmentState {
   globalDemandGrowthAnnual: number;
 }
 
-/** Estado completo de la simulación de un país en el mes en curso. */
+/** Estado completo de la simulación de un país en el tick semanal en curso. */
 export interface SingleCountryWorldState {
   tick: number;
   year: number;
   month: number;
+  week: WeekOfMonth;
   country: CountryRuntimeState;
   global: GlobalEnvironmentState;
 }
@@ -90,4 +106,10 @@ export interface MonthlyReport {
   exchangeRateIndex: TrackedMetric;
   /** Rendimiento anual del bono soberano a 10 años, en decimal. */
   bondYield10y: TrackedMetric;
+  /** Índice de seguridad interior del tick, cuando el mundo lo calcula. */
+  securityIndex?: TrackedMetric;
+  /** Alertas de crisis vigentes al cierre del tick. */
+  crisisAlerts?: CrisisAlert[];
+  /** Objetivos de Journal completados en este tick. */
+  newlyCompletedJournalIds?: string[];
 }

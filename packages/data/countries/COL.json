@@ -65,6 +65,130 @@
     "governmentApproval": 24.0,
     "startingSituation": "Fuerte rebote post-pandemia (+10.7% en 2021), pero tras el Paro Nacional de 2021 perdió el grado de inversión; entra a elecciones presidenciales de 2022 con alta polarización y déficit fiscal."
   },
+  "security": {
+    "securityIndex": 42.0,
+    "internalConflictSeverity": 0.65
+  },
+  "structuralModifiers": [
+    {
+      "id": "col_internal_conflict",
+      "name": "Conflicto armado y control territorial",
+      "description": "Presencia de grupos armados ilegales, economías ilícitas y violencia rural que encarecen la inversión y limitan la movilidad.",
+      "severity": 0.8,
+      "effects": {
+        "securityIndex": -6.0,
+        "investmentClimate": -10.0,
+        "transport": -5.0,
+        "stability": -6.0,
+        "gdpGrowthAnnual": -0.006,
+        "taxCollection": -0.01
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "col_pacification",
+      "title": "Pacificación y Control Territorial",
+      "description": "Recuperar el control estatal del territorio y garantizar la seguridad para desbloquear la inversión y la conectividad rural.",
+      "category": "security",
+      "targetConditions": [
+        {
+          "metric": "securityIndex",
+          "operator": ">=",
+          "threshold": 72.0,
+          "label": "Índice de seguridad ≥ 72"
+        },
+        {
+          "metric": "transport",
+          "operator": ">=",
+          "threshold": 65.0,
+          "label": "Infraestructura de transporte ≥ 65"
+        }
+      ],
+      "requiredWeeks": 24,
+      "removesModifierId": "col_internal_conflict",
+      "rewardModifier": {
+        "id": "col_development_dividend",
+        "name": "Dividendo de paz y desarrollo",
+        "description": "La pacificación libera territorios productivos, reduce costos logísticos y atrae inversión.",
+        "severity": 0.5,
+        "effects": {
+          "investmentClimate": 6.0,
+          "gdpGrowthAnnual": 0.005,
+          "taxCollection": 0.008,
+          "stability": 4.0
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "col_fiscal_rule",
+      "title": "Regla Fiscal y Sostenibilidad",
+      "description": "Ordenar las finanzas públicas para preservar el acceso al mercado y la calificación soberana.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.55,
+          "label": "Deuda ≤ 55% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.025,
+          "label": "Déficit fiscal ≤ 2.5% del PIB"
+        }
+      ],
+      "requiredWeeks": 16,
+      "rewardModifier": {
+        "id": "col_fiscal_credibility",
+        "name": "Credibilidad fiscal",
+        "description": "La consolidación fiscal reduce la prima de riesgo y libera recursos para inversión.",
+        "severity": 0.4,
+        "effects": {
+          "stability": 3.0,
+          "investmentClimate": 3.0,
+          "taxCollection": 0.004
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "col_formalization",
+      "title": "Formalización y Empleo Digno",
+      "description": "Ampliar el empleo formal y reducir la informalidad para sostener el crecimiento y la recaudación.",
+      "category": "development",
+      "targetConditions": [
+        {
+          "metric": "informalityRate",
+          "operator": "<=",
+          "threshold": 0.5,
+          "label": "Informalidad ≤ 50%"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": "<=",
+          "threshold": 0.11,
+          "label": "Desempleo ≤ 11%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "col_formal_economy",
+        "name": "Economía formal ampliada",
+        "description": "Más empleo formal amplía la base tributaria y eleva la productividad.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 3.0,
+          "gdpGrowthAnnual": 0.003,
+          "taxCollection": 0.008
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "deuda=WEO 2021; bono 10a=IFS; gasto=estimado (sin COFOG); salud WB+proteccion estimada; IRPF=estimado tramo salario medio",
     "aprobacion Duque 24% en pleno estallido social de 2021",

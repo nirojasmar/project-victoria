@@ -1,10 +1,20 @@
+import { z } from "zod";
 import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
+import type { DifficultyLevel } from "../config/difficulty";
+import { CrisisIdSchema, type CrisisId } from "./crises";
+import type { InboxMessage } from "./inbox";
+import type {
+  ActiveTemporaryModifier,
+  PendingInteractiveEvent,
+  ResolvedInteractiveEvent,
+} from "./interactiveEvents";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
   MonthlyReport,
   PolicyDecisions,
+  WeekOfMonth,
 } from "./simulationState";
 
 /** Código ISO3 en mayúsculas que identifica a un actor del mundo (ej. "COL", "RDM"). */
@@ -60,12 +70,41 @@ export interface AiCountryMemory {
   lastReasons: string[];
 }
 
-/** Estado completo del mundo acoplado en el mes en curso. */
+/** Situación global de la partida. */
+export type GameStatus = "playing" | "defeat" | "milestone_reached";
+
+/** Desenlace de la partida: derrota por colapso o hito de 10 años alcanzado. */
+export interface GameOverState {
+  status: GameStatus;
+  /** Explicación legible del desenlace, en español. */
+  reason?: string;
+  /** Crisis que provocó la derrota, si la hubo. */
+  crisisType?: CrisisId;
+  /** Tick en el que se alcanzó el desenlace. */
+  tick?: number;
+}
+
+/** Validación estricta del estado de la partida. */
+export const GameStatusSchema = z.enum(["playing", "defeat", "milestone_reached"]);
+
+/** Validación estricta del desenlace de la partida. */
+export const GameOverStateSchema = z
+  .object({
+    status: GameStatusSchema,
+    reason: z.string().optional(),
+    crisisType: CrisisIdSchema.optional(),
+    tick: z.number().int().nonnegative().optional(),
+  })
+  .strict();
+
+/** Estado completo del mundo acoplado en el tick semanal en curso. */
 export interface WorldState {
   tick: number;
   year: number;
   month: number;
+  week: WeekOfMonth;
   mode: SimulationMode;
+  difficulty: DifficultyLevel;
   /** Orden canónico de países para determinismo total. */
   countryOrder: readonly CountryId[];
   countries: Record<CountryId, CountryRuntimeState>;
@@ -74,6 +113,25 @@ export interface WorldState {
   tradeFrictions: TradeFrictionMatrix;
   aiMemory: Record<CountryId, AiCountryMemory>;
   triggeredEvents: readonly ActiveEventRecord[];
+  /** Eventos interactivos esperando una decisión del jugador. */
+  pendingEvents: readonly PendingInteractiveEvent[];
+  /** Historial acotado de eventos interactivos resueltos (jugador o IA). */
+  resolvedEvents: readonly ResolvedInteractiveEvent[];
+  /**
+   * Tick de expiración del cooldown por país y evento (`tick >= valor` vuelve a
+   * estar elegible). Determinista y serializable.
+   */
+  interactiveEventCooldowns: Record<CountryId, Record<string, number>>;
+  /** Modificadores estructurales temporales con expiración automática. */
+  activeTemporaryModifiers: readonly ActiveTemporaryModifier[];
+  /** Buzón del jugador, acotado a los mensajes más recientes. */
+  inbox: readonly InboxMessage[];
+  /** Tick de expiración por clave de aviso (`tick >= valor` vuelve a ser elegible). */
+  inboxCooldowns: Record<string, number>;
+  /** Desenlace de la partida; `playing` mientras no haya derrota ni hito. */
+  gameStatus: GameOverState;
+  /** País controlado por el jugador; su colapso decide la derrota. */
+  playerCountryId?: CountryId;
 }
 
 /**
@@ -99,6 +157,11 @@ export interface WorldMonthlyReport {
     { applied: boolean; decisions: PolicyDecisions; reasons: string[] }
   >;
   eventsTriggered: readonly ActiveEventRecord[];
+  /** Eventos interactivos disparados o resueltos en este tick. */
+  interactiveEvents?: {
+    triggered: readonly PendingInteractiveEvent[];
+    resolved: readonly ResolvedInteractiveEvent[];
+  };
 }
 
 const ISO3_PATTERN = /^[A-Z]{3}$/;

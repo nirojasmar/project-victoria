@@ -1,6 +1,6 @@
 import type { EngineConfig } from "../config/constants";
 import { assertFinite, clamp } from "../core/math";
-import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
+import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
 
 /** Índices físicos de infraestructura, en `[0, 100]`. */
@@ -34,8 +34,10 @@ function stepIndex(
   previous: number,
   country: CountryRuntimeState,
   config: EngineConfig,
+  structuralDrivers: Driver[] = [],
 ): IndexStep {
-  const { infrastructure } = config;
+  const { infrastructure, time } = config;
+  const weeksPerMonth = time.weeksPerMonth;
   const spendingShare = country.fiscal.budgetPctGdp.infrastructure;
 
   // shortcut: sin índice de corrupción en el perfil se usa la informalidad como
@@ -52,15 +54,23 @@ function stepIndex(
   );
 
   const investmentDelta = assertFinite(
-    infrastructure.spendingEfficiency[id] * spendingShare * corruptionEfficiency * diminishingReturns,
+    (infrastructure.spendingEfficiency[id] / weeksPerMonth) *
+      spendingShare *
+      corruptionEfficiency *
+      diminishingReturns,
     `infrastructure.${id}.publicInvestment`,
   );
 
   const metric = createTrackedMetric(
     previous,
     [
-      { id: "depreciation", label: "Depreciación", delta: -infrastructure.monthlyDepreciation[id] },
+      {
+        id: "depreciation",
+        label: "Depreciación",
+        delta: -infrastructure.monthlyDepreciation[id] / weeksPerMonth,
+      },
       { id: "public_investment", label: "Inversión pública", delta: investmentDelta },
+      ...structuralDrivers,
     ],
     [infrastructure.minIndex, infrastructure.maxIndex],
   );
@@ -82,8 +92,32 @@ export function stepInfrastructure(
   country: CountryRuntimeState,
   config: EngineConfig,
 ): InfrastructureStepResult {
+  // El efecto `transport` de un modificador es un lastre anual en puntos de
+  // índice; se aplica en cuarentaiochoavos para no destruir el stock de golpe.
+  const transportStructural: Driver[] = country.structuralModifiers.flatMap((modifier) => {
+    const effect = modifier.effects.transport;
+    if (effect === undefined) {
+      return [];
+    }
+    return [
+      {
+        id: `structural_modifier:${modifier.id}`,
+        label: modifier.name,
+        delta:
+          assertFinite(effect, `infrastructure.${modifier.id}.transport`) /
+          config.time.ticksPerYear,
+      },
+    ];
+  });
+
   const energy = stepIndex("energy", country.infrastructure.energy, country, config);
-  const transport = stepIndex("transport", country.infrastructure.transport, country, config);
+  const transport = stepIndex(
+    "transport",
+    country.infrastructure.transport,
+    country,
+    config,
+    transportStructural,
+  );
   const telecom = stepIndex("telecom", country.infrastructure.telecom, country, config);
 
   return {

@@ -186,6 +186,38 @@ describe("protocolo de simulación y cliente", () => {
     }
   });
 
+  it("usa la dificultad estándar por defecto y respeta la elegida", async () => {
+    const defaultClient = makeClient();
+    const initial = await defaultClient.initWorld({
+      seed: SEED,
+      mode: "sandbox",
+      playerCountryId: PLAYER,
+    });
+    expect(initial.world.difficulty).toBe("standard");
+
+    const hardClient = makeClient();
+    const hard = await hardClient.initWorld({
+      seed: SEED,
+      mode: "sandbox",
+      playerCountryId: PLAYER,
+      difficulty: "hard",
+    });
+    expect(hard.world.difficulty).toBe("hard");
+  });
+
+  it("rechaza una dificultad desconocida", async () => {
+    const client = makeClient();
+    await expectError(
+      client.initWorld({
+        seed: SEED,
+        mode: "sandbox",
+        playerCountryId: PLAYER,
+        difficulty: "imposible" as never,
+      }),
+      "INVALID_REQUEST",
+    );
+  });
+
   it("dispara eventos solo en modo histórico", async () => {
     const historical = makeClient();
     await historical.initWorld({
@@ -193,11 +225,11 @@ describe("protocolo de simulación y cliente", () => {
       mode: "historical_2022",
       playerCountryId: PLAYER,
     });
-    const historicalState = await historical.stepMonths({ count: 2 });
+    const historicalState = await historical.stepMonths({ count: 5 });
 
     const sandbox = makeClient();
     await sandbox.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
-    const sandboxState = await sandbox.stepMonths({ count: 2 });
+    const sandboxState = await sandbox.stepMonths({ count: 5 });
 
     expect(historicalState.world.triggeredEvents.length).toBeGreaterThan(0);
     expect(historicalState.lastReport?.eventsTriggered.length).toBeGreaterThan(0);

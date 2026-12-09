@@ -65,6 +65,92 @@
     "governmentApproval": 80.0,
     "startingSituation": "Fuerte dependencia petrolera (>78% de exportaciones), finanzas públicas saneadas y concentración de poder en MBS para impulsar la diversificación económica de Visión 2030."
   },
+  "security": {
+    "securityIndex": 70.0,
+    "internalConflictSeverity": 0.1
+  },
+  "structuralModifiers": [
+    {
+      "id": "sau_oil_dependence",
+      "name": "Dependencia del petróleo",
+      "description": "La concentración de ingresos y exportaciones en hidrocarburos expone la economía a la volatilidad del crudo.",
+      "severity": 0.6,
+      "effects": {
+        "investmentClimate": -3.0,
+        "gdpGrowthAnnual": -0.004,
+        "stability": -2.0
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "sau_diversification",
+      "title": "Diversificación Productiva",
+      "description": "Desarrollar sectores no petroleros y atraer inversión privada para reducir la dependencia del crudo.",
+      "category": "development",
+      "targetConditions": [
+        {
+          "metric": "gdpGrowthAnnual",
+          "operator": ">=",
+          "threshold": 0.04,
+          "label": "Crecimiento ≥ 4%"
+        },
+        {
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 65.0,
+          "label": "Clima de inversión ≥ 65"
+        }
+      ],
+      "requiredWeeks": 24,
+      "removesModifierId": "sau_oil_dependence",
+      "rewardModifier": {
+        "id": "sau_non_oil_engine",
+        "name": "Motor no petrolero",
+        "description": "Una base productiva diversificada estabiliza el crecimiento y el empleo.",
+        "severity": 0.45,
+        "effects": {
+          "investmentClimate": 4.0,
+          "gdpGrowthAnnual": 0.004,
+          "taxCollection": 0.005
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "sau_fiscal_buffer",
+      "title": "Colchón Fiscal",
+      "description": "Fortalecer reservas y reducir deuda para amortiguar los ciclos del petróleo.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.2,
+          "label": "Deuda ≤ 20% del PIB"
+        },
+        {
+          "metric": "reservesBillionsUsd",
+          "operator": ">=",
+          "threshold": 520.0,
+          "label": "Reservas ≥ 520 mil millones USD"
+        }
+      ],
+      "requiredWeeks": 16,
+      "rewardModifier": {
+        "id": "sau_sovereign_fund",
+        "name": "Fondo soberano reforzado",
+        "description": "Un colchón financiero sólido reduce la prima de riesgo y sostiene la inversión.",
+        "severity": 0.35,
+        "effects": {
+          "stability": 3.0,
+          "investmentClimate": 2.0
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "informalityRate: Estimado (sin dato OIT 2021; sector público formal + empleo doméstico/informal ~15-20%)",
     "arancel: dato 2020 (no hay 2021)",

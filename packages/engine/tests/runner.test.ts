@@ -1,19 +1,29 @@
 import { describe, expect, it } from "vitest";
 import COL from "../../data/countries/COL.json";
 import { createInitialState } from "../src/core/initState";
+import { historyDate } from "../src/core/history";
 import { runSimulation } from "../src/core/runner";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type { PolicyDecisions, SingleCountryWorldState } from "../src/schema/simulationState";
 
 const colProfile = CountryProfileSchema.parse(COL);
 
+describe("historyDate", () => {
+  it("formatea año, mes y semana como YYYY-MM-S#", () => {
+    expect(historyDate(2022, 1, 1)).toBe("2022-01-S1");
+    expect(historyDate(2022, 12, 4)).toBe("2022-12-S4");
+    expect(historyDate(5, 3, 2)).toBe("0005-03-S2");
+    expect(historyDate(2022, 1)).toBe("2022-01-S1");
+  });
+});
+
 describe("runSimulation", () => {
-  it("genera series de longitud months + 1 con fechas YYYY-MM", () => {
+  it("genera series de longitud months + 1 con fechas YYYY-MM-S#", () => {
     const { history } = runSimulation(colProfile, { months: 120, seed: "history" });
 
     expect(history.ticks).toHaveLength(121);
     expect(history.dates).toHaveLength(121);
-    expect(history.dates[0]).toBe(colProfile.startDate);
+    expect(history.dates[0]).toBe(`${colProfile.startDate}-S1`);
     expect(history.ticks[0]).toBe(0);
     expect(history.ticks[120]).toBe(120);
 
@@ -24,7 +34,7 @@ describe("runSimulation", () => {
       expect(series).toHaveLength(121);
     }
     for (const date of history.dates) {
-      expect(date).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
+      expect(date).toMatch(/^\d{4}-(0[1-9]|1[0-2])-S[1-4]$/);
     }
   });
 

@@ -1,5 +1,6 @@
 import { POLICY_LIMITS, type CountryRuntimeState, type PolicyDecisions } from "@victoria/engine";
 import { formatPercent, formatSignedPp } from "../../lib/formatters";
+import { NumericSlider } from "../common/NumericSlider";
 
 type TaxKey = "income" | "corporate" | "consumption";
 
@@ -12,6 +13,18 @@ const TAX_SLIDERS: readonly { key: TaxKey; label: string; description: string }[
     description: "Impuesto sobre el consumo (IVA)",
   },
 ];
+
+const CENTRAL_BANK_TOOLTIP =
+  "Subir la tasa nominal eleva la tasa real (nominal − inflación), frena la inflación y atrae capital extranjero. Sin embargo, encarece el crédito y reduce el crecimiento de los sectores productivos. Bajarla estimula la actividad, pero puede acelerar los precios.";
+
+const TAX_TOOLTIPS: Record<TaxKey, string> = {
+  income:
+    "Grava la renta de las personas. Aumenta la recaudación y la redistribución, pero reduce la renta disponible y el consumo; junto al impuesto corporativo, eleva la informalidad laboral.",
+  corporate:
+    "Grava los beneficios empresariales. Aumenta la recaudación, pero deteriora el clima de inversión y eleva la informalidad, lo que frena la inversión y el crecimiento.",
+  consumption:
+    "Grava el consumo (IVA). Recauda sobre todo el PIB y es difícil de evadir, pero reduce el consumo de los hogares y es regresivo: pesa más en las rentas bajas.",
+};
 
 export interface PolicySlidersProps {
   country: CountryRuntimeState;
@@ -68,77 +81,9 @@ function RealRateBadge({
   );
 }
 
-function SliderRow({
-  id,
-  label,
-  description,
-  value,
-  currentValue,
-  min,
-  max,
-  step,
-  testId,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  description?: string;
-  value: number;
-  currentValue?: number;
-  min: number;
-  max: number;
-  step: number;
-  testId: string;
-  onChange: (value: number) => void;
-}) {
-  const delta = currentValue === undefined ? null : value - currentValue;
-  return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-sm font-medium text-slate-200">
-          {label}
-        </label>
-        <span className="text-sm font-semibold tabular-nums text-slate-100">
-          {formatPercent(value)}
-        </span>
-      </div>
-      {description ? <p className="mt-0.5 text-xs text-slate-500">{description}</p> : null}
-      <input
-        id={id}
-        type="range"
-        min={min * 100}
-        max={max * 100}
-        step={step * 100}
-        value={value * 100}
-        onChange={(event) => onChange(Number(event.target.value) / 100)}
-        aria-label={label}
-        data-testid={testId}
-        className="mt-3 w-full accent-sky-500"
-      />
-      {delta !== null ? (
-        <p className="mt-1 text-xs text-slate-400">
-          Vigente {formatPercent(currentValue ?? 0)} ·{" "}
-          <span
-            data-testid={`${testId}-delta`}
-            className={
-              Math.abs(delta) < 1e-9
-                ? "text-slate-500"
-                : delta > 0
-                  ? "text-amber-300"
-                  : "text-emerald-300"
-            }
-          >
-            {formatSignedPp(delta)} vs vigente
-          </span>
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 /**
  * Controles de política monetaria y fiscal. Sólo preparan el borrador del
- * jugador: el motor aplica los cambios al avanzar el mes.
+ * jugador: el motor aplica los cambios al avanzar la semana.
  */
 export function PolicySliders({
   country,
@@ -175,7 +120,7 @@ export function PolicySliders({
             Política monetaria e impuestos
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            El borrador no altera el mundo hasta que avanzas el mes.
+            El borrador no altera el mundo hasta que avanzas la semana.
           </p>
         </div>
         <button
@@ -190,10 +135,11 @@ export function PolicySliders({
       </div>
 
       <div className="mt-4 space-y-3">
-        <SliderRow
+        <NumericSlider
           id="central-bank-rate"
           label="Tasa de interés del banco central"
           description="Tasa nominal anual fijada por la autoridad monetaria."
+          tooltip={CENTRAL_BANK_TOOLTIP}
           value={draftRate}
           currentValue={currentRate}
           min={POLICY_LIMITS.centralBankRateMin}
@@ -216,11 +162,12 @@ export function PolicySliders({
             const currentTax = country.fiscal.taxRates[key];
             const draftTax = stagedPolicies.taxRates?.[key] ?? currentTax;
             return (
-              <SliderRow
+              <NumericSlider
                 key={key}
                 id={`tax-rate-${key}`}
                 label={label}
                 description={description}
+                tooltip={TAX_TOOLTIPS[key]}
                 value={draftTax}
                 currentValue={currentTax}
                 min={POLICY_LIMITS.taxRateMin}
@@ -253,7 +200,7 @@ export function PolicySliders({
           data-testid="staged-policy-badge"
           className="mt-3 rounded-lg border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-200"
         >
-          Hay cambios en borrador. Se aplicarán al avanzar el mes.
+          Hay cambios en borrador. Se aplicarán al avanzar la semana.
         </p>
       ) : null}
     </section>

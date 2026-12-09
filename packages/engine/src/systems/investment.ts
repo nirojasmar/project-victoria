@@ -1,11 +1,14 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
-import { assertFinite, clamp } from "../core/math";
+import { assertFinite, clamp, monthlySmoothingToWeekly } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import type { InfrastructureStepResult } from "./infrastructure";
 
 /** Campos del país que alimentan el clima de inversión. */
-type InvestmentClimateCountry = Pick<CountryRuntimeState, "id" | "fiscal" | "politics">;
+type InvestmentClimateCountry = Pick<
+  CountryRuntimeState,
+  "id" | "fiscal" | "politics" | "security" | "structuralModifiers"
+>;
 
 /** Los cinco pilares ya normalizados a [0, 100]. */
 export interface ClimatePillars {
@@ -66,9 +69,51 @@ function computePillars(
   };
 }
 
+/**
+ * Ajuste estructural del objetivo: seguridad respecto del neutro más los
+ * efectos `investmentClimate` de cada modificador activo (puntos de índice ya
+ * calibrados; la severidad no se multiplica).
+ */
+function structuralAdjustment(
+  country: InvestmentClimateCountry,
+  config: EngineConfig,
+): { total: number; drivers: Driver[] } {
+  const { securityWeight, neutralSecurityIndex } = config.investmentClimate;
+  const drivers: Driver[] = [
+    {
+      id: "security_index",
+      label: "Índice de seguridad",
+      delta:
+        securityWeight *
+        (assertFinite(
+          country.security.securityIndex,
+          `investmentClimate(${country.id}).securityIndex`,
+        ) -
+          neutralSecurityIndex),
+    },
+  ];
+
+  for (const modifier of country.structuralModifiers) {
+    const effect = modifier.effects.investmentClimate;
+    if (effect === undefined) {
+      continue;
+    }
+    drivers.push({
+      id: `structural_modifier:${modifier.id}`,
+      label: modifier.name,
+      delta: assertFinite(effect, `investmentClimate(${country.id}).${modifier.id}`),
+    });
+  }
+
+  return {
+    total: drivers.reduce((sum, driver) => sum + driver.delta, 0),
+    drivers,
+  };
+}
+
 function weightedTarget(
+  country: InvestmentClimateCountry,
   pillars: ClimatePillars,
-  id: string,
   config: EngineConfig,
 ): number {
   const { weights, minIndex, maxIndex } = config.investmentClimate;
@@ -77,11 +122,12 @@ function weightedTarget(
     weights.infrastructure * pillars.infrastructure +
     weights.corporateTax * pillars.corporateTax +
     weights.countryRisk * pillars.countryRisk +
-    weights.educationAndRd * pillars.educationAndRd;
+    weights.educationAndRd * pillars.educationAndRd +
+    structuralAdjustment(country, config).total;
 
   return assertFinite(
     clamp(target, minIndex, maxIndex),
-    `investmentClimate(${id}).target`,
+    `investmentClimate(${country.id}).target`,
   );
 }
 
@@ -94,7 +140,7 @@ export function computeInvestmentClimateTarget(
   infrastructureAverage: number,
   config: EngineConfig,
 ): number {
-  return weightedTarget(computePillars(country, infrastructureAverage, config), country.id, config);
+  return weightedTarget(country, computePillars(country, infrastructureAverage, config), config);
 }
 
 /**
@@ -120,6 +166,7 @@ export function stepInvestmentClimate(
   config: EngineConfig,
 ): InvestmentClimateStepResult {
   const { weights, monthlyInertia, minIndex, maxIndex } = config.investmentClimate;
+  const weeklyInertia = monthlySmoothingToWeekly(monthlyInertia);
 
   const previous = country.investmentClimate;
 
@@ -134,9 +181,15 @@ export function stepInvestmentClimate(
   // Cada driver es la porción de la brecha contra `previous` que aporta su
   // pilar; los pesos suman 1, así que los deltas suman el cambio total.
   const contribution = (weight: number, component: number): number =>
-    monthlyInertia * weight * (component - previous);
+    weeklyInertia * weight * (component - previous);
+
+  const structural = structuralAdjustment(country, config);
 
   const drivers: Driver[] = [
+    ...structural.drivers.map((driver) => ({
+      ...driver,
+      delta: weeklyInertia * driver.delta,
+    })),
     {
       id: "social_stability",
       label: "Estabilidad social",

@@ -48,6 +48,8 @@ function createSyntheticClient(): SimulationClient & { stepCalls: StepMonthsPayl
       rngState: { i: 0, j: 0, S: [] } as unknown as RngState,
     }),
     dispose: () => undefined,
+    markInboxRead: async () => syntheticState(tick),
+    continueGame: async () => syntheticState(tick),
   };
 }
 

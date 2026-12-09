@@ -15,7 +15,7 @@ import { runSimulation } from "../src/core/runner";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import type { PolicyDecisions, SingleCountryWorldState } from "../src/schema/simulationState";
 
-const MONTHS = 120;
+const WEEKS = 480;
 const SEED = 42;
 
 const profiles = new Map<string, CountryProfile>(
@@ -30,12 +30,12 @@ function run(id: string, policyProvider?: (state: SingleCountryWorldState) => Po
   if (!profile) {
     throw new Error(`Perfil ausente: ${id}`);
   }
-  const result = runSimulation(profile, { months: MONTHS, seed: SEED, policyProvider });
+  const result = runSimulation(profile, { months: WEEKS, seed: SEED, policyProvider });
   const final = result.history.gdp.length - 1;
   return {
     result,
     final,
-    cagr: (result.history.gdp[final]! / result.history.gdp[0]!) ** (12 / MONTHS) - 1,
+    cagr: (result.history.gdp[final]! / result.history.gdp[0]!) ** (48 / WEEKS) - 1,
   };
 }
 

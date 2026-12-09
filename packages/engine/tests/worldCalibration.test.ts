@@ -41,7 +41,7 @@ const PROFILES: CountryProfile[] = [
 ].map((raw) => CountryProfileSchema.parse(raw));
 const HISTORICAL_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(EVENTS);
 
-const MONTHS = 120;
+const WEEKS = 480;
 const DEVELOPED = ["USA", "DEU", "GBR", "JPN", "ESP"] as const;
 const EMERGING = ["COL", "MEX", "BRA", "SAU", "CHN", "RUS"] as const;
 
@@ -58,12 +58,12 @@ interface Scenario {
   final: WorldState;
 }
 
-function run(mode: WorldState["mode"], months = MONTHS): Scenario {
+function run(mode: WorldState["mode"], weeks = WEEKS): Scenario {
   const config = deterministicConfig();
   const initial = createInitialWorldState(PROFILES, { mode, config });
   const rng = createRng(`world-calibration-${mode}`);
   let world = initial;
-  for (let month = 0; month < months; month += 1) {
+  for (let week = 0; week < weeks; week += 1) {
     world = stepWorld(world, {}, rng, {
       config,
       eventCatalog: mode === "historical_2022" ? HISTORICAL_CATALOG : undefined,
@@ -73,7 +73,7 @@ function run(mode: WorldState["mode"], months = MONTHS): Scenario {
 }
 
 function annualCagr(initial: number, final: number): number {
-  return Math.pow(final / initial, 1 / (MONTHS / 12)) - 1;
+  return Math.pow(final / initial, 1 / (WEEKS / 48)) - 1;
 }
 
 function country(scenario: Scenario, id: string) {
@@ -138,6 +138,8 @@ describe.each(["sandbox", "historical_2022"] as const)(
         expect(value.fiscal.debtToGdpRatio).toBeLessThanOrEqual(3);
         expect(value.economy.exchangeRateIndex).toBeGreaterThan(60);
         expect(value.economy.exchangeRateIndex).toBeLessThan(200);
+        expect(value.crises.debt.status).not.toBe("active");
+        expect(value.crises.social.status).not.toBe("active");
       }
     });
 
@@ -154,17 +156,28 @@ describe.each(["sandbox", "historical_2022"] as const)(
     });
 
     it("distingue trayectorias según estructura sectorial e infraestructura", () => {
-      const cagrs = EMERGING.map((id) => {
+      const trajectories = EMERGING.map((id) => {
         const value = country(scenario, id);
         expect(value.economy.gdpBillionsUsd).toBeGreaterThan(0);
         expect(value.economy.inflationRate).toBeLessThan(0.15);
-        return annualCagr(
-          scenario.initial.countries[id]?.economy.gdpBillionsUsd ?? 0,
-          value.economy.gdpBillionsUsd,
-        );
+        return {
+          id,
+          cagr: annualCagr(
+            scenario.initial.countries[id]?.economy.gdpBillionsUsd ?? 0,
+            value.economy.gdpBillionsUsd,
+          ),
+          // Una crisis activa de deuda, hiperinflación o social contrae el PIB.
+          inCrisis: (["debt", "hyperinflation", "social"] as const).some(
+            (crisis) => value.crises[crisis].status === "active",
+          ),
+        };
       });
-      for (const cagr of cagrs) {
-        expect(cagr).toBeGreaterThan(0.005);
+      for (const { id, cagr, inCrisis } of trajectories) {
+        if (inCrisis) {
+          expect(cagr, `${id} en crisis no debe colapsar a cero`).toBeGreaterThan(-0.03);
+        } else {
+          expect(cagr, `${id} sin crisis`).toBeGreaterThan(0.005);
+        }
         expect(cagr).toBeLessThan(0.04);
       }
 
@@ -177,7 +190,9 @@ describe.each(["sandbox", "historical_2022"] as const)(
       expect(country(scenario, "MEX").economy.informalityRate).toBeGreaterThan(0.5);
       expect(country(scenario, "RUS").fiscal.debtToGdpRatio).toBeLessThan(0.5);
 
-      const distinctGrowth = new Set(cagrs.map((value) => value.toFixed(3))).size;
+      const distinctGrowth = new Set(
+        trajectories.filter((trajectory) => !trajectory.inCrisis).map((trajectory) => trajectory.cagr.toFixed(3)),
+      ).size;
       expect(distinctGrowth).toBeGreaterThanOrEqual(3);
     });
 
@@ -210,8 +225,8 @@ describe.each(["sandbox", "historical_2022"] as const)(
 );
 
 describe("calibración mundial · largo horizonte", () => {
-  it("mantiene acotada la tasa libre de riesgo a 240 meses en sandbox", () => {
-    const { initial, final } = run("sandbox", 240);
+  it("mantiene acotada la tasa libre de riesgo a 960 semanas (20 años) en sandbox", () => {
+    const { initial, final } = run("sandbox", 960);
 
     expect(Number.isFinite(final.global.globalRiskFreeRate)).toBe(true);
     expect(final.global.globalRiskFreeRate).toBeGreaterThanOrEqual(0.005);
@@ -220,5 +235,12 @@ describe("calibración mundial · largo horizonte", () => {
     expect(final.global.globalRiskFreeRate).toBeLessThan(
       initial.global.globalRiskFreeRate + 0.02,
     );
+
+    for (const id of DEVELOPED) {
+      const value = final.countries[id];
+      if (!value) throw new Error(`${id} ausente`);
+      expect(value.crises.debt.status).not.toBe("active");
+      expect(value.crises.social.status).not.toBe("active");
+    }
   });
 });

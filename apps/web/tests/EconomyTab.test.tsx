@@ -195,7 +195,7 @@ describe("EconomyTab — borrador de políticas", () => {
     await startEconomyTab();
 
     fireEvent.change(slider("slider-tax-income"), { target: { value: "40" } });
-    fireEvent.click(screen.getByRole("button", { name: "Aplicar en próximo mes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar en próxima semana" }));
 
     await waitFor(() => expect(state().world?.tick).toBe(1), { timeout: 10_000 });
 

@@ -27,7 +27,6 @@ const QUOTA_ERROR =
   "No se pudo guardar: el almacenamiento del navegador está lleno. Libera espacio e inténtalo de nuevo.";
 const SAVE_ERROR = "No se pudo guardar la partida en el almacenamiento del navegador.";
 const EMPTY_ERROR = "No hay ninguna partida guardada en este espacio.";
-const CORRUPT_ERROR = "El guardado está dañado o es incompatible con esta versión.";
 
 export function shouldAutosave(tick: number, previousTick = tick - 1): boolean {
   if (previousTick < 0 || tick <= previousTick) {
@@ -91,11 +90,7 @@ function readSave(key: string): StorageResult<SaveGame> {
   if (raw === null) {
     return { ok: false, error: EMPTY_ERROR };
   }
-  const parsed = parseSaveFile(raw);
-  if (!parsed.ok) {
-    return { ok: false, error: CORRUPT_ERROR };
-  }
-  return parsed;
+  return parseSaveFile(raw);
 }
 
 function saveMeta(save: SaveGame): SaveMeta {
@@ -165,7 +160,9 @@ export function parseSaveFile(text: string): StorageResult<SaveGame> {
   ) {
     return {
       ok: false,
-      error: `La versión del guardado no es compatible (se esperaba ${SAVE_VERSION}).`,
+      error: `El guardado usa la versión ${String(
+        (parsed as { saveVersion?: unknown }).saveVersion,
+      )}; esta app requiere ${SAVE_VERSION}. Los guardados de versiones anteriores, como v0.1.0, no son compatibles.`,
     };
   }
   const result = SaveGameSchema.safeParse(parsed);

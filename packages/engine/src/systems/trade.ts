@@ -1,5 +1,5 @@
 import type { EngineConfig } from "../config/constants";
-import { annualToMonthlyRate, assertFinite, clamp } from "../core/math";
+import { annualToWeeklyRate, assertFinite, clamp } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState, GlobalEnvironmentState } from "../schema/simulationState";
 
@@ -99,7 +99,7 @@ export function stepReservesAndExchangeRate(
   const { country, exportsBillionsUsd, importsBillionsUsd, globalRiskFreeRate, config, context } =
     input;
   const { trade } = config;
-  const { monthsPerYear } = config.time;
+  const { ticksPerYear } = config.time;
 
   assertFinite(exportsBillionsUsd, `${context}.exports`);
   assertFinite(importsBillionsUsd, `${context}.imports`);
@@ -113,14 +113,14 @@ export function stepReservesAndExchangeRate(
   const previousReserves = country.fiscal.reservesBillionsUsd;
   const previousExchangeRate = country.economy.exchangeRateIndex;
 
-  // Saldo anualizado sobre PIB anual: la balanza mensual ya está dividida entre 12.
+  // Saldo anualizado sobre PIB anual: la balanza semanal ya está dividida entre 48.
   const balancePctGdp =
     country.economy.gdpBillionsUsd > 0
       ? (exportsBillionsUsd - importsBillionsUsd) / country.economy.gdpBillionsUsd
       : 0;
   const realRate = country.economy.centralBankRate - country.economy.inflationRate;
   const rateDifferential = realRate - globalRiskFreeRate;
-  const monthlyAdjustment = trade.exchangeRateAdjustment / monthsPerYear;
+  const monthlyAdjustment = trade.exchangeRateAdjustment / ticksPerYear;
 
   // Un déficit (balance negativo) deprecia; una tasa real alta atrae capital.
   const balanceDepreciation = monthlyAdjustment * -balancePctGdp;
@@ -138,11 +138,11 @@ export function stepReservesAndExchangeRate(
       trade.capitalAccountSensitivity *
       rateDifferential *
       investmentClimateSignal) /
-      monthsPerYear,
+      ticksPerYear,
     `${context}.capitalAccount`,
   );
 
-  const tradeBalanceMonthly = (exportsBillionsUsd - importsBillionsUsd) / monthsPerYear;
+  const tradeBalanceMonthly = (exportsBillionsUsd - importsBillionsUsd) / ticksPerYear;
   const reservesBillionsUsd = assertFinite(
     Math.max(0, previousReserves + tradeBalanceMonthly + capitalAccountMonthly),
     `${context}.reserves`,
@@ -173,7 +173,7 @@ export function stepReservesAndExchangeRate(
   // sirve como ancla del índice porque incorpora Balassa-Samuelson y es estática.
   const pppContribution =
     (-trade.pppReversionRate * saturatedDeviation(previousExchangeRate, `${context}.ppp`)) /
-    monthsPerYear;
+    ticksPerYear;
 
   // Deriva nominal: el índice es relativo a enero 2022, así que una inflación
   // por encima del ancla global debe depreciarlo. La reversión PPP acota la
@@ -181,14 +181,16 @@ export function stepReservesAndExchangeRate(
   const inflationDrift =
     (trade.inflationDriftSensitivity *
       (country.economy.inflationRate - trade.globalInflationAnchor)) /
-    monthsPerYear;
+    ticksPerYear;
 
   const rawDelta =
     baseDepreciation + accelerationContribution + pppContribution + inflationDrift;
+  const maxWeeklyAppreciation = MAX_MONTHLY_APPRECIATION / config.time.weeksPerMonth;
+  const maxWeeklyDepreciation = MAX_MONTHLY_DEPRECIATION / config.time.weeksPerMonth;
   const exchangeRateDelta = clamp(
     rawDelta,
-    -MAX_MONTHLY_APPRECIATION,
-    MAX_MONTHLY_DEPRECIATION,
+    -maxWeeklyAppreciation,
+    maxWeeklyDepreciation,
   );
   // Si las cotas recortan el ajuste, se escala cada driver en la misma
   // proporción para que su suma siga explicando el cambio exacto del índice.
@@ -269,7 +271,7 @@ export function stepTrade(
   config: EngineConfig,
 ): TradeStepResult {
   const { trade, time } = config;
-  const { monthsPerYear } = time;
+  const { ticksPerYear } = time;
 
   assertFinite(country.trade.exportsBillionsUsd, `stepTrade(${country.id}).exports`);
   assertFinite(country.trade.importsBillionsUsd, `stepTrade(${country.id}).imports`);
@@ -299,7 +301,7 @@ export function stepTrade(
   const previousImports = country.trade.importsBillionsUsd;
   const previousExchangeRate = country.economy.exchangeRateIndex;
 
-  const globalDemandMonthly = annualToMonthlyRate(global.globalDemandGrowthAnnual);
+  const globalDemandMonthly = annualToWeeklyRate(global.globalDemandGrowthAnnual);
   const exchangeCompetitiveness = saturatedDeviation(
     previousExchangeRate,
     `stepTrade(${country.id}).exchangeCompetitiveness`,
@@ -315,22 +317,21 @@ export function stepTrade(
   const exportAnchor = gdp > 0 ? gdp * country.baselineExportGdpShare : previousExports;
   const importAnchor = gdp > 0 ? gdp * country.baselineImportGdpShare : previousImports;
 
-  // Cambios mensuales de cada flujo, en miles de millones USD anualizados.
+  // Cambios semanales de cada flujo, en miles de millones USD anualizados.
   // Demanda y PIB crecen sobre el flujo previo; los efectos de nivel convergen
-  // al objetivo anclado. En el primer tick ancla y flujo previo coinciden, así
-  // que el comportamiento de partida no cambia.
+  // al objetivo anclado.
   const exportDemandChange =
     previousExports * trade.exportDemandElasticity * globalDemandMonthly;
   const exportExchangeChange =
     (exportAnchor * trade.exportExchangeRateElasticity * exchangeCompetitiveness) /
-    monthsPerYear;
+    ticksPerYear;
   const exportOilChange =
     (exportAnchor *
       trade.exportOilPriceElasticity *
       oilPriceSignal *
       country.trade.oilMiningExportShare) /
-    monthsPerYear;
-  const exportAnchorChange = (exportAnchor - previousExports) / monthsPerYear;
+    ticksPerYear;
+  const exportAnchorChange = (exportAnchor - previousExports) / ticksPerYear;
 
   const importDemandChange =
     previousImports * trade.importGdpElasticity * country.lastMonthlyGdpGrowth;
@@ -338,13 +339,13 @@ export function stepTrade(
   // negativo porque la depreciación encarece las importaciones.
   const importExchangeChange =
     (-importAnchor * trade.exportExchangeRateElasticity * exchangeCompetitiveness) /
-    monthsPerYear;
+    ticksPerYear;
   const importTariffChange =
     (-importAnchor *
       trade.importTariffElasticity *
       (country.trade.avgTariffRate - trade.tariffNeutralRate)) /
-    monthsPerYear;
-  const importAnchorChange = (importAnchor - previousImports) / monthsPerYear;
+    ticksPerYear;
+  const importAnchorChange = (importAnchor - previousImports) / ticksPerYear;
 
   const unclampedExports =
     previousExports +
@@ -368,11 +369,11 @@ export function stepTrade(
   );
 
   const tradeBalanceMonthly = assertFinite(
-    (exportsBillionsUsd - importsBillionsUsd) / monthsPerYear,
+    (exportsBillionsUsd - importsBillionsUsd) / ticksPerYear,
     `stepTrade(${country.id}).tradeBalanceMonthly`,
   );
   const tariffRevenueMonthly = assertFinite(
-    (importsBillionsUsd / monthsPerYear) * country.trade.avgTariffRate,
+    (importsBillionsUsd / ticksPerYear) * country.trade.avgTariffRate,
     `stepTrade(${country.id}).tariffRevenueMonthly`,
   );
 
@@ -394,39 +395,39 @@ export function stepTrade(
   // diferencia se traza como driver propio para que la suma siga explicando el
   // saldo exacto.
   const floorCapDelta =
-    (exportsBillionsUsd - unclampedExports) / monthsPerYear -
-    (importsBillionsUsd - unclampedImports) / monthsPerYear;
+    (exportsBillionsUsd - unclampedExports) / ticksPerYear -
+    (importsBillionsUsd - unclampedImports) / ticksPerYear;
 
   const tradeBalanceDrivers: Driver[] = [
     {
       id: "global_demand",
       label: "Demanda global",
-      delta: exportDemandChange / monthsPerYear,
+      delta: exportDemandChange / ticksPerYear,
     },
     {
       id: "oil_price",
       label: "Precio del petróleo",
-      delta: exportOilChange / monthsPerYear,
+      delta: exportOilChange / ticksPerYear,
     },
     {
       id: "exchange_competitiveness",
       label: "Competitividad cambiaria",
-      delta: (exportExchangeChange - importExchangeChange) / monthsPerYear,
+      delta: (exportExchangeChange - importExchangeChange) / ticksPerYear,
     },
     {
       id: "domestic_gdp",
       label: "Crecimiento del PIB interno",
-      delta: -importDemandChange / monthsPerYear,
+      delta: -importDemandChange / ticksPerYear,
     },
     {
       id: "tariffs",
       label: "Aranceles",
-      delta: -importTariffChange / monthsPerYear,
+      delta: -importTariffChange / ticksPerYear,
     },
     {
       id: "level_anchor",
       label: "Convergencia al nivel de referencia",
-      delta: (exportAnchorChange - importAnchorChange) / monthsPerYear,
+      delta: (exportAnchorChange - importAnchorChange) / ticksPerYear,
     },
   ];
   if (floorCapDelta !== 0) {
@@ -438,18 +439,18 @@ export function stepTrade(
   }
 
   const tradeBalanceMetric = createTrackedMetric(
-    (previousExports - previousImports) / monthsPerYear,
+    (previousExports - previousImports) / ticksPerYear,
     tradeBalanceDrivers,
   );
 
   const tariffRevenueMetric = createTrackedMetric(
-    (previousImports / monthsPerYear) * country.trade.avgTariffRate,
+    (previousImports / ticksPerYear) * country.trade.avgTariffRate,
     [
       {
         id: "import_volume",
         label: "Volumen importado",
         delta:
-          ((importsBillionsUsd - previousImports) / monthsPerYear) * country.trade.avgTariffRate,
+          ((importsBillionsUsd - previousImports) / ticksPerYear) * country.trade.avgTariffRate,
       },
     ],
   );

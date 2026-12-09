@@ -1,0 +1,1217 @@
+{
+  "description": "Catálogo de eventos dinámicos con decisiones. Todas las condiciones son declarativas sobre métricas del país o del entorno global; ningún evento filtra por identificador de país.",
+  "events": [
+    {
+      "id": "corruption_scandal",
+      "title": "Escándalo de corrupción en el gabinete",
+      "description": "La prensa revela contratos adjudicados a familiares de un ministro. La oposición exige una investigación inmediata y la calle empieza a movilizarse.",
+      "category": "politics",
+      "triggerConditions": [
+        { "metric": "governmentApproval", "operator": ">=", "threshold": 35, "label": "Hay capital político suficiente para gestionar la crisis" },
+        { "metric": "socialStability", "operator": "<=", "threshold": 70, "label": "La estabilidad social ya está tensionada" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 20,
+      "options": [
+        {
+          "id": "investigar",
+          "label": "Abrir una investigación independiente",
+          "description": "Se crea una comisión externa con acceso a todos los contratos del ministerio.",
+          "tradeoffSummary": "Recupera credibilidad y clima de inversión, pero cuesta dinero y desgasta al gobierno en el corto plazo.",
+          "effects": {
+            "governmentApprovalDelta": 4,
+            "socialStabilityDelta": 2,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.5
+          },
+          "temporaryModifiers": [
+            {
+              "id": "transparency_process",
+              "name": "Proceso de transparencia",
+              "description": "La comisión pública informes semanales que sostienen la confianza.",
+              "durationWeeks": 8,
+              "effects": { "stability": 1, "investmentClimate": 1 }
+            }
+          ]
+        },
+        {
+          "id": "contain",
+          "label": "Contener el escándalo",
+          "description": "El gobierno minimiza las revelaciones y bloquea la comparecencia del ministro.",
+          "tradeoffSummary": "Ahorra recursos y evita dimisiones, pero erosiona la aprobación, la estabilidad y la confianza inversora.",
+          "effects": {
+            "governmentApprovalDelta": -5,
+            "socialStabilityDelta": -3,
+            "investmentClimateDelta": -3,
+            "fiscalBalanceBillionsUsd": 0.5
+          }
+        },
+        {
+          "id": "dismiss_minister",
+          "label": "Destituir al ministro",
+          "description": "Se sacrifica al ministro para cerrar la crisis política antes de que escale.",
+          "tradeoffSummary": "Frena la sangría política con un coste administrativo moderado y una leve pérdida de estabilidad.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": -1,
+            "investmentClimateDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "national_strike",
+      "title": "Huelga nacional convocada",
+      "description": "Los principales sindicatos paralizan el transporte y los servicios públicos. La producción empieza a resentirse.",
+      "category": "social",
+      "triggerConditions": [
+        { "metric": "socialStability", "operator": "<=", "threshold": 55, "label": "El malestar social acumulado desborda la capacidad de diálogo" }
+      ],
+      "weeklyProbability": 0.04,
+      "cooldownWeeks": 16,
+      "options": [
+        {
+          "id": "negotiate",
+          "label": "Negociar un alza salarial",
+          "description": "El gobierno concede un aumento de emergencia a cambio de desconvocar la huelga.",
+          "tradeoffSummary": "Recupera estabilidad y aprobación, pero presiona el déficit y añade algo de inflación.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "governmentApprovalDelta": 4,
+            "socialStabilityDelta": 4,
+            "inflationShock": 0.004
+          }
+        },
+        {
+          "id": "hard_line",
+          "label": "Aplicar la ley con firmeza",
+          "description": "Se despliega seguridad en los puntos de bloqueo y se sanciona a los organizadores.",
+          "tradeoffSummary": "Mejora la percepción de orden, pero dispara el conflicto social y hunde la aprobación.",
+          "effects": {
+            "socialStabilityDelta": -5,
+            "securityIndexDelta": 3,
+            "governmentApprovalDelta": -4
+          }
+        },
+        {
+          "id": "mediate",
+          "label": "Mediar y ganar tiempo",
+          "description": "Se convoca una mesa de diálogo sin compromisos presupuestarios inmediatos.",
+          "tradeoffSummary": "Reduce parcialmente el conflicto con un coste fiscal mínimo, sin resolver el origen del malestar.",
+          "effects": {
+            "socialStabilityDelta": -1,
+            "governmentApprovalDelta": -1,
+            "fiscalBalanceBillionsUsd": -0.3
+          }
+        }
+      ]
+    },
+    {
+      "id": "international_summit",
+      "title": "Cumbre internacional en el país",
+      "description": "Una cumbre económica reúne a inversores y líderes extranjeros. El mundo mira la capacidad logística y diplomática del país.",
+      "category": "foreign",
+      "triggerConditions": [
+        { "metric": "investmentClimate", "operator": ">=", "threshold": 45, "label": "El país ya es percibido como un destino viable para la inversión" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 24,
+      "options": [
+        {
+          "id": "host_full",
+          "label": "Ser sede con inversión plena",
+          "description": "Se financia la cumbre completa, con pabellones, seguridad y agenda de inversión.",
+          "tradeoffSummary": "Atrae capital y aprobación, pero exige un gasto fiscal significativo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "investmentClimateDelta": 5,
+            "governmentApprovalDelta": 3
+          }
+        },
+        {
+          "id": "limited_participation",
+          "label": "Participación moderada",
+          "description": "Se asiste con una delegación reducida y actos paralelos de bajo coste.",
+          "tradeoffSummary": "Gana visibilidad con un coste contenido y un impacto inversor moderado.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1
+          }
+        },
+        {
+          "id": "skip",
+          "label": "Abstenerse de participar",
+          "description": "El gobierno prioriza la agenda interna y declina la cumbre.",
+          "tradeoffSummary": "Evita el gasto, pero transmite desinterés y deteriora la imagen inversora.",
+          "effects": {
+            "governmentApprovalDelta": -1,
+            "investmentClimateDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "resource_discovery",
+      "title": "Descubrimiento de un yacimiento",
+      "description": "Exploraciones geológicas confirman un yacimiento de gran escala. El debate sobre cómo explotarlo divide al país.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "oilMiningShare", "operator": ">=", "threshold": 0.05, "label": "El país cuenta con un sector extractivo relevante" },
+        { "metric": "infrastructureAverage", "operator": ">=", "threshold": 35, "label": "Hay infraestructura mínima para extraer y transportar" }
+      ],
+      "weeklyProbability": 0.02,
+      "cooldownWeeks": 48,
+      "options": [
+        {
+          "id": "fast_track",
+          "label": "Explotación acelerada",
+          "description": "Se otorgan licencias rápidas y se prioriza la producción sobre los estudios ambientales.",
+          "tradeoffSummary": "Impulsa crecimiento e inversión, pero calienta la inflación y genera rechazo social.",
+          "effects": {
+            "investmentClimateDelta": 4,
+            "gdpGrowthShock": 0.006,
+            "inflationShock": 0.006,
+            "socialStabilityDelta": -2
+          },
+          "temporaryModifiers": [
+            {
+              "id": "extractive_boom",
+              "name": "Boom extractivo",
+              "description": "La actividad minera arrastra a proveedores y servicios durante un trimestre.",
+              "durationWeeks": 12,
+              "effects": { "gdpGrowthAnnual": 0.004, "inflationAnnual": 0.002 }
+            }
+          ]
+        },
+        {
+          "id": "sovereign_fund",
+          "label": "Crear un fondo soberano",
+          "description": "Los ingresos se canalizan a un fondo de ahorro con reglas de inversión transparentes.",
+          "tradeoffSummary": "Refuerza reservas y confianza, pero el impacto inmediato en el crecimiento es menor.",
+          "effects": {
+            "reservesBillionsUsd": 3,
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002
+          }
+        },
+        {
+          "id": "moratorium",
+          "label": "Moratoria ambiental",
+          "description": "Se suspende la explotación hasta completar una evaluación ambiental independiente.",
+          "tradeoffSummary": "Protege la estabilidad y la aprobación, pero frena la inversión y el crecimiento.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 1,
+            "investmentClimateDelta": -2,
+            "gdpGrowthShock": -0.002
+          }
+        }
+      ]
+    },
+    {
+      "id": "local_banking_crisis",
+      "title": "Crisis en un banco local",
+      "description": "Un banco regional no puede cubrir sus obligaciones y los depositantes hacen fila para retirar sus ahorros.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "bondYield10y", "operator": ">=", "threshold": 0.06, "label": "El costo de financiamiento ya es elevado" },
+        { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 100, "label": "Las reservas son limitadas para un rescate" }
+      ],
+      "weeklyProbability": 0.025,
+      "cooldownWeeks": 32,
+      "options": [
+        {
+          "id": "bailout",
+          "label": "Rescatar al banco",
+          "description": "El Estado inyecta capital y garantiza todos los depósitos para evitar el contagio.",
+          "tradeoffSummary": "Estabiliza el sistema y la confianza, pero dispara el déficit y la deuda pública.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -8,
+            "debtBillionsUsd": 8,
+            "investmentClimateDelta": 4,
+            "socialStabilityDelta": 2
+          }
+        },
+        {
+          "id": "controlled_failure",
+          "label": "Quiebra controlada",
+          "description": "Se liquida el banco y se protege solo a los pequeños depositantes.",
+          "tradeoffSummary": "Evita el costo fiscal, pero golpea la confianza, la inversión y la estabilidad.",
+          "effects": {
+            "investmentClimateDelta": -6,
+            "socialStabilityDelta": -4,
+            "fiscalBalanceBillionsUsd": 1,
+            "governmentApprovalDelta": -3
+          }
+        },
+        {
+          "id": "partial_guarantee",
+          "label": "Garantía parcial",
+          "description": "Se cubre una parte de los depósitos y se fuerza la fusión con un banco mayor.",
+          "tradeoffSummary": "Contiene el contagio con un costo fiscal medio, a cambio de cierta inestabilidad.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "agricultural_drought",
+      "title": "Sequía agrícola severa",
+      "description": "La falta de lluvias reduce las cosechas y amenaza los precios de los alimentos.",
+      "category": "environment",
+      "triggerConditions": [
+        { "metric": "agricultureShare", "operator": ">=", "threshold": 0.03, "label": "El sector agrícola tiene peso suficiente para afectar al país" }
+      ],
+      "weeklyProbability": 0.04,
+      "cooldownWeeks": 20,
+      "options": [
+        {
+          "id": "direct_aid",
+          "label": "Ayudas directas al campo",
+          "description": "Se transfieren recursos de emergencia a los productores afectados.",
+          "tradeoffSummary": "Sostiene el empleo rural y la aprobación, pero cuesta y presiona los precios.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2.5,
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 2,
+            "inflationShock": 0.004
+          }
+        },
+        {
+          "id": "import_food",
+          "label": "Importar alimentos",
+          "description": "Se abren compras externas de emergencia para cubrir la escasez.",
+          "tradeoffSummary": "Contiene la inflación con un costo moderado de reservas y una ganancia política menor.",
+          "effects": {
+            "reservesBillionsUsd": -2,
+            "inflationShock": 0.002,
+            "governmentApprovalDelta": 1
+          }
+        },
+        {
+          "id": "ration_water",
+          "label": "Racionar agua",
+          "description": "Se imponen cupos al riego y al consumo urbano hasta que lleguen las lluvias.",
+          "tradeoffSummary": "Preserva el recurso, pero dispara la inflación alimentaria y el malestar social.",
+          "effects": {
+            "socialStabilityDelta": -3,
+            "governmentApprovalDelta": -2,
+            "inflationShock": 0.006
+          }
+        }
+      ]
+    },
+    {
+      "id": "tech_boom",
+      "title": "Boom tecnológico y de servicios digitales",
+      "description": "Empresas tecnológicas buscan instalarse en el país y el ecosistema de startups crece con rapidez.",
+      "category": "technology",
+      "triggerConditions": [
+        { "metric": "servicesShare", "operator": ">=", "threshold": 0.4, "label": "El país tiene una base de servicios suficiente para absorber el boom" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 24,
+      "options": [
+        {
+          "id": "tax_incentives",
+          "label": "Incentivos fiscales agresivos",
+          "description": "Se ofrecen exenciones y créditos fiscales para atraer a las tecnológicas.",
+          "tradeoffSummary": "Acelera la inversión y el crecimiento, pero reduce ingresos públicos en el corto plazo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "investmentClimateDelta": 5,
+            "gdpGrowthShock": 0.005
+          },
+          "temporaryModifiers": [
+            {
+              "id": "tech_climate",
+              "name": "Clima tecnológico",
+              "description": "El ecosistema atrae talento y capital durante un trimestre.",
+              "durationWeeks": 12,
+              "effects": { "gdpGrowthAnnual": 0.003, "investmentClimate": 1 }
+            }
+          ]
+        },
+        {
+          "id": "public_private_fund",
+          "label": "Fondo público-privado",
+          "description": "El Estado coinvierte con fondos privados en infraestructura digital.",
+          "tradeoffSummary": "Equilibra coste y retorno, con un impulso moderado a la inversión.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003
+          }
+        },
+        {
+          "id": "no_intervention",
+          "label": "No intervenir",
+          "description": "El mercado decide sin apoyos ni incentivos públicos.",
+          "tradeoffSummary": "Evita el gasto, pero el país pierde parte del impulso y de la aprobación.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "capital_flight",
+      "title": "Fuga de capitales",
+      "description": "Los inversores extranjeros retiran fondos y el tipo de cambio empieza a deteriorarse.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "investmentClimate", "operator": "<=", "threshold": 50, "label": "La confianza inversora ya está debilitada" },
+        { "metric": "bondYield10y", "operator": ">=", "threshold": 0.06, "label": "El costo de financiamiento refleja riesgo" }
+      ],
+      "weeklyProbability": 0.035,
+      "cooldownWeeks": 24,
+      "options": [
+        {
+          "id": "raise_rates",
+          "label": "Subir la tasa de interés",
+          "description": "El banco central endurece la política monetaria para frenar la salida de capitales.",
+          "tradeoffSummary": "Defiende la moneda, pero enfría el crecimiento y desgasta al gobierno.",
+          "effects": {
+            "bondYieldShock": 0.006,
+            "exchangeRateShock": -3,
+            "gdpGrowthShock": -0.003,
+            "governmentApprovalDelta": -3,
+            "investmentClimateDelta": -1
+          }
+        },
+        {
+          "id": "capital_controls",
+          "label": "Controles de capital",
+          "description": "Se limitan las salidas de divisas y se obliga a repatriar fondos.",
+          "tradeoffSummary": "Frena la salida y recupera reservas, pero ahuyenta inversión y tensa la calle.",
+          "effects": {
+            "investmentClimateDelta": -5,
+            "socialStabilityDelta": -2,
+            "reservesBillionsUsd": 2,
+            "exchangeRateShock": -2
+          }
+        },
+        {
+          "id": "imf_program",
+          "label": "Acudir a un programa del FMI",
+          "description": "Se negocia un préstamo de emergencia con condicionalidad fiscal.",
+          "tradeoffSummary": "Refuerza reservas y finanzas, pero impone ajuste y una fuerte caída de aprobación.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 3,
+            "reservesBillionsUsd": 5,
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": -4
+          },
+          "temporaryModifiers": [
+            {
+              "id": "adjustment_program",
+              "name": "Programa de ajuste",
+              "description": "Las metas fiscales y las revisiones trimestrales condicionan la política.",
+              "durationWeeks": 24,
+              "effects": { "gdpGrowthAnnual": -0.002, "stability": -1 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "judicial_reform",
+      "title": "Propuesta de reforma judicial",
+      "description": "El gobierno presenta una reforma para agilizar los procesos y combatir la impunidad, pero la oposición la considera un ataque a la independencia judicial.",
+      "category": "politics",
+      "triggerConditions": [
+        { "metric": "governmentApproval", "operator": ">=", "threshold": 35, "label": "El gobierno puede impulsar una reforma institucional" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 28,
+      "options": [
+        {
+          "id": "approve_reform",
+          "label": "Aprobar la reforma",
+          "description": "El oficialismo usa su mayoría para sacar adelante la iniciativa.",
+          "tradeoffSummary": "Mejora la imagen inversora y la aprobación oficialista, pero enciende el conflicto político.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": 2
+          }
+        },
+        {
+          "id": "dialogue_opposition",
+          "label": "Abrir diálogo con la oposición",
+          "description": "Se negocian enmiendas y garantías de independencia judicial.",
+          "tradeoffSummary": "Reduce la tensión y gana legitimidad con un coste fiscal y político moderado.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": 2,
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          }
+        },
+        {
+          "id": "postpone",
+          "label": "Aplazar la reforma",
+          "description": "Se archiva el proyecto para evitar un choque institucional.",
+          "tradeoffSummary": "Evita el conflicto inmediato, pero deteriora la percepción de reforma y la aprobación.",
+          "effects": {
+            "investmentClimateDelta": -2,
+            "governmentApprovalDelta": -2,
+            "socialStabilityDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tax_protest",
+      "title": "Protesta contra la carga fiscal",
+      "description": "Comerciantes y contribuyentes salen a la calle contra los impuestos vigentes y exigen alivio tributario.",
+      "category": "social",
+      "triggerConditions": [
+        { "metric": "governmentApproval", "operator": "<=", "threshold": 50, "label": "La legitimidad del gobierno está en zona frágil" }
+      ],
+      "weeklyProbability": 0.04,
+      "cooldownWeeks": 20,
+      "options": [
+        {
+          "id": "withdraw_tax",
+          "label": "Retirar el impuesto",
+          "description": "Se deroga la medida más impopular para calmar las calles.",
+          "tradeoffSummary": "Recupera aprobación y estabilidad, pero abre un agujero fiscal.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "governmentApprovalDelta": 5,
+            "socialStabilityDelta": 3
+          }
+        },
+        {
+          "id": "keep_tax",
+          "label": "Mantener el impuesto",
+          "description": "El gobierno defiende la medida como necesaria para el equilibrio fiscal.",
+          "tradeoffSummary": "Protege los ingresos, pero agrava el malestar y desgasta la aprobación.",
+          "effects": {
+            "governmentApprovalDelta": -3,
+            "socialStabilityDelta": -2,
+            "fiscalBalanceBillionsUsd": 1
+          }
+        },
+        {
+          "id": "compensate",
+          "label": "Compensar con gasto social",
+          "description": "Se mantiene el impuesto, pero se amplían subsidios y transferencias.",
+          "tradeoffSummary": "Calma parcialmente la protesta con coste fiscal y algo de inflación.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1.5,
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 2,
+            "inflationShock": 0.002
+          }
+        }
+      ]
+    },
+    {
+      "id": "cyberattack_infrastructure",
+      "title": "Ciberataque a infraestructura crítica",
+      "description": "Un grupo desconocido bloquea sistemas de energía y transporte. La población exige respuestas.",
+      "category": "security",
+      "triggerConditions": [
+        { "metric": "telecom", "operator": ">=", "threshold": 40, "label": "La infraestructura digital está suficientemente extendida" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 20,
+      "options": [
+        {
+          "id": "invest_security",
+          "label": "Invertir en ciberseguridad",
+          "description": "Se crea un centro nacional de respuesta y se modernizan los sistemas.",
+          "tradeoffSummary": "Refuerza seguridad y telecomunicaciones con un costo fiscal y una mejora gradual.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1.5,
+            "securityIndexDelta": 4,
+            "telecomInfraDelta": 1
+          },
+          "temporaryModifiers": [
+            {
+              "id": "cyber_shield",
+              "name": "Escudo cibernético",
+              "description": "Los nuevos protocolos reducen la vulnerabilidad durante tres meses.",
+              "durationWeeks": 12,
+              "effects": { "securityIndex": 2 }
+            }
+          ]
+        },
+        {
+          "id": "offensive_response",
+          "label": "Responder con acciones ofensivas",
+          "description": "Se autoriza una operación de represalia contra los atacantes.",
+          "tradeoffSummary": "Proyecta firmeza y mejora la seguridad percibida, pero tensa la estabilidad interna.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": 1
+          }
+        },
+        {
+          "id": "pay_ransom",
+          "label": "Pagar el rescate",
+          "description": "Se paga en secreto para recuperar los sistemas cuanto antes.",
+          "tradeoffSummary": "Restablece servicios con coste bajo, pero daña la confianza y la seguridad futura.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -0.5,
+            "investmentClimateDelta": -2,
+            "securityIndexDelta": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "regional_trade_agreement",
+      "title": "Acuerdo comercial regional",
+      "description": "Varios países vecinos proponen un acuerdo para reducir aranceles y facilitar la inversión cruzada.",
+      "category": "trade",
+      "triggerConditions": [
+        { "metric": "servicesShare", "operator": ">=", "threshold": 0.4, "label": "La estructura productiva puede aprovechar el acuerdo" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 32,
+      "options": [
+        {
+          "id": "broad_agreement",
+          "label": "Firmar el acuerdo amplio",
+          "description": "Se eliminan aranceles en la mayoría de sectores y se armonizan reglas de inversión.",
+          "tradeoffSummary": "Impulsa inversión y crecimiento, con un pequeño coste de estabilidad por los ajustes sectoriales.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.004,
+            "socialStabilityDelta": -1,
+            "governmentApprovalDelta": 2
+          }
+        },
+        {
+          "id": "limited_agreement",
+          "label": "Firmar un acuerdo limitado",
+          "description": "Se liberalizan solo bienes industriales y algunos servicios.",
+          "tradeoffSummary": "Gana acceso a mercados con menor perturbación interna y menor impulso.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "gdpGrowthShock": 0.002
+          }
+        },
+        {
+          "id": "reject_agreement",
+          "label": "Rechazar el acuerdo",
+          "description": "El gobierno prioriza la protección del mercado interno.",
+          "tradeoffSummary": "Protege sectores sensibles, pero pierde inversión, crecimiento y aprobación.",
+          "effects": {
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": -2,
+            "gdpGrowthShock": -0.002
+          }
+        }
+      ]
+    },
+    {
+      "id": "green_investment_wave",
+      "title": "Ola de inversión verde",
+      "description": "Fondos internacionales buscan proyectos de energía limpia y modernización de redes.",
+      "category": "environment",
+      "triggerConditions": [
+        { "metric": "energy", "operator": "<=", "threshold": 60, "label": "Hay margen para modernizar la infraestructura energética" }
+      ],
+      "weeklyProbability": 0.035,
+      "cooldownWeeks": 24,
+      "options": [
+        {
+          "id": "green_fund",
+          "label": "Crear un fondo verde",
+          "description": "El Estado cofinancia proyectos de renovables y redes inteligentes.",
+          "tradeoffSummary": "Mejora infraestructura e inversión, pero exige un esfuerzo fiscal relevante.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "investmentClimateDelta": 4,
+            "energyInfraDelta": 3
+          },
+          "temporaryModifiers": [
+            {
+              "id": "accelerated_transition",
+              "name": "Transición acelerada",
+              "description": "Las obras energéticas sostienen la actividad durante un trimestre.",
+              "durationWeeks": 16,
+              "effects": { "gdpGrowthAnnual": 0.002, "stability": 1 }
+            }
+          ]
+        },
+        {
+          "id": "private_incentives",
+          "label": "Incentivar la inversión privada",
+          "description": "Se ofrecen garantías y desgravaciones a los fondos privados.",
+          "tradeoffSummary": "Atrae capital con menor coste público y un impacto energético moderado.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 2,
+            "energyInfraDelta": 1
+          }
+        },
+        {
+          "id": "prioritize_industry",
+          "label": "Priorizar la industria tradicional",
+          "description": "Se relega la transición para proteger el empleo industrial existente.",
+          "tradeoffSummary": "Sostiene el crecimiento industrial, pero frena la mejora energética y añade inflación.",
+          "effects": {
+            "investmentClimateDelta": -1,
+            "gdpGrowthShock": 0.003,
+            "energyInfraDelta": -1,
+            "inflationShock": 0.002
+          }
+        }
+      ]
+    },
+    {
+      "id": "port_logistics_crisis",
+      "title": "Crisis portuaria y logística",
+      "description": "Una huelga portuaria y el congestionamiento de contenedores frenan las exportaciones y encarecen las importaciones.",
+      "category": "trade",
+      "triggerConditions": [
+        { "metric": "transport", "operator": "<=", "threshold": 65, "label": "La infraestructura de transporte ya es un cuello de botella" }
+      ],
+      "weeklyProbability": 0.035,
+      "cooldownWeeks": 16,
+      "options": [
+        {
+          "id": "urgent_investment",
+          "label": "Inversión urgente en puertos",
+          "description": "Se financian turnos extra, dragado y nuevas grúas.",
+          "tradeoffSummary": "Destraba el comercio y reduce precios, pero incrementa el gasto público.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "transportInfraDelta": 3,
+            "inflationShock": -0.002
+          }
+        },
+        {
+          "id": "reroute",
+          "label": "Desviar rutas comerciales",
+          "description": "Se redirigen barcos a puertos vecinos y se paga sobrecoste logístico.",
+          "tradeoffSummary": "Mantiene el flujo comercial con coste moderado, aunque algo de inflación y desgaste.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -0.8,
+            "inflationShock": 0.003,
+            "governmentApprovalDelta": -1
+          }
+        },
+        {
+          "id": "ration",
+          "label": "Racionar importaciones",
+          "description": "Se priorizan productos esenciales y se limita el resto.",
+          "tradeoffSummary": "Alivia la congestión, pero dispara precios y malestar social.",
+          "effects": {
+            "socialStabilityDelta": -2,
+            "inflationShock": 0.005,
+            "governmentApprovalDelta": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "energy_price_spike",
+      "title": "Choque externo del precio de la energía",
+      "description": "El precio internacional del petróleo se dispara y encarece la factura energética de hogares y empresas.",
+      "category": "foreign",
+      "triggerConditions": [
+        { "metric": "globalOilPriceIndex", "operator": ">=", "threshold": 110, "label": "El precio global del petróleo está en zona de estrés" }
+      ],
+      "weeklyProbability": 0.05,
+      "cooldownWeeks": 12,
+      "options": [
+        {
+          "id": "subsidize_fuel",
+          "label": "Subsidiar los combustibles",
+          "description": "Se congela el precio al consumidor y el Estado absorbe el sobrecoste.",
+          "tradeoffSummary": "Contiene la inflación y protege la aprobación, pero con un fuerte coste fiscal.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "inflationShock": -0.004,
+            "governmentApprovalDelta": 3
+          }
+        },
+        {
+          "id": "accelerate_renewables",
+          "label": "Acelerar las renovables",
+          "description": "Se adelantan proyectos de generación limpia para reducir la dependencia.",
+          "tradeoffSummary": "Mejora la infraestructura y la inversión, con coste fiscal y algo de inflación inicial.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1.5,
+            "energyInfraDelta": 3,
+            "investmentClimateDelta": 2,
+            "inflationShock": 0.002
+          }
+        },
+        {
+          "id": "let_it_pass",
+          "label": "Dejar pasar el shock",
+          "description": "El gobierno no interviene y deja que el mercado ajuste los precios.",
+          "tradeoffSummary": "Evita el gasto, pero la inflación y el malestar social se disparan.",
+          "effects": {
+            "governmentApprovalDelta": -4,
+            "socialStabilityDelta": -3,
+            "inflationShock": 0.006
+          }
+        }
+      ]
+    },
+    {
+      "id": "pension_crisis",
+      "title": "Crisis de sostenibilidad previsional",
+      "description": "El envejecimiento y la alta informalidad ponen en duda la capacidad de pagar las pensiones futuras.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "informalityRate", "operator": ">=", "threshold": 0.3, "label": "La informalidad reduce la base de aportantes" },
+        { "metric": "debtToGdpRatio", "operator": ">=", "threshold": 0.5, "label": "La deuda limita el margen para financiar el sistema" }
+      ],
+      "weeklyProbability": 0.025,
+      "cooldownWeeks": 40,
+      "options": [
+        {
+          "id": "parametric_reform",
+          "label": "Reforma paramétrica",
+          "description": "Se ajustan edades de retiro y fórmulas de cálculo con una transición gradual.",
+          "tradeoffSummary": "Mejora las cuentas y la confianza, pero provoca un fuerte rechazo social.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "governmentApprovalDelta": -5,
+            "socialStabilityDelta": -3
+          },
+          "temporaryModifiers": [
+            {
+              "id": "pension_transition",
+              "name": "Transición previsional",
+              "description": "La incertidumbre sobre los haberes frena parte de la actividad.",
+              "durationWeeks": 24,
+              "effects": { "gdpGrowthAnnual": 0.001, "stability": -1 }
+            }
+          ]
+        },
+        {
+          "id": "raise_contributions",
+          "label": "Aumentar aportes laborales",
+          "description": "Se elevan las contribuciones patronales y personales sin tocar la edad de retiro.",
+          "tradeoffSummary": "Recupera ingresos con un desgaste social y político menor que la reforma paramétrica.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "governmentApprovalDelta": -3,
+            "socialStabilityDelta": -2
+          }
+        },
+        {
+          "id": "status_quo",
+          "label": "Mantener el statu quo",
+          "description": "Se postergan los cambios y se cubre el déficit previsional con deuda.",
+          "tradeoffSummary": "Evita el conflicto inmediato, pero agrava las finanzas y la presión futura.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "governmentApprovalDelta": 1
+          },
+          "temporaryModifiers": [
+            {
+              "id": "pension_pressure",
+              "name": "Presión previsional",
+              "description": "La incertidumbre fiscal pesa sobre la actividad durante medio año.",
+              "durationWeeks": 24,
+              "effects": { "gdpGrowthAnnual": -0.001 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foreign_recession_spillover",
+      "title": "Recesión de los socios comerciales",
+      "description": "Los principales mercados de exportación se contraen y la demanda externa se enfría.",
+      "category": "foreign",
+      "triggerConditions": [
+        { "metric": "globalDemandGrowthAnnual", "operator": "<=", "threshold": 0.005, "label": "La demanda global está estancada" }
+      ],
+      "weeklyProbability": 0.04,
+      "cooldownWeeks": 16,
+      "options": [
+        {
+          "id": "fiscal_stimulus",
+          "label": "Aplicar estímulo fiscal",
+          "description": "Se aumenta el gasto público para sostener la demanda interna.",
+          "tradeoffSummary": "Sostiene el crecimiento y la estabilidad, pero amplía el déficit.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "gdpGrowthShock": 0.004,
+            "socialStabilityDelta": 1
+          }
+        },
+        {
+          "id": "diversify_markets",
+          "label": "Diversificar mercados",
+          "description": "Se abren misiones comerciales en regiones con mejor ciclo.",
+          "tradeoffSummary": "Mejora la inversión y el crecimiento con un coste fiscal menor.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002,
+            "fiscalBalanceBillionsUsd": -1
+          }
+        },
+        {
+          "id": "defensive_adjustment",
+          "label": "Ajuste defensivo",
+          "description": "Se recorta gasto para preservar el equilibrio fiscal ante la caída de ingresos.",
+          "tradeoffSummary": "Protege las cuentas públicas, pero profundiza la desaceleración y el desgaste.",
+          "effects": {
+            "gdpGrowthShock": -0.003,
+            "fiscalBalanceBillionsUsd": 1,
+            "governmentApprovalDelta": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "public_health_emergency",
+      "title": "Emergencia de salud pública",
+      "description": "Un brote epidémico satura hospitales y obliga a tomar decisiones rápidas.",
+      "category": "social",
+      "triggerConditions": [
+        { "metric": "infrastructureAverage", "operator": "<=", "threshold": 55, "label": "La red sanitaria y de servicios es limitada" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 28,
+      "options": [
+        {
+          "id": "buy_vaccines",
+          "label": "Comprar vacunas y medicamentos",
+          "description": "Se adquieren dosis y suministros en el exterior con urgencia.",
+          "tradeoffSummary": "Protege a la población y mejora la aprobación, con coste fiscal significativo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2.5,
+            "governmentApprovalDelta": 4,
+            "socialStabilityDelta": 2
+          }
+        },
+        {
+          "id": "targeted_lockdown",
+          "label": "Cuarentena focalizada",
+          "description": "Se restringen actividades en las zonas más afectadas.",
+          "tradeoffSummary": "Frena el brote con bajo coste fiscal, pero frena la economía y genera desgaste.",
+          "effects": {
+            "gdpGrowthShock": -0.005,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": 1
+          }
+        },
+        {
+          "id": "prevention_campaign",
+          "label": "Campaña preventiva",
+          "description": "Se refuerza la comunicación y la atención primaria sin confinamientos.",
+          "tradeoffSummary": "Reduce el impacto con coste moderado y una mejora social limitada.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "migration_wave",
+      "title": "Ola migratoria inesperada",
+      "description": "Un conflicto regional empuja a miles de personas a cruzar la frontera en busca de refugio.",
+      "category": "social",
+      "triggerConditions": [
+        { "metric": "socialStability", "operator": "<=", "threshold": 65, "label": "La capacidad de absorción social es limitada" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 24,
+      "options": [
+        {
+          "id": "integrate",
+          "label": "Programa de integración",
+          "description": "Se ofrece vivienda, empleo y regularización a los recién llegados.",
+          "tradeoffSummary": "Amplía la fuerza laboral con coste fiscal y una mejora moderada de aprobación.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 2,
+            "gdpGrowthShock": 0.003
+          }
+        },
+        {
+          "id": "close_borders",
+          "label": "Cerrar fronteras",
+          "description": "Se despliega seguridad y se endurecen los requisitos de entrada.",
+          "tradeoffSummary": "Contiene la presión migratoria y mejora la seguridad percibida, pero tensiona la estabilidad.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": 2
+          }
+        },
+        {
+          "id": "regional_agreement",
+          "label": "Acuerdo regional de acogida",
+          "description": "Se reparte la responsabilidad con países vecinos y organismos internacionales.",
+          "tradeoffSummary": "Reduce el coste y la tensión, con un impacto económico modesto.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "socialStabilityDelta": 1,
+            "investmentClimateDelta": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "sovereign_rating_upgrade",
+      "title": "Mejora de la calificación soberana",
+      "description": "Una agencia de riesgo mejora la nota de la deuda tras varios trimestres de disciplina fiscal.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "debtToGdpRatio", "operator": "<=", "threshold": 0.7, "label": "La deuda está en una senda manejable" },
+        { "metric": "inflationRate", "operator": "<=", "threshold": 0.08, "label": "La inflación está bajo control" }
+      ],
+      "weeklyProbability": 0.02,
+      "cooldownWeeks": 40,
+      "options": [
+        {
+          "id": "issue_debt",
+          "label": "Emitir deuda a mejor costo",
+          "description": "Se aprovecha la mejora para financiar infraestructura y amortizar deuda cara.",
+          "tradeoffSummary": "Aprovecha el viento a favor para financiar inversión, a costa de más endeudamiento.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 5,
+            "debtBillionsUsd": 5,
+            "investmentClimateDelta": 2,
+            "bondYieldShock": -0.002
+          }
+        },
+        {
+          "id": "consolidate",
+          "label": "Consolidar la posición fiscal",
+          "description": "Se mantiene la disciplina y se recompran títulos caros.",
+          "tradeoffSummary": "Reduce el riesgo y los intereses, con un pequeño coste político y de aprobación.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": -1,
+            "bondYieldShock": -0.003
+          }
+        },
+        {
+          "id": "infrastructure_fund",
+          "label": "Fondo de infraestructura",
+          "description": "Se destina parte del margen fiscal a un plan de obra pública.",
+          "tradeoffSummary": "Mejora la infraestructura y la inversión, con un coste fiscal inmediato.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "transportInfraDelta": 2,
+            "investmentClimateDelta": 2,
+            "bondYieldShock": -0.001
+          }
+        }
+      ]
+    },
+    {
+      "id": "sovereign_rating_downgrade",
+      "title": "Degradación de la calificación soberana",
+      "description": "La agencia de riesgo recorta la nota y advierte de que la deuda sigue una senda insostenible.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "debtToGdpRatio", "operator": ">=", "threshold": 0.8, "label": "La deuda supera el umbral de alerta" },
+        { "metric": "bondYield10y", "operator": ">=", "threshold": 0.08, "label": "El mercado ya exige una prima de riesgo alta" }
+      ],
+      "weeklyProbability": 0.04,
+      "cooldownWeeks": 24,
+      "options": [
+        {
+          "id": "fiscal_adjustment",
+          "label": "Ajuste fiscal creíble",
+          "description": "Se recortan gastos no prioritarios y se presenta un plan plurianual.",
+          "tradeoffSummary": "Recupera credibilidad y baja el rendimiento, pero cuesta aprobación y estabilidad.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "governmentApprovalDelta": -5,
+            "socialStabilityDelta": -3,
+            "bondYieldShock": -0.004
+          }
+        },
+        {
+          "id": "seek_bailout",
+          "label": "Buscar un rescate externo",
+          "description": "Se negocia un paquete de ayuda con acreedores y organismos multilaterales.",
+          "tradeoffSummary": "Refuerza reservas y evita el default, pero somete la política económica a tutela.",
+          "effects": {
+            "reservesBillionsUsd": 4,
+            "governmentApprovalDelta": -3,
+            "investmentClimateDelta": -2
+          },
+          "temporaryModifiers": [
+            {
+              "id": "financial_tutelage",
+              "name": "Tutela financiera",
+              "description": "Las revisiones externas condicionan el presupuesto y la actividad.",
+              "durationWeeks": 24,
+              "effects": { "stability": -1, "gdpGrowthAnnual": -0.002 }
+            }
+          ]
+        },
+        {
+          "id": "renegotiate_debt",
+          "label": "Renegociar la deuda",
+          "description": "Se reestructuran vencimientos con los acreedores privados.",
+          "tradeoffSummary": "Alivia la carga inmediata, pero encarece el financiamiento futuro y espanta inversión.",
+          "effects": {
+            "debtBillionsUsd": -3,
+            "bondYieldShock": 0.005,
+            "investmentClimateDelta": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "brain_drain",
+      "title": "Fuga de talento profesional",
+      "description": "Profesionales calificados emigran en busca de mejores salarios y condiciones.",
+      "category": "social",
+      "triggerConditions": [
+        { "metric": "informalityRate", "operator": ">=", "threshold": 0.4, "label": "La informalidad laboral empuja a buscar oportunidades fuera" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 28,
+      "options": [
+        {
+          "id": "rnd_incentives",
+          "label": "Incentivos a I+D",
+          "description": "Se financian centros de investigación y becas de retorno.",
+          "tradeoffSummary": "Mejora la inversión y el crecimiento futuro con un coste fiscal moderado.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1.5,
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.002
+          }
+        },
+        {
+          "id": "raise_salaries",
+          "label": "Mejorar salarios públicos",
+          "description": "Se aumenta la remuneración de sectores estratégicos para retener talento.",
+          "tradeoffSummary": "Mejora aprobación y estabilidad, pero presiona el gasto público.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 1
+          }
+        },
+        {
+          "id": "do_nothing",
+          "label": "No intervenir",
+          "description": "Se confía en que el mercado laboral corrija por sí solo.",
+          "tradeoffSummary": "Evita el gasto, pero la pérdida de capital humano frena la inversión y el crecimiento.",
+          "effects": {
+            "investmentClimateDelta": -2,
+            "gdpGrowthShock": -0.002
+          }
+        }
+      ]
+    },
+    {
+      "id": "tourist_boom",
+      "title": "Temporada turística récord",
+      "description": "La llegada de visitantes extranjeros supera las previsiones y satura hoteles y transportes.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "servicesShare", "operator": ">=", "threshold": 0.45, "label": "El sector servicios puede absorber el aumento de demanda" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 20,
+      "options": [
+        {
+          "id": "promotion",
+          "label": "Campaña de promoción internacional",
+          "description": "Se invierte en marketing y conectividad aérea para sostener la ola.",
+          "tradeoffSummary": "Aprovecha el momento con coste fiscal bajo y mejora moderada.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.003
+          }
+        },
+        {
+          "id": "tourism_infrastructure",
+          "label": "Invertir en infraestructura turística",
+          "description": "Se amplían aeropuertos, puertos y servicios en los destinos más demandados.",
+          "tradeoffSummary": "Aumenta el impacto económico y mejora el transporte, con mayor gasto.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "transportInfraDelta": 2,
+            "gdpGrowthShock": 0.004
+          }
+        },
+        {
+          "id": "tourist_tax",
+          "label": "Aplicar una tasa turística",
+          "description": "Se grava la pernoctación para capturar parte de la renta extraordinaria.",
+          "tradeoffSummary": "Genera ingresos, pero enfría la demanda y genera rechazo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "governmentApprovalDelta": -1,
+            "gdpGrowthShock": -0.001
+          }
+        }
+      ]
+    },
+    {
+      "id": "currency_speculation",
+      "title": "Ataque especulativo contra la moneda",
+      "description": "Los operadores apuestan contra la divisa y el banco central pierde reservas para sostenerla.",
+      "category": "foreign",
+      "triggerConditions": [
+        { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 60, "label": "Las reservas son escasas frente a la presión de mercado" },
+        { "metric": "bondYield10y", "operator": ">=", "threshold": 0.08, "label": "La prima de riesgo es elevada" }
+      ],
+      "weeklyProbability": 0.03,
+      "cooldownWeeks": 20,
+      "options": [
+        {
+          "id": "defend_currency",
+          "label": "Defender la moneda",
+          "description": "Se suben las tasas y se venden reservas para frenar la depreciación.",
+          "tradeoffSummary": "Contiene el tipo de cambio, pero quema reservas y enfría la economía.",
+          "effects": {
+            "reservesBillionsUsd": -5,
+            "bondYieldShock": 0.01,
+            "socialStabilityDelta": -2
+          }
+        },
+        {
+          "id": "float_currency",
+          "label": "Dejar flotar la moneda",
+          "description": "Se abandona la defensa y se acepta la depreciación de mercado.",
+          "tradeoffSummary": "Preserva reservas, pero importa inflación y golpea el poder adquisitivo.",
+          "effects": {
+            "exchangeRateShock": 8,
+            "inflationShock": 0.01,
+            "reservesBillionsUsd": 1
+          }
+        },
+        {
+          "id": "capital_controls",
+          "label": "Imponer controles de capital",
+          "description": "Se restringen las operaciones en divisas y se limita la salida de fondos.",
+          "tradeoffSummary": "Ahorra reservas y estabiliza el tipo de cambio, pero destruye confianza inversora.",
+          "effects": {
+            "investmentClimateDelta": -4,
+            "reservesBillionsUsd": 2,
+            "exchangeRateShock": -2
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,16 @@
  */
 export const ENGINE_CONFIG = {
   time: {
+    weeksPerMonth: 4,
     monthsPerYear: 12,
+    ticksPerYear: 48,
+  },
+
+  gameStatus: {
+    /** Semanas consecutivas de crisis activa que provocan la derrota (× dificultad). */
+    maxCrisisWeeksBeforeDefeat: 30,
+    /** Hito de 10 años: 10 × ticksPerYear. */
+    milestoneTicks: 480,
   },
 
   global: {
@@ -48,6 +57,13 @@ export const ENGINE_CONFIG = {
     bondYieldScale: 500,
     /** (education + researchAndDev) * scale maps annual % of GDP onto 0-100. */
     educationAndRdScale: 1000,
+    /**
+     * Puntos de clima de inversión por punto de índice de seguridad respecto
+     * del nivel neutro. Los efectos de los modificadores estructurales se
+     * suman directamente como puntos de índice (magnitud ya calibrada).
+     */
+    securityWeight: 0.1,
+    neutralSecurityIndex: 60,
     /** Share of the freshly computed target applied each month. */
     monthlyInertia: 0.25,
     minIndex: 0,
@@ -56,8 +72,9 @@ export const ENGINE_CONFIG = {
 
   economy: {
     /**
-     * Monthly growth per unit of standardised driver: sector growth is
-     * `annualToMonthlyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`.
+     * Weekly growth per unit of standardised driver: sector growth is
+     * `annualToWeeklyRate(baseGrowthAnnual) + sensitivityScale * sum(beta_i * signal_i)`
+     * (with `sensitivityScale` scaled down by `weeksPerMonth` from its monthly value).
      * Each signal is roughly in `[-1, 1]` around its neutral value.
      */
     sensitivityScale: 0.000235,
@@ -90,6 +107,14 @@ export const ENGINE_CONFIG = {
     },
     /** Signals are clamped to this many standard deviations. */
     signalBound: 2,
+    /**
+     * Efecto del índice de seguridad sobre el crecimiento: tasa anual por
+     * punto de índice respecto del neutro (0.00005 = 0.005% anual por punto).
+     */
+    security: {
+      neutralIndex: 60,
+      growthAnnualSensitivity: 0.00005,
+    },
     sectors: {
       agriculture: {
         baseGrowthAnnual: 0.02,
@@ -252,7 +277,7 @@ export const ENGINE_CONFIG = {
     demandUnemploymentSensitivity: 0.4,
     energyBottleneckSensitivity: 0.03,
     oilPricePassThrough: 0.8,
-    /** El pass-through alto hace visible el efecto del tipo de cambio en 120 meses. */
+    /** El pass-through alto hace visible el efecto del tipo de cambio en 10 años (480 semanas). */
     exchangePassThrough: 0.5,
     minRate: -0.05,
     maxRate: 3,
@@ -341,6 +366,13 @@ export const ENGINE_CONFIG = {
     minBondYield: 0,
   },
 
+  interactiveEvents: {
+    /** Máximo de eventos interactivos simultáneos pendientes para el jugador. */
+    maxPendingEvents: 3,
+    /** Máximo de eventos resueltos que se conservan en el estado del mundo. */
+    maxResolvedEvents: 60,
+  },
+
   stochastic: {
     /** Interruptor global de los micro-shocks pseudoaleatorios. */
     enabled: true,
@@ -375,14 +407,151 @@ export const ENGINE_CONFIG = {
       unemploymentThreshold: 0.15,
       /** Puntos de índice por punto porcentual de gasto público anual (en doceavos). */
       publicSpendingWeight: 1,
+      /**
+       * Presión sobre la estabilidad por punto de índice de seguridad
+       * respecto del neutro (positiva por encima, negativa por debajo).
+       */
+      securityWeight: 0.15,
+      neutralSecurityIndex: 60,
     },
     minIndex: 0,
     maxIndex: 100,
   },
 
+  security: {
+    /** Equilibrio base del índice antes de gasto, contexto social y conflictos. */
+    baseIndex: 65,
+    /** Retención mensual del índice: comparte la inercia con el resto del motor. */
+    monthlyInertia: 0.75,
+    /** Suma de gasto (defensa + justicia + educación) que no altera el equilibrio. */
+    spendingBaseline: 0.1,
+    spendingSpan: 0.05,
+    /** Puntos de índice por desviación estándar de cada driver. */
+    spendingSensitivity: 10,
+    stabilityNeutral: 50,
+    stabilitySpan: 50,
+    stabilitySensitivity: 8,
+    unemploymentNeutral: 0.08,
+    unemploymentSpan: 0.06,
+    unemploymentSensitivity: 10,
+    informalityNeutral: 0.3,
+    informalitySpan: 0.3,
+    informalitySensitivity: 8,
+    inflationNeutral: 0.03,
+    inflationSpan: 0.05,
+    inflationSensitivity: 5,
+    /** Puntos de índice perdidos con severidad de conflicto interna = 1. */
+    conflictPenalty: 15,
+    /** Seguridad a partir de la cual el conflicto interno empieza a reducirse. */
+    conflictDecaySecurityThreshold: 55,
+    /** Exceso de seguridad sobre el umbral que reduce 1.0 de severidad al año. */
+    conflictDecaySpan: 20,
+    /** Seguridad por debajo de la cual el conflicto interno puede recrudecer. */
+    conflictWorsenSecurityThreshold: 35,
+    /** Déficit de seguridad bajo el umbral que añade 1.0 de severidad al año. */
+    conflictWorsenSpan: 20,
+    /** Señales normalizadas acotadas a ±2 desviaciones. */
+    signalBound: 2,
+    minIndex: 0,
+    maxIndex: 100,
+  },
+
+  crises: {
+    /** Semanas consecutivas en umbral crítico antes de declarar la crisis activa. */
+    activePersistenceWeeks: 4,
+    /** Semanas que cede el contador por cada semana sin condiciones de riesgo. */
+    recoveryStepWeeks: 1,
+    /** Techo del rendimiento soberano tras los saltos de prima de riesgo. */
+    maxBondYield: 1,
+    minExchangeRateIndex: 1,
+    maxExchangeRateIndex: 1000,
+    debt: {
+      debtToGdpWarningThreshold: 1.4,
+      debtToGdpCriticalThreshold: 1.6,
+      bondYieldWarningThreshold: 0.14,
+      bondYieldCriticalThreshold: 0.18,
+      /** Deuda alta combinada con déficit anualizado extremo también activa. */
+      chronicDeficitDebtThreshold: 1.5,
+      deficitToGdpWarningThreshold: 0.08,
+      deficitToGdpCriticalThreshold: 0.12,
+      effects: {
+        // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
+        investmentClimate: { warning: 0, active: 4 },
+        socialStability: { warning: 0, active: 1.2 },
+        bondYieldPremium: { warning: 0, active: 0.004 },
+        /** Salto único de prima de riesgo al pasar a crisis activa. */
+        activationBondYieldJump: 0.03,
+        gdpGrowthAnnual: { warning: 0, active: -0.06 },
+      },
+    },
+    reserves: {
+      importCoverageWarningMonths: 3,
+      importCoverageCriticalMonths: 1.5,
+      effects: {
+        exchangeRateDepreciation: { warning: 0, active: 0.005 },
+        /** Depreciación única al declararse la crisis cambiaria. */
+        activationExchangeRateJump: 0.06,
+        investmentClimate: { warning: 0, active: 3 },
+      },
+    },
+    hyperinflation: {
+      inflationWarningThreshold: 0.4,
+      inflationCriticalThreshold: 0.6,
+      effects: {
+        governmentApproval: { warning: 0, active: 2.5 },
+        socialStability: { warning: 0, active: 2 },
+        gdpGrowthAnnual: { warning: 0, active: -0.1 },
+      },
+    },
+    social: {
+      socialStabilityWarningThreshold: 25,
+      socialStabilityCriticalThreshold: 20,
+      governmentApprovalWarningThreshold: 25,
+      governmentApprovalCriticalThreshold: 20,
+      effects: {
+        investmentClimate: { warning: 0, active: 5 },
+        governmentApproval: { warning: 0, active: 0.5 },
+        gdpGrowthAnnual: { warning: 0, active: -0.08 },
+      },
+    },
+  },
+
+  inbox: {
+    /** Máximo de mensajes conservados en el Buzón (ventana deslizante). */
+    maxMessages: 60,
+    /** Número de socios comerciales principales analizados por tick. */
+    mainPartnerCount: 3,
+    /** Contracción anualizada del socio (decimal, ej. 0.02 = -2% anual) que activa una alerta de contagio. */
+    partnerContractionThreshold: 0.01,
+    /** Caída relativa de exportaciones bilaterales considerada relevante. */
+    exportDropThreshold: 0.05,
+    /** Subida del arancel medio del socio (decimal) considerada brusca. */
+    tariffHikeThreshold: 0.02,
+    /** Subida de la tasa de política de un emisor de reserva (decimal). */
+    reserveRateHikeThreshold: 0.0025,
+    /** Variación de la tasa libre de riesgo global (decimal) considerada relevante. */
+    riskFreeRateChangeThreshold: 0.0015,
+    /** Variación relativa del precio del petróleo considerada shock. */
+    oilShockThreshold: 0.15,
+    /** Países afectados mínimos para considerar un evento histórico de impacto global. */
+    globalEventMinAffectedCountries: 3,
+    /** Cooldown por defecto de avisos generales (semanas). */
+    defaultCooldownWeeks: 4,
+    /** Cooldown de alertas de crisis (semanas). */
+    crisisCooldownWeeks: 8,
+    /** Cooldown de objetivos del Journal (semanas). */
+    journalCooldownWeeks: 12,
+    /** Cooldown de alertas de contagio externo (semanas). */
+    foreignImpactCooldownWeeks: 6,
+    /** Cooldown del resumen mensual de ministros (semanas). */
+    monthlyReportCooldownWeeks: 4,
+  },
+
   ai: {
-    /** Meses entre revisiones ordinarias de política de cada país. */
-    reviewIntervalMonths: 3,
+    /** Ticks semanales entre revisiones ordinarias de política de cada país (12 sem = 1 trimestre). */
+    reviewIntervalTicks: 12,
+    /** Ticks semanales mínimos entre revisiones de emergencia (4 sem = 1 mes). */
+    emergencyIntervalTicks: 4,
     /** Umbral de inflación (decimal) que dispara revisión mensual de emergencia. */
     emergencyInflationThreshold: 0.2,
     /** Déficit anualizado (share del PIB) que dispara revisión de emergencia. */

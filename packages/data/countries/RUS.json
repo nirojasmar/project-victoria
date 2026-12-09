@@ -65,6 +65,95 @@
     "governmentApproval": 69.0,
     "startingSituation": "Consolidación autoritaria tras la detención de Navalny (2021), elevadas reservas internacionales, superávit energético y despliegue de más de 150.000 tropas en la frontera con Ucrania."
   },
+  "security": {
+    "securityIndex": 55.0,
+    "internalConflictSeverity": 0.2
+  },
+  "structuralModifiers": [
+    {
+      "id": "rus_sanctions_war",
+      "name": "Sanciones y economía de guerra",
+      "description": "Las sanciones internacionales, el aislamiento financiero y el desvío de recursos al conflicto lastran la inversión y la productividad.",
+      "severity": 0.75,
+      "effects": {
+        "investmentClimate": -10.0,
+        "gdpGrowthAnnual": -0.01,
+        "inflationAnnual": 0.02,
+        "stability": -5.0,
+        "taxCollection": -0.01
+      },
+      "isRemovable": true
+    }
+  ],
+  "journalEntries": [
+    {
+      "id": "rus_sanctions_relief",
+      "title": "Desescalada y Alivio de Sanciones",
+      "description": "Reducir la presión inflacionaria y el riesgo soberano para abrir espacio a la reintegración económica.",
+      "category": "stability",
+      "targetConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.05,
+          "label": "Inflación ≤ 5%"
+        },
+        {
+          "metric": "bondYield10y",
+          "operator": "<=",
+          "threshold": 0.08,
+          "label": "Bono 10 años ≤ 8%"
+        }
+      ],
+      "requiredWeeks": 24,
+      "removesModifierId": "rus_sanctions_war",
+      "rewardModifier": {
+        "id": "rus_reintegration",
+        "name": "Reintegración económica",
+        "description": "La normalización de las relaciones exteriores reduce el aislamiento y reactiva la inversión.",
+        "severity": 0.6,
+        "effects": {
+          "investmentClimate": 6.0,
+          "gdpGrowthAnnual": 0.004,
+          "stability": 4.0
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "rus_institutional_trust",
+      "title": "Reconstrucción Institucional",
+      "description": "Recuperar la confianza social y la legitimidad del Estado para sostener la estabilidad interna.",
+      "category": "stability",
+      "targetConditions": [
+        {
+          "metric": "socialStability",
+          "operator": ">=",
+          "threshold": 50.0,
+          "label": "Estabilidad social ≥ 50"
+        },
+        {
+          "metric": "governmentApproval",
+          "operator": ">=",
+          "threshold": 60.0,
+          "label": "Aprobación ≥ 60"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "rus_institutional_capital",
+        "name": "Capital institucional",
+        "description": "Instituciones más creíbles mejoran la recaudación y el clima de inversión.",
+        "severity": 0.4,
+        "effects": {
+          "stability": 4.0,
+          "taxCollection": 0.005,
+          "investmentClimate": 4.0
+        },
+        "isRemovable": false
+      }
+    }
+  ],
   "dataNotes": [
     "deuda=WEO 2021; bono 10a=IFS; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio",
     "aprobacion Putin inflada por sesgo de encuestadoras estatales"

@@ -1,5 +1,6 @@
 import { KpiCard } from "../common/KpiCard";
 import { formatSignedMetricDelta } from "../../lib/formatters";
+import { KPI_ICONS } from "../../lib/icons";
 import { selectors, useGameStore } from "../../store/useGameStore";
 
 export function KpiStrip() {
@@ -19,15 +20,17 @@ export function KpiStrip() {
   const report = lastReport?.countries[playerCountryId] ?? null;
 
   return (
-    <section aria-label="Indicadores clave" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <section aria-label="Indicadores clave" className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
       <KpiCard
         label="PIB"
+        icon={KPI_ICONS.gdp}
         value={country.economy.gdpBillionsUsd}
         metric={report?.gdp}
         unit="billionsUsd"
       />
       <KpiCard
         label="Inflación"
+        icon={KPI_ICONS.inflation}
         value={country.economy.inflationRate}
         metric={report?.inflationRate}
         unit="percent"
@@ -35,6 +38,7 @@ export function KpiStrip() {
       />
       <KpiCard
         label="Desempleo"
+        icon={KPI_ICONS.unemployment}
         value={country.economy.unemploymentRate}
         metric={report?.unemploymentRate}
         unit="percent"
@@ -42,18 +46,35 @@ export function KpiStrip() {
       />
       <KpiCard
         label="Déficit / Deuda-PIB"
+        icon={KPI_ICONS.debt}
         value={country.fiscal.debtToGdpRatio}
         metric={report?.debtToGdpRatio}
         unit="percent"
         invertColor
         subtitle={
           report === null
-            ? "Sin cierre mensual aún"
-            : `Balance mensual: ${formatSignedMetricDelta(country.lastFiscalBalanceBillions, "billionsUsd")}`
+            ? "Sin cierre semanal aún"
+            : `Balance semanal: ${formatSignedMetricDelta(country.lastFiscalBalanceBillions, "billionsUsd")}`
         }
       />
       <KpiCard
+        label="Saldo Fiscal"
+        icon={KPI_ICONS.fiscalBalance}
+        value={country.lastFiscalBalanceBillions}
+        metric={report?.fiscalBalance}
+        unit="billionsUsd"
+      />
+      <KpiCard
+        label="Seguridad"
+        icon={KPI_ICONS.security}
+        value={country.security.securityIndex}
+        metric={report?.securityIndex}
+        unit="index"
+        align="right"
+      />
+      <KpiCard
         label="Aprobación"
+        icon={KPI_ICONS.approval}
         value={country.politics.governmentApproval}
         metric={report?.governmentApproval}
         unit="index"
@@ -61,6 +82,7 @@ export function KpiStrip() {
       />
       <KpiCard
         label="Estabilidad Social"
+        icon={KPI_ICONS.socialStability}
         value={country.politics.socialStability}
         metric={report?.socialStability}
         unit="index"

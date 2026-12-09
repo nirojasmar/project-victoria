@@ -61,9 +61,10 @@ afterEach(() => {
 describe("WorldFeedPanel — eventos históricos", () => {
   it("muestra el evento de Ucrania y Zeitenwende al pasar por 2022-02 en historical_2022", async () => {
     await startGame("historical_2022");
-    // Los eventos de 2022-02 se procesan al avanzar de febrero a marzo.
-    await clickAdvance("+1 Mes", 1);
-    await clickAdvance("+1 Mes", 2);
+    // Los eventos de 2022-02 se procesan en la semana 1 de febrero (tick 4 -> 5).
+    await clickAdvance("+4 Sem", 4);
+    await clickAdvance("+1 Sem", 5);
+    await clickAdvance("+1 Sem", 6);
 
     const panel = openFeed();
     const eventsSection = screen.getByTestId("world-feed-events");
@@ -79,7 +80,7 @@ describe("WorldFeedPanel — eventos históricos", () => {
 
   it("en sandbox no muestra eventos históricos y lista las acciones reales de la IA", async () => {
     await startGame("sandbox");
-    await clickAdvance("+3 Meses", 3);
+    await clickAdvance("+4 Sem", 4);
 
     const panel = openFeed();
     expect(panel).toHaveTextContent("El modo sandbox no activa eventos históricos.");
@@ -101,7 +102,7 @@ describe("WorldFeedPanel — eventos históricos", () => {
 describe("WorldFeedPanel — filtro por país", () => {
   it("filtra las decisiones de la IA por país y permite volver a todos", async () => {
     await startGame("sandbox");
-    await clickAdvance("+3 Meses", 3);
+    await clickAdvance("+4 Sem", 4);
 
     openFeed();
     const allRows = screen.getAllByTestId("world-feed-ai-action");
@@ -128,7 +129,7 @@ describe("WorldFeedPanel — filtro por país", () => {
 
   it("avisa que un país concreto no aplicó cambios en lugar de hablar de todos", async () => {
     await startGame("sandbox");
-    await clickAdvance("+3 Meses", 3);
+    await clickAdvance("+4 Sem", 4);
 
     // Acota el registro a un único informe para garantizar un país sin acciones.
     const report = state().causalLog.find((entry) =>

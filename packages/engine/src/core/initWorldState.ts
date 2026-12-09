@@ -1,4 +1,5 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { DEFAULT_DIFFICULTY, type DifficultyLevel } from "../config/difficulty";
 import type { CountryProfile } from "../schema/countryProfile";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import {
@@ -6,6 +7,7 @@ import {
   createZeroBilateralMatrix,
   validateBilateralTradeMatrix,
   type BilateralTradeMatrix,
+  type CountryId,
   type GlobalMarketState,
   type SimulationMode,
   type WorldState,
@@ -16,7 +18,10 @@ import { assertFinite } from "./math";
 
 export interface WorldInitOptions {
   mode?: SimulationMode;
+  difficulty?: DifficultyLevel;
   config?: EngineConfig;
+  /** País controlado por el jugador; debe existir entre los perfiles. */
+  playerCountryId?: CountryId;
 }
 
 function compareIds(a: CountryProfile, b: CountryProfile): number {
@@ -100,6 +105,14 @@ export function createInitialWorldState(
   const orderedProfiles = [...profiles].sort(compareIds);
   const initialStates = orderedProfiles.map((profile) => createInitialState(profile, config));
   const countryOrder = orderedProfiles.map((profile) => profile.id);
+
+  const playerCountryId =
+    options?.playerCountryId === undefined
+      ? undefined
+      : assertCountryId(options.playerCountryId, "WorldInitOptions.playerCountryId");
+  if (playerCountryId !== undefined && !countryOrder.includes(playerCountryId)) {
+    throw new RangeError(`El país del jugador "${playerCountryId}" no existe en el mundo.`);
+  }
 
   const bilateralTrade = buildInitialBilateralTradeMatrix(
     initialStates.map((state) => state.country),
@@ -198,7 +211,9 @@ export function createInitialWorldState(
     tick: 0,
     year: Number(startDate.slice(0, 4)),
     month: Number(startDate.slice(5, 7)),
+    week: 1,
     mode: options?.mode ?? "sandbox",
+    difficulty: options?.difficulty ?? DEFAULT_DIFFICULTY,
     countryOrder,
     countries,
     global,
@@ -206,5 +221,13 @@ export function createInitialWorldState(
     tradeFrictions: createZeroBilateralMatrix(countryOrder),
     aiMemory,
     triggeredEvents: [],
+    pendingEvents: [],
+    resolvedEvents: [],
+    interactiveEventCooldowns: {},
+    activeTemporaryModifiers: [],
+    inbox: [],
+    inboxCooldowns: {},
+    gameStatus: { status: "playing" },
+    ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 }

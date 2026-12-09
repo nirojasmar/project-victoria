@@ -52,6 +52,7 @@ function nonNegativeAmplitude(value: number, label: string): number {
 export function sampleGlobalStochastics(
   rng: Rng,
   config: EngineConfig = ENGINE_CONFIG,
+  shockSeverityMultiplier = 1,
 ): GlobalStochasticSample {
   const { enabled, oilPriceAmplitude, sectorGrowthAmplitude, demandGrowthAmplitude } =
     config.stochastic;
@@ -59,18 +60,17 @@ export function sampleGlobalStochastics(
     return zeroSample();
   }
 
-  const oilAmplitude = nonNegativeAmplitude(
-    oilPriceAmplitude,
-    "stochastic.oilPriceAmplitude",
+  const difficultyScale = nonNegativeAmplitude(
+    shockSeverityMultiplier,
+    "difficulty.shockSeverityMultiplier",
   );
-  const sectorAmplitude = nonNegativeAmplitude(
-    sectorGrowthAmplitude,
-    "stochastic.sectorGrowthAmplitude",
-  );
-  const demandAmplitude = nonNegativeAmplitude(
-    demandGrowthAmplitude,
-    "stochastic.demandGrowthAmplitude",
-  );
+  const scale = (1 / Math.sqrt(config.time.weeksPerMonth)) * difficultyScale;
+  const oilAmplitude =
+    nonNegativeAmplitude(oilPriceAmplitude, "stochastic.oilPriceAmplitude") * scale;
+  const sectorAmplitude =
+    nonNegativeAmplitude(sectorGrowthAmplitude, "stochastic.sectorGrowthAmplitude") * scale;
+  const demandAmplitude =
+    nonNegativeAmplitude(demandGrowthAmplitude, "stochastic.demandGrowthAmplitude") * scale;
 
   const oilPriceDelta = rng.range(-oilAmplitude, oilAmplitude);
   const globalDemandGrowthDelta = rng.range(-demandAmplitude, demandAmplitude);

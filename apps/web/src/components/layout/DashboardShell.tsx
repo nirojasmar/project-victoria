@@ -1,14 +1,24 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import type { DashboardTab } from "../../store/useGameStore";
 import { selectors, useGameStore } from "../../store/useGameStore";
+import { TAB_ICONS } from "../../lib/icons";
 import { KpiStrip } from "./KpiStrip";
 import { TopBar } from "./TopBar";
+import { GlossaryModal } from "../modals/GlossaryModal";
+import {
+  OnboardingTour,
+  hasCompletedOnboarding,
+  markOnboardingCompleted,
+} from "../modals/OnboardingTour";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
 import { TradeAndWorldTab } from "../trade/TradeAndWorldTab";
+import { JournalTab } from "../journal/JournalTab";
 import { ChartsTab } from "../charts/ChartsTab";
 import { WorldFeedPanel } from "../news/WorldFeedPanel";
+import { InboxTab } from "../inbox/InboxTab";
+import { GameOverModal } from "../modals/GameOverModal";
 
 export interface DashboardShellProps {
   /** Sustituye la descarga rápida de guardado por el modal de la Ola 5. */
@@ -25,13 +35,24 @@ const TABS: readonly TabDefinition[] = [
   { id: "economy", label: "Economía" },
   { id: "budget", label: "Presupuesto e Infraestructura" },
   { id: "trade", label: "Comercio y Mundo" },
+  { id: "journal", label: "Journal" },
   { id: "charts", label: "Gráficas" },
+  { id: "inbox", label: "Buzón" },
 ];
 
 export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
   const activeTab = useGameStore(selectors.activeTab);
+  const world = useGameStore(selectors.world);
   const setActiveTab = useGameStore((state) => state.setActiveTab);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [glossaryOpen, setGlossaryOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(() => !hasCompletedOnboarding());
+  const unreadCount = world?.inbox.filter((message) => !message.read).length ?? 0;
+
+  const closeTour = () => {
+    setTourOpen(false);
+    markOnboardingCompleted();
+  };
 
   const focusTab = (index: number) => {
     const next = (index + TABS.length) % TABS.length;
@@ -64,7 +85,11 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <TopBar onOpenSaveModal={onOpenSaveModal} />
+      <TopBar
+        onOpenSaveModal={onOpenSaveModal}
+        onOpenGlossary={() => setGlossaryOpen(true)}
+        onOpenTutorial={() => setTourOpen(true)}
+      />
       <main className="mx-auto max-w-[1400px] space-y-4 px-4 py-4">
         <KpiStrip />
 
@@ -93,7 +118,18 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
                   : "text-slate-300 hover:bg-slate-800 hover:text-slate-100"
               }`}
             >
+              <span aria-hidden="true" className="mr-1.5">
+                {TAB_ICONS[tab.id]}
+              </span>
               {tab.label}
+              {tab.id === "inbox" && unreadCount > 0 ? (
+                <span
+                  data-testid="inbox-unread-count"
+                  className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-xs font-bold text-white"
+                >
+                  {unreadCount}
+                </span>
+              ) : null}
             </button>
           ))}
         </nav>
@@ -111,12 +147,19 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <BudgetTab />
           ) : activeTab === "trade" ? (
             <TradeAndWorldTab />
-          ) : (
+          ) : activeTab === "journal" ? (
+            <JournalTab />
+          ) : activeTab === "charts" ? (
             <ChartsTab />
+          ) : (
+            <InboxTab />
           )}
         </div>
       </main>
       <WorldFeedPanel />
+      <GameOverModal />
+      <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
+      <OnboardingTour open={tourOpen} onClose={closeTour} />
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { CountryProfileSchema, type CountryProfile } from "../src/schema/country
 import type { CountryRuntimeState } from "../src/schema/simulationState";
 import type { WorldState } from "../src/schema/worldState";
 import {
+  monthlySmoothingToWeekly,
   stepGlobalMarkets,
   type GlobalMarketsStepInputs,
 } from "../src/index";
@@ -163,7 +164,7 @@ describe("stepGlobalMarkets", () => {
     const previous = far.global.globalRiskFreeRate;
     const expected =
       previous +
-      globalMarkets.riskFreeRateSmoothingMonthly *
+      monthlySmoothingToWeekly(globalMarkets.riskFreeRateSmoothingMonthly) *
         (ENGINE_CONFIG.global.defaultRiskFreeRate - previous);
 
     const result = stepGlobalMarkets(far);
@@ -198,7 +199,7 @@ describe("stepGlobalMarkets", () => {
       highYields.global.globalRiskFreeRate,
     );
 
-    const after120 = advanceMonths(highYields, 120);
+    const after120 = advanceMonths(highYields, 480);
     expect(after120.global.globalRiskFreeRate).toBeCloseTo(
       ENGINE_CONFIG.global.defaultRiskFreeRate,
       6,
@@ -343,14 +344,14 @@ describe("stepGlobalMarkets", () => {
     );
     expect(next.global.globalOilPriceIndex).toBeGreaterThan(100);
 
-    const afterTwelve = advanceMonths(afterShock, 12);
+    const afterTwelve = advanceMonths(afterShock, 48);
     expect(afterTwelve.global.globalOilPriceIndex).toBeLessThan(
       next.global.globalOilPriceIndex,
     );
     expect(afterTwelve.global.globalOilPriceIndex).toBeGreaterThanOrEqual(95);
     expect(afterTwelve.global.globalOilPriceIndex).toBeLessThan(120);
 
-    const after120 = advanceMonths(afterShock, 120);
+    const after120 = advanceMonths(afterShock, 480);
     expect(after120.global.globalOilPriceIndex).toBeGreaterThan(95);
     expect(after120.global.globalOilPriceIndex).toBeLessThan(115);
   });

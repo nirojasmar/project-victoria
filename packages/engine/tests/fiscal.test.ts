@@ -18,7 +18,7 @@ const baseCountry = createInitialState(colProfile).country;
 const baseGlobal = createInitialState(colProfile).global;
 
 const NO_TARIFFS: FiscalTradeInput = { tariffRevenueMonthly: 0 };
-const MONTHS_PER_YEAR = ENGINE_CONFIG.time.monthsPerYear;
+const TICKS_PER_YEAR = ENGINE_CONFIG.time.ticksPerYear;
 
 /** Copia el país con otras tasas de impuestos. */
 function withTaxRates(
@@ -192,7 +192,7 @@ describe("stepFiscal — flujos y deuda", () => {
       baseCountry.fiscal.budgetPctGdp.defense +
       baseCountry.fiscal.budgetPctGdp.adminAndJustice;
     const expectedSpending =
-      (baseCountry.economy.gdpBillionsUsd * budgetShare) / MONTHS_PER_YEAR;
+      (baseCountry.economy.gdpBillionsUsd * budgetShare) / TICKS_PER_YEAR;
     expect(
       noBudget.fiscalBalanceMetric.value - withFullBudget.fiscalBalanceMetric.value,
     ).toBeCloseTo(expectedSpending, 9);
@@ -202,7 +202,7 @@ describe("stepFiscal — flujos y deuda", () => {
     );
     expect(interestDriver?.delta).toBeCloseTo(
       -(baseCountry.fiscal.debtBillionsUsd * baseCountry.fiscal.bondYield10y) /
-        MONTHS_PER_YEAR,
+        TICKS_PER_YEAR,
       9,
     );
   });
@@ -242,7 +242,7 @@ describe("stepFiscal — informalidad y riesgo", () => {
     const initialYield = stressed.fiscal.bondYield10y;
     const initialScore = stressed.fiscal.creditRatingScore;
 
-    const result = runFiscal(stressed, 60);
+    const result = runFiscal(stressed, 240);
     const { fiscal } = result.country;
 
     expect(fiscal.debtToGdpRatio).toBeGreaterThan(initialRatio);
@@ -361,7 +361,7 @@ describe("stepFiscal — ingresos data-driven", () => {
 
     expect(otherDriver?.delta).toBeCloseTo(
       (baseCountry.economy.gdpBillionsUsd * baseCountry.fiscal.otherRevenuePctGdp) /
-        MONTHS_PER_YEAR,
+        TICKS_PER_YEAR,
       9,
     );
     expect(otherDriver?.label).toBe("Contribuciones sociales y otros ingresos");
@@ -379,7 +379,7 @@ describe("stepFiscal — ingresos data-driven", () => {
       (baseCountry.economy.gdpBillionsUsd *
         0.1 *
         ENGINE_CONFIG.fiscal.revenueWeights.consumption) /
-      MONTHS_PER_YEAR;
+      TICKS_PER_YEAR;
 
     expect(consumptionDelta(high.fiscalBalanceMetric)).toBeCloseTo(
       consumptionDelta(low.fiscalBalanceMetric) + expectedIncrease,
@@ -409,7 +409,7 @@ describe("stepFiscal — bordes y propiedades del motor", () => {
 
   it("acota el rendimiento y sobrevive a estrés extremo sin Infinity", () => {
     const stressed = withTaxRates(withBudget(baseCountry, 0.1), 0, 0, 0);
-    const result = runFiscal(stressed, 120);
+    const result = runFiscal(stressed, 480);
     const { fiscal } = result.country;
 
     expect(Number.isFinite(fiscal.debtBillionsUsd)).toBe(true);

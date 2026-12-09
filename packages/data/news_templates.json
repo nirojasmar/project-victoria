@@ -1,0 +1,295 @@
+{
+  "description": "Banco de plantillas del Buzón con interpolación de variables. Cubre reportes de ministerios, noticias, eventos, crisis, contagio externo y objetivos del Journal.",
+  "templates": [
+    {
+      "id": "hacienda_monthly_report",
+      "category": "minister",
+      "sender": "hacienda",
+      "title": "Informe mensual de Hacienda — {date}",
+      "body": "El saldo fiscal del mes cerró en {value} mil millones de USD. La deuda pública se mantiene en {metric}% del PIB y la ejecución presupuestaria avanza según lo previsto.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["reporte", "fiscal"]
+    },
+    {
+      "id": "hacienda_debt_warning",
+      "category": "crisis",
+      "sender": "hacienda",
+      "title": "Alerta de sostenibilidad de la deuda",
+      "body": "La deuda pública alcanzó {value}% del PIB. Si la tendencia continúa, el costo de financiamiento podría subir y comprometer el presupuesto de {year}.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["deuda", "alerta"]
+    },
+    {
+      "id": "hacienda_bond_pressure",
+      "category": "crisis",
+      "sender": "hacienda",
+      "title": "Presión en el bono soberano a 10 años",
+      "body": "El rendimiento del bono a 10 años subió a {value}%. Los inversores exigen una prima mayor por el riesgo fiscal de {country}.",
+      "severity": "critical",
+      "cooldownWeeks": 8,
+      "tags": ["bonos", "riesgo"]
+    },
+    {
+      "id": "hacienda_budget_execution",
+      "category": "minister",
+      "sender": "hacienda",
+      "title": "Ejecución presupuestaria de {date}",
+      "body": "Se ejecutó el {value}% del presupuesto previsto para {date}. La inversión pública y el gasto social avanzan dentro de los márgenes aprobados.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["presupuesto"]
+    },
+    {
+      "id": "economia_growth_report",
+      "category": "minister",
+      "sender": "economia",
+      "title": "Crecimiento del PIB: {value}%",
+      "body": "La economía de {country} creció {value}% anual en el último trimestre. El consumo privado y las exportaciones explican la mayor parte del impulso.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["pib", "crecimiento"]
+    },
+    {
+      "id": "economia_inflation_alert",
+      "category": "crisis",
+      "sender": "economia",
+      "title": "Inflación anual en {value}%",
+      "body": "La inflación de {country} se situó en {value}% anual. Los alimentos y la energía concentran la mayor parte de la subida de precios.",
+      "severity": "warning",
+      "cooldownWeeks": 4,
+      "tags": ["inflación"]
+    },
+    {
+      "id": "economia_unemployment_report",
+      "category": "news",
+      "sender": "economia",
+      "title": "Desempleo se sitúa en {value}%",
+      "body": "La tasa de desempleo de {country} quedó en {value}%. El mercado laboral muestra señales mixtas por sectores.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["empleo"]
+    },
+    {
+      "id": "economia_investment_climate",
+      "category": "news",
+      "sender": "economia",
+      "title": "Clima de inversión en {value}/100",
+      "body": "El índice de clima de inversión de {country} se ubicó en {value}/100. La incertidumbre regulatoria y el costo del capital siguen pesando.",
+      "severity": "info",
+      "cooldownWeeks": 6,
+      "tags": ["inversión"]
+    },
+    {
+      "id": "economia_recession_risk",
+      "category": "crisis",
+      "sender": "economia",
+      "title": "Riesgo de recesión en {country}",
+      "body": "Los indicadores adelantados apuntan a una contracción del PIB. El equipo económico evalúa medidas para sostener la demanda interna.",
+      "severity": "critical",
+      "cooldownWeeks": 8,
+      "tags": ["recesión", "alerta"]
+    },
+    {
+      "id": "interior_security_monthly",
+      "category": "minister",
+      "sender": "interior_seguridad",
+      "title": "Informe de seguridad interior — {date}",
+      "body": "El índice de seguridad de {country} cerró en {value}/100. Las fuerzas de seguridad reportan avances focalizados en {region}.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["seguridad", "reporte"]
+    },
+    {
+      "id": "interior_conflict_escalation",
+      "category": "crisis",
+      "sender": "interior_seguridad",
+      "title": "Escalada del conflicto interno",
+      "body": "Estabilidad/Aprobación en {value} en {region}. La tensión social escaló y el ministerio solicita medidas urgentes para recuperar el respaldo.",
+      "severity": "critical",
+      "cooldownWeeks": 8,
+      "tags": ["conflicto", "seguridad"]
+    },
+    {
+      "id": "interior_cyberattack",
+      "category": "event",
+      "sender": "interior_seguridad",
+      "title": "Ciberataque a infraestructura crítica",
+      "body": "Se detectó un ciberataque contra sistemas de {sector}. El equipo de respuesta trabaja para restablecer el servicio y contener el impacto.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["ciberataque", "infraestructura"]
+    },
+    {
+      "id": "interior_protest",
+      "category": "news",
+      "sender": "interior_seguridad",
+      "title": "Protestas en {region}",
+      "body": "Se registran manifestaciones en {region} con bloqueos parciales. La situación se mantiene bajo monitoreo y no se reportan incidentes graves.",
+      "severity": "warning",
+      "cooldownWeeks": 6,
+      "tags": ["protesta", "social"]
+    },
+    {
+      "id": "comercio_exports_report",
+      "category": "minister",
+      "sender": "comercio",
+      "title": "Exportaciones del mes: {value} mil millones",
+      "body": "Las exportaciones de {country} alcanzaron {value} mil millones de USD. El principal socio comercial fue {partner}.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["exportaciones", "comercio"]
+    },
+    {
+      "id": "comercio_partner_recession",
+      "category": "foreign_impact",
+      "sender": "comercio",
+      "title": "Contracción en {partner}",
+      "body": "La economía de {partner} entró en recesión. La caída de la demanda externa redujo las exportaciones de {country} en {value}%.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["socio comercial", "recesión"]
+    },
+    {
+      "id": "comercio_tariff_change",
+      "category": "foreign_impact",
+      "sender": "comercio",
+      "title": "{partner} ajusta aranceles sobre {sector}",
+      "body": "{partner} modificó sus aranceles sobre productos de {sector}. El impacto estimado en las exportaciones de {country} es de {value} mil millones de USD.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["aranceles", "comercio"]
+    },
+    {
+      "id": "comercio_trade_deal",
+      "category": "news",
+      "sender": "comercio",
+      "title": "Acuerdo comercial con {partner}",
+      "body": "Se firmó un acuerdo comercial con {partner} para ampliar el acceso de productos de {sector}. El sector exportador celebra la medida.",
+      "severity": "info",
+      "cooldownWeeks": 12,
+      "tags": ["acuerdo", "comercio"]
+    },
+    {
+      "id": "prensa_global_rates",
+      "category": "news",
+      "sender": "prensa_internacional",
+      "title": "Los bancos centrales revisan sus tasas",
+      "body": "Las principales economías ajustaron sus tasas de referencia. El cambio afecta el costo de financiamiento y los flujos de capital hacia {country}.",
+      "severity": "info",
+      "cooldownWeeks": 8,
+      "tags": ["tasas", "global"]
+    },
+    {
+      "id": "prensa_oil_shock",
+      "category": "news",
+      "sender": "prensa_internacional",
+      "title": "El precio del {commodity} sube {value}%",
+      "body": "El precio internacional del {commodity} aumentó {value}%. El encarecimiento presiona la inflación y la factura energética de {country}.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["energía", "commodity"]
+    },
+    {
+      "id": "prensa_geopolitical_tension",
+      "category": "news",
+      "sender": "prensa_internacional",
+      "title": "Tensión geopolítica entre {country} y {partner}",
+      "body": "La escalada diplomática entre {country} y {partner} genera incertidumbre en los mercados. Los inversores siguen de cerca la evolución del conflicto.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["geopolítica", "riesgo"]
+    },
+    {
+      "id": "prensa_global_recession",
+      "category": "foreign_impact",
+      "sender": "prensa_internacional",
+      "title": "Desaceleración global golpea a {country}",
+      "body": "La demanda mundial se desacelera y el comercio internacional se contrae. Las exportaciones de {country} caen {value}% respecto al trimestre anterior.",
+      "severity": "critical",
+      "cooldownWeeks": 8,
+      "tags": ["global", "recesión"]
+    },
+    {
+      "id": "prensa_election",
+      "category": "news",
+      "sender": "prensa_internacional",
+      "title": "Elecciones clave en {country}",
+      "body": "Los comicios en {country} definirán el rumbo fiscal y comercial del país. Los mercados reaccionan con cautela ante el resultado.",
+      "severity": "info",
+      "cooldownWeeks": 12,
+      "tags": ["elecciones", "política"]
+    },
+    {
+      "id": "event_generic",
+      "category": "event",
+      "sender": "economia",
+      "title": "Evento: {policy}",
+      "body": "Se produjo un acontecimiento relevante relacionado con {policy}. El equipo económico evalúa las implicancias para {country}.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["evento"]
+    },
+    {
+      "id": "event_natural_disaster",
+      "category": "event",
+      "sender": "interior_seguridad",
+      "title": "Desastre natural en {region}",
+      "body": "Un desastre natural afectó a {region}. Se activaron protocolos de emergencia y se evalúan daños en infraestructura y viviendas.",
+      "severity": "critical",
+      "cooldownWeeks": 8,
+      "tags": ["desastre", "emergencia"]
+    },
+    {
+      "id": "event_resource_discovery",
+      "category": "event",
+      "sender": "economia",
+      "title": "Descubrimiento de {commodity} en {country}",
+      "body": "Se confirmó un descubrimiento de {commodity} en {country}. El hallazgo podría mejorar la inversión y el crecimiento si se gestiona de forma sostenible.",
+      "severity": "info",
+      "cooldownWeeks": 24,
+      "tags": ["descubrimiento", "inversión"]
+    },
+    {
+      "id": "journal_objective_completed",
+      "category": "journal",
+      "sender": "economia",
+      "title": "Objetivo cumplido: {policy}",
+      "body": "El gobierno completó el objetivo de {policy}. El equipo económico destaca el avance y su impacto en la estabilidad y la confianza.",
+      "severity": "info",
+      "cooldownWeeks": 12,
+      "tags": ["journal", "objetivo"]
+    },
+    {
+      "id": "journal_target_progress",
+      "category": "journal",
+      "sender": "economia",
+      "title": "Progreso del objetivo: {value}%",
+      "body": "El objetivo de {policy} alcanzó {value}% de progreso. Se requiere mantener las condiciones durante {week} semanas más para completarlo.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["journal", "progreso"]
+    },
+    {
+      "id": "minister_monthly_summary",
+      "category": "minister",
+      "sender": "economia",
+      "title": "Resumen mensual — {date}",
+      "body": "Cierre de {date}: crecimiento de {value}%, inflación bajo seguimiento y clima de inversión estable. El gabinete económico revisará prioridades la próxima semana.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["resumen", "mensual"]
+    },
+    {
+      "id": "foreign_impact_contagion",
+      "category": "foreign_impact",
+      "sender": "comercio",
+      "title": "Contagio externo desde {partner}",
+      "body": "Un shock en {partner} se transmitió a {country}. El canal comercial explica una variación de {value}% en las exportaciones y afecta el clima de inversión.",
+      "severity": "warning",
+      "cooldownWeeks": 6,
+      "tags": ["contagio", "externo"]
+    }
+  ]
+}

@@ -4,7 +4,13 @@ import { POLICY_LIMITS } from "@victoria/engine";
 import App from "../src/App";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
-import { formatIndex, formatPercentPrecise, formatSignedMetricDelta, formatSignedPp } from "../src/lib/formatters";
+import {
+  formatIndex,
+  formatPercent,
+  formatPercentPrecise,
+  formatSignedMetricDelta,
+  formatSignedPp,
+} from "../src/lib/formatters";
 
 const state = () => useGameStore.getState();
 
@@ -153,7 +159,7 @@ describe("BudgetTab — asignación presupuestaria", () => {
     await startGame();
 
     fireEvent.change(budgetSlider("infrastructure"), { target: { value: "40" } });
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
     expect(state().stagedPolicies).toEqual({});
     expect(state().world!.countries.COL!.fiscal.budgetPctGdp.infrastructure).toBeCloseTo(0.4, 5);
@@ -163,7 +169,7 @@ describe("BudgetTab — asignación presupuestaria", () => {
 describe("BudgetTab — resumen fiscal", () => {
   it("reproduce exactamente los drivers de fiscalBalance del motor tras un mes", async () => {
     await startGame();
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
     const report = state().causalLog[state().causalLog.length - 1]!.countries.COL!;
     expect(screen.queryByTestId("fiscal-initial-state")).not.toBeInTheDocument();
@@ -182,7 +188,7 @@ describe("BudgetTab — resumen fiscal", () => {
 
   it("expone el bono a 10 años con su desglose causal", async () => {
     await startGame();
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Bono a 10 años" }));
     const dialog = screen.getByRole("dialog", { name: "Desglose causal de Bono a 10 años" });
@@ -229,7 +235,7 @@ describe("BudgetTab — infraestructura", () => {
     expect(screen.queryByTestId("infrastructure-alert-transport")).not.toBeInTheDocument();
     expect(screen.queryByTestId("infrastructure-alert-telecom")).not.toBeInTheDocument();
 
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
     const report = state().causalLog[state().causalLog.length - 1]!.countries.COL!;
 
     for (const key of ["energy", "transport", "telecom"] as const) {
@@ -248,12 +254,29 @@ describe("BudgetTab — infraestructura", () => {
 
   it("muestra el desglose causal de cada índice de infraestructura", async () => {
     await startGame();
-    await clickAdvance("+1 Mes", 1);
+    await clickAdvance("+1 Sem", 1);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Energía" }));
     const dialog = screen.getByRole("dialog", { name: "Desglose causal de Energía" });
     expect(within(dialog).getByTestId("causal-driver-depreciation")).toBeInTheDocument();
     expect(within(dialog).getByTestId("causal-driver-public_investment")).toBeInTheDocument();
+  });
+
+  it("expone el índice de seguridad interior con su desglose causal", async () => {
+    await startGame();
+    const country = state().world!.countries.COL!;
+
+    expect(screen.getByTestId("infrastructure-security-value")).toHaveTextContent(
+      txt(`${formatIndex(country.security.securityIndex)} / 100`),
+    );
+    expect(screen.getByTestId("infrastructure-security-conflict")).toHaveTextContent(
+      `Conflicto interno: ${txt(formatPercent(country.security.internalConflictSeverity))}`,
+    );
+
+    await clickAdvance("+1 Sem", 1);
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Seguridad interior" }));
+    const dialog = screen.getByRole("dialog", { name: "Desglose causal de Seguridad interior" });
+    expect(within(dialog).getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
   });
 });
 
