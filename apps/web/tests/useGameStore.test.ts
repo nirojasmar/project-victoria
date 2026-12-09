@@ -361,6 +361,85 @@ describe("advanceMonths", () => {
     expect(client.stepCalls).toHaveLength(0);
   });
 
+  it("bloquea +1/+4 semanas mientras hay un evento pendiente del jugador", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    state().setAutoPauseOnEvent(true);
+    useGameStore.setState({
+      world: {
+        ...state().world,
+        pendingEvents: [{ countryId: "COL", instanceId: "corruption_scandal:COL:0" }],
+      } as unknown as WorldState,
+    });
+
+    useGameStore.setState({ isPlaying: true });
+    await state().advanceMonths(1);
+    await state().advanceMonths(4);
+
+    expect(client.stepCalls).toHaveLength(0);
+    expect(state().world?.tick).toBe(0);
+    expect(state().isPlaying).toBe(false);
+  });
+
+  it("permite avanzar con evento pendiente si autoPauseOnEvent está desactivado", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    state().setAutoPauseOnEvent(false);
+    useGameStore.setState({
+      world: {
+        ...state().world,
+        pendingEvents: [{ countryId: "COL", instanceId: "corruption_scandal:COL:0" }],
+      } as unknown as WorldState,
+    });
+
+    await state().advanceMonths(1);
+
+    expect(client.stepCalls).toHaveLength(1);
+    expect(state().world?.tick).toBe(1);
+  });
+
+  it("permite avanzar cuando el evento pendiente es de otro país", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    state().setAutoPauseOnEvent(true);
+    useGameStore.setState({
+      world: {
+        ...state().world,
+        pendingEvents: [{ countryId: "USA", instanceId: "corruption_scandal:USA:0" }],
+      } as unknown as WorldState,
+    });
+
+    await state().advanceMonths(1);
+
+    expect(client.stepCalls).toHaveLength(1);
+    expect(state().world?.tick).toBe(1);
+  });
+
+  it("resolveInboxEvent avanza aunque haya un evento pendiente del jugador", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await state().startNewGame(NEW_GAME);
+    state().setAutoPauseOnEvent(true);
+    useGameStore.setState({
+      world: {
+        ...state().world,
+        pendingEvents: [{ countryId: "COL", instanceId: "corruption_scandal:COL:0" }],
+      } as unknown as WorldState,
+    });
+
+    await state().resolveInboxEvent("corruption_scandal:COL:0", "a");
+
+    expect(client.stepCalls).toHaveLength(1);
+    expect(client.stepCalls[0]).toMatchObject({
+      count: 1,
+      eventChoices: { "corruption_scandal:COL:0": "a" },
+    });
+    expect(state().world?.tick).toBe(1);
+  });
+
   it.each(["defeat", "milestone_reached"] as const)(
     "detiene el reloj cuando el motor devuelve %s",
     async (status) => {
@@ -470,6 +549,8 @@ describe("continuidad de partida", () => {
 
     inject(createSimulationClient({ inMemory: true }));
     await state().startNewGame(NEW_GAME);
+    // Sin auto-pause: un evento pendiente en el tick 3 bloquearía el avance de continuidad.
+    state().setAutoPauseOnEvent(false);
     await state().advanceMonths(3);
     const snapshot = await state().exportSaveSnapshot();
     expect(snapshot).not.toBeNull();

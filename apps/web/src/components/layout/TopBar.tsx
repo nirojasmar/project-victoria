@@ -43,6 +43,7 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
   const error = useGameStore(selectors.error);
   const mvpGoalReached = useGameStore(selectors.mvpGoalReached);
   const mvpGoalAcknowledged = useGameStore(selectors.mvpGoalAcknowledged);
+  const autoPauseOnEvent = useGameStore(selectors.autoPauseOnEvent);
 
   const advanceMonths = useGameStore((state) => state.advanceMonths);
   const setPlaying = useGameStore((state) => state.setPlaying);
@@ -65,6 +66,19 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
   const profile = getCountryProfile(playerCountryId);
   const stagedCount = countStagedPolicies(stagedPolicies);
   const showMvpBanner = mvpGoalReached && !mvpGoalAcknowledged;
+  const blockedByEvent =
+    autoPauseOnEvent &&
+    Array.isArray(world.pendingEvents) &&
+    world.pendingEvents.some((event) => event.countryId === playerCountryId);
+  const isTerminal =
+    world.gameStatus?.status === "defeat" || world.gameStatus?.status === "milestone_reached";
+  const advanceBlocked = blockedByEvent || isTerminal;
+  const advanceDisabled = isSimulating || advanceBlocked;
+  const advanceBlockedTitle = blockedByEvent
+    ? "Resuelve el evento pendiente en el Buzón para avanzar"
+    : isTerminal
+      ? "La partida ha terminado"
+      : undefined;
   const currentTick = world.tick;
 
   async function handleSave(): Promise<void> {
@@ -140,14 +154,17 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
               <button
                 type="button"
                 onClick={() => setPlaying(!isPlaying)}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:opacity-50"
+                disabled={!isPlaying && advanceBlocked}
+                title={!isPlaying ? advanceBlockedTitle : undefined}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isPlaying ? "Pausar" : "Reanudar"}
               </button>
               <button
                 type="button"
                 onClick={() => void advanceMonths(1)}
-                disabled={isSimulating}
+                disabled={advanceDisabled}
+                title={advanceBlockedTitle}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 +1 Sem
@@ -155,7 +172,8 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
               <button
                 type="button"
                 onClick={() => void advanceMonths(4)}
-                disabled={isSimulating}
+                disabled={advanceDisabled}
+                title={advanceBlockedTitle}
                 className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 +4 Sem
@@ -230,7 +248,8 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
             <button
               type="button"
               onClick={() => void advanceMonths(1)}
-              disabled={isSimulating}
+              disabled={advanceDisabled}
+              title={advanceBlockedTitle}
               className="rounded-md border border-amber-600 bg-amber-900/60 px-2.5 py-1 text-xs font-semibold text-amber-100 hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Aplicar en próxima semana

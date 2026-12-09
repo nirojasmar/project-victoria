@@ -333,6 +333,16 @@ export const useGameStore = create<GameState>()((set, get) => ({
     if (isTerminalStatus(state.world) || !Number.isInteger(count) || count <= 0) {
       return;
     }
+    // Con auto-pausa activa, un evento pendiente del jugador bloquea el avance
+    // manual (salvo al resolverlo vía `eventChoices`, p. ej. desde el Buzón).
+    if (
+      state.autoPauseOnEvent &&
+      !options?.eventChoices &&
+      hasPlayerPendingEvent(state.world, state.playerCountryId)
+    ) {
+      set({ isPlaying: false });
+      return;
+    }
 
     set({ isSimulating: true, error: null });
     const staged = state.stagedPolicies;

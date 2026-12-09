@@ -262,6 +262,8 @@ describe("flujo completo de juego", () => {
 
   it("aplica decisiones de economía y presupuesto desde la UI y avanza dos meses", async () => {
     client = await startFromCountryScreen("flujo-decisiones-5-2");
+    // Sin auto-pause: un evento pendiente deshabilitaría el segundo avance.
+    act(() => state().setAutoPauseOnEvent(false));
 
     fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
     await screen.findByTestId("economy-tab");
@@ -329,6 +331,8 @@ describe("flujo completo de juego", () => {
 
       client = await startStoreGame(seed);
       act(() => {
+        // Sin auto-pause: un evento pendiente bloquearía la continuación tras cargar.
+        state().setAutoPauseOnEvent(false);
         state().stagePolicyChange(decisions);
       });
       await advanceStore(12);
@@ -344,6 +348,7 @@ describe("flujo completo de juego", () => {
 
       client = await startStoreGame(seed);
       act(() => {
+        state().setAutoPauseOnEvent(false);
         state().stagePolicyChange(decisions);
       });
       await advanceStore(6);
@@ -383,6 +388,9 @@ describe("flujo completo de juego", () => {
           seed,
         });
       });
+      // resetGame restauró el auto-pause; sin esto, un evento pendiente en el
+      // tick 6 bloquearía la continuación y el mundo divergiría del continuo.
+      act(() => state().setAutoPauseOnEvent(false));
       expect(state().world?.tick).toBe(6);
 
       await advanceStore(6);

@@ -438,6 +438,30 @@ describe("stepInbox", () => {
     expect(bounded.inbox.at(-1)?.linkedEventId).toBe("evt:COL:60");
   });
 
+  it("conserva mensajes de eventos pendientes aunque superen el límite; los resueltos se podan", () => {
+    const previous = makeWorld();
+    const linkedOld = { ...message(0), linkedEventId: "evt:COL:pending" };
+    const inbox = [linkedOld, ...Array.from({ length: 59 }, (_, index) => message(index + 1))];
+    const call = (pendingEvents: PendingInteractiveEvent[]) =>
+      stepInbox({
+        previousWorld: { ...previous, inbox, pendingEvents },
+        world: { ...previous, inbox, pendingEvents },
+        report: reportFor(60),
+        eventsTriggered: [],
+        interactiveTriggered: [pendingEvent("evt:COL:60")],
+        playerCountryId: "COL",
+      });
+
+    const withPending = call([pendingEvent("evt:COL:pending")]);
+    expect(withPending.inbox).toHaveLength(61);
+    expect(withPending.inbox[0]?.linkedEventId).toBe("evt:COL:pending");
+    expect(withPending.inbox.at(-1)?.linkedEventId).toBe("evt:COL:60");
+
+    const resolved = call([]);
+    expect(resolved.inbox).toHaveLength(60);
+    expect(resolved.inbox.some((item) => item.linkedEventId === "evt:COL:pending")).toBe(false);
+  });
+
   it("es determinista, inmutable y no-op sin playerCountryId", () => {
     const previous = makeWorld();
     const snapshot = structuredClone(previous);

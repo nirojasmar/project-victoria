@@ -614,6 +614,29 @@ function setCooldown(
   cooldowns[countryId] = { ...(cooldowns[countryId] ?? {}), [eventId]: expiresTick };
 }
 
+/**
+ * Último tick en que se disparó un evento para el país, derivado de los
+ * cooldowns por evento ya persistidos (`expiración - cooldownWeeks`). Sin
+ * estado nuevo: los guardados existentes ya contienen esos cooldowns.
+ */
+function lastEventTriggerTick(
+  cooldownsForCountry: Record<string, number> | undefined,
+  events: readonly DynamicEvent[],
+): number | null {
+  if (!cooldownsForCountry) {
+    return null;
+  }
+  let last: number | null = null;
+  for (const event of events) {
+    const expiresTick = cooldownsForCountry[event.id];
+    if (expiresTick !== undefined) {
+      const triggeredTick = expiresTick - event.cooldownWeeks;
+      last = last === null ? triggeredTick : Math.max(last, triggeredTick);
+    }
+  }
+  return last;
+}
+
 function copyCooldowns(
   cooldowns: WorldState["interactiveEventCooldowns"],
 ): Record<CountryId, Record<string, number>> {
@@ -728,7 +751,24 @@ export function stepInteractiveEvents(
       }
       const isPlayer = playerCountryId !== undefined && countryId === playerCountryId;
 
+      const lastTriggerTick = lastEventTriggerTick(
+        cooldowns[countryId],
+        options.catalog.events,
+      );
+      if (
+        lastTriggerTick !== null &&
+        tick - lastTriggerTick < config.interactiveEvents.minWeeksBetweenEvents
+      ) {
+        continue;
+      }
+      let newEventsThisTick = 0;
+
       for (const event of options.catalog.events) {
+        if (
+          newEventsThisTick >= config.interactiveEvents.maxNewEventsPerCountryPerTick
+        ) {
+          break;
+        }
         if (!meetsAllConditions(getCountry(countryId), world.global, event, config)) {
           continue;
         }
@@ -752,6 +792,7 @@ export function stepInteractiveEvents(
         }
 
         setCooldown(cooldowns, countryId, event.id, tick + event.cooldownWeeks);
+        newEventsThisTick += 1;
 
         if (isPlayer) {
           const instanceId = `${event.id}:${countryId}:${tick}`;

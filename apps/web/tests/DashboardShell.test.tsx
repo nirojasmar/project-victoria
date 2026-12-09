@@ -10,6 +10,7 @@ import {
   type SimulationClient,
 } from "../src/worker/simulationClient";
 import { ONBOARDING_STORAGE_KEY } from "../src/components/modals/OnboardingTour";
+import type { WorldState } from "@victoria/engine";
 
 const state = () => useGameStore.getState();
 
@@ -201,6 +202,69 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();
   });
 
+  it("deshabilita el avance cuando un evento pendiente pausa la partida", async () => {
+    await startGame("COL");
+
+    act(() => {
+      state().setAutoPauseOnEvent(true);
+      state().stagePolicyChange({ centralBankRate: 0.13 });
+      useGameStore.setState({
+        world: {
+          ...state().world,
+          pendingEvents: [{ countryId: "COL", instanceId: "corruption_scandal:COL:0" }],
+        } as unknown as WorldState,
+      });
+    });
+
+    for (const label of ["+1 Sem", "+4 Sem", "Aplicar en próxima semana", "Reanudar"]) {
+      expect(screen.getByRole("button", { name: label })).toBeDisabled();
+    }
+    expect(screen.getByRole("button", { name: "+1 Sem" })).toHaveAttribute(
+      "title",
+      "Resuelve el evento pendiente en el Buzón para avanzar",
+    );
+    expect(screen.getByRole("button", { name: "Reanudar" })).toHaveAttribute(
+      "title",
+      "Resuelve el evento pendiente en el Buzón para avanzar",
+    );
+  });
+
+  it("mantiene el avance habilitado con evento pendiente si autoPauseOnEvent está desactivado", async () => {
+    await startGame("COL");
+
+    act(() => {
+      state().setAutoPauseOnEvent(false);
+      useGameStore.setState({
+        world: {
+          ...state().world,
+          pendingEvents: [{ countryId: "COL", instanceId: "corruption_scandal:COL:0" }],
+        } as unknown as WorldState,
+      });
+    });
+
+    expect(screen.getByRole("button", { name: "+1 Sem" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "+4 Sem" })).not.toBeDisabled();
+    expect(screen.getByRole("button", { name: "Reanudar" })).not.toBeDisabled();
+  });
+
+  it("deshabilita el avance cuando la partida está en derrota", async () => {
+    await startGame("COL");
+
+    act(() => {
+      useGameStore.setState({
+        world: { ...state().world, gameStatus: { status: "defeat" } } as WorldState,
+      });
+    });
+
+    for (const label of ["+1 Sem", "+4 Sem", "Reanudar"]) {
+      expect(screen.getByRole("button", { name: label })).toBeDisabled();
+    }
+    expect(screen.getByRole("button", { name: "+1 Sem" })).toHaveAttribute(
+      "title",
+      "La partida ha terminado",
+    );
+  });
+
   it("navega entre las pestañas con teclado y roving tabIndex", async () => {
     await startGame("COL");
 
@@ -301,6 +365,10 @@ describe("OverviewTab", () => {
 
   it("lista eventos históricos y acciones aplicadas por la IA tras avanzar", async () => {
     await startGame("COL", "historical_2022");
+    // Sin auto-pause: un evento pendiente deshabilitaría los botones de avance.
+    act(() => {
+      state().setAutoPauseOnEvent(false);
+    });
     await clickAdvance("+4 Sem", 4);
     await clickAdvance("+4 Sem", 8);
 
