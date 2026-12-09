@@ -507,4 +507,51 @@ describe("stepInbox", () => {
     expect(withInbox.global).toEqual(withoutInbox.global);
     expect(withInbox.inbox.some((item) => item.category === "minister")).toBe(true);
   });
+
+  it("reporta estabilidad/aprobación en crisis social en lugar del índice de seguridad", () => {
+    const previous = makeWorld();
+    const next = cloneWithChanges(previous);
+    const col = country(next, "COL");
+    col.security.securityIndex = 75;
+    col.politics.socialStability = 18;
+    col.politics.governmentApproval = 14.5;
+    col.crises.social = { status: "active", severityWeeks: 4 };
+
+    const result = stepInbox({
+      previousWorld: previous,
+      world: next,
+      report: reportFor(),
+      eventsTriggered: [],
+      interactiveTriggered: [],
+      playerCountryId: "COL",
+      newsTemplates: TEMPLATES,
+    });
+
+    const socialMessage = result.generated.find((item) => item.id.endsWith("crisis:social:active"));
+    expect(socialMessage).toBeDefined();
+    expect(socialMessage?.body).toContain("14.5");
+    expect(socialMessage?.body).not.toContain("75.0");
+  });
+
+  it("poda cooldowns expirados de inboxCooldowns al cerrar el tick", () => {
+    const previous = makeWorld();
+    previous.inboxCooldowns = {
+      "stale:past": 3,
+      "stale:exact": 5,
+      "active:future": 9,
+    };
+
+    const result = stepInbox({
+      previousWorld: previous,
+      world: previous,
+      report: reportFor(5),
+      eventsTriggered: [],
+      interactiveTriggered: [],
+      playerCountryId: "COL",
+    });
+
+    expect(result.inboxCooldowns["stale:past"]).toBeUndefined();
+    expect(result.inboxCooldowns["stale:exact"]).toBeUndefined();
+    expect(result.inboxCooldowns["active:future"]).toBe(9);
+  });
 });

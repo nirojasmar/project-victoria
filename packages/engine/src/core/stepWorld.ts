@@ -275,8 +275,8 @@ function mergeInteractiveEffects(
 function resolveGameStatus(
   previous: GameOverState,
   playerCountry: CountryRuntimeState | undefined,
-  activeWeeks: number,
-  defeatWeeks: number,
+  activationThresholdWeeks: number,
+  defeatThresholdWeeks: number,
   milestoneTicks: number,
   nextTick: number,
 ): GameOverState {
@@ -286,11 +286,13 @@ function resolveGameStatus(
   if (playerCountry !== undefined) {
     for (const crisisType of DEFEAT_CRISES) {
       const crisis = playerCountry.crises[crisisType];
-      const weeksActive = crisis.severityWeeks - activeWeeks + 1;
-      if (crisis.status === "active" && weeksActive >= defeatWeeks) {
+      // `severityWeeks` cuenta ticks consecutivos en condición de crisis desde el primer aviso;
+      // la crisis pasa a `active` al alcanzar `activationThresholdWeeks`, así que sumamos 1 para contar la semana de activación.
+      const weeksSinceActivation = crisis.severityWeeks - activationThresholdWeeks + 1;
+      if (crisis.status === "active" && weeksSinceActivation >= defeatThresholdWeeks) {
         return {
           status: "defeat",
-          reason: `${CRISIS_LABELS[crisisType]} se mantuvo activa durante ${weeksActive} semanas consecutivas.`,
+          reason: `${CRISIS_LABELS[crisisType]} se mantuvo activa durante ${weeksSinceActivation} semanas consecutivas.`,
           crisisType,
           tick: nextTick,
         };
@@ -566,7 +568,7 @@ export function stepWorld(
     interactiveTriggered = interactive.triggered;
     interactiveResolved = interactive.resolved;
     mergeInteractiveEffects(countryReports, interactive.effects, config);
-    for (const id of events.world.countryOrder) {
+    for (const id of world.countryOrder) {
       const updated = interactive.world.countries[id];
       if (updated !== undefined) {
         finalCountries[id] = updated;
@@ -580,7 +582,7 @@ export function stepWorld(
   let worldTrade = 0;
   const finalCountryList: CountryRuntimeState[] = [];
 
-  for (const id of events.world.countryOrder) {
+  for (const id of world.countryOrder) {
     const country = finalCountries[id];
     if (!country) {
       throw new RangeError(`stepWorld: falta el estado final de "${id}"`);
@@ -650,14 +652,14 @@ export function stepWorld(
   const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
   const nextTick = world.tick + 1;
-  const activeWeeks = Math.max(
+  const activationThresholdWeeks = Math.max(
     1,
     Math.round(
       config.crises.activePersistenceWeeks *
         difficultyPreset.crisisThresholdMultiplier,
     ),
   );
-  const defeatWeeks = Math.max(
+  const defeatThresholdWeeks = Math.max(
     1,
     Math.round(
       config.gameStatus.maxCrisisWeeksBeforeDefeat *
@@ -667,8 +669,8 @@ export function stepWorld(
   const gameStatus = resolveGameStatus(
     previousGameStatus,
     playerCountryId === undefined ? undefined : finalCountries[playerCountryId],
-    activeWeeks,
-    defeatWeeks,
+    activationThresholdWeeks,
+    defeatThresholdWeeks,
     config.gameStatus.milestoneTicks,
     nextTick,
   );

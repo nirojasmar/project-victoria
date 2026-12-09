@@ -185,7 +185,7 @@ function crisisDrafts(
             ? next.fiscal.bondYield10y * 100
             : crisis === "hyperinflation"
               ? inflationAnnual * 100
-              : next.security.securityIndex,
+              : Math.min(next.politics.socialStability, next.politics.governmentApproval),
         1,
       ),
       year: String(year),
@@ -572,6 +572,12 @@ export function stepInbox(options: InboxStepOptions): InboxStepResult {
       ...(draft.linkedEventId !== undefined ? { linkedEventId: draft.linkedEventId } : {}),
     });
     cooldowns[draft.key] = report.tick + draft.cooldownWeeks;
+  }
+
+  for (const key of Object.keys(cooldowns)) {
+    if ((cooldowns[key] ?? 0) <= report.tick) {
+      delete cooldowns[key];
+    }
   }
 
   const inbox = [...previousWorld.inbox, ...generated].slice(-inboxConfig.maxMessages);

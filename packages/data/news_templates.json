@@ -106,7 +106,7 @@
       "category": "crisis",
       "sender": "interior_seguridad",
       "title": "Escalada del conflicto interno",
-      "body": "La severidad del conflicto interno aumentó en {region}. El ministerio solicita recursos adicionales y coordinación con las fuerzas locales.",
+      "body": "Estabilidad/Aprobación en {value} en {region}. La tensión social escaló y el ministerio solicita medidas urgentes para recuperar el respaldo.",
       "severity": "critical",
       "cooldownWeeks": 8,
       "tags": ["conflicto", "seguridad"]

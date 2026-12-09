@@ -3,6 +3,7 @@ import {
   CountryCrisesStateSchema,
   CountrySecuritySchema,
   DifficultyLevelSchema,
+  ENGINE_CONFIG,
   GameOverStateSchema,
   InboxMessageSchema,
   JournalEntrySchema,
@@ -103,7 +104,11 @@ export function isWorldState(value: unknown): value is WorldState {
   if (value.mode !== "sandbox" && value.mode !== "historical_2022") {
     return false;
   }
-  if (!Number.isInteger(value.week) || (value.week as number) < 1 || (value.week as number) > 4) {
+  if (
+    !Number.isInteger(value.week) ||
+    (value.week as number) < 1 ||
+    (value.week as number) > ENGINE_CONFIG.time.weeksPerMonth
+  ) {
     return false;
   }
   if (!DifficultyLevelSchema.safeParse(value.difficulty).success) {
