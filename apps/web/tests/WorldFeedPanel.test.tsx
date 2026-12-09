@@ -61,6 +61,8 @@ afterEach(() => {
 describe("WorldFeedPanel — eventos históricos", () => {
   it("muestra el evento de Ucrania y Zeitenwende al pasar por 2022-02 en historical_2022", async () => {
     await startGame("historical_2022");
+    // Sin auto-pause: los botones de avance se deshabilitarían con un evento pendiente.
+    act(() => state().setAutoPauseOnEvent(false));
     // Los eventos de 2022-02 se procesan en la semana 1 de febrero (tick 4 -> 5).
     await clickAdvance("+4 Sem", 4);
     await clickAdvance("+1 Sem", 5);

@@ -94,6 +94,8 @@ describe("determinismo de guardado y carga", () => {
 
   it("continúa desde el mes 24 y coincide con una corrida continua de 36 meses", async () => {
     await startGame();
+    // Sin auto-pause: un evento pendiente bloquearía el avance continuo de 12 meses.
+    act(() => state().setAutoPauseOnEvent(false));
     await act(async () => {
       await state().advanceMonths(24);
     });
@@ -458,6 +460,8 @@ describe("validación de guardados corruptos", () => {
 describe("SaveLoadModal", () => {
   it("guarda en un espacio y lo vuelve a cargar", async () => {
     await startGame();
+    // Sin auto-pause: un evento pendiente bloquearía el avance hasta el mes 6.
+    act(() => state().setAutoPauseOnEvent(false));
     await act(async () => {
       await state().advanceMonths(3);
     });
@@ -516,6 +520,8 @@ describe("SaveLoadModal", () => {
 
   it("autoguarda al cruzar un trimestre con avances de 1 y 3 meses", async () => {
     await startGame();
+    // Sin auto-pause: un evento pendiente bloquearía el avance de 3 meses.
+    act(() => state().setAutoPauseOnEvent(false));
     render(createElement(App));
 
     await act(async () => {

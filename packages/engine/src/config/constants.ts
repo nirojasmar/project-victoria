@@ -371,6 +371,10 @@ export const ENGINE_CONFIG = {
     maxPendingEvents: 3,
     /** Máximo de eventos resueltos que se conservan en el estado del mundo. */
     maxResolvedEvents: 60,
+    /** Máximo de eventos nuevos por país y tick (jugador e IA). */
+    maxNewEventsPerCountryPerTick: 1,
+    /** Semanas mínimas entre dos eventos interactivos del mismo país. */
+    minWeeksBetweenEvents: 8,
   },
 
   stochastic: {

@@ -16,15 +16,26 @@ import {
   type DynamicEventTemporaryModifier,
 } from "../src/schema/interactiveEvents";
 import { stepInteractiveEvents } from "../src/systems/interactiveEvents";
+import { RAW_DYNAMIC_EVENTS } from "@victoria/data";
 
 const PROFILES: CountryProfile[] = [COL, RDM, USA].map((raw) =>
   CountryProfileSchema.parse(raw),
 );
 
-const config = (): EngineConfig =>
+const config = (
+  interactiveEvents?: { [K in keyof EngineConfig["interactiveEvents"]]?: number },
+): EngineConfig =>
   ({
     ...structuredClone(ENGINE_CONFIG),
     stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+    ...(interactiveEvents !== undefined
+      ? {
+          interactiveEvents: {
+            ...ENGINE_CONFIG.interactiveEvents,
+            ...interactiveEvents,
+          },
+        }
+      : {}),
   }) as unknown as EngineConfig;
 
 function makeWorld(playerCountryId?: string) {
@@ -181,7 +192,11 @@ describe("stepInteractiveEvents", () => {
 
     const result = stepInteractiveEvents(
       world,
-      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      {
+        catalog: dynamicEvents,
+        playerCountryId: "COL",
+        config: config({ minWeeksBetweenEvents: 0, maxNewEventsPerCountryPerTick: 3 }),
+      },
       createRng("condiciones"),
     );
     const triggeredIds = result.triggered.map((pending) => pending.eventId);
@@ -197,10 +212,11 @@ describe("stepInteractiveEvents", () => {
     const dynamicEvents = catalog([
       event({ id: "cooldown", options: [option("a"), option("b")], cooldownWeeks: 2 }),
     ]);
+    const cfg = config({ minWeeksBetweenEvents: 0 });
 
     const tick0 = stepInteractiveEvents(
       makeWorld(),
-      { catalog: dynamicEvents, config: config() },
+      { catalog: dynamicEvents, config: cfg },
       createRng("cooldown"),
     );
     // Sin jugador, COL y USA resuelven como IA; RDM no es jugable.
@@ -208,17 +224,111 @@ describe("stepInteractiveEvents", () => {
 
     const tick1 = stepInteractiveEvents(
       { ...tick0.world, tick: 1 },
-      { catalog: dynamicEvents, config: config() },
+      { catalog: dynamicEvents, config: cfg },
       createRng("cooldown"),
     );
     expect(tick1.resolved.filter((resolved) => resolved.eventId === "cooldown")).toHaveLength(0);
 
     const tick2 = stepInteractiveEvents(
       { ...tick1.world, tick: 2 },
-      { catalog: dynamicEvents, config: config() },
+      { catalog: dynamicEvents, config: cfg },
       createRng("cooldown"),
     );
     expect(tick2.resolved.filter((resolved) => resolved.eventId === "cooldown")).toHaveLength(2);
+  });
+
+  it("dispara como máximo un evento nuevo por país y tick", () => {
+    const dynamicEvents = catalog([
+      event({ id: "uno", options: [option("a"), option("b")] }),
+      event({ id: "dos", options: [option("a"), option("b")] }),
+    ]);
+
+    const result = stepInteractiveEvents(
+      makeWorld("COL"),
+      { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+      createRng("cap"),
+    );
+
+    expect(result.triggered.filter((pending) => pending.countryId === "COL")).toHaveLength(1);
+  });
+
+  it("aplica la pausa mínima global entre eventos del mismo país", () => {
+    const dynamicEvents = catalog([
+      event({ id: "uno", options: [option("a"), option("b")] }),
+      event({ id: "dos", options: [option("a"), option("b")] }),
+    ]);
+    const options = { catalog: dynamicEvents, playerCountryId: "COL", config: config() };
+
+    const tick0 = stepInteractiveEvents(makeWorld("COL"), options, createRng("pausa-global"));
+    expect(tick0.triggered.map((pending) => pending.eventId)).toEqual(["uno"]);
+
+    for (const tick of [1, 7]) {
+      const expected = stepInteractiveEvents(
+        { ...tick0.world, tick },
+        options,
+        createRng("pausa-global"),
+      );
+      expect(expected.triggered).toHaveLength(0);
+    }
+
+    const tick8 = stepInteractiveEvents(
+      { ...tick0.world, tick: 8 },
+      options,
+      createRng("pausa-global"),
+    );
+    expect(tick8.triggered.map((pending) => pending.eventId)).toEqual(["dos"]);
+  });
+
+  it("deriva la pausa global de guardados antiguos (solo cooldowns por evento)", () => {
+    const dynamicEvents = catalog([
+      event({ id: "viejo", options: [option("a"), option("b")], cooldownWeeks: 10 }),
+      event({ id: "nuevo", options: [option("a"), option("b")] }),
+    ]);
+    const options = { catalog: dynamicEvents, playerCountryId: "COL", config: config() };
+    // Guardado antiguo: el evento 'viejo' se disparó en el tick 3 (expira en 13).
+    const legacy = {
+      ...makeWorld("COL"),
+      tick: 5,
+      interactiveEventCooldowns: { COL: { viejo: 13 } },
+    };
+
+    const blocked = stepInteractiveEvents(legacy, options, createRng("legado"));
+    expect(blocked.triggered).toHaveLength(0);
+
+    // En el tick 11 la pausa global (8) ya venció, aunque 'viejo' siga en cooldown propio.
+    const allowed = stepInteractiveEvents({ ...legacy, tick: 11 }, options, createRng("legado"));
+    expect(allowed.triggered.map((pending) => pending.eventId)).toEqual(["nuevo"]);
+  });
+
+  it("ritmo plurianual con catálogo real: sin eventos en semanas consecutivas", () => {
+    const dynamicEvents = DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+    let world = makeWorld();
+    const rng = createRng("frecuencia-eventos");
+    const usaTicks: number[] = [];
+
+    for (let tick = 0; tick < 416; tick += 1) {
+      const result = stepInteractiveEvents(
+        { ...world, tick },
+        { catalog: dynamicEvents, config: config() },
+        rng,
+      );
+      world = result.world;
+      for (const resolved of result.resolved) {
+        if (resolved.countryId === "USA") {
+          usaTicks.push(tick);
+        }
+      }
+    }
+
+    for (let index = 1; index < usaTicks.length; index += 1) {
+      expect(usaTicks[index]! - usaTicks[index - 1]!).toBeGreaterThanOrEqual(
+        ENGINE_CONFIG.interactiveEvents.minWeeksBetweenEvents,
+      );
+    }
+    // Objetivo de calibración: ~1 evento cada 8-16 semanas (26-52 en 416 ticks);
+    // la cota inferior es holgada porque el mundo estático limita los eventos elegibles de USA.
+    expect(usaTicks.length).toBeGreaterThanOrEqual(20);
+    expect(usaTicks.length).toBeLessThanOrEqual(52);
   });
 
   it("produce estados divergentes y trazables según la opción elegida", () => {

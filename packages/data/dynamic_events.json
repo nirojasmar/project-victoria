@@ -10,7 +10,7 @@
         { "metric": "governmentApproval", "operator": ">=", "threshold": 35, "label": "Hay capital político suficiente para gestionar la crisis" },
         { "metric": "socialStability", "operator": "<=", "threshold": 70, "label": "La estabilidad social ya está tensionada" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 20,
       "options": [
         {
@@ -68,7 +68,7 @@
       "triggerConditions": [
         { "metric": "socialStability", "operator": "<=", "threshold": 55, "label": "El malestar social acumulado desborda la capacidad de diálogo" }
       ],
-      "weeklyProbability": 0.04,
+      "weeklyProbability": 0.03,
       "cooldownWeeks": 16,
       "options": [
         {
@@ -115,7 +115,7 @@
       "triggerConditions": [
         { "metric": "investmentClimate", "operator": ">=", "threshold": 45, "label": "El país ya es percibido como un destino viable para la inversión" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 24,
       "options": [
         {
@@ -161,7 +161,7 @@
         { "metric": "oilMiningShare", "operator": ">=", "threshold": 0.05, "label": "El país cuenta con un sector extractivo relevante" },
         { "metric": "infrastructureAverage", "operator": ">=", "threshold": 35, "label": "Hay infraestructura mínima para extraer y transportar" }
       ],
-      "weeklyProbability": 0.02,
+      "weeklyProbability": 0.015,
       "cooldownWeeks": 48,
       "options": [
         {
@@ -219,7 +219,7 @@
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.06, "label": "El costo de financiamiento ya es elevado" },
         { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 100, "label": "Las reservas son limitadas para un rescate" }
       ],
-      "weeklyProbability": 0.025,
+      "weeklyProbability": 0.01875,
       "cooldownWeeks": 32,
       "options": [
         {
@@ -267,7 +267,7 @@
       "triggerConditions": [
         { "metric": "agricultureShare", "operator": ">=", "threshold": 0.03, "label": "El sector agrícola tiene peso suficiente para afectar al país" }
       ],
-      "weeklyProbability": 0.04,
+      "weeklyProbability": 0.03,
       "cooldownWeeks": 20,
       "options": [
         {
@@ -314,7 +314,7 @@
       "triggerConditions": [
         { "metric": "servicesShare", "operator": ">=", "threshold": 0.4, "label": "El país tiene una base de servicios suficiente para absorber el boom" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 24,
       "options": [
         {
@@ -369,7 +369,7 @@
         { "metric": "investmentClimate", "operator": "<=", "threshold": 50, "label": "La confianza inversora ya está debilitada" },
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.06, "label": "El costo de financiamiento refleja riesgo" }
       ],
-      "weeklyProbability": 0.035,
+      "weeklyProbability": 0.02625,
       "cooldownWeeks": 24,
       "options": [
         {
@@ -428,7 +428,7 @@
       "triggerConditions": [
         { "metric": "governmentApproval", "operator": ">=", "threshold": 35, "label": "El gobierno puede impulsar una reforma institucional" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 28,
       "options": [
         {
@@ -475,7 +475,7 @@
       "triggerConditions": [
         { "metric": "governmentApproval", "operator": "<=", "threshold": 50, "label": "La legitimidad del gobierno está en zona frágil" }
       ],
-      "weeklyProbability": 0.04,
+      "weeklyProbability": 0.03,
       "cooldownWeeks": 20,
       "options": [
         {
@@ -522,7 +522,7 @@
       "triggerConditions": [
         { "metric": "telecom", "operator": ">=", "threshold": 40, "label": "La infraestructura digital está suficientemente extendida" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 20,
       "options": [
         {
@@ -577,7 +577,7 @@
       "triggerConditions": [
         { "metric": "servicesShare", "operator": ">=", "threshold": 0.4, "label": "La estructura productiva puede aprovechar el acuerdo" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 32,
       "options": [
         {
@@ -623,7 +623,7 @@
       "triggerConditions": [
         { "metric": "energy", "operator": "<=", "threshold": 60, "label": "Hay margen para modernizar la infraestructura energética" }
       ],
-      "weeklyProbability": 0.035,
+      "weeklyProbability": 0.02625,
       "cooldownWeeks": 24,
       "options": [
         {
@@ -679,7 +679,7 @@
       "triggerConditions": [
         { "metric": "transport", "operator": "<=", "threshold": 65, "label": "La infraestructura de transporte ya es un cuello de botella" }
       ],
-      "weeklyProbability": 0.035,
+      "weeklyProbability": 0.02625,
       "cooldownWeeks": 16,
       "options": [
         {
@@ -725,7 +725,7 @@
       "triggerConditions": [
         { "metric": "globalOilPriceIndex", "operator": ">=", "threshold": 110, "label": "El precio global del petróleo está en zona de estrés" }
       ],
-      "weeklyProbability": 0.05,
+      "weeklyProbability": 0.0375,
       "cooldownWeeks": 12,
       "options": [
         {
@@ -773,7 +773,7 @@
         { "metric": "informalityRate", "operator": ">=", "threshold": 0.3, "label": "La informalidad reduce la base de aportantes" },
         { "metric": "debtToGdpRatio", "operator": ">=", "threshold": 0.5, "label": "La deuda limita el margen para financiar el sistema" }
       ],
-      "weeklyProbability": 0.025,
+      "weeklyProbability": 0.01875,
       "cooldownWeeks": 40,
       "options": [
         {
@@ -836,7 +836,7 @@
       "triggerConditions": [
         { "metric": "globalDemandGrowthAnnual", "operator": "<=", "threshold": 0.005, "label": "La demanda global está estancada" }
       ],
-      "weeklyProbability": 0.04,
+      "weeklyProbability": 0.03,
       "cooldownWeeks": 16,
       "options": [
         {
@@ -882,7 +882,7 @@
       "triggerConditions": [
         { "metric": "infrastructureAverage", "operator": "<=", "threshold": 55, "label": "La red sanitaria y de servicios es limitada" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 28,
       "options": [
         {
@@ -928,7 +928,7 @@
       "triggerConditions": [
         { "metric": "socialStability", "operator": "<=", "threshold": 65, "label": "La capacidad de absorción social es limitada" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 24,
       "options": [
         {
@@ -977,7 +977,7 @@
         { "metric": "debtToGdpRatio", "operator": "<=", "threshold": 0.7, "label": "La deuda está en una senda manejable" },
         { "metric": "inflationRate", "operator": "<=", "threshold": 0.08, "label": "La inflación está bajo control" }
       ],
-      "weeklyProbability": 0.02,
+      "weeklyProbability": 0.015,
       "cooldownWeeks": 40,
       "options": [
         {
@@ -1027,7 +1027,7 @@
         { "metric": "debtToGdpRatio", "operator": ">=", "threshold": 0.8, "label": "La deuda supera el umbral de alerta" },
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.08, "label": "El mercado ya exige una prima de riesgo alta" }
       ],
-      "weeklyProbability": 0.04,
+      "weeklyProbability": 0.03,
       "cooldownWeeks": 24,
       "options": [
         {
@@ -1083,7 +1083,7 @@
       "triggerConditions": [
         { "metric": "informalityRate", "operator": ">=", "threshold": 0.4, "label": "La informalidad laboral empuja a buscar oportunidades fuera" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 28,
       "options": [
         {
@@ -1128,7 +1128,7 @@
       "triggerConditions": [
         { "metric": "servicesShare", "operator": ">=", "threshold": 0.45, "label": "El sector servicios puede absorber el aumento de demanda" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 20,
       "options": [
         {
@@ -1175,7 +1175,7 @@
         { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 60, "label": "Las reservas son escasas frente a la presión de mercado" },
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.08, "label": "La prima de riesgo es elevada" }
       ],
-      "weeklyProbability": 0.03,
+      "weeklyProbability": 0.0225,
       "cooldownWeeks": 20,
       "options": [
         {
