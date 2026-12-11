@@ -1219,12 +1219,19 @@
       "description": "El déficit fiscal y la presión social empujan al Gobierno a replantear el sistema tributario para ampliar la recaudación.",
       "category": "economy",
       "triggerConditions": [
-        { "metric": "fiscalBalancePctGdp", "operator": "<=", "threshold": -0.03, "label": "El déficit anual supera el 3 % del PIB" }
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": "<=",
+          "threshold": -0.05,
+          "label": "El déficit anual supera el 5 % del PIB"
+        }
       ],
-      "weeklyProbability": 0.02,
-      "cooldownWeeks": 40,
-      "onJournalCompleted": "col_fiscal_rule",
-      "forbidsFlags": ["tax_reform_active", "tax_reform_done"],
+      "weeklyProbability": 0.002,
+      "cooldownWeeks": 48,
+      "forbidsFlags": [
+        "tax_reform_active",
+        "tax_reform_done"
+      ],
       "chainId": "tax_reform",
       "chainStep": 1,
       "options": [
@@ -1237,7 +1244,9 @@
             "governmentApprovalDelta": -2,
             "investmentClimateDelta": -1
           },
-          "setsFlags": ["tax_reform_active"],
+          "setsFlags": [
+            "tax_reform_active"
+          ],
           "nextEventId": "tax_reform_negotiation",
           "chainDelayWeeks": 8
         },
@@ -1250,7 +1259,9 @@
             "fiscalBalanceBillionsUsd": -1,
             "socialStabilityDelta": 2
           },
-          "setsFlags": ["tax_reform_done"]
+          "setsFlags": [
+            "tax_reform_done"
+          ]
         }
       ]
     },
@@ -1262,50 +1273,56 @@
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["tax_reform_active"],
-      "forbidsFlags": ["tax_reform_done"],
+      "requiresFlags": [
+        "tax_reform_active"
+      ],
+      "forbidsFlags": [
+        "tax_reform_done"
+      ],
       "chainId": "tax_reform",
       "chainStep": 2,
       "isChainFollowUp": true,
       "options": [
         {
-          "id": "comprehensive_reform",
-          "label": "Reforma integral",
-          "description": "Se amplía la base, se gravan las rentas altas y se simplifican las deducciones.",
-          "tradeoffSummary": "Mayor recaudación potencial, con fuerte resistencia política.",
+          "id": "consensus_reform",
+          "label": "Reforma consensuada y gradual",
+          "description": "Se acuerda ampliar la base con compensaciones y un calendario por fases.",
+          "tradeoffSummary": "Menor recaudación inmediata, pero más legitimidad y previsibilidad.",
           "effects": {
-            "governmentApprovalDelta": -3,
+            "governmentApprovalDelta": 1,
             "investmentClimateDelta": 1
           },
-          "setsFlags": ["tax_reform_bold"],
-          "nextEventId": "tax_reform_outcome",
+          "nextEventId": "tax_reform_consensus_outcome",
           "chainDelayWeeks": 10
         },
         {
-          "id": "minimal_reform",
-          "label": "Reforma mínima",
-          "description": "Se ajustan pocas tasas y se compensa a los sectores más afectados.",
-          "tradeoffSummary": "Menor conflicto, pero alivio fiscal limitado.",
+          "id": "shock_reform",
+          "label": "Imponer la reforma por decreto",
+          "description": "El Ejecutivo aplica la reforma sin acuerdo y con fiscalización inmediata.",
+          "tradeoffSummary": "Recauda antes, pero dispara el conflicto y la desconfianza inversora.",
           "effects": {
-            "governmentApprovalDelta": 1,
-            "fiscalBalanceBillionsUsd": -1
+            "governmentApprovalDelta": -3,
+            "fiscalBalanceBillionsUsd": 2
           },
-          "setsFlags": ["tax_reform_gradual"],
-          "nextEventId": "tax_reform_outcome",
+          "nextEventId": "tax_reform_shock_outcome",
           "chainDelayWeeks": 10
         }
       ]
     },
     {
-      "id": "tax_reform_outcome",
-      "title": "Cierre de la reforma tributaria",
-      "description": "Llega el momento de implementar el acuerdo y medir su impacto sobre la formalización y la inversión.",
+      "id": "tax_reform_consensus_outcome",
+      "title": "Cierre consensuado de la reforma",
+      "description": "El acuerdo negociado llega a su implementación y se mide su impacto sobre la formalización.",
       "category": "economy",
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["tax_reform_active"],
-      "forbidsFlags": ["tax_reform_done"],
+      "requiresFlags": [
+        "tax_reform_active"
+      ],
+      "forbidsFlags": [
+        "tax_reform_done"
+      ],
       "chainId": "tax_reform",
       "chainStep": 3,
       "isChainFollowUp": true,
@@ -1332,14 +1349,54 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["tax_reform_done"],
-          "clearsFlags": ["tax_reform_active"]
+          "setsFlags": [
+            "tax_reform_done"
+          ],
+          "clearsFlags": [
+            "tax_reform_active"
+          ]
         },
         {
-          "id": "shock_implementation",
-          "label": "Aplicación inmediata y generalizada",
-          "description": "Se aplican todas las alícuotas de golpe y se fiscaliza con dureza.",
-          "tradeoffSummary": "Sube la recaudación de corto plazo, pero dispara la fuga de capitales.",
+          "id": "moderate_compromise",
+          "label": "Compromiso fiscal moderado",
+          "description": "Se recorta el alcance para preservar el acuerdo y se compensa con ajuste de gasto.",
+          "tradeoffSummary": "Evita la fuga de capitales, con una mejora fiscal limitada.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "tax_reform_done"
+          ],
+          "clearsFlags": [
+            "tax_reform_active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tax_reform_shock_outcome",
+      "title": "Cierre de choque de la reforma",
+      "description": "La reforma impuesta por decreto enfrenta la reacción de mercados y contribuyentes.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "tax_reform_active"
+      ],
+      "forbidsFlags": [
+        "tax_reform_done"
+      ],
+      "chainId": "tax_reform",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "absorb_capital_flight",
+          "label": "Sostener el ajuste y contener la fuga",
+          "description": "Se mantiene la carga tributaria y se controlan las salidas de capital.",
+          "tradeoffSummary": "Sube la recaudación de corto plazo, pero castiga inversión y estabilidad.",
           "effects": {
             "fiscalBalanceBillionsUsd": 5,
             "governmentApprovalDelta": -4
@@ -1356,20 +1413,29 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["tax_reform_done"],
-          "clearsFlags": ["tax_reform_active"]
+          "setsFlags": [
+            "tax_reform_done"
+          ],
+          "clearsFlags": [
+            "tax_reform_active"
+          ]
         },
         {
-          "id": "archive_reform",
-          "label": "Archivar la reforma",
-          "description": "El acuerdo se diluye y se mantiene el sistema anterior con ajustes menores.",
-          "tradeoffSummary": "Calma política con avances fiscales casi nulos.",
+          "id": "costly_rollback",
+          "label": "Marcha atrás con compensaciones",
+          "description": "Se deroga parte de la reforma y se compensa a los sectores afectados.",
+          "tradeoffSummary": "Calma el conflicto con un coste fiscal y político considerable.",
           "effects": {
-            "governmentApprovalDelta": -1,
+            "fiscalBalanceBillionsUsd": -4,
+            "governmentApprovalDelta": 2,
             "socialStabilityDelta": 1
           },
-          "setsFlags": ["tax_reform_done"],
-          "clearsFlags": ["tax_reform_active"]
+          "setsFlags": [
+            "tax_reform_done"
+          ],
+          "clearsFlags": [
+            "tax_reform_active"
+          ]
         }
       ]
     },
@@ -1379,12 +1445,19 @@
       "description": "El conflicto interno sigue activo y el Gobierno debe elegir entre inversión social y mano dura para recuperar el territorio.",
       "category": "security",
       "triggerConditions": [
-        { "metric": "internalConflictSeverity", "operator": ">=", "threshold": 0.4, "label": "El conflicto interno es severo" }
+        {
+          "metric": "internalConflictSeverity",
+          "operator": ">=",
+          "threshold": 0.35,
+          "label": "El conflicto interno es severo"
+        }
       ],
-      "weeklyProbability": 0.025,
-      "cooldownWeeks": 36,
-      "onJournalCompleted": "col_pacification",
-      "forbidsFlags": ["pacification_active", "pacification_done"],
+      "weeklyProbability": 0.002,
+      "cooldownWeeks": 48,
+      "forbidsFlags": [
+        "pacification_active",
+        "pacification_done"
+      ],
       "chainId": "pacification",
       "chainStep": 1,
       "options": [
@@ -1398,7 +1471,9 @@
             "socialStabilityDelta": 3,
             "securityIndexDelta": 1
           },
-          "setsFlags": ["pacification_active"],
+          "setsFlags": [
+            "pacification_active"
+          ],
           "nextEventId": "pacification_dialogue",
           "chainDelayWeeks": 8
         },
@@ -1413,8 +1488,10 @@
             "governmentApprovalDelta": 2,
             "socialStabilityDelta": -3
           },
-          "setsFlags": ["pacification_active"],
-          "nextEventId": "pacification_dialogue",
+          "setsFlags": [
+            "pacification_active"
+          ],
+          "nextEventId": "pacification_escalation",
           "chainDelayWeeks": 8
         }
       ]
@@ -1427,8 +1504,12 @@
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["pacification_active"],
-      "forbidsFlags": ["pacification_done"],
+      "requiresFlags": [
+        "pacification_active"
+      ],
+      "forbidsFlags": [
+        "pacification_done"
+      ],
       "chainId": "pacification",
       "chainStep": 2,
       "isChainFollowUp": true,
@@ -1442,34 +1523,84 @@
             "governmentApprovalDelta": 2,
             "socialStabilityDelta": 2
           },
-          "nextEventId": "pacification_outcome",
+          "nextEventId": "pacification_peace_outcome",
           "chainDelayWeeks": 10
         },
         {
-          "id": "prolonged_hard_line",
-          "label": "Mantener la mano dura",
-          "description": "Se descarta negociar y se prolonga la campaña de seguridad.",
-          "tradeoffSummary": "Sostiene la presión militar, pero erosiona la legitimidad y la estabilidad.",
+          "id": "conditional_talks",
+          "label": "Negociación condicionada y parcial",
+          "description": "Se negocia solo con parte de los actores y se mantiene la presión en el resto.",
+          "tradeoffSummary": "Reduce la violencia sin resolver las causas, con avances frágiles.",
           "effects": {
-            "securityIndexDelta": 2,
-            "socialStabilityDelta": -2,
-            "governmentApprovalDelta": -1
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 1,
+            "securityIndexDelta": -1
           },
-          "nextEventId": "pacification_outcome",
+          "nextEventId": "pacification_peace_outcome",
           "chainDelayWeeks": 10
         }
       ]
     },
     {
-      "id": "pacification_outcome",
-      "title": "Balance del proceso de pacificación",
-      "description": "El país evalúa si el proceso redujo la violencia o si el conflicto se recrudeció.",
+      "id": "pacification_escalation",
+      "title": "Escalada de la ofensiva",
+      "description": "La campaña militar avanza y el Gobierno decide si sostenerla o buscar una salida negociada.",
       "category": "security",
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["pacification_active"],
-      "forbidsFlags": ["pacification_done"],
+      "requiresFlags": [
+        "pacification_active"
+      ],
+      "forbidsFlags": [
+        "pacification_done"
+      ],
+      "chainId": "pacification",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "sustain_offensive",
+          "label": "Sostener la ofensiva militar",
+          "description": "Se profundiza la campaña y se ocupa el territorio con fuerza pública.",
+          "tradeoffSummary": "Recupera control a corto plazo, con alto coste social y humanitario.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": -1
+          },
+          "nextEventId": "pacification_hardline_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "tactical_withdrawal",
+          "label": "Retirada táctica y mesa limitada",
+          "description": "Se reduce la presencia militar y se abre una negociación acotada.",
+          "tradeoffSummary": "Baja la tensión, pero deja zonas sin control estatal efectivo.",
+          "effects": {
+            "securityIndexDelta": 1,
+            "socialStabilityDelta": 1,
+            "governmentApprovalDelta": -2
+          },
+          "nextEventId": "pacification_hardline_outcome",
+          "chainDelayWeeks": 10
+        }
+      ]
+    },
+    {
+      "id": "pacification_peace_outcome",
+      "title": "Balance del proceso de paz",
+      "description": "El país evalúa si la vía dialogada consolidó la paz o solo una tregua precaria.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "pacification_active"
+      ],
+      "forbidsFlags": [
+        "pacification_done"
+      ],
       "chainId": "pacification",
       "chainStep": 3,
       "isChainFollowUp": true,
@@ -1496,13 +1627,54 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["pacification_done"],
-          "clearsFlags": ["pacification_active"]
+          "setsFlags": [
+            "pacification_done"
+          ],
+          "clearsFlags": [
+            "pacification_active"
+          ]
         },
+        {
+          "id": "fragile_truce",
+          "label": "Tregua frágil supervisada",
+          "description": "Se mantiene una tregua con verificación externa y presencia estatal limitada.",
+          "tradeoffSummary": "Evita el recrudecimiento abierto, con mejoras sociales modestas.",
+          "effects": {
+            "socialStabilityDelta": 1,
+            "securityIndexDelta": 2,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "pacification_done"
+          ],
+          "clearsFlags": [
+            "pacification_active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pacification_hardline_outcome",
+      "title": "Balance de la ofensiva de seguridad",
+      "description": "La estrategia militar muestra si contuvo el conflicto o lo recrudeció.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "pacification_active"
+      ],
+      "forbidsFlags": [
+        "pacification_done"
+      ],
+      "chainId": "pacification",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
         {
           "id": "conflict_relapse",
           "label": "Reconocer el recrudecimiento",
-          "description": "El proceso se rompe y el conflicto vuelve con más fuerza en varias regiones.",
+          "description": "La ofensiva se estanca y el conflicto vuelve con más fuerza en varias regiones.",
           "tradeoffSummary": "Castiga seguridad, estabilidad e inversión durante años.",
           "effects": {
             "governmentApprovalDelta": -3
@@ -1520,8 +1692,29 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["pacification_done"],
-          "clearsFlags": ["pacification_active"]
+          "setsFlags": [
+            "pacification_done"
+          ],
+          "clearsFlags": [
+            "pacification_active"
+          ]
+        },
+        {
+          "id": "costly_containment",
+          "label": "Contención costosa y sostenida",
+          "description": "Se mantiene la ocupación militar con gasto permanente y vigilancia reforzada.",
+          "tradeoffSummary": "Contiene la violencia con un alto coste fiscal y político.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -5,
+            "securityIndexDelta": 3,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "pacification_done"
+          ],
+          "clearsFlags": [
+            "pacification_active"
+          ]
         }
       ]
     },
@@ -1531,12 +1724,19 @@
       "description": "Las reservas se agotan y el país debe elegir entre un acuerdo con el FMI o controles cambiarios.",
       "category": "foreign",
       "triggerConditions": [
-        { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 30, "label": "Las reservas internacionales están en mínimos" }
+        {
+          "metric": "reservesBillionsUsd",
+          "operator": "<=",
+          "threshold": 25,
+          "label": "Las reservas internacionales están en mínimos"
+        }
       ],
-      "weeklyProbability": 0.025,
-      "cooldownWeeks": 36,
-      "onJournalCompleted": "col_fiscal_rule",
-      "forbidsFlags": ["imf_active", "imf_done"],
+      "weeklyProbability": 0.002,
+      "cooldownWeeks": 48,
+      "forbidsFlags": [
+        "imf_active",
+        "imf_done"
+      ],
       "chainId": "imf_program",
       "chainStep": 1,
       "options": [
@@ -1549,7 +1749,9 @@
             "investmentClimateDelta": 1,
             "governmentApprovalDelta": -1
           },
-          "setsFlags": ["imf_active"],
+          "setsFlags": [
+            "imf_active"
+          ],
           "nextEventId": "imf_conditions",
           "chainDelayWeeks": 8
         },
@@ -1563,8 +1765,10 @@
             "investmentClimateDelta": -3,
             "exchangeRateShock": -2
           },
-          "setsFlags": ["imf_active"],
-          "nextEventId": "imf_conditions",
+          "setsFlags": [
+            "imf_active"
+          ],
+          "nextEventId": "currency_controls_fallout",
           "chainDelayWeeks": 8
         }
       ]
@@ -1577,8 +1781,12 @@
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["imf_active"],
-      "forbidsFlags": ["imf_done"],
+      "requiresFlags": [
+        "imf_active"
+      ],
+      "forbidsFlags": [
+        "imf_done"
+      ],
       "chainId": "imf_program",
       "chainStep": 2,
       "isChainFollowUp": true,
@@ -1593,12 +1801,12 @@
             "governmentApprovalDelta": -4,
             "investmentClimateDelta": 2
           },
-          "nextEventId": "imf_program_outcome",
+          "nextEventId": "imf_recovery_outcome",
           "chainDelayWeeks": 10
         },
         {
           "id": "reject_imf",
-          "label": "Rechazar el acuerdo y mantener controles",
+          "label": "Rechazar el acuerdo",
           "description": "Se descarta el programa y se sostiene la economía con administración cambiaria.",
           "tradeoffSummary": "Preserva autonomía, pero profundiza el aislamiento y la inflación.",
           "effects": {
@@ -1606,21 +1814,71 @@
             "inflationShock": 0.008,
             "governmentApprovalDelta": 2
           },
-          "nextEventId": "imf_program_outcome",
+          "nextEventId": "imf_isolation_outcome",
           "chainDelayWeeks": 10
         }
       ]
     },
     {
-      "id": "imf_program_outcome",
-      "title": "Resultado del programa financiero",
-      "description": "El mercado evalúa si el país recuperó el acceso al crédito o quedó aislado.",
+      "id": "currency_controls_fallout",
+      "title": "Consecuencias de los controles cambiarios",
+      "description": "El mercado paralelo crece, escasean las divisas y la brecha cambiaria presiona los precios.",
       "category": "foreign",
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["imf_active"],
-      "forbidsFlags": ["imf_done"],
+      "requiresFlags": [
+        "imf_active"
+      ],
+      "forbidsFlags": [
+        "imf_done"
+      ],
+      "chainId": "imf_program",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "maintain_controls",
+          "label": "Mantener los controles",
+          "description": "Se profundiza el racionamiento de divisas y se persigue el mercado paralelo.",
+          "tradeoffSummary": "Conserva reservas a cambio de inflación, escasez e inversión deprimida.",
+          "effects": {
+            "reservesBillionsUsd": 1,
+            "inflationShock": 0.01,
+            "investmentClimateDelta": -2,
+            "governmentApprovalDelta": 1
+          },
+          "nextEventId": "imf_isolation_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "request_late_rescue",
+          "label": "Pedir un rescate tardío al FMI",
+          "description": "Se abandona parcialmente el control cambiario y se vuelve a negociar con el FMI.",
+          "tradeoffSummary": "Recupera acceso a divisas con un ajuste más duro y menor margen político.",
+          "effects": {
+            "governmentApprovalDelta": -2,
+            "reservesBillionsUsd": -1
+          },
+          "nextEventId": "imf_conditions",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "imf_recovery_outcome",
+      "title": "Resultado del programa financiero",
+      "description": "El mercado evalúa si el país recuperó el acceso al crédito y estabilizó las reservas.",
+      "category": "foreign",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "imf_active"
+      ],
+      "forbidsFlags": [
+        "imf_done"
+      ],
       "chainId": "imf_program",
       "chainStep": 3,
       "isChainFollowUp": true,
@@ -1646,13 +1904,54 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["imf_done"],
-          "clearsFlags": ["imf_active"]
+          "setsFlags": [
+            "imf_done"
+          ],
+          "clearsFlags": [
+            "imf_active"
+          ]
         },
+        {
+          "id": "partial_adjustment",
+          "label": "Ajuste parcial con supervisión",
+          "description": "Se cumplen solo parte de las metas y el programa se prorroga con revisiones.",
+          "tradeoffSummary": "Sostiene el financiamiento sin recuperar del todo la confianza.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "imf_done"
+          ],
+          "clearsFlags": [
+            "imf_active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "imf_isolation_outcome",
+      "title": "Resultado del aislamiento financiero",
+      "description": "Sin acuerdo, el país enfrenta el racionamiento de divisas y el cierre de los mercados.",
+      "category": "foreign",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "imf_active"
+      ],
+      "forbidsFlags": [
+        "imf_done"
+      ],
+      "chainId": "imf_program",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
         {
           "id": "financial_isolation",
           "label": "Asumir el aislamiento financiero",
-          "description": "Sin acuerdo, el país queda fuera de los mercados y depende del racionamiento de divisas.",
+          "description": "Se mantiene la autonomía sin acuerdo y se administra la escasez de divisas.",
           "tradeoffSummary": "Compra autonomía política a cambio de inversión, crecimiento y estabilidad de precios.",
           "effects": {
             "governmentApprovalDelta": 2,
@@ -1670,8 +1969,29 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["imf_done"],
-          "clearsFlags": ["imf_active"]
+          "setsFlags": [
+            "imf_done"
+          ],
+          "clearsFlags": [
+            "imf_active"
+          ]
+        },
+        {
+          "id": "managed_default",
+          "label": "Default administrado y reestructuración",
+          "description": "Se suspende el pago de parte de la deuda y se negocia una reestructuración.",
+          "tradeoffSummary": "Alivia el financiamiento inmediato con un golpe duradero a la credibilidad.",
+          "effects": {
+            "reservesBillionsUsd": -2,
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": -3
+          },
+          "setsFlags": [
+            "imf_done"
+          ],
+          "clearsFlags": [
+            "imf_active"
+          ]
         }
       ]
     },
@@ -1681,12 +2001,25 @@
       "description": "El auge de telecomunicaciones y el gasto en I+D abren la discusión sobre cómo impulsar el sector tecnológico.",
       "category": "technology",
       "triggerConditions": [
-        { "metric": "technologyShare", "operator": ">=", "threshold": 0.04, "label": "El sector tecnológico alcanza escala estratégica" },
-        { "metric": "telecom", "operator": ">=", "threshold": 80, "label": "La conectividad permite escalar el ecosistema" }
+        {
+          "metric": "technologyShare",
+          "operator": ">=",
+          "threshold": 0.04,
+          "label": "El sector tecnológico alcanza escala estratégica"
+        },
+        {
+          "metric": "telecom",
+          "operator": ">=",
+          "threshold": 75,
+          "label": "La conectividad permite escalar el ecosistema"
+        }
       ],
-      "weeklyProbability": 0.02,
-      "cooldownWeeks": 40,
-      "forbidsFlags": ["tech_policy_active", "tech_policy_done"],
+      "weeklyProbability": 0.002,
+      "cooldownWeeks": 48,
+      "forbidsFlags": [
+        "tech_policy_active",
+        "tech_policy_done"
+      ],
       "chainId": "tech_policy",
       "chainStep": 1,
       "options": [
@@ -1699,8 +2032,10 @@
             "fiscalBalanceBillionsUsd": -2,
             "investmentClimateDelta": 2
           },
-          "setsFlags": ["tech_policy_active"],
-          "nextEventId": "tech_policy_implementation",
+          "setsFlags": [
+            "tech_policy_active"
+          ],
+          "nextEventId": "tech_startup_scaleup",
           "chainDelayWeeks": 8
         },
         {
@@ -1713,62 +2048,117 @@
             "governmentApprovalDelta": 1,
             "investmentClimateDelta": -2
           },
-          "setsFlags": ["tech_policy_active"],
-          "nextEventId": "tech_policy_implementation",
+          "setsFlags": [
+            "tech_policy_active"
+          ],
+          "nextEventId": "tech_state_champion",
           "chainDelayWeeks": 8
         }
       ]
     },
     {
-      "id": "tech_policy_implementation",
-      "title": "Implementación del polo tecnológico",
-      "description": "El modelo elegido empieza a operar y define quién captura las rentas del sector.",
+      "id": "tech_startup_scaleup",
+      "title": "Escalado del ecosistema de startups",
+      "description": "Las empresas jóvenes crecen y el Gobierno define cómo repartir el apoyo público.",
       "category": "technology",
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["tech_policy_active"],
-      "forbidsFlags": ["tech_policy_done"],
+      "requiresFlags": [
+        "tech_policy_active"
+      ],
+      "forbidsFlags": [
+        "tech_policy_done"
+      ],
       "chainId": "tech_policy",
       "chainStep": 2,
       "isChainFollowUp": true,
       "options": [
         {
-          "id": "open_ecosystem",
-          "label": "Abrir el ecosistema a la competencia",
-          "description": "Se permiten proveedores privados y se protege la propiedad intelectual.",
-          "tradeoffSummary": "Atrae talento y capital, con más competencia para el campeón local.",
+          "id": "scale_ecosystem",
+          "label": "Escalar el ecosistema abierto",
+          "description": "Se amplían los fondos de riesgo y se conecta la investigación con la industria.",
+          "tradeoffSummary": "Aumenta la difusión tecnológica con más competencia y coste fiscal.",
           "effects": {
             "investmentClimateDelta": 2,
             "governmentApprovalDelta": -1
           },
-          "nextEventId": "tech_policy_outcome",
+          "nextEventId": "tech_productivity_outcome",
           "chainDelayWeeks": 10
         },
         {
-          "id": "consolidate_monopoly",
-          "label": "Consolidar el monopolio estatal",
+          "id": "consolidate_winners",
+          "label": "Concentrar el apoyo en los ganadores",
+          "description": "Se priorizan las empresas con más escala y se recorta el apoyo disperso.",
+          "tradeoffSummary": "Gana eficiencia de corto plazo y concentra el riesgo en pocas firmas.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": 1,
+            "investmentClimateDelta": -1
+          },
+          "nextEventId": "tech_productivity_outcome",
+          "chainDelayWeeks": 10
+        }
+      ]
+    },
+    {
+      "id": "tech_state_champion",
+      "title": "Consolidación del campeón estatal",
+      "description": "La empresa pública tecnológica gana escala y define si compite o se encierra.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "tech_policy_active"
+      ],
+      "forbidsFlags": [
+        "tech_policy_done"
+      ],
+      "chainId": "tech_policy",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "keep_monopoly",
+          "label": "Sostener el monopolio estatal",
           "description": "Se concentran contratos y datos en la empresa pública para asegurar su viabilidad.",
           "tradeoffSummary": "Asegura control y empleo, pero sofoca la innovación privada.",
           "effects": {
             "governmentApprovalDelta": 1,
             "socialStabilityDelta": 1
           },
-          "nextEventId": "tech_policy_outcome",
+          "nextEventId": "tech_state_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "partial_opening",
+          "label": "Abrir parcialmente el sector",
+          "description": "Se permiten proveedores privados en segmentos no estratégicos.",
+          "tradeoffSummary": "Atrae inversión y talento con pérdida de control político.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": -1
+          },
+          "nextEventId": "tech_state_outcome",
           "chainDelayWeeks": 10
         }
       ]
     },
     {
-      "id": "tech_policy_outcome",
-      "title": "Madurez del polo tecnológico",
-      "description": "El sector tecnológico muestra si el modelo elegido elevó la productividad o instaló rigideces.",
+      "id": "tech_productivity_outcome",
+      "title": "Madurez del ecosistema tecnológico",
+      "description": "El modelo abierto muestra si elevó la productividad o alimentó una burbuja.",
       "category": "technology",
       "triggerConditions": [],
       "weeklyProbability": 0.01,
       "cooldownWeeks": 12,
-      "requiresFlags": ["tech_policy_active"],
-      "forbidsFlags": ["tech_policy_done"],
+      "requiresFlags": [
+        "tech_policy_active"
+      ],
+      "forbidsFlags": [
+        "tech_policy_done"
+      ],
       "chainId": "tech_policy",
       "chainStep": 3,
       "isChainFollowUp": true,
@@ -1794,9 +2184,49 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["tech_policy_done"],
-          "clearsFlags": ["tech_policy_active"]
+          "setsFlags": [
+            "tech_policy_done"
+          ],
+          "clearsFlags": [
+            "tech_policy_active"
+          ]
         },
+        {
+          "id": "moderate_bubble",
+          "label": "Enfriar la burbuja con supervisión",
+          "description": "Se corrigen valuaciones excesivas y se prioriza la inversión con retorno real.",
+          "tradeoffSummary": "Evita una crisis financiera con menor impulso de corto plazo.",
+          "effects": {
+            "investmentClimateDelta": -2,
+            "governmentApprovalDelta": 1
+          },
+          "setsFlags": [
+            "tech_policy_done"
+          ],
+          "clearsFlags": [
+            "tech_policy_active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tech_state_outcome",
+      "title": "Madurez del campeón estatal",
+      "description": "El polo estatal muestra si ganó capacidad tecnológica o instaló rigideces.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "tech_policy_active"
+      ],
+      "forbidsFlags": [
+        "tech_policy_done"
+      ],
+      "chainId": "tech_policy",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
         {
           "id": "state_rigidity",
           "label": "Sostener la rigidez estatal",
@@ -1817,8 +2247,28 @@
             },
             "isRemovable": true
           },
-          "setsFlags": ["tech_policy_done"],
-          "clearsFlags": ["tech_policy_active"]
+          "setsFlags": [
+            "tech_policy_done"
+          ],
+          "clearsFlags": [
+            "tech_policy_active"
+          ]
+        },
+        {
+          "id": "open_state_champion",
+          "label": "Apertura parcial del campeón estatal",
+          "description": "Se separan áreas estratégicas y se permite competencia en servicios digitales.",
+          "tradeoffSummary": "Recupera innovación con menor control sobre el sector.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "tech_policy_done"
+          ],
+          "clearsFlags": [
+            "tech_policy_active"
+          ]
         }
       ]
     }
