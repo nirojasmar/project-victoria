@@ -314,11 +314,12 @@ function resolveGameStatus(
  * eventos y estocasticidad, decisiones, bloques internos por país, mercados
  * globales y comercio, bloques posteriores y cierre de tick.
  *
- * Semántica de dificultad (`world.difficulty`): los multiplicadores del preset
- * (`shockSeverityMultiplier`, `fiscalToleranceBonus`, `approvalDecayMultiplier`)
- * se aplican de forma uniforme y *data-driven* a todo el mundo simulado (shocks
- * globales, eventos negativos, prima de riesgo fiscal y presiones negativas de
- * aprobación), preservando la simetría entre países y la conservación comercial.
+ * Semántica de dificultad (`world.difficulty`): los modificadores del preset
+ * (`shockSeverityMultiplier`, `riskPremiumDelta`, `approvalDecayMultiplier`,
+ * `approvalRecoveryMultiplier`) se aplican solo al país del jugador. El resto
+ * de países conserva el preset `"standard"`, de modo que elegir dificultad
+ * cambia la ventaja relativa del jugador sin alterar el mundo de forma global.
+ * Sin jugador definido, todos los países usan `"standard"`.
  */
 export function stepWorld(
   world: WorldState,
@@ -352,18 +353,14 @@ export function stepWorld(
 
   // 1. Eventos históricos y estocasticidad global.
   const events = options.eventCatalog
-    ? stepEvents(world, options.eventCatalog, config)
+    ? stepEvents(world, options.eventCatalog, config, playerCountryId)
     : {
         world,
         triggered: [] as WorldMonthlyReport["eventsTriggered"],
         oilPriceShockMultiplier: 1,
         sectorGrowthShocks: {} as SectorGrowthShocks,
       };
-  const stochastic = sampleGlobalStochastics(
-    rng,
-    config,
-    difficultyPreset.shockSeverityMultiplier,
-  );
+  const stochastic = sampleGlobalStochastics(rng, config, 1);
 
   // 2. Decisiones: jugador, IA o ninguna (país no jugable).
   const decisions: Record<CountryId, PolicyDecisions> = {};
@@ -460,6 +457,7 @@ export function stepWorld(
     if (!country || !detail || !stage) {
       throw new RangeError(`stepWorld: faltan resultados para "${id}"`);
     }
+    const isPlayer = playerCountryId !== undefined && id === playerCountryId;
 
     const inflation = stepInflation(
       country,
@@ -476,7 +474,7 @@ export function stepWorld(
       markets.global,
       { tariffRevenueMonthly: detail.tariffRevenueMonthly },
       config,
-      { fiscalToleranceBonus: difficultyPreset.fiscalToleranceBonus },
+      isPlayer ? { fiscalToleranceBonus: -difficultyPreset.riskPremiumDelta } : {},
     );
     const populationWeeklyGrowth = annualToWeeklyRate(
       fiscal.country.demographics.populationGrowthRate,
@@ -492,10 +490,19 @@ export function stepWorld(
         unemploymentRate: fiscal.country.economy.unemploymentRate,
       },
       config,
-      { approvalDecayMultiplier: difficultyPreset.approvalDecayMultiplier },
+      isPlayer
+        ? {
+            approvalDecayMultiplier: difficultyPreset.approvalDecayMultiplier,
+            approvalRecoveryMultiplier: difficultyPreset.approvalRecoveryMultiplier,
+          }
+        : {},
     );
     const security = stepSecurity(politics.country, config);
-    const crises = stepCrises(security.country, config, world.difficulty);
+    const crises = stepCrises(
+      security.country,
+      config,
+      isPlayer ? world.difficulty : "standard",
+    );
     const journal = stepJournal(crises.country, config);
 
     finalCountries[id] = journal.country;
@@ -652,7 +659,10 @@ export function stepWorld(
   const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
   const nextTick = world.tick + 1;
-  const defeatWindow = getCrisisDefeatWindow(config, world.difficulty);
+  const defeatWindow = getCrisisDefeatWindow(
+    config,
+    playerCountryId === undefined ? "standard" : world.difficulty,
+  );
   const gameStatus = resolveGameStatus(
     previousGameStatus,
     playerCountryId === undefined ? undefined : finalCountries[playerCountryId],

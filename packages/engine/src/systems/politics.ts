@@ -54,6 +54,7 @@ function stepApproval(
   unemploymentRate: number,
   config: EngineConfig,
   approvalDecayMultiplier: number,
+  approvalRecoveryMultiplier: number,
 ): TrackedMetric {
   const { approval, minIndex, maxIndex } = config.politics;
   const neutralUnemployment = config.economy.neutral.unemploymentRate;
@@ -102,12 +103,12 @@ function stepApproval(
   ];
 
   const scaledDrivers =
-    approvalDecayMultiplier === 1
+    approvalDecayMultiplier === 1 && approvalRecoveryMultiplier === 1
       ? drivers
       : drivers.map((driver) =>
           driver.delta < 0
             ? { ...driver, delta: driver.delta * approvalDecayMultiplier }
-            : driver,
+            : { ...driver, delta: driver.delta * approvalRecoveryMultiplier },
         );
 
   return createTrackedMetric(
@@ -222,6 +223,7 @@ function stepStability(
 
 export interface PoliticsDifficultyOptions {
   approvalDecayMultiplier?: number;
+  approvalRecoveryMultiplier?: number;
 }
 
 /**
@@ -241,6 +243,15 @@ export function stepPolitics(
   if (approvalDecayMultiplier < 0) {
     throw new RangeError(
       `stepPolitics(${country.id}).approvalDecayMultiplier debe ser >= 0, recibido ${approvalDecayMultiplier}`,
+    );
+  }
+  const approvalRecoveryMultiplier = assertFinite(
+    difficultyOptions.approvalRecoveryMultiplier ?? 1,
+    `stepPolitics(${country.id}).approvalRecoveryMultiplier`,
+  );
+  if (approvalRecoveryMultiplier < 0) {
+    throw new RangeError(
+      `stepPolitics(${country.id}).approvalRecoveryMultiplier debe ser >= 0, recibido ${approvalRecoveryMultiplier}`,
     );
   }
   const taxChangeDelta = assertFinite(
@@ -267,6 +278,7 @@ export function stepPolitics(
     unemploymentRate,
     config,
     approvalDecayMultiplier,
+    approvalRecoveryMultiplier,
   );
   const socialStability = stepStability(
     country,
