@@ -430,10 +430,11 @@ export function JournalTab() {
   const finishedEntries = country.journalEntries.filter((entry) => entry.status !== "active");
 
   return (
-    <div data-testid="journal-tab" className="space-y-4">
+    <div data-testid="journal-tab" data-tour-id="journal-tab" className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         <section
           data-testid="journal-modifiers"
+          data-tour-id="journal-modifiers"
           aria-label="Modificadores estructurales activos"
           className="rounded-xl border border-slate-800 bg-slate-900 p-4"
         >
@@ -456,7 +457,11 @@ export function JournalTab() {
         <SecurityPanel country={country} metric={report?.securityIndex ?? null} />
       </div>
 
-      <section aria-label="Objetivos del Journal" className="space-y-3">
+      <section
+        aria-label="Objetivos del Journal"
+        data-tour-id="journal-objectives"
+        className="space-y-3"
+      >
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
           Objetivos del Journal
         </h2>

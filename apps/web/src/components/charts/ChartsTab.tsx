@@ -303,8 +303,8 @@ export function ChartsTab() {
   );
 
   return (
-    <div data-testid="charts-tab" className="space-y-4">
-      <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
+    <div data-testid="charts-tab" data-tour-id="charts-tab" className="space-y-4">
+      <section data-tour-id="charts-controls" className="rounded-xl border border-slate-800 bg-slate-900 p-4">
         <h1 className="text-lg font-semibold text-slate-100">Gráficas históricas</h1>
         <p className="mt-1 text-sm text-slate-400">
           Series columnares emitidas por el motor; las cifras y unidades no se recalculan en la
@@ -351,6 +351,7 @@ export function ChartsTab() {
 
       <section
         aria-label="Serie macro principal"
+        data-tour-id="charts-macro"
         className="rounded-xl border border-slate-800 bg-slate-900 p-4"
       >
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">

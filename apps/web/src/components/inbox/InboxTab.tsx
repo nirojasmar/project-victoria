@@ -92,7 +92,7 @@ export function InboxTab() {
   }
 
   return (
-    <section aria-label="Buzón" className="space-y-3">
+    <section aria-label="Buzón" data-tour-id="inbox-tab" className="space-y-3">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-100">Buzón</h2>
@@ -111,7 +111,10 @@ export function InboxTab() {
         </label>
       </header>
 
-      <div className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
+      <div
+        data-tour-id="inbox-filters"
+        className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1"
+      >
         {FILTERS.map((option) => (
           <button
             key={option.id}
@@ -129,7 +132,10 @@ export function InboxTab() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(240px,340px)_1fr]">
+      <div
+        data-tour-id="inbox-messages"
+        className="grid gap-4 lg:grid-cols-[minmax(240px,340px)_1fr]"
+      >
         <ul aria-label="Mensajes" className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
           {visible.length === 0 ? (
             <li className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-400">

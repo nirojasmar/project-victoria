@@ -15,6 +15,8 @@ export interface TopBarProps {
   onOpenSaveModal?: () => void;
   onOpenGlossary?: () => void;
   onOpenTutorial?: () => void;
+  /** Reinicia todos los micro-recorridos por pestaña (Ola 4). */
+  onResetTutorials?: () => void;
 }
 
 const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
@@ -52,7 +54,12 @@ function countStagedPolicies(policies: PolicyDecisions): number {
 
 const SPEEDS = [1, 2, 4] as const;
 
-export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopBarProps = {}) {
+export function TopBar({
+  onOpenSaveModal,
+  onOpenGlossary,
+  onOpenTutorial,
+  onResetTutorials,
+}: TopBarProps = {}) {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const seed = useGameStore(selectors.seed);
@@ -135,7 +142,10 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
   }
 
   return (
-    <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
+    <header
+      data-tour-id="top-bar"
+      className="border-b border-slate-800 bg-slate-900/80 backdrop-blur"
+    >
       <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -239,6 +249,15 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
                   className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
                 >
                   Tutorial
+                </button>
+              ) : null}
+              {onResetTutorials ? (
+                <button
+                  type="button"
+                  onClick={onResetTutorials}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                >
+                  Reiniciar tutoriales
                 </button>
               ) : null}
               <button
