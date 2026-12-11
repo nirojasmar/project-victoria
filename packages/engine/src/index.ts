@@ -4,6 +4,7 @@ export * from "./core/history";
 export * from "./core/initState";
 export * from "./core/initWorldState";
 export * from "./core/math";
+export * from "./core/previewPolicy";
 export * from "./core/rng";
 export * from "./core/runner";
 export * from "./core/step";

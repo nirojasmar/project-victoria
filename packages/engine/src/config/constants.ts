@@ -436,6 +436,12 @@ export const ENGINE_CONFIG = {
     spendingSpan: 0.05,
     /** Puntos de índice por desviación estándar de cada driver. */
     spendingSensitivity: 10,
+    /**
+     * Escala de la curva suave del gasto. La señal se aproxima a ±este valor
+     * sin alcanzarlo, de modo que el gasto sigue aportando por encima del 20 %
+     * del PIB y los incrementos son cada vez menores (rendimientos decrecientes).
+     */
+    spendingSignalBound: 4,
     stabilityNeutral: 50,
     stabilitySpan: 50,
     stabilitySensitivity: 8,
@@ -451,7 +457,7 @@ export const ENGINE_CONFIG = {
     /** Puntos de índice perdidos con severidad de conflicto interna = 1. */
     conflictPenalty: 15,
     /** Seguridad a partir de la cual el conflicto interno empieza a reducirse. */
-    conflictDecaySecurityThreshold: 55,
+    conflictDecaySecurityThreshold: 45,
     /** Exceso de seguridad sobre el umbral que reduce 1.0 de severidad al año. */
     conflictDecaySpan: 20,
     /** Seguridad por debajo de la cual el conflicto interno puede recrudecer. */

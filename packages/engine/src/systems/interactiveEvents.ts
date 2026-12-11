@@ -657,9 +657,14 @@ export function stepInteractiveEvents(
 ): InteractiveEventsStepResult {
   const config = options.config ?? ENGINE_CONFIG;
   const tick = world.tick;
-  const shockMultiplier = getDifficultyPreset(world.difficulty).shockSeverityMultiplier;
+  const difficultyShockMultiplier =
+    getDifficultyPreset(world.difficulty).shockSeverityMultiplier;
   const date = historyDate(world.year, world.month, world.week);
   const playerCountryId = options.playerCountryId ?? world.playerCountryId;
+  const shockMultiplierFor = (countryId: CountryId): number =>
+    playerCountryId !== undefined && countryId === playerCountryId
+      ? difficultyShockMultiplier
+      : 1;
 
   const drafts: Record<CountryId, CountryRuntimeState> = {};
   const getCountry = (countryId: CountryId): CountryRuntimeState => {
@@ -712,7 +717,7 @@ export function stepInteractiveEvents(
       option,
       pending.instanceId,
       config,
-      shockMultiplier,
+      shockMultiplierFor(pending.countryId),
     );
     drafts[pending.countryId] = country.country;
     effects.push(...country.effects);
@@ -826,7 +831,7 @@ export function stepInteractiveEvents(
           option,
           instanceId,
           config,
-          shockMultiplier,
+          shockMultiplierFor(countryId),
         );
         drafts[countryId] = country.country;
         effects.push(...country.effects);

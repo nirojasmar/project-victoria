@@ -10,7 +10,7 @@ import {
   type SimulationClient,
 } from "../src/worker/simulationClient";
 import { ONBOARDING_STORAGE_KEY } from "../src/components/modals/OnboardingTour";
-import type { WorldState } from "@victoria/engine";
+import { getDifficultyPreset, type WorldState } from "@victoria/engine";
 
 const state = () => useGameStore.getState();
 
@@ -465,7 +465,16 @@ describe("Glosario, tutorial y dificultad", () => {
   it("muestra el badge de dificultad y abre el glosario desde el TopBar", async () => {
     await startGame("COL");
 
-    expect(screen.getByTestId("difficulty-badge")).toHaveTextContent("Estándar");
+    const difficultyBadge = screen.getByTestId("difficulty-badge");
+    expect(difficultyBadge).toHaveTextContent("Estándar");
+    const preset = getDifficultyPreset("standard");
+    expect(difficultyBadge).toHaveAttribute("title", expect.stringContaining(preset.description));
+    expect(difficultyBadge.getAttribute("title")).toContain(
+      `Desgaste de aprobación: ×${preset.approvalDecayMultiplier.toFixed(2)}`,
+    );
+    expect(difficultyBadge.getAttribute("title")).toContain(
+      `Severidad de shocks: ×${preset.shockSeverityMultiplier.toFixed(2)}`,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Glosario" }));
     expect(screen.getByRole("dialog", { name: "Glosario" })).toBeInTheDocument();

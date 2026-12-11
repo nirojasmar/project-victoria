@@ -1,4 +1,6 @@
 import {
+  applyPolicies,
+  computeSecurityEquilibrium,
   resolveJournalMetric,
   type CountryRuntimeState,
   type JournalCategory,
@@ -14,6 +16,7 @@ import {
   formatIndex,
   formatMetricValue,
   formatPercent,
+  formatPercentPrecise,
   formatSignedMetricDelta,
   formatSignedPp,
   type MetricUnit,
@@ -306,6 +309,20 @@ function SecurityPanel({
 }) {
   const value = metric?.value ?? country.security.securityIndex;
   const conflict = country.security.internalConflictSeverity;
+  const stagedPolicies = useGameStore(selectors.stagedPolicies);
+
+  const equilibriumTarget = computeSecurityEquilibrium(country);
+  const stagedBudget = stagedPolicies.budgetPctGdp;
+  const hasStagedBudget = stagedBudget !== undefined && Object.keys(stagedBudget).length > 0;
+  const projectedTarget = hasStagedBudget
+    ? computeSecurityEquilibrium(applyPolicies(country, stagedPolicies).country)
+    : null;
+  const showProjectedTarget =
+    projectedTarget !== null && Math.abs(projectedTarget - equilibriumTarget) > 1e-4;
+  const securitySpending =
+    country.fiscal.budgetPctGdp.defense +
+    country.fiscal.budgetPctGdp.adminAndJustice +
+    country.fiscal.budgetPctGdp.education;
 
   return (
     <section
@@ -349,6 +366,43 @@ function SecurityPanel({
           Conflicto interno: {formatPercent(conflict)}
         </p>
       ) : null}
+
+      <div
+        data-testid="security-equilibrium"
+        className="mt-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3"
+      >
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Objetivo de equilibrio
+        </h3>
+        <p className="mt-1 text-sm text-slate-200">
+          Nivel de largo plazo:{" "}
+          <span
+            data-testid="security-equilibrium-target"
+            className="font-semibold tabular-nums text-slate-50"
+          >
+            {formatIndex(equilibriumTarget)} / 100
+          </span>
+        </p>
+        {projectedTarget !== null && showProjectedTarget ? (
+          <p className="text-xs text-slate-400">
+            Con el borrador:{" "}
+            <span
+              data-testid="security-equilibrium-projected"
+              className="font-semibold tabular-nums text-slate-200"
+            >
+              {formatIndex(projectedTarget)} / 100
+            </span>
+          </p>
+        ) : null}
+        <p data-testid="security-equilibrium-levers" className="mt-2 text-xs text-slate-400">
+          Lo suben el gasto en Defensa, Justicia y Educación (
+          {formatPercentPrecise(securitySpending)} del PIB) y la estabilidad social (
+          {formatIndex(country.politics.socialStability)} / 100). Lo frenan el conflicto interno, la
+          informalidad ({formatPercent(country.economy.informalityRate)}), el desempleo (
+          {formatPercent(country.economy.unemploymentRate)}) y la inflación (
+          {formatPercent(country.economy.inflationRate)}).
+        </p>
+      </div>
 
       <p className="mt-3 text-xs text-slate-500">
         Abre el desglose para ver los factores que movieron el índice esta semana.

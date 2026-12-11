@@ -72,7 +72,7 @@ describe("JournalTab — objetivos", () => {
       "En curso",
     );
     expect(within(entry).getByTestId("journal-weeks-col_pacification")).toHaveTextContent(
-      "Semanas cumplidas: 0/24",
+      "Semanas cumplidas: 0/48",
     );
     expect(within(entry).getByTestId("journal-progress-col_pacification")).toHaveAttribute(
       "aria-valuenow",
@@ -80,13 +80,13 @@ describe("JournalTab — objetivos", () => {
     );
 
     const security = within(entry).getByTestId("journal-condition-col_pacification-0");
-    expect(security).toHaveTextContent("Índice de seguridad ≥ 72");
+    expect(security).toHaveTextContent("Índice de seguridad ≥ 58");
     expect(
       within(entry).getByTestId("journal-condition-current-col_pacification-0"),
     ).toHaveTextContent(txt(formatIndex(country.security.securityIndex)));
 
     const transport = within(entry).getByTestId("journal-condition-col_pacification-1");
-    expect(transport).toHaveTextContent("Infraestructura de transporte ≥ 65");
+    expect(transport).toHaveTextContent("Infraestructura de transporte ≥ 64");
     expect(
       within(entry).getByTestId("journal-condition-current-col_pacification-1"),
     ).toHaveTextContent(txt(formatIndex(country.infrastructure.transport)));
@@ -120,7 +120,7 @@ describe("JournalTab — objetivos", () => {
     const country = world.countries.COL!;
     const completed = country.journalEntries.map((entry) =>
       entry.id === "col_pacification"
-        ? { ...entry, status: "completed" as const, weeksMet: 24, progressPct: 100 }
+        ? { ...entry, status: "completed" as const, weeksMet: 48, progressPct: 100 }
         : entry,
     );
     act(() => {
@@ -140,7 +140,7 @@ describe("JournalTab — objetivos", () => {
       "Completado",
     );
     expect(within(entry).getByTestId("journal-weeks-col_pacification")).toHaveTextContent(
-      "Semanas cumplidas: 24/24",
+      "Semanas cumplidas: 48/48",
     );
     expect(within(entry).getByTestId("journal-progress-col_pacification")).toHaveAttribute(
       "aria-valuenow",

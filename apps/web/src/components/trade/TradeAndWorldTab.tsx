@@ -4,6 +4,7 @@ import { formatBillionsUsd, formatIndex, formatPercent } from "../../lib/formatt
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { CausalTooltip } from "../common/CausalTooltip";
 import { NumericSlider } from "../common/NumericSlider";
+import { PolicyPreviewCard } from "../common/PolicyPreviewCard";
 import { BilateralPartnersPanel } from "./BilateralPartnersPanel";
 import { WorldRankingTable } from "./WorldRankingTable";
 
@@ -39,6 +40,8 @@ export function TradeAndWorldTab() {
           {countryName} · exportaciones e importaciones anualizadas en miles de millones USD
         </p>
       </header>
+
+      <PolicyPreviewCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section
