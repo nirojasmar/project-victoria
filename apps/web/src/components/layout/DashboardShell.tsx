@@ -84,8 +84,13 @@ function CrisisBanner() {
         {alerts.map((id) => {
           const state = country.crises[id];
           const isDefeat = DEFEAT_CRISES.includes(id);
-          const counter =
-            state.status === "active" && isDefeat
+          const isDeescalatingWarning =
+            state.status === "warning" &&
+            isDefeat &&
+            state.severityWeeks >= window.activationWeeks;
+          const counter = isDeescalatingWarning
+            ? `En desescalada (${state.severityWeeks} semanas acumuladas)`
+            : state.status === "active" && isDefeat
               ? `Semana ${state.severityWeeks}/${window.totalWeeks} antes de destitución`
               : state.status === "warning" && isDefeat
                 ? `Semana ${state.severityWeeks}/${window.activationWeeks} antes de activación`

@@ -223,6 +223,36 @@ describe("DashboardShell — TopBar y KPIs", () => {
     );
   });
 
+  it("muestra desescalada coherente cuando una crisis letal vuelve a aviso", async () => {
+    await startGame("COL");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      const col = world.countries.COL;
+      if (!col) throw new Error("COL ausente");
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: {
+              ...col,
+              crises: {
+                ...col.crises,
+                social: { status: "warning", severityWeeks: 9 },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "En desescalada (9 semanas acumuladas)",
+    );
+  });
+
   it("muestra el borrador de política y lo aplica en la próxima semana", async () => {
     await startGame("COL");
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();

@@ -169,6 +169,50 @@ describe("determinismo de guardado y carga", () => {
     }
   });
 
+  it("al cargar un guardado compacto cada país recibe sus propias series de ticks y fechas", async () => {
+    await startGame();
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(6);
+    });
+
+    const parsed = parseSaveFile(serializeSave(makeSave(await snapshot())));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+
+    const client = createSimulationClient({ inMemory: true });
+    await client.loadSave(parsed.value);
+    const resumed = await client.stepMonths({
+      count: 3,
+      playerDecisions: { COL: {} },
+    });
+
+    // Sin el clonado, las series de cada país comparten el array global y
+    // `appendWorldHistoryPoint` inserta ticks duplicados al avanzar.
+    expect(resumed.history.ticks.length).toBe(resumed.world.tick + 1);
+    expect(resumed.history.dates.length).toBe(resumed.world.tick + 1);
+    const seriesList = Object.values(resumed.history.countries);
+    expect(seriesList.length).toBeGreaterThan(0);
+    for (const series of seriesList) {
+      expect(series.ticks).not.toBe(resumed.history.ticks);
+      expect(series.dates).not.toBe(resumed.history.dates);
+      expect(series.ticks.length).toBe(resumed.world.tick + 1);
+      expect(series.dates.length).toBe(resumed.world.tick + 1);
+    }
+    for (let i = 0; i < seriesList.length; i += 1) {
+      for (let j = i + 1; j < seriesList.length; j += 1) {
+        expect(seriesList[i]?.ticks).not.toBe(seriesList[j]?.ticks);
+        expect(seriesList[i]?.dates).not.toBe(seriesList[j]?.dates);
+      }
+    }
+
+    const savedAgain = makeSave(await client.getSaveSnapshot());
+    expect(parseSaveFile(serializeSave(savedAgain)).ok).toBe(true);
+    client.dispose();
+  });
+
   it("importa un archivo v0.2.0 y continúa con el mismo determinismo", async () => {
     await startGame();
     act(() => state().setAutoPauseOnEvent(false));
@@ -775,6 +819,52 @@ describe("IndexedDbSaveAdapter", () => {
       expect((await adapter.deleteAutosave()).ok).toBe(true);
       expect(await adapter.getAutosaveMeta()).toBeNull();
       expect((await adapter.loadAutosave()).ok).toBe(false);
+    },
+    30_000,
+  );
+
+  it(
+    "se recupera tras un fallo de apertura y al cerrar por onversionchange",
+    async () => {
+      await startGame();
+      const save = makeSave(await snapshot());
+      adapterDbCounter += 1;
+      const dbName = `victoria_saves_test_${adapterDbCounter}`;
+      let failNext = true;
+      const base = indexedDB;
+      const factory: IDBFactory = {
+        cmp: (first, second) => base.cmp(first, second),
+        databases: () => base.databases(),
+        deleteDatabase: (name) => base.deleteDatabase(name),
+        open: (name, version) => {
+          if (failNext) {
+            failNext = false;
+            const request = {
+              error: new Error("fallo simulado de apertura"),
+              onupgradeneeded: null as (() => void) | null,
+              onsuccess: null as (() => void) | null,
+              onerror: null as (() => void) | null,
+            };
+            queueMicrotask(() => request.onerror?.());
+            return request as unknown as IDBOpenDBRequest;
+          }
+          return base.open(name, version);
+        },
+      };
+
+      const adapter = new IndexedDbSaveAdapter({ dbName, factory });
+      // Antes del arreglo, `dbPromise` quedaba cacheado rechazado para siempre.
+      expect((await adapter.saveSlot(1, save)).ok).toBe(false);
+      expect((await adapter.saveSlot(1, save)).ok).toBe(true);
+      expect((await adapter.loadSlot(1)).ok).toBe(true);
+
+      // Otra conexión borra la base: onversionchange cierra y libera dbPromise.
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(dbName);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+      expect((await adapter.saveSlot(1, save)).ok).toBe(true);
     },
     30_000,
   );

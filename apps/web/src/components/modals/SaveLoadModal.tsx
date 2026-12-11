@@ -164,6 +164,9 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
     setBusy(true);
     try {
       const snapshot = await exportSaveSnapshot();
+      if (!mountedRef.current) {
+        return;
+      }
       if (!snapshot) {
         setError("No se pudo obtener la partida para guardar.");
         return;
@@ -174,6 +177,9 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
         mode: snapshot.world.mode,
       });
       const result = await defaultSaveAdapter.saveSlot(slot, save);
+      if (!mountedRef.current) {
+        return;
+      }
       if (!result.ok) {
         setError(result.error);
         return;
@@ -181,7 +187,9 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
       setMessage(`Partida guardada en el espacio ${slot}.`);
       await refresh();
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 
@@ -194,7 +202,7 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
         playerCountryId: save.playerCountryId,
         seed: save.seed,
       });
-      if (!activeRef.current) {
+      if (!mountedRef.current || !activeRef.current) {
         return;
       }
       const storeError = useGameStore.getState().error;
@@ -211,21 +219,45 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
   };
 
   const handleLoad = async (slot: number) => {
-    const result = await defaultSaveAdapter.loadSlot(slot);
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    setMessage(null);
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await defaultSaveAdapter.loadSlot(slot);
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      await loadSave(result.value);
+    } finally {
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
-    await loadSave(result.value);
   };
 
   const handleAutosaveLoad = async () => {
-    const result = await defaultSaveAdapter.loadAutosave();
-    if (!result.ok) {
-      setError(result.error);
-      return;
+    setMessage(null);
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await defaultSaveAdapter.loadAutosave();
+      if (!mountedRef.current) {
+        return;
+      }
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      await loadSave(result.value);
+    } finally {
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
-    await loadSave(result.value);
   };
 
   const handleDelete = async (slot: number) => {
@@ -258,6 +290,9 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
     setBusy(true);
     try {
       const snapshot = await exportSaveSnapshot();
+      if (!mountedRef.current) {
+        return;
+      }
       if (!snapshot) {
         setError("No se pudo obtener la partida para exportar.");
         return;
@@ -268,13 +303,18 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
         mode: snapshot.world.mode,
       });
       const result = downloadSaveFile(save);
+      if (!mountedRef.current) {
+        return;
+      }
       if (!result.ok) {
         setError(result.error);
         return;
       }
       setMessage(`Partida exportada como ${result.value}.`);
     } finally {
-      setBusy(false);
+      if (mountedRef.current) {
+        setBusy(false);
+      }
     }
   };
 

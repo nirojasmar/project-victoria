@@ -69,7 +69,7 @@ export class IndexedDbSaveAdapter implements SaveStorageAdapter {
     if (this.dbPromise) {
       return this.dbPromise;
     }
-    this.dbPromise = new Promise((resolve, reject) => {
+    const opening = new Promise<IDBDatabase>((resolve, reject) => {
       const factory =
         this.factory ??
         (typeof indexedDB === "undefined" ? undefined : indexedDB);
@@ -89,10 +89,25 @@ export class IndexedDbSaveAdapter implements SaveStorageAdapter {
       };
       request.onsuccess = () => {
         const db = request.result;
-        db.onversionchange = () => db.close();
+        let forgotten = false;
+        const forget = () => {
+          if (forgotten) {
+            return;
+          }
+          forgotten = true;
+          this.dbPromise = null;
+          this.migrationPromise = null;
+          db.close();
+        };
+        db.onversionchange = forget;
+        db.onclose = forget;
         resolve(db);
       };
       request.onerror = () => reject(request.error ?? new Error(STORAGE_ERROR));
+    });
+    this.dbPromise = opening.catch((error: unknown) => {
+      this.dbPromise = null;
+      throw error;
     });
     return this.dbPromise;
   }

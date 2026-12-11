@@ -691,7 +691,10 @@ function expandCompactHistory(value: unknown): unknown {
   const { ticks, dates } = value;
   const countries: Record<string, unknown> = {};
   for (const [countryId, series] of Object.entries(value.countries)) {
-    countries[countryId] = isRecord(series) ? { ticks, dates, ...series } : series;
+    // Cada país debe tener sus propias series: el motor muta ticks/dates con push.
+    countries[countryId] = isRecord(series)
+      ? { ticks: [...ticks], dates: [...dates], ...series }
+      : series;
   }
   return { ...value, countries };
 }
