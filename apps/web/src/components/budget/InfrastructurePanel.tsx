@@ -1,6 +1,11 @@
-import { ENGINE_CONFIG, type CountryRuntimeState } from "@victoria/engine";
+import {
+  ENGINE_CONFIG,
+  applyPolicies,
+  computeInfrastructureEquilibrium,
+  type CountryRuntimeState,
+} from "@victoria/engine";
 import { CausalTooltip } from "../common/CausalTooltip";
-import { formatIndex, formatPercent } from "../../lib/formatters";
+import { formatIndex, formatPercent, formatPercentPrecise } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 
 type InfrastructureKey = keyof CountryRuntimeState["infrastructure"];
@@ -15,6 +20,7 @@ export function InfrastructurePanel() {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const causalLog = useGameStore(selectors.causalLog);
+  const stagedPolicies = useGameStore(selectors.stagedPolicies);
 
   if (!world || !playerCountryId) {
     return null;
@@ -32,6 +38,21 @@ export function InfrastructurePanel() {
     const value = metric?.value ?? country.infrastructure[key];
     return value < bottleneck ? [{ key, label, value }] : [];
   });
+
+  const equilibrium = computeInfrastructureEquilibrium(country);
+  const averageEquilibrium =
+    (equilibrium.energy + equilibrium.transport + equilibrium.telecom) / 3;
+  const stagedInfrastructure = stagedPolicies.budgetPctGdp?.infrastructure;
+  const hasStagedInfrastructure =
+    stagedInfrastructure !== undefined &&
+    Math.abs(stagedInfrastructure - country.fiscal.budgetPctGdp.infrastructure) > 1e-9;
+  const projectedEquilibrium = hasStagedInfrastructure
+    ? computeInfrastructureEquilibrium(applyPolicies(country, stagedPolicies).country)
+    : null;
+  const averageProjected = projectedEquilibrium
+    ? (projectedEquilibrium.energy + projectedEquilibrium.transport + projectedEquilibrium.telecom) /
+      3
+    : null;
 
   return (
     <section
@@ -82,6 +103,56 @@ export function InfrastructurePanel() {
             </CausalTooltip>
           );
         })}
+      </div>
+
+      <div
+        data-testid="infrastructure-equilibrium"
+        className="mt-4 rounded-lg border border-slate-800 bg-slate-950/60 p-3"
+      >
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Objetivo de equilibrio
+        </h3>
+        <p className="mt-1 text-sm text-slate-200">
+          Índice promedio de largo plazo:{" "}
+          <span
+            data-testid="infrastructure-equilibrium-average"
+            className="font-semibold tabular-nums text-slate-50"
+          >
+            {formatIndex(averageEquilibrium)} / 100
+          </span>
+        </p>
+        {averageProjected !== null ? (
+          <p className="text-xs text-slate-400">
+            Con el borrador:{" "}
+            <span
+              data-testid="infrastructure-equilibrium-projected"
+              className="font-semibold tabular-nums text-slate-200"
+            >
+              {formatIndex(averageProjected)} / 100
+            </span>
+          </p>
+        ) : null}
+        <ul className="mt-2 grid grid-cols-3 gap-2 text-xs">
+          {INFRASTRUCTURE_ITEMS.map(({ key, label }) => (
+            <li
+              key={key}
+              data-testid={`infrastructure-equilibrium-${key}`}
+              className="rounded border border-slate-800 bg-slate-900/60 px-2 py-1"
+            >
+              <span className="block text-slate-400">{label}</span>
+              <span className="font-medium tabular-nums text-slate-100">
+                {formatIndex(equilibrium[key])}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p data-testid="infrastructure-equilibrium-levers" className="mt-2 text-xs text-slate-400">
+          Lo suben el gasto en energía, transporte y telecomunicaciones (
+          {formatPercentPrecise(country.fiscal.budgetPctGdp.infrastructure)} del PIB). Lo frenan el
+          desgaste mensual, la corrupción asociada a la informalidad (
+          {formatPercent(country.economy.informalityRate)}) y los lastres estructurales o el
+          conflicto.
+        </p>
       </div>
 
       <div className="mt-4 border-t border-slate-800 pt-4">

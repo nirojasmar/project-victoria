@@ -6,6 +6,7 @@ import { getCountryProfile } from "../../lib/countryCatalog";
 import { formatIndex, formatPercent } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { CausalTooltip } from "../common/CausalTooltip";
+import { PolicyPreviewCard } from "../common/PolicyPreviewCard";
 import { PolicySliders } from "./PolicySliders";
 import { SectorBreakdown } from "./SectorBreakdown";
 
@@ -61,6 +62,8 @@ export function EconomyTab() {
         onStage={stagePolicyChange}
         onReset={() => resetStagedSection("economy")}
       />
+
+      <PolicyPreviewCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">

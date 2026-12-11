@@ -5,6 +5,7 @@ import {
 } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { NumericSlider } from "../common/NumericSlider";
+import { PolicyPreviewCard } from "../common/PolicyPreviewCard";
 import { FiscalSummary } from "./FiscalSummary";
 import { InfrastructurePanel } from "./InfrastructurePanel";
 
@@ -161,6 +162,8 @@ export function BudgetTab() {
           </p>
         </div>
       </section>
+
+      <PolicyPreviewCard />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <FiscalSummary />
