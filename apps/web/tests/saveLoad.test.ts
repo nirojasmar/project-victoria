@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ import {
 } from "../src/persistence/saveSchema";
 import {
   AUTOSAVE_KEY,
+  createDefaultSaveAdapter,
   listAutosave,
   listSaveSlots,
   loadAutosave,
@@ -21,6 +23,8 @@ import {
   serializeSave,
   slotKey,
 } from "../src/persistence/storage";
+import { IndexedDbSaveAdapter } from "../src/persistence/indexedDbAdapter";
+import { LocalStorageAdapter } from "../src/persistence/storageAdapter";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient } from "../src/worker/simulationClient";
 import type { SimulationSavePayload } from "../src/worker/protocol";
@@ -562,5 +566,250 @@ describe("SaveLoadModal", () => {
     });
     expect(state().world?.tick).toBe(24);
     expect(localStorage.getItem(AUTOSAVE_KEY)).toBe(previous);
+  });
+});
+
+let adapterDbCounter = 0;
+
+function makeAdapter(): IndexedDbSaveAdapter {
+  adapterDbCounter += 1;
+  return new IndexedDbSaveAdapter({
+    dbName: `victoria_saves_test_${adapterDbCounter}`,
+  });
+}
+
+/** Añade entradas de journal con descripciones grandes para superar 2 MB. */
+function padSave(save: SaveGame): SaveGame {
+  const country = save.world.countries.COL;
+  const template = country?.journalEntries[0];
+  if (!country || !template) {
+    throw new Error("Falta Colombia con journal en la partida de prueba.");
+  }
+  const filler = "x".repeat(60_000);
+  const extra = Array.from({ length: 40 }, (_, index) => ({
+    ...template,
+    id: `padding-${index}`,
+    title: `Relleno ${index}`,
+    description: `${filler} ${index}`,
+  }));
+  return {
+    ...save,
+    world: {
+      ...save.world,
+      countries: {
+        ...save.world.countries,
+        COL: {
+          ...country,
+          journalEntries: [...country.journalEntries, ...extra],
+        },
+      },
+    },
+  };
+}
+
+/** Escribe un payload crudo en IndexedDB para simular datos dañados. */
+function writeRawPayload(
+  dbName: string,
+  key: string,
+  raw: string,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(dbName, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("save_meta")) {
+        db.createObjectStore("save_meta");
+      }
+      if (!db.objectStoreNames.contains("save_payloads")) {
+        db.createObjectStore("save_payloads");
+      }
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction("save_payloads", "readwrite");
+      transaction.objectStore("save_payloads").put(raw, key);
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => {
+        db.close();
+        reject(transaction.error);
+      };
+    };
+  });
+}
+
+describe("IndexedDbSaveAdapter", () => {
+  it(
+    "guarda, sobrescribe, carga y elimina 3 espacios y autosave con payloads >2 MB",
+    async () => {
+      await startGame("indexeddb-5-3");
+      const large = padSave(makeSave(await snapshot()));
+      expect(JSON.stringify(large).length).toBeGreaterThan(2_000_000);
+      const adapter = makeAdapter();
+
+      for (const slot of [1, 2, 3]) {
+        const result = await adapter.saveSlot(slot, large);
+        expect(result).toEqual({ ok: true, value: undefined });
+      }
+      expect((await adapter.saveAutosave(large)).ok).toBe(true);
+
+      const slots = await adapter.listSlots();
+      expect(slots).toHaveLength(3);
+      for (const slot of slots) {
+        expect(slot.meta).toMatchObject({
+          tick: large.world.tick,
+          playerCountryId: "COL",
+          savedAt: large.savedAt,
+        });
+      }
+      expect((await adapter.getAutosaveMeta())?.tick).toBe(large.world.tick);
+
+      const overwritten: SaveGame = {
+        ...large,
+        savedAt: "2026-02-02T00:00:00.000Z",
+      };
+      expect((await adapter.saveSlot(2, overwritten)).ok).toBe(true);
+      expect((await adapter.listSlots())[1]?.meta?.savedAt).toBe(
+        overwritten.savedAt,
+      );
+      const loaded = await adapter.loadSlot(2);
+      expect(loaded.ok).toBe(true);
+      if (loaded.ok) {
+        expect(loaded.value).toEqual(overwritten);
+      }
+
+      for (const slot of [1, 2, 3]) {
+        expect((await adapter.deleteSlot(slot)).ok).toBe(true);
+      }
+      expect((await adapter.listSlots()).every((slot) => slot.meta === null)).toBe(
+        true,
+      );
+      expect((await adapter.loadSlot(1)).ok).toBe(false);
+
+      expect((await adapter.deleteAutosave()).ok).toBe(true);
+      expect(await adapter.getAutosaveMeta()).toBeNull();
+      expect((await adapter.loadAutosave()).ok).toBe(false);
+    },
+    30_000,
+  );
+
+  it(
+    "lista espacios leyendo solo save_meta, sin deserializar save_payloads",
+    async () => {
+      await startGame();
+      const save = padSave(makeSave(await snapshot()));
+      adapterDbCounter += 1;
+      const dbName = `victoria_saves_test_${adapterDbCounter}`;
+      const adapter = new IndexedDbSaveAdapter({ dbName });
+      expect((await adapter.saveSlot(1, save)).ok).toBe(true);
+
+      // Meta intacta con payload corrupto: listar no debe tocar payloads.
+      await writeRawPayload(dbName, "1", "esto no es json");
+      const slots = await adapter.listSlots();
+      expect(slots[0]?.meta?.tick).toBe(save.world.tick);
+
+      // Payload válido sin meta no debe generar una entrada visible.
+      await writeRawPayload(dbName, "2", JSON.stringify(save));
+      expect((await adapter.listSlots())[1]?.meta).toBeNull();
+    },
+    30_000,
+  );
+
+  it(
+    "migra guardados heredados de localStorage y limpia las claves tras confirmar",
+    async () => {
+      await startGame();
+      const save = padSave(makeSave(await snapshot()));
+      const smallSave = makeSave(await snapshot());
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(smallSave));
+      localStorage.setItem(slotKey(1), JSON.stringify(save));
+      localStorage.setItem(slotKey(3), JSON.stringify(smallSave));
+      const adapter = makeAdapter();
+
+      const slots = await adapter.listSlots();
+      expect(slots[0]?.meta).not.toBeNull();
+      expect(slots[2]?.meta).not.toBeNull();
+
+      expect(localStorage.getItem(AUTOSAVE_KEY)).toBeNull();
+      expect(localStorage.getItem(slotKey(1))).toBeNull();
+      expect(localStorage.getItem(slotKey(3))).toBeNull();
+
+      const loaded = await adapter.loadSlot(1);
+      expect(loaded.ok).toBe(true);
+      if (loaded.ok) {
+        expect(loaded.value).toEqual(save);
+      }
+      expect((await adapter.getAutosaveMeta())?.tick).toBe(save.world.tick);
+    },
+    30_000,
+  );
+
+  it("conserva las entradas heredadas inválidas sin bloquear la migración", async () => {
+    localStorage.setItem(slotKey(2), "{ roto");
+    const adapter = makeAdapter();
+
+    await adapter.listSlots();
+
+    expect(localStorage.getItem(slotKey(2))).toBe("{ roto");
+  });
+
+  it("un fallo de cuota no corrompe el guardado anterior", async () => {
+    await startGame();
+    const first = padSave(makeSave(await snapshot()));
+    const second: SaveGame = {
+      ...first,
+      savedAt: "2026-03-03T00:00:00.000Z",
+    };
+    const adapter = makeAdapter();
+    expect((await adapter.saveSlot(1, first)).ok).toBe(true);
+
+    const originalPut = IDBObjectStore.prototype.put;
+    const putSpy = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(function (
+        this: IDBObjectStore,
+        value: unknown,
+        key?: IDBValidKey,
+      ) {
+        if (this.name === "save_payloads") {
+          throw new DOMException("lleno", "QuotaExceededError");
+        }
+        return originalPut.call(this, value, key);
+      });
+
+    const failed = await adapter.saveSlot(1, second);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.error).toMatch(/lleno/);
+    }
+
+    putSpy.mockRestore();
+    const loaded = await adapter.loadSlot(1);
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expect(loaded.value).toEqual(first);
+    }
+  }, 30_000);
+
+  it("usa LocalStorageAdapter como fallback cuando IndexedDB no está disponible", () => {
+    expect(createDefaultSaveAdapter()).toBeInstanceOf(IndexedDbSaveAdapter);
+
+    const globalWithIdb = globalThis as { indexedDB?: IDBFactory };
+    const original = globalWithIdb.indexedDB;
+    Object.defineProperty(globalThis, "indexedDB", {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      expect(createDefaultSaveAdapter()).toBeInstanceOf(LocalStorageAdapter);
+    } finally {
+      Object.defineProperty(globalThis, "indexedDB", {
+        value: original,
+        configurable: true,
+      });
+    }
   });
 });

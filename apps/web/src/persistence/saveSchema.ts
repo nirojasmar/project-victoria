@@ -479,3 +479,41 @@ export function createSaveGame(
 export function isRngState(value: unknown): value is RngState {
   return RngStateSchema.safeParse(value).success;
 }
+
+export type SaveFileResult =
+  | { ok: true; value: SaveGame }
+  | { ok: false; error: string };
+
+/** Parsea y valida JSON de archivo sin tocar la partida en curso. */
+export function parseSaveFile(text: string): SaveFileResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {
+      ok: false,
+      error: "El archivo no es un guardado válido: el JSON está malformado.",
+    };
+  }
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    "saveVersion" in parsed &&
+    (parsed as { saveVersion?: unknown }).saveVersion !== SAVE_VERSION
+  ) {
+    return {
+      ok: false,
+      error: `El guardado usa la versión ${String(
+        (parsed as { saveVersion?: unknown }).saveVersion,
+      )}; esta app requiere ${SAVE_VERSION}. Los guardados de versiones anteriores, como v0.1.0, no son compatibles.`,
+    };
+  }
+  const result = SaveGameSchema.safeParse(parsed);
+  if (!result.success) {
+    return {
+      ok: false,
+      error: "El archivo no es un guardado válido o está dañado.",
+    };
+  }
+  return { ok: true, value: result.data };
+}
