@@ -131,9 +131,10 @@ export function OverviewTab() {
   const aiActions = collectAiActions(causalLog, playerCountryId);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
+    <div data-tour-id="overview-tab" className="grid gap-4 lg:grid-cols-3">
       <section
         data-testid="overview-alerts"
+        data-tour-id="overview-alerts"
         aria-label="Alertas del mes"
         className="rounded-xl border border-slate-800 bg-slate-900 p-4"
       >

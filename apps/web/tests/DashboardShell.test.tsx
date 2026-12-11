@@ -9,7 +9,6 @@ import {
   createSimulationClient,
   type SimulationClient,
 } from "../src/worker/simulationClient";
-import { ONBOARDING_STORAGE_KEY } from "../src/components/modals/OnboardingTour";
 import { getDifficultyPreset, type WorldState } from "@victoria/engine";
 
 const state = () => useGameStore.getState();
@@ -483,17 +482,18 @@ describe("Glosario, tutorial y dificultad", () => {
     expect(screen.queryByRole("dialog", { name: "Glosario" })).not.toBeInTheDocument();
   });
 
-  it("abre el tutorial la primera vez, lo omite y permite reabrirlo", async () => {
+  it("abre el micro-recorrido de la pestaña, permite saltarlo todo y reabrirlo", async () => {
     await startGame("COL");
 
-    expect(screen.getByTestId("onboarding-tour")).toHaveTextContent("Paso 1 de 4");
-    fireEvent.click(screen.getByRole("button", { name: "Omitir" }));
-    expect(screen.queryByTestId("onboarding-tour")).not.toBeInTheDocument();
-    expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 1 de 3");
+    fireEvent.click(screen.getByRole("button", { name: "Saltar todo" }));
+    expect(screen.queryByTestId("spotlight-tour")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    expect(screen.queryByTestId("spotlight-tour")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
-    expect(screen.getByTestId("onboarding-tour")).toHaveTextContent("Paso 1 de 4");
-    expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Economía");
   });
 });
 

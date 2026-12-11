@@ -75,9 +75,10 @@ export function BudgetTab() {
   };
 
   return (
-    <div data-testid="budget-tab" className="space-y-4">
+    <div data-testid="budget-tab" data-tour-id="budget-tab" className="space-y-4">
       <section
         aria-label="Asignación presupuestaria"
+        data-tour-id="budget-sliders"
         className="rounded-xl border border-slate-800 bg-slate-900 p-4"
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -163,7 +164,9 @@ export function BudgetTab() {
         </div>
       </section>
 
-      <PolicyPreviewCard />
+      <div data-tour-id="budget-preview">
+        <PolicyPreviewCard />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <FiscalSummary />

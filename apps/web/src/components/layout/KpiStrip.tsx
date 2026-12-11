@@ -20,7 +20,11 @@ export function KpiStrip() {
   const report = lastReport?.countries[playerCountryId] ?? null;
 
   return (
-    <section aria-label="Indicadores clave" className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+    <section
+      aria-label="Indicadores clave"
+      data-tour-id="kpi-strip"
+      className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8"
+    >
       <KpiCard
         label="PIB"
         icon={KPI_ICONS.gdp}

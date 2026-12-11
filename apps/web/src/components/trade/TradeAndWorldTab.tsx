@@ -33,7 +33,7 @@ export function TradeAndWorldTab() {
   const rdmProfile = getCountryProfile("RDM");
 
   return (
-    <section data-testid="trade-tab" className="space-y-4">
+    <section data-testid="trade-tab" data-tour-id="trade-tab" className="space-y-4">
       <header className="rounded-xl border border-slate-800 bg-slate-900 p-4">
         <h1 className="text-lg font-semibold text-slate-100">Comercio exterior y panorama mundial</h1>
         <p className="mt-1 text-sm text-slate-400">
@@ -46,6 +46,7 @@ export function TradeAndWorldTab() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section
           aria-label="Panel comercial del jugador"
+          data-tour-id="trade-panel"
           className="rounded-xl border border-slate-800 bg-slate-900 p-4"
         >
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
@@ -136,7 +137,7 @@ export function TradeAndWorldTab() {
             </p>
           </div>
 
-          <div className="mt-4">
+          <div className="mt-4" data-tour-id="trade-tariff">
             <NumericSlider
               id="trade-tariff-rate"
               label="Arancel medio"
