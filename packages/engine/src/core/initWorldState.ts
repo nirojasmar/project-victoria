@@ -207,6 +207,11 @@ export function createInitialWorldState(
     aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
   }
 
+  const eventFlags: WorldState["eventFlags"] = {};
+  for (const id of countryOrder) {
+    eventFlags[id] = [];
+  }
+
   return {
     tick: 0,
     year: Number(startDate.slice(0, 4)),
@@ -225,6 +230,8 @@ export function createInitialWorldState(
     resolvedEvents: [],
     interactiveEventCooldowns: {},
     activeTemporaryModifiers: [],
+    eventFlags,
+    scheduledChainEvents: [],
     inbox: [],
     inboxCooldowns: {},
     gameStatus: { status: "playing" },

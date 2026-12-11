@@ -8,6 +8,7 @@ import {
   InboxMessageSchema,
   JournalEntrySchema,
   PendingInteractiveEventSchema,
+  ScheduledChainEventSchema,
   StructuralModifierSchema,
   type HistorySeries,
   type MonthlyReport,
@@ -146,6 +147,22 @@ export function isWorldState(value: unknown): value is WorldState {
     !Array.isArray(value.pendingEvents) ||
     !value.pendingEvents.every(
       (event) => PendingInteractiveEventSchema.safeParse(event).success,
+    )
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.eventFlags) ||
+    !Object.values(value.eventFlags).every(
+      (flags) => Array.isArray(flags) && flags.every((flag) => typeof flag === "string"),
+    )
+  ) {
+    return false;
+  }
+  if (
+    !Array.isArray(value.scheduledChainEvents) ||
+    !value.scheduledChainEvents.every(
+      (event) => ScheduledChainEventSchema.safeParse(event).success,
     )
   ) {
     return false;
@@ -754,8 +771,27 @@ export function parseSaveFile(text: string): SaveFileResult {
         error: "El archivo no es un guardado válido o está dañado.",
       };
     }
-    // v0.2.0 ya usa la forma completa: solo cambia la etiqueta de versión.
-    parsed = { ...parsed, saveVersion: SAVE_VERSION };
+    // v0.2.0 no incluía el estado de cadenas: se rellena con valores neutros.
+    const legacyWorld = (parsed as { world?: unknown }).world;
+    const legacyCountryOrder =
+      isRecord(legacyWorld) && Array.isArray(legacyWorld.countryOrder)
+        ? legacyWorld.countryOrder.filter((id): id is string => typeof id === "string")
+        : [];
+    parsed = {
+      ...parsed,
+      saveVersion: SAVE_VERSION,
+      ...(isRecord(legacyWorld)
+        ? {
+            world: {
+              eventFlags: Object.fromEntries(
+                legacyCountryOrder.map((id) => [id, [] as string[]]),
+              ),
+              scheduledChainEvents: [],
+              ...legacyWorld,
+            },
+          }
+        : {}),
+    };
   } else if (isRecord(parsed)) {
     parsed = expandCompactSave(parsed);
   }

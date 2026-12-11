@@ -8,6 +8,7 @@ import type {
   ActiveTemporaryModifier,
   PendingInteractiveEvent,
   ResolvedInteractiveEvent,
+  ScheduledChainEvent,
 } from "./interactiveEvents";
 import type {
   CountryRuntimeState,
@@ -124,6 +125,10 @@ export interface WorldState {
   interactiveEventCooldowns: Record<CountryId, Record<string, number>>;
   /** Modificadores estructurales temporales con expiración automática. */
   activeTemporaryModifiers: readonly ActiveTemporaryModifier[];
+  /** Banderas narrativas activas por país, sin duplicados. */
+  eventFlags: Record<CountryId, readonly string[]>;
+  /** Pasos de cadena encolados que se dispararán al alcanzar su tick. */
+  scheduledChainEvents: readonly ScheduledChainEvent[];
   /** Buzón del jugador, acotado a los mensajes más recientes. */
   inbox: readonly InboxMessage[];
   /** Tick de expiración por clave de aviso (`tick >= valor` vuelve a ser elegible). */

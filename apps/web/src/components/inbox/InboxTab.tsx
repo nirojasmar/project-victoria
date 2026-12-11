@@ -58,9 +58,13 @@ export function InboxTab() {
     [inbox, filter],
   );
 
+  const pendingByInstance = useMemo(
+    () => new Map(pendingEvents.map((event) => [event.instanceId, event])),
+    [pendingEvents],
+  );
   const selected = inbox.find((message) => message.id === selectedId) ?? null;
   const pendingEvent = selected?.linkedEventId
-    ? (pendingEvents.find((event) => event.instanceId === selected.linkedEventId) ?? null)
+    ? (pendingByInstance.get(selected.linkedEventId) ?? null)
     : null;
 
   useEffect(() => {
@@ -132,7 +136,11 @@ export function InboxTab() {
               No hay mensajes en esta categoría.
             </li>
           ) : (
-            visible.map((message) => (
+            visible.map((message) => {
+              const linkedPending = message.linkedEventId
+                ? pendingByInstance.get(message.linkedEventId)
+                : undefined;
+              return (
               <li key={message.id}>
                 <button
                   type="button"
@@ -162,9 +170,15 @@ export function InboxTab() {
                   <span className="mt-1 block text-sm font-semibold text-slate-100">
                     {message.title}
                   </span>
+                  {linkedPending?.chainId ? (
+                    <span className="mt-1 inline-block rounded-full border border-sky-700/60 bg-sky-950/40 px-2 py-0.5 text-[11px] font-medium text-sky-200">
+                      Cadena de eventos — Paso {linkedPending.chainStep ?? 1}
+                    </span>
+                  ) : null}
                 </button>
               </li>
-            ))
+              );
+            })
           )}
         </ul>
 
@@ -188,6 +202,14 @@ export function InboxTab() {
                   className={`space-y-3 rounded-xl border p-4 ${SEVERITY_STYLES[selected.severity]}`}
                 >
                   <div>
+                    {pendingEvent.chainId ? (
+                      <span
+                        data-testid="inbox-chain-badge"
+                        className="mb-2 inline-block rounded-full border border-sky-700/60 bg-sky-950/40 px-2 py-0.5 text-[11px] font-medium text-sky-200"
+                      >
+                        Cadena de eventos — Paso {pendingEvent.chainStep ?? 1}
+                      </span>
+                    ) : null}
                     <h4 className="text-sm font-semibold text-slate-100">Decisión pendiente</h4>
                     <p className="mt-1 text-sm text-slate-300">{pendingEvent.description}</p>
                   </div>
@@ -209,6 +231,18 @@ export function InboxTab() {
                         <span className="mt-2 block text-xs font-medium text-amber-300">
                           {option.tradeoffSummary}
                         </span>
+                        {option.nextEventId ? (
+                          <span className="mt-2 block text-xs font-medium text-sky-300">
+                            {pendingEvent.chainStep !== undefined && pendingEvent.chainStep > 1
+                              ? `Continúa cadena (+${option.chainDelayWeeks ?? 4} sem.)`
+                              : "Inicia cadena"}
+                          </span>
+                        ) : null}
+                        {option.grantsModifier ? (
+                          <span className="mt-1 block text-xs font-medium text-emerald-300">
+                            Otorga modificador: {option.grantsModifier.name}
+                          </span>
+                        ) : null}
                       </button>
                     ))}
                   </div>

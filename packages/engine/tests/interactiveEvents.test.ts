@@ -16,6 +16,7 @@ import {
   type DynamicEventTemporaryModifier,
 } from "../src/schema/interactiveEvents";
 import { stepInteractiveEvents } from "../src/systems/interactiveEvents";
+import { JournalEntrySchema } from "../src/schema/journal";
 import { RAW_DYNAMIC_EVENTS } from "@victoria/data";
 
 const PROFILES: CountryProfile[] = [COL, RDM, USA].map((raw) =>
@@ -851,5 +852,306 @@ describe("stepInteractiveEvents", () => {
     expect(withoutCatalog.report.interactiveEvents).toEqual({ triggered: [], resolved: [] });
     expect(withoutCatalog.world.pendingEvents).toEqual([]);
     expect(withoutCatalog.world.activeTemporaryModifiers).toEqual([]);
+  });
+});
+
+describe("cadenas de eventos", () => {
+  const modifier = (id: string, investmentClimate: number) => ({
+    id,
+    name: `Modificador ${id}`,
+    description: "Modificador de prueba",
+    severity: 1,
+    effects: { investmentClimate },
+    isRemovable: true,
+  });
+
+  const chain = (): DynamicEventCatalog =>
+    catalog([
+      event({
+        id: "chain-start",
+        chainId: "reform",
+        chainStep: 1,
+        cooldownWeeks: 52,
+        options: [
+          {
+            ...option("branch-a"),
+            nextEventId: "chain-mid-a",
+            chainDelayWeeks: 2,
+            setsFlags: ["reform:a"],
+            grantsModifier: modifier("buff:a", 5),
+          },
+          {
+            ...option("branch-b"),
+            nextEventId: "chain-mid-b",
+            chainDelayWeeks: 3,
+            setsFlags: ["reform:b"],
+            grantsModifier: modifier("buff:b", 3),
+          },
+        ],
+      }),
+      event({
+        id: "chain-mid-a",
+        chainId: "reform",
+        chainStep: 2,
+        isChainFollowUp: true,
+        options: [
+          {
+            ...option("continue-a"),
+            nextEventId: "chain-end",
+            chainDelayWeeks: 2,
+            setsFlags: ["reform:done"],
+            clearsFlags: ["reform:a"],
+          },
+          option("stop-a"),
+        ],
+      }),
+      event({
+        id: "chain-mid-b",
+        chainId: "reform",
+        chainStep: 2,
+        isChainFollowUp: true,
+        options: [option("continue-b"), option("stop-b")],
+      }),
+      event({
+        id: "chain-end",
+        chainId: "reform",
+        chainStep: 3,
+        isChainFollowUp: true,
+        options: [option("finish"), option("reject")],
+      }),
+    ]);
+
+  const advance = (world: ReturnType<typeof makeWorld>, ticks: number): ReturnType<typeof makeWorld> => {
+    let next = world;
+    for (let index = 0; index < ticks; index += 1) {
+      next = { ...next, tick: next.tick + 1 };
+    }
+    return next;
+  };
+
+  const step = (
+    world: ReturnType<typeof makeWorld>,
+    eventChoices?: Record<string, string>,
+  ): ReturnType<typeof makeWorld> =>
+    stepInteractiveEvents(
+      world,
+      {
+        catalog: chain(),
+        ...(eventChoices !== undefined ? { eventChoices } : {}),
+        playerCountryId: "COL",
+        config: config(),
+      },
+      createRng(`cadena-${world.tick}`),
+    ).world;
+
+  const triggerStart = (world: ReturnType<typeof makeWorld>) => {
+    const triggered = step(world);
+    const pending = triggered.pendingEvents.find(
+      (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-start",
+    );
+    expect(pending).toBeDefined();
+    if (pending === undefined) {
+      throw new Error("El evento inicial no se disparó");
+    }
+    return { world: triggered, pending };
+  };
+
+  it("encadena 3 pasos con dos ramas, banderas, modificadores y retardo determinista", () => {
+    const initial = makeWorld("COL");
+    const snapshot = structuredClone(initial);
+
+    const start = triggerStart(initial);
+    const afterChoice = step(start.world, { [start.pending.instanceId]: "branch-a" });
+
+    // No muta el mundo de entrada.
+    expect(initial).toEqual(snapshot);
+
+    expect(afterChoice.eventFlags.COL).toEqual(["reform:a"]);
+    const colBuff = afterChoice.countries.COL?.structuralModifiers.find(
+      (candidate) => candidate.id === "buff:a",
+    );
+    expect(colBuff?.effects.investmentClimate).toBe(5);
+    expect(
+      afterChoice.countries.COL?.structuralModifiers.some(
+        (candidate) => candidate.id === "buff:b",
+      ),
+    ).toBe(false);
+
+    const scheduled = afterChoice.scheduledChainEvents.find(
+      (candidate) => candidate.countryId === "COL",
+    );
+    expect(scheduled).toMatchObject({
+      eventId: "chain-mid-a",
+      countryId: "COL",
+      triggerTick: 2,
+      chainId: "reform",
+    });
+
+    // El paso 2 no aparece antes de su triggerTick.
+    const atTick1 = step(advance(afterChoice, 1));
+    expect(
+      atTick1.pendingEvents.some(
+        (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-mid-a",
+      ),
+    ).toBe(false);
+
+    const atTick2 = step(advance(atTick1, 1));
+    const mid = atTick2.pendingEvents.find(
+      (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-mid-a",
+    );
+    expect(mid?.chainId).toBe("reform");
+    expect(mid?.chainStep).toBe(2);
+
+    if (mid === undefined) {
+      throw new Error("El paso intermedio no se disparó en su tick");
+    }
+    const afterMid = step(atTick2, { [mid.instanceId]: "continue-a" });
+    expect(afterMid.eventFlags.COL).toEqual(["reform:done"]);
+
+    const endScheduled = afterMid.scheduledChainEvents.find(
+      (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-end",
+    );
+    expect(endScheduled?.triggerTick).toBe(4);
+
+    const atTick3 = step(advance(afterMid, 1));
+    expect(
+      atTick3.pendingEvents.some(
+        (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-end",
+      ),
+    ).toBe(false);
+
+    const atTick4 = step(advance(atTick3, 1));
+    const end = atTick4.pendingEvents.find(
+      (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-end",
+    );
+    expect(end?.chainStep).toBe(3);
+  });
+
+  it("la rama B otorga otro modificador y usa su propio retardo", () => {
+    const start = triggerStart(makeWorld("COL"));
+    const afterChoice = step(start.world, { [start.pending.instanceId]: "branch-b" });
+
+    expect(afterChoice.eventFlags.COL).toEqual(["reform:b"]);
+    expect(
+      afterChoice.countries.COL?.structuralModifiers.find(
+        (candidate) => candidate.id === "buff:b",
+      )?.effects.investmentClimate,
+    ).toBe(3);
+    expect(
+      afterChoice.scheduledChainEvents.find(
+        (candidate) => candidate.countryId === "COL",
+      ),
+    ).toMatchObject({ eventId: "chain-mid-b", triggerTick: 3 });
+  });
+
+  it("respeta requiresFlags, forbidsFlags, onJournalCompleted y onTechUnlocked", () => {
+    const guarded = (partial: Partial<DynamicEvent>): DynamicEvent =>
+      event({ id: "guarded", options: [option("a"), option("b")], ...partial });
+
+    const run = (eventDef: DynamicEvent, mutate?: (world: ReturnType<typeof makeWorld>) => void) => {
+      const world = makeWorld("COL");
+      mutate?.(world);
+      return stepInteractiveEvents(
+        world,
+        {
+          catalog: catalog([eventDef]),
+          playerCountryId: "COL",
+          config: config(),
+        },
+        createRng("guardas"),
+      ).world;
+    };
+
+    const requires = guarded({ requiresFlags: ["allowed"] });
+    expect(
+      run(requires).pendingEvents.some((candidate) => candidate.countryId === "COL"),
+    ).toBe(false);
+    expect(
+      run(requires, (world) => {
+        world.eventFlags = { ...world.eventFlags, COL: ["allowed"] };
+      }).pendingEvents.some((candidate) => candidate.countryId === "COL"),
+    ).toBe(true);
+
+    const forbids = guarded({ forbidsFlags: ["blocked"] });
+    expect(
+      run(forbids).pendingEvents.some((candidate) => candidate.countryId === "COL"),
+    ).toBe(true);
+    expect(
+      run(forbids, (world) => {
+        world.eventFlags = { ...world.eventFlags, COL: ["blocked"] };
+      }).pendingEvents.some((candidate) => candidate.countryId === "COL"),
+    ).toBe(false);
+
+    const journal = JournalEntrySchema.parse({
+      id: "j-completed",
+      title: "Objetivo cumplido",
+      description: "Entrada de prueba",
+      category: "economy",
+      targetConditions: [{ metric: "inflationRate", operator: "<=", threshold: 0.05 }],
+      requiredWeeks: 4,
+      status: "completed",
+      weeksMet: 4,
+      progressPct: 100,
+    });
+    const requiresJournal = guarded({ onJournalCompleted: "j-completed" });
+    expect(
+      run(requiresJournal).pendingEvents.some(
+        (candidate) => candidate.countryId === "COL",
+      ),
+    ).toBe(false);
+    expect(
+      run(requiresJournal, (world) => {
+        const country = world.countries.COL;
+        if (country === undefined) {
+          throw new Error("Falta COL");
+        }
+        country.journalEntries = [journal];
+      }).pendingEvents.some((candidate) => candidate.countryId === "COL"),
+    ).toBe(true);
+
+    // Gancho de Fase 5: declarado, todavía no dispara.
+    expect(
+      run(guarded({ onTechUnlocked: "tech-x" })).pendingEvents.some(
+        (candidate) => candidate.countryId === "COL",
+      ),
+    ).toBe(false);
+  });
+
+  it("funciona para países IA y no muta la entrada", () => {
+    const initial = makeWorld();
+    const snapshot = structuredClone(initial);
+
+    const triggered = stepInteractiveEvents(
+      initial,
+      { catalog: chain(), config: config() },
+      createRng("ia-cadena"),
+    ).world;
+
+    expect(initial).toEqual(snapshot);
+    expect(
+      triggered.scheduledChainEvents.find(
+        (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-mid-a",
+      ),
+    ).toBeDefined();
+
+    let world = triggered;
+    for (let index = 0; index < 2; index += 1) {
+      world = stepInteractiveEvents(
+        { ...world, tick: world.tick + 1 },
+        { catalog: chain(), config: config() },
+        createRng(`ia-cadena-${index}`),
+      ).world;
+    }
+
+    expect(
+      world.resolvedEvents.some(
+        (candidate) => candidate.countryId === "COL" && candidate.eventId === "chain-mid-a",
+      ),
+    ).toBe(true);
+    expect(
+      world.countries.COL?.structuralModifiers.some(
+        (candidate) => candidate.id === "buff:a",
+      ),
+    ).toBe(true);
   });
 });

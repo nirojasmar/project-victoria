@@ -64,6 +64,78 @@ const PENDING_EVENT: PendingInteractiveEvent = {
   ],
 };
 
+const CHAIN_PENDING_EVENT: PendingInteractiveEvent = {
+  instanceId: "tax_reform_negotiation:COL:2",
+  eventId: "tax_reform_negotiation",
+  countryId: "COL",
+  tick: 2,
+  date: "2022-02-S1",
+  title: "Negociación de la reforma tributaria",
+  description: "La mesa tripartita discute la amplitud de la reforma.",
+  category: "economy",
+  chainId: "tax_reform",
+  chainStep: 2,
+  options: [
+    {
+      id: "comprehensive_reform",
+      label: "Reforma integral",
+      description: "Se amplía la base y se gravan las rentas altas.",
+      tradeoffSummary: "Mayor recaudación, con fuerte resistencia política",
+      effects: { governmentApprovalDelta: -3 },
+      temporaryModifiers: [],
+      nextEventId: "tax_reform_outcome",
+      chainDelayWeeks: 5,
+    },
+    {
+      id: "gradual_reform",
+      label: "Reforma gradual",
+      description: "Se aplican incentivos a la formalización.",
+      tradeoffSummary: "Mejora la recaudación con resultados lentos",
+      effects: { governmentApprovalDelta: 1 },
+      temporaryModifiers: [],
+      grantsModifier: {
+        id: "tax_formalization_boost",
+        name: "Formalización y recaudación",
+        description: "Incorpora contribuyentes y refuerza la base tributaria.",
+        severity: 0.6,
+        effects: { taxCollection: 0.008, stability: 4 },
+        isRemovable: true,
+      },
+    },
+  ],
+};
+
+const CHAIN_START_EVENT: PendingInteractiveEvent = {
+  ...CHAIN_PENDING_EVENT,
+  instanceId: "tax_reform_proposal:COL:1",
+  eventId: "tax_reform_proposal",
+  tick: 1,
+  date: "2022-01-S2",
+  title: "Presión por una gran reforma tributaria",
+  description: "El déficit empuja a replantear el sistema tributario.",
+  chainStep: 1,
+  options: [
+    {
+      id: "negotiate_reform",
+      label: "Abrir una negociación tributaria",
+      description: "Se convoca a empresarios, sindicatos y oposición.",
+      tradeoffSummary: "Reduce el riesgo político y retrasa la recaudación",
+      effects: { governmentApprovalDelta: -2 },
+      temporaryModifiers: [],
+      nextEventId: "tax_reform_negotiation",
+      chainDelayWeeks: 3,
+    },
+    {
+      id: "postpone_reform",
+      label: "Aplazar la reforma",
+      description: "Se mantiene el sistema vigente y se recorta el gasto.",
+      tradeoffSummary: "Evita el conflicto inmediato y perpetúa el déficit",
+      effects: { socialStabilityDelta: 2 },
+      temporaryModifiers: [],
+    },
+  ],
+};
+
 function makeMessage(overrides: Partial<InboxMessage>): InboxMessage {
   return {
     id: "1:news:test",
@@ -313,6 +385,49 @@ describe("InboxTab — lectura, filtros y eventos", () => {
 
     render(<DashboardShell />);
     expect(screen.getByTestId("inbox-unread-count")).toHaveTextContent("1");
+  });
+});
+
+describe("InboxTab — cadenas de eventos", () => {
+  it("muestra el badge del paso y los indicadores de continuación y modificador", () => {
+    const message = makeMessage({
+      id: "2:event:tax_reform",
+      tick: 2,
+      category: "event",
+      sender: "hacienda",
+      title: CHAIN_PENDING_EVENT.title,
+      linkedEventId: CHAIN_PENDING_EVENT.instanceId,
+    });
+    mountWorld(worldWith([message], [CHAIN_PENDING_EVENT]));
+
+    render(<InboxTab />);
+
+    expect(screen.getByTestId("inbox-chain-badge")).toHaveTextContent(
+      "Cadena de eventos — Paso 2",
+    );
+    expect(screen.getAllByText("Cadena de eventos — Paso 2")).toHaveLength(2);
+    expect(screen.getByText("Continúa cadena (+5 sem.)")).toBeInTheDocument();
+    expect(
+      screen.getByText("Otorga modificador: Formalización y recaudación"),
+    ).toBeInTheDocument();
+  });
+
+  it("marca las opciones que inician una cadena", () => {
+    const message = makeMessage({
+      id: "1:event:tax_reform",
+      category: "event",
+      sender: "hacienda",
+      title: CHAIN_START_EVENT.title,
+      linkedEventId: CHAIN_START_EVENT.instanceId,
+    });
+    mountWorld(worldWith([message], [CHAIN_START_EVENT]));
+
+    render(<InboxTab />);
+
+    expect(screen.getByTestId("inbox-chain-badge")).toHaveTextContent(
+      "Cadena de eventos — Paso 1",
+    );
+    expect(screen.getByText("Inicia cadena")).toBeInTheDocument();
   });
 });
 

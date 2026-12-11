@@ -13,6 +13,7 @@ import {
   type DynamicEventTriggerCondition,
   type PendingInteractiveEvent,
   type ResolvedInteractiveEvent,
+  type ScheduledChainEvent,
 } from "../schema/interactiveEvents";
 import type { StructuralModifier } from "../schema/journal";
 import type { CountryRuntimeState } from "../schema/simulationState";
@@ -645,6 +646,129 @@ function copyCooldowns(
   );
 }
 
+/** Retardo por defecto entre pasos de una cadena, en ticks semanales. */
+const DEFAULT_CHAIN_DELAY_WEEKS = 4;
+
+/** Copia profunda de las opciones del evento para congelarlas en el pendiente. */
+function copyEventOptions(event: DynamicEvent): PendingInteractiveEvent["options"] {
+  return event.options.map((option) => ({
+    ...option,
+    effects: { ...option.effects },
+    temporaryModifiers: option.temporaryModifiers.map((modifier) => ({
+      ...modifier,
+      effects: { ...modifier.effects },
+    })),
+    ...(option.setsFlags !== undefined ? { setsFlags: [...option.setsFlags] } : {}),
+    ...(option.clearsFlags !== undefined ? { clearsFlags: [...option.clearsFlags] } : {}),
+    ...(option.grantsModifier !== undefined
+      ? {
+          grantsModifier: {
+            ...option.grantsModifier,
+            effects: { ...option.grantsModifier.effects },
+          },
+        }
+      : {}),
+  }));
+}
+
+/** Aplica banderas, modificador otorgado y encolado de cadena de una opción. */
+function applyOptionState(
+  currentFlags: readonly string[],
+  country: CountryRuntimeState,
+  option: DynamicEventOption,
+  tick: number,
+  chainId: string,
+  scheduled: readonly ScheduledChainEvent[],
+): {
+  flags: string[];
+  country: CountryRuntimeState;
+  scheduled: ScheduledChainEvent[];
+} {
+  const flags = [...currentFlags];
+  for (const flag of option.setsFlags ?? []) {
+    if (!flags.includes(flag)) {
+      flags.push(flag);
+    }
+  }
+  if (option.clearsFlags !== undefined) {
+    const clears = new Set(option.clearsFlags);
+    for (let index = flags.length - 1; index >= 0; index -= 1) {
+      const flag = flags[index];
+      if (flag !== undefined && clears.has(flag)) {
+        flags.splice(index, 1);
+      }
+    }
+  }
+
+  let nextCountry = country;
+  if (option.grantsModifier !== undefined) {
+    const modifier: StructuralModifier = {
+      ...option.grantsModifier,
+      effects: { ...option.grantsModifier.effects },
+    };
+    nextCountry = cloneCountry(country);
+    const exists = nextCountry.structuralModifiers.some(
+      (current) => current.id === modifier.id,
+    );
+    nextCountry.structuralModifiers = exists
+      ? nextCountry.structuralModifiers.map((current) =>
+          current.id === modifier.id ? modifier : current,
+        )
+      : [...nextCountry.structuralModifiers, modifier];
+  }
+
+  const nextScheduled = [...scheduled];
+  if (option.nextEventId !== undefined) {
+    nextScheduled.push({
+      eventId: option.nextEventId,
+      countryId: country.id,
+      triggerTick: tick + (option.chainDelayWeeks ?? DEFAULT_CHAIN_DELAY_WEEKS),
+      chainId,
+    });
+  }
+
+  return { flags, country: nextCountry, scheduled: nextScheduled };
+}
+
+/** Condiciones no métricas del template: banderas, Journal y tecnología. */
+function meetsEventGuards(
+  flags: readonly string[],
+  country: CountryRuntimeState,
+  event: DynamicEvent,
+): boolean {
+  for (const flag of event.requiresFlags ?? []) {
+    if (!flags.includes(flag)) {
+      return false;
+    }
+  }
+  for (const flag of event.forbidsFlags ?? []) {
+    if (flags.includes(flag)) {
+      return false;
+    }
+  }
+  if (event.onJournalCompleted !== undefined) {
+    const entry = country.journalEntries.find(
+      (candidate) => candidate.id === event.onJournalCompleted,
+    );
+    if (entry?.status !== "completed") {
+      return false;
+    }
+  }
+  // Fase 5: mientras no exista sistema de tecnologías, el gancho no dispara.
+  if (event.onTechUnlocked !== undefined) {
+    return false;
+  }
+  return true;
+}
+
+/** Los pasos 2+ de una cadena solo se disparan desde `scheduledChainEvents`. */
+function isChainFollowUp(event: DynamicEvent): boolean {
+  return (
+    event.isChainFollowUp === true ||
+    (event.chainStep !== undefined && event.chainStep > 1)
+  );
+}
+
 /**
  * Avanza los eventos interactivos de un tick: expira modificadores temporales,
  * resuelve las elecciones del jugador, dispara nuevos eventos y resuelve
@@ -683,6 +807,8 @@ export function stepInteractiveEvents(
 
   const effects: InteractiveMetricEffect[] = [];
   let activeModifiers: ActiveTemporaryModifier[] = [];
+  let eventFlags: Record<CountryId, readonly string[]> = { ...world.eventFlags };
+  let scheduledChainEvents: ScheduledChainEvent[] = [...world.scheduledChainEvents];
 
   // 1) Expira los modificadores temporales cuyo plazo ya concluyó.
   for (const active of world.activeTemporaryModifiers) {
@@ -732,6 +858,18 @@ export function stepInteractiveEvents(
     activeModifiers = temporary.active;
     drafts[pending.countryId] = temporary.country;
 
+    const optionState = applyOptionState(
+      eventFlags[pending.countryId] ?? [],
+      temporary.country,
+      option,
+      tick,
+      pending.chainId ?? pending.eventId,
+      scheduledChainEvents,
+    );
+    eventFlags = { ...eventFlags, [pending.countryId]: optionState.flags };
+    drafts[pending.countryId] = optionState.country;
+    scheduledChainEvents = optionState.scheduled;
+
     resolved.push({
       instanceId: pending.instanceId,
       eventId: pending.eventId,
@@ -747,7 +885,116 @@ export function stepInteractiveEvents(
   const triggered: PendingInteractiveEvent[] = [];
   const cooldowns = copyCooldowns(world.interactiveEventCooldowns);
 
-  // 3) Dispara eventos nuevos o los resuelve automáticamente para la IA.
+  // 3) Dispara los pasos de cadena encolados cuyo tick ya venció.
+  if (options.catalog !== undefined) {
+    const remainingScheduled: ScheduledChainEvent[] = [];
+    let chained: ScheduledChainEvent[] = [];
+    for (const scheduled of scheduledChainEvents) {
+      if (scheduled.triggerTick > tick) {
+        remainingScheduled.push(scheduled);
+        continue;
+      }
+      const event = options.catalog.events.find(
+        (candidate) => candidate.id === scheduled.eventId,
+      );
+      if (event === undefined) {
+        // Sin el template destino no se puede disparar: se conserva la cadena.
+        remainingScheduled.push(scheduled);
+        continue;
+      }
+      const countryId = scheduled.countryId;
+      const isPlayer = playerCountryId !== undefined && countryId === playerCountryId;
+      if (
+        !meetsEventGuards(eventFlags[countryId] ?? [], getCountry(countryId), event)
+      ) {
+        // El destino ya no aplica (banderas canceladas): la cadena se descarta.
+        continue;
+      }
+      if (
+        remainingPending.some(
+          (pending) => pending.countryId === countryId && pending.eventId === event.id,
+        )
+      ) {
+        remainingScheduled.push(scheduled);
+        continue;
+      }
+      if (
+        isPlayer &&
+        remainingPending.filter((pending) => pending.countryId === countryId).length >=
+          config.interactiveEvents.maxPendingEvents
+      ) {
+        remainingScheduled.push(scheduled);
+        continue;
+      }
+
+      const instanceId = `${event.id}:${countryId}:${tick}`;
+      if (isPlayer) {
+        const pending: PendingInteractiveEvent = {
+          instanceId,
+          eventId: event.id,
+          countryId,
+          tick,
+          date,
+          title: event.title,
+          description: event.description,
+          category: event.category,
+          chainId: scheduled.chainId,
+          ...(event.chainStep !== undefined ? { chainStep: event.chainStep } : {}),
+          options: copyEventOptions(event),
+        };
+        remainingPending.push(pending);
+        triggered.push(pending);
+        continue;
+      }
+
+      const option = chooseAiOption(event, getCountry(countryId));
+      const applied = applyOptionEffects(
+        getCountry(countryId),
+        option,
+        instanceId,
+        config,
+        shockMultiplierFor(countryId),
+      );
+      drafts[countryId] = applied.country;
+      effects.push(...applied.effects);
+
+      const temporary = applyTemporaryModifiers(
+        activeModifiers,
+        applied.country,
+        option,
+        instanceId,
+        tick,
+      );
+      activeModifiers = temporary.active;
+      drafts[countryId] = temporary.country;
+
+      const optionState = applyOptionState(
+        eventFlags[countryId] ?? [],
+        temporary.country,
+        option,
+        tick,
+        scheduled.chainId,
+        chained,
+      );
+      eventFlags = { ...eventFlags, [countryId]: optionState.flags };
+      drafts[countryId] = optionState.country;
+      chained = optionState.scheduled;
+
+      resolved.push({
+        instanceId,
+        eventId: event.id,
+        countryId,
+        optionId: option.id,
+        optionLabel: option.label,
+        resolvedBy: "ai",
+        tick,
+        date,
+      });
+    }
+    scheduledChainEvents = [...remainingScheduled, ...chained];
+  }
+
+  // 4) Dispara eventos nuevos o los resuelve automáticamente para la IA.
   if (options.catalog !== undefined) {
     for (const countryId of world.countryOrder) {
       const initial = getCountry(countryId);
@@ -773,6 +1020,14 @@ export function stepInteractiveEvents(
           newEventsThisTick >= config.interactiveEvents.maxNewEventsPerCountryPerTick
         ) {
           break;
+        }
+        if (isChainFollowUp(event)) {
+          continue;
+        }
+        if (
+          !meetsEventGuards(eventFlags[countryId] ?? [], getCountry(countryId), event)
+        ) {
+          continue;
         }
         if (!meetsAllConditions(getCountry(countryId), world.global, event, config)) {
           continue;
@@ -810,14 +1065,9 @@ export function stepInteractiveEvents(
             title: event.title,
             description: event.description,
             category: event.category,
-            options: event.options.map((option) => ({
-              ...option,
-              effects: { ...option.effects },
-              temporaryModifiers: option.temporaryModifiers.map((modifier) => ({
-                ...modifier,
-                effects: { ...modifier.effects },
-              })),
-            })),
+            ...(event.chainId !== undefined ? { chainId: event.chainId } : {}),
+            ...(event.chainStep !== undefined ? { chainStep: event.chainStep } : {}),
+            options: copyEventOptions(event),
           };
           remainingPending.push(pending);
           triggered.push(pending);
@@ -846,6 +1096,18 @@ export function stepInteractiveEvents(
         activeModifiers = temporary.active;
         drafts[countryId] = temporary.country;
 
+        const optionState = applyOptionState(
+          eventFlags[countryId] ?? [],
+          temporary.country,
+          option,
+          tick,
+          event.chainId ?? event.id,
+          scheduledChainEvents,
+        );
+        eventFlags = { ...eventFlags, [countryId]: optionState.flags };
+        drafts[countryId] = optionState.country;
+        scheduledChainEvents = optionState.scheduled;
+
         resolved.push({
           instanceId,
           eventId: event.id,
@@ -860,7 +1122,7 @@ export function stepInteractiveEvents(
     }
   }
 
-  // 4) Reconstruye el mundo sin mutar la entrada.
+  // 5) Reconstruye el mundo sin mutar la entrada.
   const countries: Record<CountryId, CountryRuntimeState> = {};
   for (const countryId of world.countryOrder) {
     const country = drafts[countryId] ?? world.countries[countryId];
@@ -881,6 +1143,8 @@ export function stepInteractiveEvents(
       resolvedEvents,
       interactiveEventCooldowns: cooldowns,
       activeTemporaryModifiers: activeModifiers,
+      eventFlags,
+      scheduledChainEvents,
     },
     triggered,
     resolved,
