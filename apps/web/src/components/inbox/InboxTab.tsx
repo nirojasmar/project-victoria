@@ -58,9 +58,13 @@ export function InboxTab() {
     [inbox, filter],
   );
 
+  const pendingByInstance = useMemo(
+    () => new Map(pendingEvents.map((event) => [event.instanceId, event])),
+    [pendingEvents],
+  );
   const selected = inbox.find((message) => message.id === selectedId) ?? null;
   const pendingEvent = selected?.linkedEventId
-    ? (pendingEvents.find((event) => event.instanceId === selected.linkedEventId) ?? null)
+    ? (pendingByInstance.get(selected.linkedEventId) ?? null)
     : null;
 
   useEffect(() => {
@@ -88,7 +92,7 @@ export function InboxTab() {
   }
 
   return (
-    <section aria-label="Buzón" className="space-y-3">
+    <section aria-label="Buzón" data-tour-id="inbox-tab" className="space-y-3">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-4">
         <div>
           <h2 className="text-lg font-semibold text-slate-100">Buzón</h2>
@@ -107,7 +111,10 @@ export function InboxTab() {
         </label>
       </header>
 
-      <div className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1">
+      <div
+        data-tour-id="inbox-filters"
+        className="flex flex-wrap gap-1 rounded-xl border border-slate-800 bg-slate-900 p-1"
+      >
         {FILTERS.map((option) => (
           <button
             key={option.id}
@@ -125,14 +132,21 @@ export function InboxTab() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(240px,340px)_1fr]">
+      <div
+        data-tour-id="inbox-messages"
+        className="grid gap-4 lg:grid-cols-[minmax(240px,340px)_1fr]"
+      >
         <ul aria-label="Mensajes" className="max-h-[32rem] space-y-2 overflow-y-auto pr-1">
           {visible.length === 0 ? (
             <li className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-400">
               No hay mensajes en esta categoría.
             </li>
           ) : (
-            visible.map((message) => (
+            visible.map((message) => {
+              const linkedPending = message.linkedEventId
+                ? pendingByInstance.get(message.linkedEventId)
+                : undefined;
+              return (
               <li key={message.id}>
                 <button
                   type="button"
@@ -162,9 +176,15 @@ export function InboxTab() {
                   <span className="mt-1 block text-sm font-semibold text-slate-100">
                     {message.title}
                   </span>
+                  {linkedPending?.chainId ? (
+                    <span className="mt-1 inline-block rounded-full border border-sky-700/60 bg-sky-950/40 px-2 py-0.5 text-[11px] font-medium text-sky-200">
+                      Cadena de eventos — Paso {linkedPending.chainStep ?? 1}
+                    </span>
+                  ) : null}
                 </button>
               </li>
-            ))
+              );
+            })
           )}
         </ul>
 
@@ -188,6 +208,14 @@ export function InboxTab() {
                   className={`space-y-3 rounded-xl border p-4 ${SEVERITY_STYLES[selected.severity]}`}
                 >
                   <div>
+                    {pendingEvent.chainId ? (
+                      <span
+                        data-testid="inbox-chain-badge"
+                        className="mb-2 inline-block rounded-full border border-sky-700/60 bg-sky-950/40 px-2 py-0.5 text-[11px] font-medium text-sky-200"
+                      >
+                        Cadena de eventos — Paso {pendingEvent.chainStep ?? 1}
+                      </span>
+                    ) : null}
                     <h4 className="text-sm font-semibold text-slate-100">Decisión pendiente</h4>
                     <p className="mt-1 text-sm text-slate-300">{pendingEvent.description}</p>
                   </div>
@@ -209,6 +237,18 @@ export function InboxTab() {
                         <span className="mt-2 block text-xs font-medium text-amber-300">
                           {option.tradeoffSummary}
                         </span>
+                        {option.nextEventId ? (
+                          <span className="mt-2 block text-xs font-medium text-sky-300">
+                            {pendingEvent.chainStep !== undefined && pendingEvent.chainStep > 1
+                              ? `Continúa cadena (+${option.chainDelayWeeks ?? 4} sem.)`
+                              : "Inicia cadena"}
+                          </span>
+                        ) : null}
+                        {option.grantsModifier ? (
+                          <span className="mt-1 block text-xs font-medium text-emerald-300">
+                            Otorga modificador: {option.grantsModifier.name}
+                          </span>
+                        ) : null}
                       </button>
                     ))}
                   </div>

@@ -6,6 +6,7 @@ import { getCountryProfile } from "../../lib/countryCatalog";
 import { formatIndex, formatPercent } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { CausalTooltip } from "../common/CausalTooltip";
+import { PolicyPreviewCard } from "../common/PolicyPreviewCard";
 import { PolicySliders } from "./PolicySliders";
 import { SectorBreakdown } from "./SectorBreakdown";
 
@@ -38,7 +39,7 @@ export function EconomyTab() {
   const countryName = getCountryProfile(playerCountryId)?.name ?? playerCountryId;
 
   return (
-    <section data-testid="economy-tab" className="space-y-4">
+    <section data-testid="economy-tab" data-tour-id="economy-tab" className="space-y-4">
       <header className="rounded-xl border border-slate-800 bg-slate-900 p-4">
         <h1 className="text-lg font-semibold text-slate-100">
           Economía, impuestos y política monetaria
@@ -55,12 +56,18 @@ export function EconomyTab() {
         sectorGdpHistory={history?.countries[playerCountryId]?.sectorGdp}
       />
 
-      <PolicySliders
-        country={country}
-        stagedPolicies={stagedPolicies}
-        onStage={stagePolicyChange}
-        onReset={() => resetStagedSection("economy")}
-      />
+      <div data-tour-id="economy-sliders">
+        <PolicySliders
+          country={country}
+          stagedPolicies={stagedPolicies}
+          onStage={stagePolicyChange}
+          onReset={() => resetStagedSection("economy")}
+        />
+      </div>
+
+      <div data-tour-id="economy-preview">
+        <PolicyPreviewCard />
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">

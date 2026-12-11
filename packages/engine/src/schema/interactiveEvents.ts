@@ -150,6 +150,16 @@ export const DynamicEventOptionSchema = z
     tradeoffSummary: z.string().min(1),
     effects: DynamicEventEffectsSchema,
     temporaryModifiers: z.array(DynamicEventTemporaryModifierSchema).default([]),
+    /** Si se indica, encadena el siguiente evento tras `chainDelayWeeks`. */
+    nextEventId: z.string().min(1).optional(),
+    /** Retardo en ticks semanales antes del siguiente paso; por defecto 4. */
+    chainDelayWeeks: z.number().int().positive().optional(),
+    /** Banderas que activa esta opción en el país. */
+    setsFlags: z.array(z.string().min(1)).optional(),
+    /** Banderas que desactiva esta opción en el país. */
+    clearsFlags: z.array(z.string().min(1)).optional(),
+    /** Modificador estructural permanente que otorga la opción. */
+    grantsModifier: StructuralModifierSchema.optional(),
   })
   .strict()
   .superRefine((option, ctx) => {
@@ -181,6 +191,23 @@ export const DynamicEventSchema = z
     weeklyProbability: finiteNumber.gt(0).lte(1),
     /** Semanas mínimas entre dos disparos del mismo evento. */
     cooldownWeeks: z.number().int().nonnegative(),
+    /** Banderas que el país debe tener todas para poder disparar el evento. */
+    requiresFlags: z.array(z.string().min(1)).optional(),
+    /** Banderas que el país no debe tener para poder disparar el evento. */
+    forbidsFlags: z.array(z.string().min(1)).optional(),
+    /** ID de una entrada del Journal que el país debe tener completada. */
+    onJournalCompleted: z.string().min(1).optional(),
+    /** ID de tecnología requerida; gancho de Fase 5, hoy no dispara si se declara. */
+    onTechUnlocked: z.string().min(1).optional(),
+    /** Identificador de la cadena a la que pertenece el evento. */
+    chainId: z.string().min(1).optional(),
+    /** Posición del evento dentro de su cadena (1 = inicial). */
+    chainStep: z.number().int().positive().optional(),
+    /**
+     * Los pasos 2+ de una cadena nunca se disparan por el catálogo: solo se
+     * encolan desde la opción anterior y se consumen en `scheduledChainEvents`.
+     */
+    isChainFollowUp: z.boolean().optional(),
     options: z.array(DynamicEventOptionSchema).min(2).max(3),
   })
   .strict()
@@ -398,12 +425,29 @@ export const PendingInteractiveEventSchema = z
     title: z.string().min(1),
     description: z.string().min(1),
     category: DynamicEventCategorySchema,
+    /** Cadena a la que pertenece el evento, si aplica. */
+    chainId: z.string().min(1).optional(),
+    /** Posición dentro de la cadena, si aplica. */
+    chainStep: z.number().int().positive().optional(),
     /** Copia congelada de las opciones del catálogo al dispararse. */
     options: z.array(DynamicEventOptionSchema).min(1),
   })
   .strict();
 
 export type PendingInteractiveEvent = z.infer<typeof PendingInteractiveEventSchema>;
+
+/** Paso de cadena encolado para dispararse en un tick futuro. */
+export const ScheduledChainEventSchema = z
+  .object({
+    eventId: z.string().min(1),
+    countryId: z.string().min(1),
+    /** Tick a partir del cual puede dispararse (inclusive). */
+    triggerTick: z.number().int().nonnegative(),
+    chainId: z.string().min(1),
+  })
+  .strict();
+
+export type ScheduledChainEvent = z.infer<typeof ScheduledChainEventSchema>;
 
 /** Registro de un evento interactivo ya resuelto. */
 export const ResolvedInteractiveEventSchema = z

@@ -381,6 +381,7 @@ export function stepEvents(
   world: WorldState,
   catalog: WorldEventCatalog,
   config: EngineConfig = ENGINE_CONFIG,
+  playerCountryId: CountryId | undefined = world.playerCountryId,
 ): EventsStepResult {
   if (world.mode !== "historical_2022") {
     return neutralResult(world);
@@ -406,7 +407,8 @@ export function stepEvents(
   const frictionDrafts: Record<CountryId, Record<CountryId, number>> = {};
   const sectorGrowthShocks: SectorGrowthShocks = {};
   const triggered: ActiveEventRecord[] = [];
-  const shockMultiplier = getDifficultyPreset(world.difficulty).shockSeverityMultiplier;
+  const difficultyShockMultiplier =
+    getDifficultyPreset(world.difficulty).shockSeverityMultiplier;
   let oilPriceShockMultiplier = 1;
 
   for (const event of due) {
@@ -421,11 +423,7 @@ export function stepEvents(
         event.suggestedEffects.globalOilPriceMultiplier,
         `${event.id}.globalOilPriceMultiplier`,
       );
-      const scaledOilMult =
-        rawOilMult > 1 && shockMultiplier !== 1
-          ? Math.max(0, 1 + (rawOilMult - 1) * shockMultiplier)
-          : rawOilMult;
-      oilPriceShockMultiplier *= scaledOilMult;
+      oilPriceShockMultiplier *= rawOilMult;
     }
 
     for (const id of event.affectedCountries) {
@@ -433,6 +431,11 @@ export function stepEvents(
       if (effect === undefined) {
         continue;
       }
+      // La dificultad solo modifica al país del jugador; la IA sigue en estándar.
+      const shockMultiplier =
+        playerCountryId !== undefined && id === playerCountryId
+          ? difficultyShockMultiplier
+          : 1;
       if (effect.tariffAndSanctionPenalty !== undefined) {
         const scaledPenalty = scaleNegativeShock(
           assertFinite(effect.tariffAndSanctionPenalty, `${id}.tariffAndSanctionPenalty`),

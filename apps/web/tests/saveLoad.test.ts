@@ -1,3 +1,4 @@
+import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,8 @@ import {
 } from "../src/persistence/saveSchema";
 import {
   AUTOSAVE_KEY,
+  createDefaultSaveAdapter,
+  defaultSaveAdapter,
   listAutosave,
   listSaveSlots,
   loadAutosave,
@@ -21,6 +24,8 @@ import {
   serializeSave,
   slotKey,
 } from "../src/persistence/storage";
+import { IndexedDbSaveAdapter } from "../src/persistence/indexedDbAdapter";
+import { LocalStorageAdapter } from "../src/persistence/storageAdapter";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient } from "../src/worker/simulationClient";
 import type { SimulationSavePayload } from "../src/worker/protocol";
@@ -54,11 +59,25 @@ function makeSave(payload: SimulationSavePayload): SaveGame {
   );
 }
 
-beforeEach(() => {
+function expectEquivalentSave(actual: SaveGame, expected: SaveGame): void {
+  expect(actual.world).toEqual(expected.world);
+  expect(actual.rngState).toEqual(expected.rngState);
+  expect(serializeSave(actual)).toBe(serializeSave(expected));
+}
+
+async function clearDefaultSaves(): Promise<void> {
+  await defaultSaveAdapter.deleteAutosave();
+  for (let slot = 1; slot <= 3; slot += 1) {
+    await defaultSaveAdapter.deleteSlot(slot);
+  }
+}
+
+beforeEach(async () => {
   localStorage.clear();
+  await clearDefaultSaves();
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
   vi.restoreAllMocks();
   act(() => {
@@ -66,6 +85,7 @@ afterEach(() => {
   });
   setSimulationClient(null);
   localStorage.clear();
+  await clearDefaultSaves();
 });
 
 describe("determinismo de guardado y carga", () => {
@@ -120,10 +140,130 @@ describe("determinismo de guardado y carga", () => {
     expect(resumed.world).toEqual(continuousWorld);
     cleanClient.dispose();
   });
+
+  it("comprime el guardado de la semana 120 por debajo de 350 KB sin perder world ni rngState", async () => {
+    await startGame();
+    act(() => state().setAutoPauseOnEvent(false));
+    for (let month = 0; month < 10; month += 1) {
+      await act(async () => {
+        await state().advanceMonths(12);
+      });
+    }
+    const save = makeSave(await snapshot());
+    expect(save.world.tick).toBe(120);
+
+    const text = serializeSave(save);
+    expect(text.length).toBeLessThan(350 * 1024);
+
+    const parsed = parseSaveFile(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    expect(parsed.value.world).toEqual(save.world);
+    expect(parsed.value.rngState).toEqual(save.rngState);
+    // Las series por país se reconstruyen desde los ticks/dates globales.
+    for (const series of Object.values(parsed.value.history.countries)) {
+      expect(series.ticks).toEqual(parsed.value.history.ticks);
+      expect(series.dates).toEqual(parsed.value.history.dates);
+    }
+  });
+
+  it("al cargar un guardado compacto cada país recibe sus propias series de ticks y fechas", async () => {
+    await startGame();
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(6);
+    });
+
+    const parsed = parseSaveFile(serializeSave(makeSave(await snapshot())));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+
+    const client = createSimulationClient({ inMemory: true });
+    await client.loadSave(parsed.value);
+    const resumed = await client.stepMonths({
+      count: 3,
+      playerDecisions: { COL: {} },
+    });
+
+    // Sin el clonado, las series de cada país comparten el array global y
+    // `appendWorldHistoryPoint` inserta ticks duplicados al avanzar.
+    expect(resumed.history.ticks.length).toBe(resumed.world.tick + 1);
+    expect(resumed.history.dates.length).toBe(resumed.world.tick + 1);
+    const seriesList = Object.values(resumed.history.countries);
+    expect(seriesList.length).toBeGreaterThan(0);
+    for (const series of seriesList) {
+      expect(series.ticks).not.toBe(resumed.history.ticks);
+      expect(series.dates).not.toBe(resumed.history.dates);
+      expect(series.ticks.length).toBe(resumed.world.tick + 1);
+      expect(series.dates.length).toBe(resumed.world.tick + 1);
+    }
+    for (let i = 0; i < seriesList.length; i += 1) {
+      for (let j = i + 1; j < seriesList.length; j += 1) {
+        expect(seriesList[i]?.ticks).not.toBe(seriesList[j]?.ticks);
+        expect(seriesList[i]?.dates).not.toBe(seriesList[j]?.dates);
+      }
+    }
+
+    const savedAgain = makeSave(await client.getSaveSnapshot());
+    expect(parseSaveFile(serializeSave(savedAgain)).ok).toBe(true);
+    client.dispose();
+  });
+
+  it("importa un archivo v0.2.0 y continúa con el mismo determinismo", async () => {
+    await startGame();
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(24);
+    });
+    const legacySave = makeSave(await snapshot());
+    const {
+      eventFlags: _eventFlags,
+      scheduledChainEvents: _scheduledChainEvents,
+      ...legacyWorld
+    } = legacySave.world;
+    expect(_eventFlags).toBeDefined();
+    expect(_scheduledChainEvents).toBeDefined();
+    const legacyText = JSON.stringify({
+      ...legacySave,
+      saveVersion: "0.2.0",
+      world: legacyWorld,
+    });
+
+    const parsed = parseSaveFile(legacyText);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    expect(parsed.value.saveVersion).toBe(SAVE_VERSION);
+    // La migración rellena el estado de cadenas que v0.2.0 no guardaba.
+    expect(parsed.value.world.eventFlags.COL).toEqual([]);
+    expect(parsed.value.world.scheduledChainEvents).toEqual([]);
+    expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
+
+    await act(async () => {
+      await state().advanceMonths(12);
+    });
+    const continuousWorld = state().world;
+    expect(continuousWorld?.tick).toBe(36);
+
+    const client = createSimulationClient({ inMemory: true });
+    const loaded = await client.loadSave(parsed.value);
+    expect(loaded.world.tick).toBe(24);
+    const resumed = await client.stepMonths({
+      count: 12,
+      playerDecisions: { COL: {} },
+    });
+    expect(resumed.world).toEqual(continuousWorld);
+    client.dispose();
+  });
 });
 
 describe("SaveGameSchema", () => {
-  it("serializa y deserializa v0.2.0 con dificultad, semana, seguridad, journal, crisis, eventos, buzón y gameStatus", async () => {
+  it("serializa y deserializa v0.3.0 con dificultad, semana, seguridad, journal, crisis, eventos, buzón y gameStatus", async () => {
     await startGame("esquema-5-3");
     await act(async () => {
       await state().advanceMonths(1);
@@ -134,8 +274,8 @@ describe("SaveGameSchema", () => {
       throw new Error("Falta Colombia en la partida de prueba.");
     }
 
-    expect(save.saveVersion).toBe("0.2.0");
-    expect(SAVE_VERSION).toBe("0.2.0");
+    expect(save.saveVersion).toBe("0.3.0");
+    expect(SAVE_VERSION).toBe("0.3.0");
     expect(save.world.week).toBeGreaterThanOrEqual(1);
     expect(save.world.week).toBeLessThanOrEqual(4);
     expect(save.world.difficulty).toBe("standard");
@@ -152,7 +292,7 @@ describe("SaveGameSchema", () => {
     const parsed = parseSaveFile(serializeSave(save));
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
-      expect(parsed.value).toEqual(save);
+      expectEquivalentSave(parsed.value, save);
     }
   });
 
@@ -303,7 +443,7 @@ describe("almacenamiento local", () => {
     const loaded = loadFromSlot(2);
     expect(loaded.ok).toBe(true);
     if (loaded.ok) {
-      expect(loaded.value).toEqual(save);
+      expectEquivalentSave(loaded.value, save);
     }
 
     expect(listAutosave()).toBeNull();
@@ -338,7 +478,7 @@ describe("almacenamiento local", () => {
     const parsed = parseSaveFile(text);
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
-      expect(parsed.value).toEqual(save);
+      expectEquivalentSave(parsed.value, save);
     }
 
     const malformed = parseSaveFile("{ esto no es json");
@@ -468,11 +608,13 @@ describe("SaveLoadModal", () => {
     const onClose = vi.fn();
     render(createElement(SaveLoadModal, { mode: "save", onClose }));
 
-    fireEvent.click(
-      screen.getAllByRole("button", { name: "Guardar" })[0]!,
-    );
+    const saveButton = (await screen.findAllByRole("button", { name: "Guardar" }))[0]!;
     await waitFor(() => {
-      expect(localStorage.getItem(slotKey(1))).not.toBeNull();
+      expect(saveButton).not.toBeDisabled();
+    });
+    fireEvent.click(saveButton);
+    await waitFor(async () => {
+      expect((await defaultSaveAdapter.listSlots())[0]?.meta).not.toBeNull();
     });
 
     await act(async () => {
@@ -480,7 +622,11 @@ describe("SaveLoadModal", () => {
     });
     expect(state().world?.tick).toBe(6);
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Cargar" })[0]!);
+    const loadButton = (await screen.findAllByRole("button", { name: "Cargar" }))[0]!;
+    await waitFor(() => {
+      expect(loadButton).not.toBeDisabled();
+    });
+    fireEvent.click(loadButton);
     await waitFor(() => {
       expect(state().world?.tick).toBe(3);
     });
@@ -512,10 +658,9 @@ describe("SaveLoadModal", () => {
     await act(async () => {
       await state().advanceMonths(3);
     });
-    await waitFor(() => {
-      expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
+    await waitFor(async () => {
+      expect((await defaultSaveAdapter.getAutosaveMeta())?.tick).toBe(3);
     });
-    expect(listAutosave()?.tick).toBe(3);
   });
 
   it("autoguarda al cruzar un trimestre con avances de 1 y 3 meses", async () => {
@@ -527,13 +672,13 @@ describe("SaveLoadModal", () => {
     await act(async () => {
       await state().advanceMonths(1);
     });
-    expect(listAutosave()).toBeNull();
+    expect(await defaultSaveAdapter.getAutosaveMeta()).toBeNull();
 
     await act(async () => {
       await state().advanceMonths(3);
     });
-    await waitFor(() => {
-      expect(listAutosave()?.tick).toBe(4);
+    await waitFor(async () => {
+      expect((await defaultSaveAdapter.getAutosaveMeta())?.tick).toBe(4);
     });
   });
 
@@ -543,10 +688,10 @@ describe("SaveLoadModal", () => {
     await act(async () => {
       await state().advanceMonths(3);
     });
-    await waitFor(() => {
-      expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
+    await waitFor(async () => {
+      expect(await defaultSaveAdapter.getAutosaveMeta()).not.toBeNull();
     });
-    const previous = localStorage.getItem(AUTOSAVE_KEY);
+    const previous = await defaultSaveAdapter.getAutosaveMeta();
 
     const other = createSimulationClient({ inMemory: true });
     await other.initWorld({ playerCountryId: "COL", mode: "sandbox", seed: "determinismo-5-1" });
@@ -561,6 +706,297 @@ describe("SaveLoadModal", () => {
       });
     });
     expect(state().world?.tick).toBe(24);
-    expect(localStorage.getItem(AUTOSAVE_KEY)).toBe(previous);
+    expect(await defaultSaveAdapter.getAutosaveMeta()).toEqual(previous);
+  });
+});
+
+let adapterDbCounter = 0;
+
+function makeAdapter(): IndexedDbSaveAdapter {
+  adapterDbCounter += 1;
+  return new IndexedDbSaveAdapter({
+    dbName: `victoria_saves_test_${adapterDbCounter}`,
+  });
+}
+
+/** Añade entradas de journal con descripciones grandes para superar 2 MB. */
+function padSave(save: SaveGame): SaveGame {
+  const country = save.world.countries.COL;
+  const template = country?.journalEntries[0];
+  if (!country || !template) {
+    throw new Error("Falta Colombia con journal en la partida de prueba.");
+  }
+  const filler = "x".repeat(60_000);
+  const extra = Array.from({ length: 40 }, (_, index) => ({
+    ...template,
+    id: `padding-${index}`,
+    title: `Relleno ${index}`,
+    description: `${filler} ${index}`,
+  }));
+  return {
+    ...save,
+    world: {
+      ...save.world,
+      countries: {
+        ...save.world.countries,
+        COL: {
+          ...country,
+          journalEntries: [...country.journalEntries, ...extra],
+        },
+      },
+    },
+  };
+}
+
+/** Escribe un payload crudo en IndexedDB para simular datos dañados. */
+function writeRawPayload(
+  dbName: string,
+  key: string,
+  raw: string,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(dbName, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("save_meta")) {
+        db.createObjectStore("save_meta");
+      }
+      if (!db.objectStoreNames.contains("save_payloads")) {
+        db.createObjectStore("save_payloads");
+      }
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const transaction = db.transaction("save_payloads", "readwrite");
+      transaction.objectStore("save_payloads").put(raw, key);
+      transaction.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      transaction.onerror = () => {
+        db.close();
+        reject(transaction.error);
+      };
+    };
+  });
+}
+
+describe("IndexedDbSaveAdapter", () => {
+  it(
+    "guarda, sobrescribe, carga y elimina 3 espacios y autosave con payloads >2 MB",
+    async () => {
+      await startGame("indexeddb-5-3");
+      const large = padSave(makeSave(await snapshot()));
+      expect(JSON.stringify(large).length).toBeGreaterThan(2_000_000);
+      const adapter = makeAdapter();
+
+      for (const slot of [1, 2, 3]) {
+        const result = await adapter.saveSlot(slot, large);
+        expect(result).toEqual({ ok: true, value: undefined });
+      }
+      expect((await adapter.saveAutosave(large)).ok).toBe(true);
+
+      const slots = await adapter.listSlots();
+      expect(slots).toHaveLength(3);
+      for (const slot of slots) {
+        expect(slot.meta).toMatchObject({
+          tick: large.world.tick,
+          playerCountryId: "COL",
+          savedAt: large.savedAt,
+        });
+      }
+      expect((await adapter.getAutosaveMeta())?.tick).toBe(large.world.tick);
+
+      const overwritten: SaveGame = {
+        ...large,
+        savedAt: "2026-02-02T00:00:00.000Z",
+      };
+      expect((await adapter.saveSlot(2, overwritten)).ok).toBe(true);
+      expect((await adapter.listSlots())[1]?.meta?.savedAt).toBe(
+        overwritten.savedAt,
+      );
+      const loaded = await adapter.loadSlot(2);
+      expect(loaded.ok).toBe(true);
+      if (loaded.ok) {
+        expectEquivalentSave(loaded.value, overwritten);
+      }
+
+      for (const slot of [1, 2, 3]) {
+        expect((await adapter.deleteSlot(slot)).ok).toBe(true);
+      }
+      expect((await adapter.listSlots()).every((slot) => slot.meta === null)).toBe(
+        true,
+      );
+      expect((await adapter.loadSlot(1)).ok).toBe(false);
+
+      expect((await adapter.deleteAutosave()).ok).toBe(true);
+      expect(await adapter.getAutosaveMeta()).toBeNull();
+      expect((await adapter.loadAutosave()).ok).toBe(false);
+    },
+    30_000,
+  );
+
+  it(
+    "se recupera tras un fallo de apertura y al cerrar por onversionchange",
+    async () => {
+      await startGame();
+      const save = makeSave(await snapshot());
+      adapterDbCounter += 1;
+      const dbName = `victoria_saves_test_${adapterDbCounter}`;
+      let failNext = true;
+      const base = indexedDB;
+      const factory: IDBFactory = {
+        cmp: (first, second) => base.cmp(first, second),
+        databases: () => base.databases(),
+        deleteDatabase: (name) => base.deleteDatabase(name),
+        open: (name, version) => {
+          if (failNext) {
+            failNext = false;
+            const request = {
+              error: new Error("fallo simulado de apertura"),
+              onupgradeneeded: null as (() => void) | null,
+              onsuccess: null as (() => void) | null,
+              onerror: null as (() => void) | null,
+            };
+            queueMicrotask(() => request.onerror?.());
+            return request as unknown as IDBOpenDBRequest;
+          }
+          return base.open(name, version);
+        },
+      };
+
+      const adapter = new IndexedDbSaveAdapter({ dbName, factory });
+      // Antes del arreglo, `dbPromise` quedaba cacheado rechazado para siempre.
+      expect((await adapter.saveSlot(1, save)).ok).toBe(false);
+      expect((await adapter.saveSlot(1, save)).ok).toBe(true);
+      expect((await adapter.loadSlot(1)).ok).toBe(true);
+
+      // Otra conexión borra la base: onversionchange cierra y libera dbPromise.
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase(dbName);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+      expect((await adapter.saveSlot(1, save)).ok).toBe(true);
+    },
+    30_000,
+  );
+
+  it(
+    "lista espacios leyendo solo save_meta, sin deserializar save_payloads",
+    async () => {
+      await startGame();
+      const save = padSave(makeSave(await snapshot()));
+      adapterDbCounter += 1;
+      const dbName = `victoria_saves_test_${adapterDbCounter}`;
+      const adapter = new IndexedDbSaveAdapter({ dbName });
+      expect((await adapter.saveSlot(1, save)).ok).toBe(true);
+
+      // Meta intacta con payload corrupto: listar no debe tocar payloads.
+      await writeRawPayload(dbName, "1", "esto no es json");
+      const slots = await adapter.listSlots();
+      expect(slots[0]?.meta?.tick).toBe(save.world.tick);
+
+      // Payload válido sin meta no debe generar una entrada visible.
+      await writeRawPayload(dbName, "2", JSON.stringify(save));
+      expect((await adapter.listSlots())[1]?.meta).toBeNull();
+    },
+    30_000,
+  );
+
+  it(
+    "migra guardados heredados de localStorage y limpia las claves tras confirmar",
+    async () => {
+      await startGame();
+      const save = padSave(makeSave(await snapshot()));
+      const smallSave = makeSave(await snapshot());
+      localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(smallSave));
+      localStorage.setItem(slotKey(1), JSON.stringify(save));
+      localStorage.setItem(slotKey(3), JSON.stringify(smallSave));
+      const adapter = makeAdapter();
+
+      const slots = await adapter.listSlots();
+      expect(slots[0]?.meta).not.toBeNull();
+      expect(slots[2]?.meta).not.toBeNull();
+
+      expect(localStorage.getItem(AUTOSAVE_KEY)).toBeNull();
+      expect(localStorage.getItem(slotKey(1))).toBeNull();
+      expect(localStorage.getItem(slotKey(3))).toBeNull();
+
+      const loaded = await adapter.loadSlot(1);
+      expect(loaded.ok).toBe(true);
+      if (loaded.ok) {
+        expectEquivalentSave(loaded.value, save);
+      }
+      expect((await adapter.getAutosaveMeta())?.tick).toBe(save.world.tick);
+    },
+    30_000,
+  );
+
+  it("conserva las entradas heredadas inválidas sin bloquear la migración", async () => {
+    localStorage.setItem(slotKey(2), "{ roto");
+    const adapter = makeAdapter();
+
+    await adapter.listSlots();
+
+    expect(localStorage.getItem(slotKey(2))).toBe("{ roto");
+  });
+
+  it("un fallo de cuota no corrompe el guardado anterior", async () => {
+    await startGame();
+    const first = padSave(makeSave(await snapshot()));
+    const second: SaveGame = {
+      ...first,
+      savedAt: "2026-03-03T00:00:00.000Z",
+    };
+    const adapter = makeAdapter();
+    expect((await adapter.saveSlot(1, first)).ok).toBe(true);
+
+    const originalPut = IDBObjectStore.prototype.put;
+    const putSpy = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(function (
+        this: IDBObjectStore,
+        value: unknown,
+        key?: IDBValidKey,
+      ) {
+        if (this.name === "save_payloads") {
+          throw new DOMException("lleno", "QuotaExceededError");
+        }
+        return originalPut.call(this, value, key);
+      });
+
+    const failed = await adapter.saveSlot(1, second);
+    expect(failed.ok).toBe(false);
+    if (!failed.ok) {
+      expect(failed.error).toMatch(/lleno/);
+    }
+
+    putSpy.mockRestore();
+    const loaded = await adapter.loadSlot(1);
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expectEquivalentSave(loaded.value, first);
+    }
+  }, 30_000);
+
+  it("usa LocalStorageAdapter como fallback cuando IndexedDB no está disponible", () => {
+    expect(createDefaultSaveAdapter()).toBeInstanceOf(IndexedDbSaveAdapter);
+
+    const globalWithIdb = globalThis as { indexedDB?: IDBFactory };
+    const original = globalWithIdb.indexedDB;
+    Object.defineProperty(globalThis, "indexedDB", {
+      value: undefined,
+      configurable: true,
+    });
+    try {
+      expect(createDefaultSaveAdapter()).toBeInstanceOf(LocalStorageAdapter);
+    } finally {
+      Object.defineProperty(globalThis, "indexedDB", {
+        value: original,
+        configurable: true,
+      });
+    }
   });
 });

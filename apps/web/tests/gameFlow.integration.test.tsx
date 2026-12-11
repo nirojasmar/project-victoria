@@ -1,9 +1,10 @@
+import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InboxMessage, PendingInteractiveEvent } from "@victoria/engine";
 import App from "../src/App";
 import { createSaveGame, SaveGameSchema } from "../src/persistence/saveSchema";
-import { loadFromSlot, saveToSlot } from "../src/persistence/storage";
+import { defaultSaveAdapter, loadFromSlot, saveToSlot } from "../src/persistence/storage";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
 
@@ -124,6 +125,80 @@ function eventMessage(): InboxMessage {
     read: false,
     linkedEventId: PENDING_EVENT.instanceId,
   };
+}
+
+const CHAIN_PROPOSAL: PendingInteractiveEvent = {
+  instanceId: "tax_reform_proposal:COL:0",
+  eventId: "tax_reform_proposal",
+  countryId: "COL",
+  tick: 0,
+  date: "2022-01-S1",
+  title: "Presión por una gran reforma tributaria",
+  description: "El déficit empuja a replantear el sistema tributario.",
+  category: "economy",
+  chainId: "tax_reform",
+  chainStep: 1,
+  options: [
+    {
+      id: "negotiate_reform",
+      label: "Abrir una negociación tributaria",
+      description: "Se convoca a empresarios, sindicatos y oposición.",
+      tradeoffSummary: "Reduce el riesgo político y retrasa la recaudación",
+      effects: { governmentApprovalDelta: -2 },
+      temporaryModifiers: [],
+      nextEventId: "tax_reform_negotiation",
+      chainDelayWeeks: 8,
+      setsFlags: ["tax_reform_active"],
+    },
+    {
+      id: "postpone_reform",
+      label: "Aplazar la reforma",
+      description: "Se mantiene el sistema vigente y se recorta el gasto.",
+      tradeoffSummary: "Evita el conflicto inmediato y perpetúa el déficit",
+      effects: { socialStabilityDelta: 2 },
+      temporaryModifiers: [],
+      setsFlags: ["tax_reform_done"],
+    },
+  ],
+};
+
+/** Mensaje del Buzón vinculado al primer paso de la cadena tributaria. */
+function chainMessage(): InboxMessage {
+  return {
+    id: "0:event:tax_reform",
+    tick: 0,
+    date: "2022-01-S1",
+    category: "event",
+    sender: "hacienda",
+    title: CHAIN_PROPOSAL.title,
+    body: "Hay una decisión pendiente en el Buzón.",
+    severity: "warning",
+    read: false,
+    linkedEventId: CHAIN_PROPOSAL.instanceId,
+  };
+}
+
+/** Avanza semanas hasta que el motor dispare el paso de cadena indicado. */
+async function advanceUntilPending(eventId: string, maxWeeks = 14): Promise<void> {
+  for (let week = 0; week < maxWeeks; week += 1) {
+    if (state().world?.pendingEvents.some((event) => event.eventId === eventId)) {
+      return;
+    }
+    await advanceStore(1);
+  }
+  throw new Error(`El evento ${eventId} no se disparó en ${maxWeeks} semanas`);
+}
+
+/** Abre el Buzón y selecciona el mensaje indicado. */
+async function openInboxMessage(name: RegExp): Promise<void> {
+  fireEvent.click(screen.getByRole("tab", { name: /^Buzón/ }));
+  await screen.findByLabelText("Buzón");
+  fireEvent.click(await screen.findByRole("button", { name }));
+}
+
+/** Estado de una misión del tutorial. */
+function missionStatus(id: string): string | null {
+  return screen.getByTestId(`tutorial-mission-${id}`).getAttribute("data-status");
 }
 
 describe("flujo completo de juego", () => {
@@ -250,7 +325,7 @@ describe("flujo completo de juego", () => {
     expect(screen.getByTestId("journal-entry-col_pacification")).toHaveTextContent(
       "Pacificación y Control Territorial",
     );
-    expect(screen.getByTestId("journal-weeks-col_pacification")).toHaveTextContent("0/24");
+    expect(screen.getByTestId("journal-weeks-col_pacification")).toHaveTextContent("0/48");
     expect(screen.getByTestId("security-panel")).toBeInTheDocument();
     expect(screen.getByTestId("security-index-value")).toHaveTextContent(/\d/);
     expect(screen.getByTestId("security-conflict-severity")).toHaveTextContent(/\d/);
@@ -363,7 +438,7 @@ describe("flujo completo de juego", () => {
         "2026-01-01T00:00:00.000Z",
       );
       expect(SaveGameSchema.safeParse(save).success).toBe(true);
-      expect(save.saveVersion).toBe("0.2.0");
+      expect(save.saveVersion).toBe("0.3.0");
       expect(save.world.difficulty).toBe("standard");
       expect(save.world.week).toBeGreaterThanOrEqual(1);
       expect(save.world.week).toBeLessThanOrEqual(4);
@@ -426,5 +501,251 @@ describe("flujo completo de juego", () => {
       expect(elapsed).toBeLessThan(30_000);
     },
     120_000,
+  );
+
+  it("previsualiza políticas en vivo desde Economía y Presupuesto sin avanzar el mundo", async () => {
+    client = await startFromCountryScreen("flujo-preview-3-6");
+    expect(state().world?.tick).toBe(0);
+    expect(screen.queryByTestId("policy-preview-card")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    await screen.findByTestId("economy-tab");
+    fireEvent.change(screen.getByTestId("slider-tax-corporate"), { target: { value: "45" } });
+
+    expect(await screen.findByTestId("policy-preview-card")).toBeInTheDocument();
+    expect(state().stagedPolicies.taxRates?.corporate).toBeCloseTo(0.45, 5);
+    expect(state().world?.tick).toBe(0);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" }));
+    await screen.findByTestId("budget-tab");
+    fireEvent.change(screen.getByTestId("budget-slider-infrastructure"), {
+      target: { value: "45" },
+    });
+
+    const card = await screen.findByTestId("policy-preview-card");
+    expect(within(card).getAllByTestId(/^policy-preview-effect-/)).toHaveLength(6);
+    expect(state().stagedPolicies.budgetPctGdp?.infrastructure).toBeCloseTo(0.45, 5);
+    expect(state().world?.tick).toBe(0);
+  });
+
+  it("mantiene el banner de crisis visible al cambiar de pestaña", async () => {
+    client = await startFromCountryScreen("flujo-crisis-3-6");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      const col = world.countries.COL;
+      if (!col) throw new Error("COL ausente");
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: {
+              ...col,
+              crises: { ...col.crises, social: { status: "active", severityWeeks: 8 } },
+            },
+          },
+        },
+      });
+    });
+
+    const banner = screen.getByTestId("crisis-banner");
+    expect(banner).toHaveClass("bg-rose-950/60");
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "Semana 8/16 antes de destitución",
+    );
+
+    for (const tabName of ["Economía", "Buzón", "Journal"]) {
+      fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${tabName}`) }));
+      expect(screen.getByTestId("crisis-banner")).toBeInTheDocument();
+      expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+        "Semana 8/16 antes de destitución",
+      );
+    }
+  });
+
+  it(
+    "resuelve una cadena de eventos completa y otorga el modificador estructural",
+    async () => {
+      client = await startFromCountryScreen("flujo-cadena-3-6");
+      const snapshot = await state().exportSaveSnapshot();
+      if (!snapshot) throw new Error("No se pudo exportar el snapshot");
+
+      await act(async () => {
+        await state().loadFromSave(
+          {
+            ...snapshot,
+            world: {
+              ...snapshot.world,
+              pendingEvents: [CHAIN_PROPOSAL],
+              inbox: [chainMessage(), ...snapshot.world.inbox],
+            },
+          },
+          { playerCountryId: "COL", seed: "flujo-cadena-3-6" },
+        );
+      });
+      act(() => state().setAutoPauseOnEvent(false));
+
+      await openInboxMessage(/Presión por una gran reforma tributaria/);
+      expect(screen.getByTestId("inbox-chain-badge")).toHaveTextContent(
+        "Cadena de eventos — Paso 1",
+      );
+      expect(screen.getByText("Inicia cadena")).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /Abrir una negociación tributaria/ }),
+      );
+      await waitFor(() =>
+        expect(
+          state().world?.resolvedEvents.some(
+            (event) => event.eventId === "tax_reform_proposal",
+          ),
+        ).toBe(true),
+      );
+
+      const scheduled = state().world?.scheduledChainEvents.find(
+        (item) => item.eventId === "tax_reform_negotiation",
+      );
+      expect(scheduled?.chainId).toBe("tax_reform");
+      expect(scheduled?.triggerTick).toBeGreaterThan(state().world?.tick ?? 0);
+
+      await advanceUntilPending("tax_reform_negotiation");
+      await openInboxMessage(/Negociación de la reforma tributaria/);
+      expect(screen.getByTestId("inbox-chain-badge")).toHaveTextContent(
+        "Cadena de eventos — Paso 2",
+      );
+      expect(screen.getAllByText(/Continúa cadena/).length).toBeGreaterThan(0);
+
+      fireEvent.click(screen.getByRole("button", { name: /Reforma consensuada y gradual/ }));
+      await waitFor(() =>
+        expect(
+          state().world?.resolvedEvents.some(
+            (event) => event.eventId === "tax_reform_negotiation",
+          ),
+        ).toBe(true),
+      );
+
+      await advanceUntilPending("tax_reform_consensus_outcome");
+      await openInboxMessage(/Cierre consensuado de la reforma/);
+      expect(screen.getByTestId("inbox-chain-badge")).toHaveTextContent(
+        "Cadena de eventos — Paso 3",
+      );
+      expect(screen.getByText("Otorga modificador: Formalización y recaudación")).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /Implementación gradual con incentivos/ }),
+      );
+      await waitFor(() =>
+        expect(
+          state().world?.countries.COL?.structuralModifiers.some(
+            (modifier) => modifier.id === "tax_formalization_boost",
+          ),
+        ).toBe(true),
+      );
+
+      const world = state().world;
+      expect(world?.eventFlags.COL).toContain("tax_reform_done");
+      expect(world?.eventFlags.COL).not.toContain("tax_reform_active");
+      expect(
+        world?.scheduledChainEvents.filter((item) => item.countryId === "COL"),
+      ).toHaveLength(0);
+    },
+    30_000,
+  );
+
+  it(
+    "guarda, sobrescribe y elimina un espacio en IndexedDB desde el modal",
+    async () => {
+      client = await startFromCountryScreen("flujo-guardado-3-6");
+      act(() => state().setAutoPauseOnEvent(false));
+      await defaultSaveAdapter.deleteSlot(1);
+
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+      const dialog = await screen.findByRole("dialog", { name: "Guardar partida" });
+      const slot = await within(dialog).findByTestId("save-slot-1");
+      fireEvent.click(within(slot).getByRole("button", { name: "Guardar" }));
+
+      await waitFor(() =>
+        expect(within(dialog).getByTestId("save-load-message")).toHaveTextContent(
+          "Partida guardada en el espacio 1.",
+        ),
+      );
+      const firstSave = await defaultSaveAdapter.loadSlot(1);
+      expect(firstSave.ok).toBe(true);
+      if (!firstSave.ok) throw new Error("El guardado en IndexedDB falló");
+      expect(firstSave.value.world.tick).toBe(0);
+      expect((await defaultSaveAdapter.listSlots())[0]?.meta).not.toBeNull();
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+      await advanceUi("+4 Sem", 4);
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+      const overwriteDialog = await screen.findByRole("dialog", { name: "Guardar partida" });
+      const overwriteSlot = await within(overwriteDialog).findByTestId("save-slot-1");
+      fireEvent.click(within(overwriteSlot).getByRole("button", { name: "Guardar" }));
+
+      await waitFor(async () => {
+        const loaded = await defaultSaveAdapter.loadSlot(1);
+        expect(loaded.ok && loaded.value.world.tick).toBe(4);
+      });
+      await waitFor(() =>
+        expect(within(overwriteDialog).getByTestId("save-load-message")).toHaveTextContent(
+          "Partida guardada en el espacio 1.",
+        ),
+      );
+      const overwritten = await defaultSaveAdapter.loadSlot(1);
+      expect(overwritten.ok).toBe(true);
+      if (!overwritten.ok) throw new Error("El guardado sobrescrito no se pudo leer");
+      expect(overwritten.value.world.tick).toBe(state().world?.tick);
+
+      fireEvent.click(within(overwriteSlot).getByRole("button", { name: "Eliminar" }));
+      fireEvent.click(within(overwriteSlot).getByRole("button", { name: "Confirmar" }));
+
+      await waitFor(() => expect(within(overwriteSlot).getByText("Vacío")).toBeInTheDocument());
+      expect(
+        within(overwriteDialog).getByTestId("save-load-message").textContent,
+      ).toBe("Partida eliminada del espacio 1.");
+      expect((await defaultSaveAdapter.listSlots())[0]?.meta).toBeNull();
+    },
+    30_000,
+  );
+
+  it(
+    "inicia la Partida Tutorial con misiones y micro-recorridos sin conflicto",
+    async () => {
+      client = createSimulationClient({ inMemory: true });
+      setSimulationClient(client);
+      render(<App />);
+
+      fireEvent.click(await screen.findByTestId("start-tutorial-button"));
+      await waitFor(() => expect(state().screen).toBe("dashboard"), { timeout: 10_000 });
+
+      expect(state().playerCountryId).toBe("COL");
+      expect(state().difficulty).toBe("easy");
+      expect(state().mode).toBe("sandbox");
+      expect(state().seed).toBe("tutorial-2022");
+      expect(state().isTutorialMode).toBe(true);
+
+      const banner = await screen.findByTestId("tutorial-banner");
+      expect(banner).toBeInTheDocument();
+      expect(screen.getByTestId("tutorial-progress")).toHaveTextContent("0 / 5");
+      expect(missionStatus("causal-insight")).toBe("active");
+      expect(missionStatus("inflation-control")).toBe("pending");
+      expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 1 de 3");
+
+      fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+      fireEvent.keyDown(document, { key: "Escape" });
+      await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
+      expect(screen.getByTestId("tutorial-progress")).toHaveTextContent("1 / 5");
+      expect(screen.getByTestId("tutorial-banner")).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+      expect(await screen.findByTestId("economy-tab")).toBeInTheDocument();
+      expect(screen.getByTestId("tutorial-banner")).toBeInTheDocument();
+      expect(screen.getByTestId("spotlight-tour")).toBeInTheDocument();
+    },
+    30_000,
   );
 });

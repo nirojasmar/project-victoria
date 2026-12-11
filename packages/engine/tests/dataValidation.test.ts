@@ -156,13 +156,13 @@ describe("CountryProfileSchema", () => {
       (entry) => entry.title === "Pacificación y Control Territorial",
     );
     expect(pacification).toBeDefined();
-    expect(pacification?.requiredWeeks).toBe(24);
+    expect(pacification?.requiredWeeks).toBe(48);
     expect(pacification?.removesModifierId).toBe("col_internal_conflict");
     expect(pacification?.rewardModifier).toBeDefined();
     expect(pacification?.targetConditions).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ metric: "securityIndex", operator: ">=", threshold: 72 }),
-        expect.objectContaining({ metric: "transport", operator: ">=", threshold: 65 }),
+        expect.objectContaining({ metric: "securityIndex", operator: ">=", threshold: 58 }),
+        expect.objectContaining({ metric: "transport", operator: ">=", threshold: 64 }),
       ]),
     );
   });

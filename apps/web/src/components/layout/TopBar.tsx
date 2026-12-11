@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { historyDate, type DifficultyLevel, type PolicyDecisions } from "@victoria/engine";
+import {
+  getDifficultyPreset,
+  historyDate,
+  type DifficultyLevel,
+  type PolicyDecisions,
+} from "@victoria/engine";
 import { formatDateLabel, formatWeekProgress } from "../../lib/formatters";
 import { getCountryProfile } from "../../lib/countryCatalog";
 import { getCountryFlag } from "../../lib/icons";
@@ -10,6 +15,8 @@ export interface TopBarProps {
   onOpenSaveModal?: () => void;
   onOpenGlossary?: () => void;
   onOpenTutorial?: () => void;
+  /** Reinicia todos los micro-recorridos por pestaña (Ola 4). */
+  onResetTutorials?: () => void;
 }
 
 const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
@@ -17,6 +24,23 @@ const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
   standard: "Estándar",
   hard: "Realista",
 };
+
+/** Tooltip informativo derivado del preset; sin coeficientes duplicados en la UI. */
+function describeDifficulty(difficulty: DifficultyLevel): string {
+  const preset = getDifficultyPreset(difficulty);
+  const premium =
+    preset.riskPremiumDelta === 0
+      ? "sin ajuste"
+      : `${preset.riskPremiumDelta > 0 ? "+" : ""}${(preset.riskPremiumDelta * 100).toFixed(1)} pp`;
+  return [
+    preset.description,
+    `Desgaste de aprobación: ×${preset.approvalDecayMultiplier.toFixed(2)}`,
+    `Recuperación de aprobación: ×${preset.approvalRecoveryMultiplier.toFixed(2)}`,
+    `Prima de riesgo: ${premium}`,
+    `Severidad de shocks: ×${preset.shockSeverityMultiplier.toFixed(2)}`,
+    `Ventana de crisis: ×${preset.crisisThresholdMultiplier.toFixed(2)}`,
+  ].join("\n");
+}
 
 /** Número de cambios de política definidos en el borrador. */
 function countStagedPolicies(policies: PolicyDecisions): number {
@@ -30,7 +54,12 @@ function countStagedPolicies(policies: PolicyDecisions): number {
 
 const SPEEDS = [1, 2, 4] as const;
 
-export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopBarProps = {}) {
+export function TopBar({
+  onOpenSaveModal,
+  onOpenGlossary,
+  onOpenTutorial,
+  onResetTutorials,
+}: TopBarProps = {}) {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const seed = useGameStore(selectors.seed);
@@ -113,7 +142,10 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
   }
 
   return (
-    <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
+    <header
+      data-tour-id="top-bar"
+      className="border-b border-slate-800 bg-slate-900/80 backdrop-blur"
+    >
       <div className="mx-auto flex max-w-[1400px] flex-col gap-3 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -137,6 +169,7 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
             </span>
             <span
               data-testid="difficulty-badge"
+              title={describeDifficulty(difficulty)}
               className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-300"
             >
               {DIFFICULTY_LABELS[difficulty]}
@@ -216,6 +249,15 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
                   className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
                 >
                   Tutorial
+                </button>
+              ) : null}
+              {onResetTutorials ? (
+                <button
+                  type="button"
+                  onClick={onResetTutorials}
+                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-700"
+                >
+                  Reiniciar tutoriales
                 </button>
               ) : null}
               <button

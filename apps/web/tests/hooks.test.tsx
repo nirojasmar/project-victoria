@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RngState, WorldHistorySeries, WorldMonthlyReport, WorldState } from "@victoria/engine";
 import { useAutosave } from "../src/hooks/useAutosave";
 import { useSimulationClock } from "../src/hooks/useSimulationClock";
+import { AUTOSAVE_KEY } from "../src/persistence/storage";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import type { SimulationClient } from "../src/worker/simulationClient";
 import type {
@@ -15,10 +16,48 @@ const state = () => useGameStore.getState();
 
 const NEW_GAME = { playerCountryId: "COL", mode: "sandbox", seed: "prueba" } as const;
 
+function syntheticHistory(tick: number): WorldHistorySeries {
+  const series = {
+    gdp: [],
+    inflation: [],
+    unemployment: [],
+    informality: [],
+    debtToGdp: [],
+    bondYield: [],
+    energyInfra: [],
+    transportInfra: [],
+    telecomInfra: [],
+    investmentClimate: [],
+    approval: [],
+    stability: [],
+    sectorGdp: {
+      agriculture: [],
+      oilAndMining: [],
+      industry: [],
+      services: [],
+      technology: [],
+    },
+  };
+  const ticks = [tick];
+  const dates = ["2022-01-S1"];
+  return {
+    ticks,
+    dates,
+    global: {
+      worldGdp: [],
+      worldInflation: [],
+      worldTrade: [],
+      oilPriceIndex: [],
+      riskFreeRate: [],
+    },
+    countries: { COL: { ticks, dates, ...series } },
+  };
+}
+
 function syntheticState(tick: number): SimulationStatePayload {
   return {
     world: { tick, mode: "sandbox" } as WorldState,
-    history: {} as WorldHistorySeries,
+    history: syntheticHistory(tick),
     lastReport: null,
     causalLog: [] as WorldMonthlyReport[],
   };
@@ -43,7 +82,7 @@ function createSyntheticClient(): SimulationClient & { stepCalls: StepMonthsPayl
     }),
     getSaveSnapshot: async (): Promise<SimulationSavePayload> => ({
       world: syntheticState(tick).world,
-      history: {} as WorldHistorySeries,
+      history: syntheticHistory(tick),
       causalLog: [],
       rngState: { i: 0, j: 0, S: [] } as unknown as RngState,
     }),
@@ -116,5 +155,56 @@ describe("useAutosave", () => {
     await waitFor(() => {
       expect(state().error).toContain("almacenamiento del navegador está lleno");
     });
+  });
+
+  it("no repite el aviso mientras los autoguardados sigan fallando", async () => {
+    const failStorage = () =>
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("lleno", "QuotaExceededError");
+      });
+    let spy = failStorage();
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    renderHook(() => useAutosave());
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(state().error).toContain("almacenamiento del navegador está lleno");
+    });
+
+    // El usuario descarta el aviso: un fallo nuevo no debe volver a mostrarlo.
+    act(() => {
+      useGameStore.setState({ error: null });
+    });
+    await act(async () => {
+      await state().advanceMonths(1);
+      await state().advanceMonths(2);
+      await Promise.resolve();
+    });
+    expect(state().error).toBeNull();
+
+    // Un guardado correcto limpia el estado de fallo: el siguiente error sí avisa.
+    spy.mockRestore();
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
+    });
+
+    spy = failStorage();
+    await act(async () => {
+      await state().advanceMonths(4);
+    });
+    await waitFor(() => {
+      expect(state().error).toContain("almacenamiento del navegador está lleno");
+    });
+    spy.mockRestore();
   });
 });

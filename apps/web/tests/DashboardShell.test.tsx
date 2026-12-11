@@ -9,8 +9,7 @@ import {
   createSimulationClient,
   type SimulationClient,
 } from "../src/worker/simulationClient";
-import { ONBOARDING_STORAGE_KEY } from "../src/components/modals/OnboardingTour";
-import type { WorldState } from "@victoria/engine";
+import { getDifficultyPreset, type WorldState } from "@victoria/engine";
 
 const state = () => useGameStore.getState();
 
@@ -183,6 +182,74 @@ describe("DashboardShell — TopBar y KPIs", () => {
     });
 
     expect(screen.getByTestId("topbar-error")).toHaveTextContent("Fallo de prueba");
+  });
+
+  it("muestra el banner de crisis activa con cuenta regresiva desde cualquier pestaña", async () => {
+    await startGame("COL");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      const col = world.countries.COL;
+      if (!col) throw new Error("COL ausente");
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: {
+              ...col,
+              crises: {
+                ...col.crises,
+                social: { status: "active", severityWeeks: 8 },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    const banner = screen.getByTestId("crisis-banner");
+    expect(banner).toHaveClass("bg-rose-950/60");
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "Estallido social — crisis activa — Semana 8/16 antes de destitución",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    expect(screen.getByTestId("economy-tab")).toBeInTheDocument();
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "Semana 8/16 antes de destitución",
+    );
+  });
+
+  it("muestra desescalada coherente cuando una crisis letal vuelve a aviso", async () => {
+    await startGame("COL");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      const col = world.countries.COL;
+      if (!col) throw new Error("COL ausente");
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: {
+              ...col,
+              crises: {
+                ...col.crises,
+                social: { status: "warning", severityWeeks: 9 },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "En desescalada (9 semanas acumuladas)",
+    );
   });
 
   it("muestra el borrador de política y lo aplica en la próxima semana", async () => {
@@ -397,7 +464,16 @@ describe("Glosario, tutorial y dificultad", () => {
   it("muestra el badge de dificultad y abre el glosario desde el TopBar", async () => {
     await startGame("COL");
 
-    expect(screen.getByTestId("difficulty-badge")).toHaveTextContent("Estándar");
+    const difficultyBadge = screen.getByTestId("difficulty-badge");
+    expect(difficultyBadge).toHaveTextContent("Estándar");
+    const preset = getDifficultyPreset("standard");
+    expect(difficultyBadge).toHaveAttribute("title", expect.stringContaining(preset.description));
+    expect(difficultyBadge.getAttribute("title")).toContain(
+      `Desgaste de aprobación: ×${preset.approvalDecayMultiplier.toFixed(2)}`,
+    );
+    expect(difficultyBadge.getAttribute("title")).toContain(
+      `Severidad de shocks: ×${preset.shockSeverityMultiplier.toFixed(2)}`,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "Glosario" }));
     expect(screen.getByRole("dialog", { name: "Glosario" })).toBeInTheDocument();
@@ -406,17 +482,18 @@ describe("Glosario, tutorial y dificultad", () => {
     expect(screen.queryByRole("dialog", { name: "Glosario" })).not.toBeInTheDocument();
   });
 
-  it("abre el tutorial la primera vez, lo omite y permite reabrirlo", async () => {
+  it("abre el micro-recorrido de la pestaña, permite saltarlo todo y reabrirlo", async () => {
     await startGame("COL");
 
-    expect(screen.getByTestId("onboarding-tour")).toHaveTextContent("Paso 1 de 4");
-    fireEvent.click(screen.getByRole("button", { name: "Omitir" }));
-    expect(screen.queryByTestId("onboarding-tour")).not.toBeInTheDocument();
-    expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 1 de 3");
+    fireEvent.click(screen.getByRole("button", { name: "Saltar todo" }));
+    expect(screen.queryByTestId("spotlight-tour")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    expect(screen.queryByTestId("spotlight-tour")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
-    expect(screen.getByTestId("onboarding-tour")).toHaveTextContent("Paso 1 de 4");
-    expect(localStorage.getItem(ONBOARDING_STORAGE_KEY)).toBe("1");
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Economía");
   });
 });
 

@@ -143,6 +143,7 @@ export interface CountrySelectScreenProps {
 
 export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProps = {}) {
   const startNewGame = useGameStore((state) => state.startNewGame);
+  const startTutorialGame = useGameStore((state) => state.startTutorialGame);
   const loadFromSave = useGameStore((state) => state.loadFromSave);
   const isSimulating = useGameStore((state) => state.isSimulating);
   const storeError = useGameStore((state) => state.error);
@@ -612,6 +613,21 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                 </p>
               ) : null}
             </div>
+
+            <button
+              type="button"
+              data-testid="start-tutorial-button"
+              onClick={() => void startTutorialGame()}
+              disabled={isSimulating}
+              className="w-full rounded-lg border border-sky-600 bg-sky-950/50 px-4 py-3 text-left transition hover:bg-sky-900/60 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <span className="block text-sm font-bold text-sky-200">
+                Iniciar Partida Tutorial
+              </span>
+              <span className="mt-0.5 block text-xs text-sky-300/80">
+                ~16 semanas guiadas con Colombia en dificultad Fácil
+              </span>
+            </button>
 
             <button
               type="button"
