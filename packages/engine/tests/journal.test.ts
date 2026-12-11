@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import COL from "../../data/countries/COL.json";
-import { ENGINE_CONFIG } from "../src/config/constants";
+import USA from "../../data/countries/USA.json";
+import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "../src/core/initState";
+import { createInitialWorldState } from "../src/core/initWorldState";
+import { createRng } from "../src/core/rng";
+import { stepWorld } from "../src/core/stepWorld";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type {
   JournalEntry,
@@ -591,32 +595,32 @@ describe("stepJournal — seguridad numérica e inmutabilidad", () => {
 });
 
 describe("stepJournal — integración COL", () => {
-  it("completa Pacificación en la semana 24 y mejora clima de inversión y PIB", () => {
+  it("completa Pacificación tras 48 semanas sostenidas y mejora clima de inversión y PIB", () => {
     const initial = createInitialState(CountryProfileSchema.parse(COL), ENGINE_CONFIG);
     const ready: CountryRuntimeState = {
       ...initial.country,
-      security: { ...initial.country.security, securityIndex: 72 },
-      infrastructure: { ...initial.country.infrastructure, transport: 65 },
+      security: { ...initial.country.security, securityIndex: 58 },
+      infrastructure: { ...initial.country.infrastructure, transport: 64 },
     };
 
     expect(ready.structuralModifiers.some((m) => m.id === CONFLICT_MODIFIER)).toBe(true);
     expect(entryOf(ready, "col_pacification").status).toBe("active");
 
     let country = ready;
-    for (let week = 1; week <= 24; week += 1) {
+    for (let week = 1; week <= 48; week += 1) {
       const result = stepJournal(country, ENGINE_CONFIG);
       country = result.country;
 
-      if (week === 23) {
+      if (week === 47) {
         const pacification = entryOf(country, "col_pacification");
         expect(pacification.status).toBe("active");
-        expect(pacification.weeksMet).toBe(23);
+        expect(pacification.weeksMet).toBe(47);
         expect(
           result.newlyCompletedEntries.some((entry) => entry.id === "col_pacification"),
         ).toBe(false);
       }
 
-      if (week === 24) {
+      if (week === 48) {
         expect(
           result.newlyCompletedEntries.some((entry) => entry.id === "col_pacification"),
         ).toBe(true);
@@ -625,7 +629,7 @@ describe("stepJournal — integración COL", () => {
 
     const pacification = entryOf(country, "col_pacification");
     expect(pacification.status).toBe("completed");
-    expect(pacification.weeksMet).toBe(24);
+    expect(pacification.weeksMet).toBe(48);
     expect(pacification.progressPct).toBe(100);
     expect(country.structuralModifiers.some((m) => m.id === CONFLICT_MODIFIER)).toBe(false);
     expect(country.structuralModifiers.some((m) => m.id === REWARD_MODIFIER)).toBe(true);
@@ -670,5 +674,56 @@ describe("stepJournal — integración COL", () => {
     expect(driverDelta(peaceEconomy.gdpMetric, CONFLICT_DRIVER)).toBeUndefined();
     expect(driverDelta(conflictEconomy.gdpMetric, CONFLICT_DRIVER)).toBeLessThan(0);
     expect(driverDelta(peaceEconomy.gdpMetric, REWARD_DRIVER)).toBeGreaterThan(0);
+  });
+
+  it("permite completar Pacificación con una estrategia realista de 3 años sin quiebra", () => {
+    const config = {
+      ...structuredClone(ENGINE_CONFIG),
+      stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+    } as unknown as EngineConfig;
+    const profiles = [USA, COL].map((raw) => CountryProfileSchema.parse(raw));
+    const decisions = {
+      budgetPctGdp: {
+        defense: 0.08,
+        adminAndJustice: 0.11,
+        infrastructure: 0.14,
+        healthAndSocial: 0.13,
+        education: 0.07,
+      },
+      taxRates: { corporate: 0.3, consumption: 0.2 },
+      centralBankRate: 0.02,
+    };
+
+    let world = createInitialWorldState(profiles, { config, playerCountryId: "COL" });
+    let completionWeek: number | undefined;
+
+    for (let week = 1; week <= 156; week += 1) {
+      world = stepWorld(world, { COL: decisions }, createRng(`col-pacification-${week}`), {
+        config,
+        playerCountryId: "COL",
+      }).world;
+
+      const col = world.countries.COL;
+      if (col === undefined) {
+        throw new Error("La simulación no contiene COL");
+      }
+
+      const pacification = entryOf(col, "col_pacification");
+      if (pacification.status === "completed" && completionWeek === undefined) {
+        completionWeek = week;
+        expect(col.fiscal.debtToGdpRatio).toBeLessThan(1.4);
+        expect(world.gameStatus.status).toBe("playing");
+      }
+      expect(world.gameStatus.status).not.toBe("defeat");
+    }
+
+    expect(completionWeek).toBeDefined();
+    expect(completionWeek ?? 0).toBeGreaterThanOrEqual(96);
+    expect(completionWeek ?? 0).toBeLessThanOrEqual(156);
+    const finalCountry = world.countries.COL;
+    if (finalCountry === undefined) {
+      throw new Error("La simulación no contiene COL");
+    }
+    expect(entryOf(finalCountry, "col_pacification").status).toBe("completed");
   });
 });

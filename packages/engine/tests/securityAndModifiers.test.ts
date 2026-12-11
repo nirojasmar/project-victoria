@@ -12,7 +12,7 @@ import { stepInflation } from "../src/systems/inflation";
 import { stepInfrastructure } from "../src/systems/infrastructure";
 import { stepInvestmentClimate } from "../src/systems/investment";
 import { stepPolitics } from "../src/systems/politics";
-import { stepSecurity } from "../src/systems/security";
+import { computeSecurityEquilibrium, stepSecurity } from "../src/systems/security";
 
 const baseCountry = createInitialState(CountryProfileSchema.parse(COL)).country;
 const CONFLICT_MODIFIER_ID = "structural_modifier:col_internal_conflict";
@@ -78,6 +78,61 @@ describe("stepSecurity", () => {
     expect(invested.securityMetric.value).toBe(
       invested.country.security.securityIndex,
     );
+  });
+
+  it("en Colombia, +5 pp de defensa y +2 pp de justicia elevan el índice y reducen el conflicto", () => {
+    const baseline = runSecurity(baseCountry, 24);
+    const policyCountry = withSecuritySpending(baseCountry, {
+      defense: 0.05,
+      adminAndJustice: 0.02,
+      education: 0,
+    });
+    const invested = runSecurity(policyCountry, 24);
+
+    expect(invested.country.security.securityIndex).toBeGreaterThan(
+      baseline.country.security.securityIndex + 5,
+    );
+    expect(invested.country.security.securityIndex).toBeGreaterThan(45);
+    const firstTarget = stepSecurity(policyCountry, ENGINE_CONFIG).equilibriumTarget;
+    expect(firstTarget).toBe(computeSecurityEquilibrium(policyCountry, ENGINE_CONFIG));
+    expect(firstTarget).toBeGreaterThan(
+      computeSecurityEquilibrium(baseCountry, ENGINE_CONFIG),
+    );
+    expect(invested.country.security.internalConflictSeverity).toBeLessThan(
+      baseCountry.security.internalConflictSeverity,
+    );
+    expect(invested.country.security.internalConflictSeverity).toBeLessThan(
+      baseline.country.security.internalConflictSeverity,
+    );
+  });
+
+  it("expone el equilibrio y aplica rendimientos decrecientes sin saturación prematura", () => {
+    const peaceful: CountryRuntimeState = {
+      ...baseCountry,
+      security: { ...baseCountry.security, internalConflictSeverity: 0 },
+    };
+    const equilibrium = computeSecurityEquilibrium(peaceful, ENGINE_CONFIG);
+    const converged = runSecurity(peaceful, 400);
+
+    expect(converged.securityMetric.value).toBeCloseTo(equilibrium, 6);
+    expect(converged.equilibriumTarget).toBeCloseTo(equilibrium, 10);
+
+    const equilibriumWith = (defense: number) =>
+      computeSecurityEquilibrium(
+        withSecuritySpending(peaceful, { defense, adminAndJustice: 0, education: 0 }),
+        ENGINE_CONFIG,
+      );
+    const plus5 = equilibriumWith(0.05);
+    const plus10 = equilibriumWith(0.1);
+    const plus15 = equilibriumWith(0.15);
+    const plus20 = equilibriumWith(0.2);
+
+    expect(plus5).toBeGreaterThan(equilibrium);
+    expect(plus10).toBeGreaterThan(plus5);
+    expect(plus10 - plus5).toBeLessThan(plus5 - equilibrium);
+    // El clamp anterior igualaba ambos escenarios al 20 % del PIB.
+    expect(plus20).toBeGreaterThan(plus15);
+    expect(plus15).toBeGreaterThan(plus10);
   });
 
   it("desempleo, informalidad, inflación y conflicto interno deterioran el índice", () => {
