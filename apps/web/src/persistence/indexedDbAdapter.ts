@@ -1,4 +1,4 @@
-import { parseSaveFile, type SaveGame } from "./saveSchema";
+import { parseSaveFile, serializeSaveFile, type SaveGame } from "./saveSchema";
 import {
   AUTOSAVE_KEY,
   EMPTY_ERROR,
@@ -175,7 +175,7 @@ export class IndexedDbSaveAdapter implements SaveStorageAdapter {
     key: string,
     save: SaveGame,
   ): Promise<void> {
-    const payload = JSON.stringify(save);
+    const payload = serializeSaveFile(save);
     const transaction = db.transaction(
       [SAVE_META_STORE, SAVE_PAYLOAD_STORE],
       "readwrite",

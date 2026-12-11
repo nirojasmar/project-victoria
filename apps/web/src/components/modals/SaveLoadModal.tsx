@@ -6,13 +6,9 @@ import { getCountryProfile } from "../../lib/countryCatalog";
 import { formatDateLabel } from "../../lib/formatters";
 import {
   SAVE_SLOTS,
+  defaultSaveAdapter,
   downloadSaveFile,
-  listAutosave,
-  listSaveSlots,
-  loadAutosave,
-  loadFromSlot,
   parseSaveFile,
-  saveToSlot,
   type SaveMeta,
   type SaveSlotInfo,
 } from "../../persistence/storage";
@@ -46,8 +42,10 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
   const loadFromSave = useGameStore((state) => state.loadFromSave);
   const exportSaveSnapshot = useGameStore((state) => state.exportSaveSnapshot);
 
-  const [slots, setSlots] = useState<SaveSlotInfo[]>(() => listSaveSlots());
-  const [autosave, setAutosave] = useState<SaveMeta | null>(() => listAutosave());
+  const [slots, setSlots] = useState<SaveSlotInfo[]>([]);
+  const [autosave, setAutosave] = useState<SaveMeta | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,10 +54,29 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
   const mountedRef = useRef(true);
   const activeRef = useRef(true);
   const requestIdRef = useRef(0);
+  const refreshIdRef = useRef(0);
 
-  const refresh = () => {
-    setSlots(listSaveSlots());
-    setAutosave(listAutosave());
+  const refresh = async () => {
+    const requestId = ++refreshIdRef.current;
+    try {
+      const [nextSlots, nextAutosave] = await Promise.all([
+        defaultSaveAdapter.listSlots(),
+        defaultSaveAdapter.getAutosaveMeta(),
+      ]);
+      if (!mountedRef.current || refreshIdRef.current !== requestId) {
+        return;
+      }
+      setSlots(nextSlots);
+      setAutosave(nextAutosave);
+    } catch {
+      if (mountedRef.current && refreshIdRef.current === requestId) {
+        setError("No se pudo leer el almacenamiento del navegador.");
+      }
+    } finally {
+      if (mountedRef.current && refreshIdRef.current === requestId) {
+        setLoading(false);
+      }
+    }
   };
 
   // Abrir como diálogo modal nativo cuando el navegador lo soporta (con fallback
@@ -77,6 +94,7 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
       }
       dialog.focus();
     }
+    void refresh();
     return () => {
       mountedRef.current = false;
       activeRef.current = false;
@@ -155,13 +173,13 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
         seed,
         mode: snapshot.world.mode,
       });
-      const result = saveToSlot(slot, save);
+      const result = await defaultSaveAdapter.saveSlot(slot, save);
       if (!result.ok) {
         setError(result.error);
         return;
       }
       setMessage(`Partida guardada en el espacio ${slot}.`);
-      refresh();
+      await refresh();
     } finally {
       setBusy(false);
     }
@@ -193,7 +211,7 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
   };
 
   const handleLoad = async (slot: number) => {
-    const result = loadFromSlot(slot);
+    const result = await defaultSaveAdapter.loadSlot(slot);
     if (!result.ok) {
       setError(result.error);
       return;
@@ -202,12 +220,32 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
   };
 
   const handleAutosaveLoad = async () => {
-    const result = loadAutosave();
+    const result = await defaultSaveAdapter.loadAutosave();
     if (!result.ok) {
       setError(result.error);
       return;
     }
     await loadSave(result.value);
+  };
+
+  const handleDelete = async (slot: number) => {
+    setMessage(null);
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await defaultSaveAdapter.deleteSlot(slot);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setPendingDelete(null);
+      setMessage(`Partida eliminada del espacio ${slot}.`);
+      await refresh();
+    } finally {
+      if (mountedRef.current) {
+        setBusy(false);
+      }
+    }
   };
 
   const handleExport = async () => {
@@ -336,11 +374,11 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
                     {meta ? metaLabel(meta) : "Vacío"}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={() => void handleSave(slot)}
-                    disabled={busy || !world || !playerCountryId}
+                    disabled={busy || loading || !world || !playerCountryId}
                     className="rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Guardar
@@ -348,11 +386,43 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
                   <button
                     type="button"
                     onClick={() => void handleLoad(slot)}
-                    disabled={busy || !meta}
+                    disabled={busy || loading || !meta}
                     className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Cargar
                   </button>
+                  {meta && pendingDelete === slot ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(slot)}
+                        disabled={busy || loading}
+                        data-testid={`save-slot-confirm-delete-${slot}`}
+                        className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Confirmar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingDelete(null)}
+                        disabled={busy || loading}
+                        data-testid={`save-slot-cancel-delete-${slot}`}
+                        className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Cancelar
+                      </button>
+                    </>
+                  ) : meta ? (
+                    <button
+                      type="button"
+                      onClick={() => setPendingDelete(slot)}
+                      disabled={busy || loading}
+                      data-testid={`save-slot-delete-${slot}`}
+                      className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Eliminar
+                    </button>
+                  ) : null}
                 </div>
               </li>
             ))}
@@ -370,7 +440,7 @@ export function SaveLoadModal({ mode, onClose }: SaveLoadModalProps) {
             <button
               type="button"
               onClick={() => void handleAutosaveLoad()}
-              disabled={busy || !autosave}
+              disabled={busy || loading || !autosave}
               className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-200 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Cargar autoguardado

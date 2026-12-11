@@ -1,5 +1,5 @@
 import type { SimulationMode } from "@victoria/engine";
-import { parseSaveFile, type SaveGame } from "./saveSchema";
+import { parseSaveFile, serializeSaveFile, type SaveGame } from "./saveSchema";
 
 export const AUTOSAVE_KEY = "victoria_autosave";
 export const SAVE_KEY_PREFIX = "victoria_save_";
@@ -87,7 +87,7 @@ function writeSave(key: string, save: SaveGame): StorageResult<void> {
     return storage;
   }
   try {
-    storage.value.setItem(key, JSON.stringify(save));
+    storage.value.setItem(key, serializeSaveFile(save));
     return { ok: true, value: undefined };
   } catch (error) {
     return { ok: false, error: isQuotaError(error) ? QUOTA_ERROR : SAVE_ERROR };

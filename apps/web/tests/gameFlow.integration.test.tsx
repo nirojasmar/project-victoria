@@ -363,7 +363,7 @@ describe("flujo completo de juego", () => {
         "2026-01-01T00:00:00.000Z",
       );
       expect(SaveGameSchema.safeParse(save).success).toBe(true);
-      expect(save.saveVersion).toBe("0.2.0");
+      expect(save.saveVersion).toBe("0.3.0");
       expect(save.world.difficulty).toBe("standard");
       expect(save.world.week).toBeGreaterThanOrEqual(1);
       expect(save.world.week).toBeLessThanOrEqual(4);

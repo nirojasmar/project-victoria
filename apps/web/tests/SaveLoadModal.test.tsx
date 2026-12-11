@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SaveLoadModal } from "../src/components/modals/SaveLoadModal";
 import { createSaveGame } from "../src/persistence/saveSchema";
-import { serializeSave } from "../src/persistence/storage";
+import { defaultSaveAdapter, serializeSave } from "../src/persistence/storage";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient } from "../src/worker/simulationClient";
 
@@ -99,6 +99,44 @@ describe("SaveLoadModal importación", () => {
       expect(screen.getByRole("button", { name: "Importar .json" })).not.toBeDisabled();
     });
     expect(state().world?.tick).toBe(3);
+  });
+
+  it("carga los espacios de forma asíncrona y elimina con confirmación ligera", async () => {
+    await startGame();
+    const payload = await state().exportSaveSnapshot();
+    if (!payload) {
+      throw new Error("No se pudo exportar la partida de prueba.");
+    }
+    const save = createSaveGame(
+      payload,
+      { playerCountryId: "COL", seed: "determinismo-5-1", mode: payload.world.mode },
+      "2026-01-01T00:00:00.000Z",
+    );
+    expect((await defaultSaveAdapter.saveSlot(1, save)).ok).toBe(true);
+
+    render(<SaveLoadModal mode="load" onClose={() => {}} />);
+    const slot = await screen.findByTestId("save-slot-1");
+    const deleteButton = await within(slot).findByRole("button", { name: "Eliminar" });
+
+    fireEvent.click(deleteButton);
+    expect(within(slot).getByRole("button", { name: "Confirmar" })).toBeTruthy();
+    fireEvent.click(within(slot).getByRole("button", { name: "Cancelar" }));
+    expect(within(slot).queryByRole("button", { name: "Confirmar" })).toBeNull();
+
+    fireEvent.click(within(slot).getByRole("button", { name: "Eliminar" }));
+    fireEvent.click(within(slot).getByRole("button", { name: "Confirmar" }));
+
+    await waitFor(() => {
+      expect(within(slot).getByText("Vacío")).toBeTruthy();
+    });
+    expect(await defaultSaveAdapter.listSlots()).toEqual([
+      { slot: 1, meta: null },
+      { slot: 2, meta: null },
+      { slot: 3, meta: null },
+    ]);
+    expect(screen.getByTestId("save-load-message").textContent).toBe(
+      "Partida eliminada del espacio 1.",
+    );
   });
 });
 

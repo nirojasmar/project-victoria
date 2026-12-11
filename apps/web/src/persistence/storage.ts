@@ -5,6 +5,7 @@ import {
   type StorageResult,
 } from "./storageAdapter";
 import type { SaveGame } from "./saveSchema";
+import { serializeSaveFile } from "./saveSchema";
 
 export {
   AUTOSAVE_KEY,
@@ -52,7 +53,7 @@ export function createDefaultSaveAdapter(): SaveStorageAdapter {
 export const defaultSaveAdapter: SaveStorageAdapter = createDefaultSaveAdapter();
 
 export function serializeSave(save: SaveGame): string {
-  return JSON.stringify(save, null, 2);
+  return serializeSaveFile(save);
 }
 
 /** Descarga el guardado como `.json`. */
