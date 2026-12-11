@@ -34,7 +34,7 @@ Documentos de diseño:
 | 2. Mundo interconectado e IA básica | Terminada | 13 entidades (12 países + `RDM`), comercio bilateral, mercados globales, eventos 2022, IA por reglas y simulación mundial en consola. Verificado con 405 tests al cierre (382 engine + 23 CLI) y 1 `it.fails` documentado, con calibración global a 120 y 240 meses. |
 | 3. Dashboard jugable — MVP v0.1 | Terminada | `@victoria/web` con motor en Web Worker, selección de país, KPIs con desglose causal, paneles de gestión, gráficas, comercio, guardado/carga y flujo completo de 120 meses. Verificado con 578 tests en total. |
 | 3.5. Jugabilidad, ritmo semanal, crisis y *Buzón* — v0.2 Jugable | Terminada | Calendario semanal de 480 ticks (10 años), dificultad, seguridad, modificadores estructurales, *Journal*, crisis/derrota, eventos interactivos, *Buzón*, precisión numérica y guardado `v0.2.0`. Verificado con 801 tests. Cierre formal el 2026-12-07. |
-| 3.6. Pulido, persistencia, balance y onboarding — v0.2.2 | Terminada | Persistencia escalable en IndexedDB (`v0.3.0` compacto y migrador `0.2.0 → 0.3.0`), eventos históricos 2022–2026, derrota recalibrada, rebalanceo de seguridad y dificultad, previsión *What-If*, cadenas de eventos ramificadas, *Spotlight* y *Partida Tutorial*. Verificado con 887 tests. Cierre formal el 2026-12-11. |
+| 3.6. Pulido, persistencia, balance y onboarding — v0.2.2 | Terminada | Persistencia escalable en IndexedDB (`v0.3.0` compacto y migrador `0.2.0 → 0.3.0`), eventos históricos 2022–2026, derrota recalibrada, rebalanceo de seguridad y dificultad, previsión *What-If*, cadenas de eventos ramificadas, *Spotlight* y *Partida Tutorial*. Verificado con 889 tests. Cierre formal el 2026-12-11. |
 | 4--6 | No iniciadas | Profundidad socioeconómica, I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -368,23 +368,24 @@ conectó los eventos históricos hasta 2026, recalibró la derrota y el balance 
 dificultad, y añadió previsión de políticas, cadenas de eventos y guía contextual. Se ejecutaron
 las cuatro olas del plan `plan_de_ejecuci_n_fase_3_6_v0_2_2.md`:
 
-1. **Persistencia:** adaptador `SaveStorageAdapter` con implementación IndexedDB
-   (`victoria_saves_db`), migración desde *localStorage*, payload `v0.3.0` compacto (<350 KB en la
-   semana 120), migrador de lectura `0.2.0 → 0.3.0`, guardado de 3 espacios con sobrescritura,
-   exportación/importación `.json`, botón **Eliminar** con confirmación y autoguardado.
-2. **Eventos y derrota:** catálogo histórico 2022–2026 conectado a la partida, derrota en ≤20
-   semanas con ventana de crisis de 16 semanas y persistencia de 3, crisis de deuda por
-   `debtToGdpRatio ≥ 1.50` con rendimiento `≥ 10 %` o déficit `≥ 8 %`, y `CrisisBanner` rojo con
-   cuenta regresiva siempre visible bajo los KPIs.
-3. **Balance:** curva de rendimientos decrecientes y objetivo de equilibrio en seguridad
-   (pacificación de `COL` completable), y dificultad diferenciada aplicada al jugador
-   (`easy`/`standard`/`hard`) con tooltip explicativo en la barra superior.
-4. **Onboarding y profundidad:** previsión *What-If* en vivo (`previewPolicyImpact` en el motor y
-   `<PolicyPreviewCard>` en Economía, Presupuesto y Comercio), cuatro cadenas de eventos
-   ramificadas con pasos diferidos, flags y modificadores estructurales, `SpotlightTour` por
-   pestaña y **Partida Tutorial** guiada de cinco misiones para `COL` en dificultad fácil.
-5. **Cierre:** tests de integración extremo a extremo de los cinco flujos anteriores, revisión de
-   documentación y compuertas completas del monorepo.
+1. **Ola 1 — Persistencia y fixes críticos:** adaptador `SaveStorageAdapter` con implementación
+   IndexedDB (`victoria_saves_db`), migración desde *localStorage*, payload `v0.3.0` compacto
+   (<350 KB en la semana 120), migrador de lectura `0.2.0 → 0.3.0`, guardado de 3 espacios con
+   sobrescritura, exportación/importación `.json`, botón **Eliminar** con confirmación y
+   autoguardado; catálogo histórico 2022–2026 conectado, derrota en ≤20 semanas con ventana de
+   crisis de 16 semanas y persistencia de 3, crisis de deuda por `debtToGdpRatio ≥ 1.50` con
+   rendimiento `≥ 10 %` o déficit `≥ 8 %`, y `CrisisBanner` rojo con cuenta regresiva siempre
+   visible bajo los KPIs.
+2. **Ola 2 — Balance y previsión:** curva de rendimientos decrecientes y objetivo de equilibrio en
+   seguridad (pacificación de `COL` completable), dificultad diferenciada aplicada al jugador
+   (`easy`/`standard`/`hard`) con tooltip explicativo en la barra superior, y previsión *What-If*
+   en vivo (`previewPolicyImpact` en el motor y `<PolicyPreviewCard>` en Economía, Presupuesto y
+   Comercio).
+3. **Ola 3 — Cadenas de eventos:** cuatro cadenas ramificadas con pasos diferidos, flags y
+   modificadores estructurales, y su seguimiento visual en el *Buzón*.
+4. **Ola 4 — Onboarding y cierre:** `SpotlightTour` por pestaña, **Partida Tutorial** guiada de
+   cinco misiones para `COL` en dificultad fácil, tests de integración extremo a extremo de los
+   flujos anteriores, revisión de documentación y compuertas completas del monorepo.
 
 Puntos de entrada nuevos o ampliados:
 
@@ -404,8 +405,8 @@ Puntos de entrada nuevos o ampliados:
 **Evidencia de cierre:**
 
 - `pnpm typecheck`: correcto en engine, CLI y web, 0 errores.
-- `pnpm test`: **887 tests pasados** (579 engine + 27 CLI + 281 web), más 1 `it.fails`
-  documentado (580 ejecutados en el motor). La Fase 3.6 añadió 86 tests respecto de los 801 de la
+- `pnpm test`: **889 tests pasados** (579 engine + 27 CLI + 283 web), más 1 `it.fails`
+  documentado (580 ejecutados en el motor). La Fase 3.6 añadió 88 tests respecto de los 801 de la
   Fase 3.5.
 - `pnpm --filter @victoria/web build`: build de producción correcto (Vite), con la advertencia no
   bloqueante de tamaño de chunk.
@@ -522,11 +523,12 @@ Con esto queda cerrada formalmente la **Fase 3.6 (v0.2.2)**.
 
 -   Se cerró la Fase 3.6 (pulido, persistencia, balance y onboarding) con sus cuatro olas: (1)
     persistencia escalable en IndexedDB con payload `v0.3.0` compacto (<350 KB en la semana 120) y
-    migrador de lectura `0.2.0 → 0.3.0`; (2) eventos históricos 2022–2026 conectados, derrota en
-    ≤20 semanas con ventana de crisis y `CrisisBanner` con cuenta regresiva; (3) rebalanceo de
-    seguridad (pacificación de `COL` completable) y dificultad diferenciada aplicada al jugador; y
-    (4) previsión *What-If* en vivo, cuatro cadenas de eventos ramificadas, `SpotlightTour` por
-    pestaña y **Partida Tutorial** de cinco misiones.
+    migrador de lectura `0.2.0 → 0.3.0`, junto con los eventos históricos 2022–2026, la derrota en
+    ≤20 semanas con ventana de crisis y `CrisisBanner` con cuenta regresiva; (2) rebalanceo de
+    seguridad (pacificación de `COL` completable), dificultad diferenciada aplicada al jugador y
+    previsión *What-If* en vivo; (3) cuatro cadenas de eventos ramificadas con seguimiento en el
+    *Buzón*; y (4) `SpotlightTour` por pestaña, **Partida Tutorial** de cinco misiones y cierre de
+    documentación e integración.
 -   El guardado `v0.3.0` mantiene sobrescritura y eliminación con confirmación en el modal,
     exportación/importación `.json`, autoguardado y compatibilidad de lectura con `v0.2.0`.
 -   Los tests de integración de extremo a extremo cubren los cinco flujos nuevos: previsión de
@@ -534,8 +536,8 @@ Con esto queda cerrada formalmente la **Fase 3.6 (v0.2.2)**.
     tributaria completa (pasos 1→3 con `tax_formalization_boost`), guardado/sobrescritura/eliminación
     verificado contra `defaultSaveAdapter` y arranque de la *Partida Tutorial* (`COL`, `easy`, seed
     `tutorial-2022`) con misiones y *Spotlight* sin conflictos.
--   Conteo actualizado: **887 tests pasados** (579 engine + 27 CLI + 281 web), más 1 `it.fails`
-    documentado (580 ejecutados en el motor). La Fase 3.6 añadió 86 tests respecto de los 801 de la
+-   Conteo actualizado: **889 tests pasados** (579 engine + 27 CLI + 283 web), más 1 `it.fails`
+    documentado (580 ejecutados en el motor). La Fase 3.6 añadió 88 tests respecto de los 801 de la
     Fase 3.5.
 -   Compuertas en verde: `pnpm typecheck`, `pnpm test` y `pnpm --filter @victoria/web build`.
     La **Fase 3.6 (v0.2.2)** queda cerrada formalmente.

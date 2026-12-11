@@ -211,6 +211,50 @@ describe("modo Partida Tutorial", () => {
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
   }, 30_000);
 
+  it("no hereda la visita al Journal de una misión anterior", async () => {
+    client = await startTutorialFromMenu();
+
+    // Visitar el Journal durante la Misión 1 deja la señal de UI encendida.
+    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+    expect(state().tutorialProgress.signals["journal-visited"]).toBe(true);
+
+    // Misión 1.
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+    await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+
+    // Misión 2.
+    await act(async () => {
+      state().stagePolicyChange({ centralBankRate: 0.09 });
+      await state().advanceMonths(4);
+    });
+    await waitFor(() => expect(missionStatus("inflation-control")).toBe("completed"));
+
+    // Misión 3.
+    await act(async () => {
+      state().stagePolicyChange({
+        taxRates: { income: 0.2, corporate: 0.42, consumption: 0.22 },
+      });
+      await state().advanceMonths(4);
+    });
+    await waitFor(() => expect(missionStatus("fiscal-balance")).toBe("completed"));
+
+    // Al activarse la Misión 4 la visita obsoleta ya no cuenta.
+    expect(state().tutorialProgress.signals["journal-visited"]).toBe(false);
+    expect(missionStatus("security-investment")).toBe("active");
+
+    // Invertir sin volver al Journal no basta para completarla.
+    await act(async () => {
+      state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.05 } });
+    });
+    await advanceStore(1);
+    expect(missionStatus("security-investment")).toBe("active");
+
+    // Entrar al Journal estando en la Misión 4 sí la completa.
+    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+    await waitFor(() => expect(missionStatus("security-investment")).toBe("completed"));
+  }, 30_000);
+
   it("al completar el tutorial permite volver al menú principal", async () => {
     client = await startTutorialFromMenu();
 

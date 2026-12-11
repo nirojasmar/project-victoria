@@ -53,12 +53,22 @@ function popoverStyle(rect: TargetRect | null, placement?: TourPlacement): CSSPr
     Math.max(rect.left + rect.width / 2 - width / 2, EDGE_MARGIN),
     window.innerWidth - width - EDGE_MARGIN,
   );
-  const goesAbove =
-    placement === "top" ||
-    (placement !== "bottom" && rect.bottom + POPOVER_HEIGHT > window.innerHeight);
-  return goesAbove
-    ? { left, top: Math.max(rect.top - EDGE_MARGIN, EDGE_MARGIN), transform: "translateY(-100%)", width }
-    : { left, top: rect.bottom + EDGE_MARGIN, width };
+  const fitsAbove = rect.top >= POPOVER_HEIGHT + EDGE_MARGIN * 2;
+  const fitsBelow = rect.bottom + POPOVER_HEIGHT + EDGE_MARGIN <= window.innerHeight;
+  const maxTop = Math.max(EDGE_MARGIN, window.innerHeight - POPOVER_HEIGHT - EDGE_MARGIN);
+  const clampTop = (value: number) => Math.min(Math.max(value, EDGE_MARGIN), maxTop);
+  // Preferir el lado pedido; caer al contrario si no cabe y acotar al viewport
+  // cuando el objetivo es más alto que la pantalla (sin `translateY`, que podría
+  // empujar el popover fuera de `y = 0`).
+  const aboveTop = rect.top - POPOVER_HEIGHT - EDGE_MARGIN;
+  const belowTop = rect.bottom + EDGE_MARGIN;
+  const prefersAbove = placement === "top";
+  const primaryTop = prefersAbove ? aboveTop : belowTop;
+  const fallbackTop = prefersAbove ? belowTop : aboveTop;
+  const fitsPreferred = prefersAbove ? fitsAbove : fitsBelow;
+  const fitsFallback = prefersAbove ? fitsBelow : fitsAbove;
+  const top = fitsPreferred ? primaryTop : fitsFallback ? fallbackTop : rect.top;
+  return { left, top: clampTop(top), width };
 }
 
 /**

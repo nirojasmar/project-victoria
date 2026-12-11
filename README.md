@@ -49,7 +49,7 @@ La hoja de ruta avanza por entregas incrementales:
 2. **Motor headless para un país** (completada): tick mensual, sistemas económicos y fiscales, y un ejecutor de consola para partidas de diez años.
 3. **Mundo interconectado e IA básica** (completada): comercio entre los países y RdM, mercados globales, choques y eventos, y decisiones de los países controlados por la computadora.
 4. **Dashboard jugable — MVP v0.1** (completada): selección de país, indicadores, controles de gestión, explicaciones causales, gráficas e historial.
-5. **Jugabilidad semanal, persistencia y onboarding — v0.2.2** (completada): 480 ticks, dificultad, seguridad, *Journal*, eventos históricos 2022–2026, previsión *What-If*, cadenas de eventos, guardado en IndexedDB `v0.3.0`, *Spotlight* y *Partida Tutorial*.
+5. **Jugabilidad semanal, persistencia y onboarding — v0.2.2** (completada), en cuatro olas: (1) persistencia IndexedDB `v0.3.0` y eventos históricos 2022–2026 con crisis y derrota; (2) rebalanceo de seguridad, dificultad diferenciada y previsión *What-If*; (3) cadenas de eventos ramificadas con *Buzón*; (4) *Spotlight* por pestaña y *Partida Tutorial* de cinco misiones.
 6. **Profundidad socioeconómica y política:** bienes estratégicos, reformas, proyectos de infraestructura concretos y diplomacia económica.
 7. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
 8. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
@@ -81,7 +81,7 @@ La Fase 2 se ejecutó en seis olas:
 
 Las Fases 1, 2, 3, 3.5 y 3.6 están completadas: el **v0.2.2** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante **480 ticks semanales** (10 años), con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país, dificultad o *Partida Tutorial*, avanzar semanas, gestionar políticas con previsión *What-If*, seguir los indicadores con explicaciones causales, ver gráficas e historial, resolver eventos y cadenas desde el *Buzón*, consultar el *Journal* y guardar, sobrescribir, exportar o eliminar partidas `v0.3.0` en IndexedDB.
 
-Los 13 perfiles se validan con Zod y la cobertura es de **887 pruebas** (579 del motor, 27 del CLI y 281 de la web), más un `it.fails` documentado. Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos históricos 2022–2026, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego, incluidas las cadenas de eventos y la persistencia en IndexedDB.
+Los 13 perfiles se validan con Zod y la cobertura es de **889 pruebas** (579 del motor, 27 del CLI y 283 de la web), más un `it.fails` documentado. Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos históricos 2022–2026, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego, incluidas las cadenas de eventos y la persistencia en IndexedDB.
 
 Las dependencias están al día (Vitest 5.1.2 y Zod 4.6.7), con las alertas de seguridad resueltas.
 

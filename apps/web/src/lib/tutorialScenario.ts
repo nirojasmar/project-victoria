@@ -177,7 +177,7 @@ export function evaluateTutorialProgress({
     return progress;
   }
 
-  const mergedSignals = signals ?? progress.signals;
+  let mergedSignals = signals ?? progress.signals;
   const completed = new Set(progress.completedMissionIds);
   let startedTick = progress.activeMissionStartedTick;
   let fiscalBaseline = progress.fiscalBaseline;
@@ -210,9 +210,12 @@ export function evaluateTutorialProgress({
     const next = TUTORIAL_MISSIONS.find((candidate) => !completed.has(candidate.id));
     if (next?.id === "fiscal-balance") {
       fiscalBaseline = country.lastFiscalBalanceBillions;
+      // La señal de UI debe re-emitirse dentro de esta misión, no heredarse.
+      mergedSignals = { ...mergedSignals, "policy-adjusted": false };
     }
     if (next?.id === "security-investment") {
       budgetBaseline = budgetSnapshot(world, playerCountryId);
+      mergedSignals = { ...mergedSignals, "journal-visited": false };
     }
   }
 

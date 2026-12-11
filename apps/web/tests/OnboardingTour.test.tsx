@@ -15,6 +15,7 @@ import {
   hasCompletedOnboarding,
   markOnboardingCompleted,
 } from "../src/components/modals/OnboardingTour";
+import { SpotlightTour } from "../src/components/onboarding/SpotlightTour";
 
 const state = () => useGameStore.getState();
 
@@ -90,6 +91,7 @@ describe("SpotlightTour contextual por pestaña", () => {
 
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     client?.dispose();
     client = null;
     state().resetGame();
@@ -162,6 +164,38 @@ describe("SpotlightTour contextual por pestaña", () => {
     expect(screen.getByTestId("spotlight-tour")).toHaveAttribute(
       "data-target-id",
       "economy-sliders",
+    );
+  });
+
+  it("mantiene el popover dentro del viewport cuando el objetivo está junto al borde superior", async () => {
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+      top: 20,
+      height: 600,
+      bottom: 620,
+      width: 800,
+      left: 40,
+      right: 840,
+      x: 40,
+      y: 20,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    render(
+      <>
+        <div data-tour-id="economy-sliders" />
+        <SpotlightTour tab="economy" label="Economía" onClose={vi.fn()} onSkipAll={vi.fn()} />
+      </>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("spotlight-highlight")).toBeInTheDocument());
+    // El segundo paso de Economía usa `placement: "top"`.
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+
+    const tour = screen.getByTestId("spotlight-tour");
+    await waitFor(() => expect(tour.style.transform).not.toContain("translateY(-100%)"));
+    expect(parseFloat(tour.style.top)).toBeGreaterThanOrEqual(12);
+    expect(parseFloat(tour.style.top)).toBeLessThanOrEqual(
+      Math.max(12, window.innerHeight - 240 - 12),
     );
   });
 
