@@ -185,6 +185,74 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByTestId("topbar-error")).toHaveTextContent("Fallo de prueba");
   });
 
+  it("muestra el banner de crisis activa con cuenta regresiva desde cualquier pestaña", async () => {
+    await startGame("COL");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      const col = world.countries.COL;
+      if (!col) throw new Error("COL ausente");
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: {
+              ...col,
+              crises: {
+                ...col.crises,
+                social: { status: "active", severityWeeks: 8 },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    const banner = screen.getByTestId("crisis-banner");
+    expect(banner).toHaveClass("bg-rose-950/60");
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "Estallido social — crisis activa — Semana 8/16 antes de destitución",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Economía" }));
+    expect(screen.getByTestId("economy-tab")).toBeInTheDocument();
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "Semana 8/16 antes de destitución",
+    );
+  });
+
+  it("muestra desescalada coherente cuando una crisis letal vuelve a aviso", async () => {
+    await startGame("COL");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      const col = world.countries.COL;
+      if (!col) throw new Error("COL ausente");
+      useGameStore.setState({
+        world: {
+          ...world,
+          countries: {
+            ...world.countries,
+            COL: {
+              ...col,
+              crises: {
+                ...col.crises,
+                social: { status: "warning", severityWeeks: 9 },
+              },
+            },
+          },
+        },
+      });
+    });
+
+    expect(screen.getByTestId("crisis-banner-social")).toHaveTextContent(
+      "En desescalada (9 semanas acumuladas)",
+    );
+  });
+
   it("muestra el borrador de política y lo aplica en la próxima semana", async () => {
     await startGame("COL");
     expect(screen.queryByTestId("staged-indicator")).not.toBeInTheDocument();

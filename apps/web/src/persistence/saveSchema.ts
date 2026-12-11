@@ -9,15 +9,28 @@ import {
   JournalEntrySchema,
   PendingInteractiveEventSchema,
   StructuralModifierSchema,
+  type HistorySeries,
+  type MonthlyReport,
   type RngState,
+  type TrackedMetric,
   type SimulationMode,
+  type WorldGlobalHistorySeries,
   type WorldHistorySeries,
   type WorldMonthlyReport,
   type WorldState,
 } from "@victoria/engine";
 import type { SimulationSavePayload } from "../worker/protocol";
 
-export const SAVE_VERSION = "0.2.0";
+export const SAVE_VERSION = "0.3.0";
+
+/** Versiones que se importan aplicando una migración de solo lectura. */
+const LEGACY_SAVE_VERSIONS = ["0.2.0"] as const;
+
+/** Cifras significativas a las que se cuantifican las series históricas. */
+const QUANTIZE_DIGITS = 6;
+
+/** Meses recientes de `causalLog` que conservan el desglose completo por país. */
+const CAUSAL_DETAIL_MONTHS = 4;
 
 const MODES = ["sandbox", "historical_2022"] as const;
 
@@ -346,7 +359,7 @@ function isWorldMonthlyReport(value: unknown): boolean {
     if (
       !isRecord(action) ||
       typeof action.applied !== "boolean" ||
-      !isPolicyDecisions(action.decisions) ||
+      (action.decisions !== undefined && !isPolicyDecisions(action.decisions)) ||
       !Array.isArray(action.reasons) ||
       !action.reasons.every((reason) => typeof reason === "string")
     ) {
@@ -478,4 +491,280 @@ export function createSaveGame(
 
 export function isRngState(value: unknown): value is RngState {
   return RngStateSchema.safeParse(value).success;
+}
+
+/** Serie histórica compacta: sin `ticks`/`dates` duplicados por país. */
+type CompactHistorySeries = Omit<HistorySeries, "ticks" | "dates">;
+
+interface CompactWorldHistorySeries {
+  ticks: number[];
+  dates: string[];
+  global: WorldGlobalHistorySeries;
+  countries: Record<string, CompactHistorySeries>;
+}
+
+interface CompactAiAction {
+  applied: boolean;
+  reasons: readonly string[];
+}
+
+interface CompactMonthlyReport {
+  tick: number;
+  date: string;
+  global: WorldMonthlyReport["global"];
+  countries: Record<string, MonthlyReport>;
+  aiActions: Record<string, CompactAiAction>;
+  eventsTriggered: WorldMonthlyReport["eventsTriggered"];
+  interactiveEvents?: WorldMonthlyReport["interactiveEvents"];
+}
+
+function quantizeValue(value: number): number {
+  return Number.isFinite(value) ? Number(value.toPrecision(QUANTIZE_DIGITS)) : value;
+}
+
+function quantizeArray(values: readonly number[]): number[] {
+  return values.map(quantizeValue);
+}
+
+function compactHistorySeries(series: HistorySeries): CompactHistorySeries {
+  return {
+    gdp: quantizeArray(series.gdp),
+    sectorGdp: {
+      agriculture: quantizeArray(series.sectorGdp.agriculture),
+      oilAndMining: quantizeArray(series.sectorGdp.oilAndMining),
+      industry: quantizeArray(series.sectorGdp.industry),
+      services: quantizeArray(series.sectorGdp.services),
+      technology: quantizeArray(series.sectorGdp.technology),
+    },
+    inflation: quantizeArray(series.inflation),
+    unemployment: quantizeArray(series.unemployment),
+    informality: quantizeArray(series.informality),
+    debtToGdp: quantizeArray(series.debtToGdp),
+    bondYield: quantizeArray(series.bondYield),
+    energyInfra: quantizeArray(series.energyInfra),
+    transportInfra: quantizeArray(series.transportInfra),
+    telecomInfra: quantizeArray(series.telecomInfra),
+    investmentClimate: quantizeArray(series.investmentClimate),
+    approval: quantizeArray(series.approval),
+    stability: quantizeArray(series.stability),
+  };
+}
+
+function compactHistory(history: WorldHistorySeries): CompactWorldHistorySeries {
+  const countries: Record<string, CompactHistorySeries> = {};
+  for (const [countryId, series] of Object.entries(history.countries)) {
+    countries[countryId] = compactHistorySeries(series);
+  }
+  return {
+    ticks: history.ticks,
+    dates: history.dates,
+    global: {
+      worldGdp: quantizeArray(history.global.worldGdp),
+      worldInflation: quantizeArray(history.global.worldInflation),
+      worldTrade: quantizeArray(history.global.worldTrade),
+      oilPriceIndex: quantizeArray(history.global.oilPriceIndex),
+      riskFreeRate: quantizeArray(history.global.riskFreeRate),
+    },
+    countries,
+  };
+}
+
+/**
+ * Reduce el registro causal: solo los últimos meses conservan el desglose del
+ * país jugador y cada acción de IA queda como resumen para el feed. Los meses
+ * anteriores al último pierden los drivers, que la interfaz solo lee del
+ * informe más reciente, para mantener el guardado por debajo de 350 KB.
+ */
+function compactCausalLog(
+  reports: readonly WorldMonthlyReport[],
+  playerCountryId: string,
+): CompactMonthlyReport[] {
+  const lastTick = reports.at(-1)?.tick ?? -1;
+  return reports
+    .filter((report) => report.tick > lastTick - CAUSAL_DETAIL_MONTHS)
+    .map((report) => {
+      const playerReport = report.countries[playerCountryId];
+      const aiActions: Record<string, CompactAiAction> = {};
+      for (const [countryId, action] of Object.entries(report.aiActions)) {
+        aiActions[countryId] = { applied: action.applied, reasons: action.reasons };
+      }
+      const compact: CompactMonthlyReport = {
+        tick: report.tick,
+        date: report.date,
+        global: compactGlobal(report.global, report.tick === lastTick),
+        countries: playerReport
+          ? { [playerCountryId]: compactMonthlyReport(playerReport, report.tick === lastTick) }
+          : {},
+        aiActions,
+        eventsTriggered: report.eventsTriggered,
+      };
+      if (report.interactiveEvents) {
+        compact.interactiveEvents = report.interactiveEvents;
+      }
+      return compact;
+    });
+}
+
+function compactDriver(driver: TrackedMetric["drivers"][number]): TrackedMetric["drivers"][number] {
+  return { id: driver.id, label: driver.label, delta: quantizeValue(driver.delta) };
+}
+
+function compactMetric(metric: TrackedMetric, withDrivers: boolean): TrackedMetric {
+  return {
+    value: quantizeValue(metric.value),
+    previous: quantizeValue(metric.previous),
+    drivers: withDrivers ? metric.drivers.map(compactDriver) : [],
+  };
+}
+
+function compactGlobal(
+  global: WorldMonthlyReport["global"],
+  withDrivers: boolean,
+): WorldMonthlyReport["global"] {
+  return {
+    worldGdp: compactMetric(global.worldGdp, withDrivers),
+    globalOilPriceIndex: compactMetric(global.globalOilPriceIndex, withDrivers),
+    globalRiskFreeRate: compactMetric(global.globalRiskFreeRate, withDrivers),
+    worldTradeVolume: compactMetric(global.worldTradeVolume, withDrivers),
+  };
+}
+
+function compactMonthlyReport(report: MonthlyReport, withDrivers: boolean): MonthlyReport {
+  const compact: MonthlyReport = {
+    gdp: compactMetric(report.gdp, withDrivers),
+    inflationRate: compactMetric(report.inflationRate, withDrivers),
+    unemploymentRate: compactMetric(report.unemploymentRate, withDrivers),
+    informalityRate: compactMetric(report.informalityRate, withDrivers),
+    debtToGdpRatio: compactMetric(report.debtToGdpRatio, withDrivers),
+    investmentClimate: compactMetric(report.investmentClimate, withDrivers),
+    governmentApproval: compactMetric(report.governmentApproval, withDrivers),
+    socialStability: compactMetric(report.socialStability, withDrivers),
+    fiscalBalance: compactMetric(report.fiscalBalance, withDrivers),
+    infrastructure: compactMetric(report.infrastructure, withDrivers),
+    infrastructureBreakdown: {
+      energy: compactMetric(report.infrastructureBreakdown.energy, withDrivers),
+      transport: compactMetric(report.infrastructureBreakdown.transport, withDrivers),
+      telecom: compactMetric(report.infrastructureBreakdown.telecom, withDrivers),
+    },
+    tradeBalance: compactMetric(report.tradeBalance, withDrivers),
+    exchangeRateIndex: compactMetric(report.exchangeRateIndex, withDrivers),
+    bondYield10y: compactMetric(report.bondYield10y, withDrivers),
+  };
+  if (report.securityIndex) {
+    compact.securityIndex = compactMetric(report.securityIndex, withDrivers);
+  }
+  if (report.crisisAlerts) {
+    compact.crisisAlerts = report.crisisAlerts;
+  }
+  if (report.newlyCompletedJournalIds) {
+    compact.newlyCompletedJournalIds = [...report.newlyCompletedJournalIds];
+  }
+  return compact;
+}
+
+/**
+ * Serializa un guardado en formato compacto v0.3.0. `world` y `rngState` se
+ * mantienen intactos: solo se cuantifican las series históricas.
+ */
+export function serializeSaveFile(save: SaveGame): string {
+  return JSON.stringify({
+    ...save,
+    history: compactHistory(save.history),
+    causalLog: compactCausalLog(save.causalLog, save.playerCountryId),
+  });
+}
+
+/** Recupera `ticks`/`dates` por país y el desglose vacío de decisiones. */
+function expandCompactSave(save: Record<string, unknown>): Record<string, unknown> {
+  const history = expandCompactHistory(save.history);
+  const causalLog = expandCompactCausalLog(save.causalLog);
+  return { ...save, history, causalLog };
+}
+
+function expandCompactHistory(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value.ticks) || !Array.isArray(value.dates)) {
+    return value;
+  }
+  if (!isRecord(value.countries)) {
+    return value;
+  }
+  const { ticks, dates } = value;
+  const countries: Record<string, unknown> = {};
+  for (const [countryId, series] of Object.entries(value.countries)) {
+    // Cada país debe tener sus propias series: el motor muta ticks/dates con push.
+    countries[countryId] = isRecord(series)
+      ? { ticks: [...ticks], dates: [...dates], ...series }
+      : series;
+  }
+  return { ...value, countries };
+}
+
+function expandCompactCausalLog(value: unknown): unknown {
+  if (!Array.isArray(value)) {
+    return value;
+  }
+  return value.map((report) => {
+    if (!isRecord(report) || !isRecord(report.aiActions)) {
+      return report;
+    }
+    const aiActions: Record<string, unknown> = {};
+    for (const [countryId, action] of Object.entries(report.aiActions)) {
+      aiActions[countryId] =
+        isRecord(action) && action.decisions === undefined
+          ? { ...action, decisions: {} }
+          : action;
+    }
+    return { ...report, aiActions };
+  });
+}
+
+export type SaveFileResult =
+  | { ok: true; value: SaveGame }
+  | { ok: false; error: string };
+
+/** Parsea y valida JSON de archivo sin tocar la partida en curso. */
+export function parseSaveFile(text: string): SaveFileResult {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {
+      ok: false,
+      error: "El archivo no es un guardado válido: el JSON está malformado.",
+    };
+  }
+  if (
+    typeof parsed === "object" &&
+    parsed !== null &&
+    "saveVersion" in parsed &&
+    (parsed as { saveVersion?: unknown }).saveVersion !== SAVE_VERSION
+  ) {
+    const version = (parsed as { saveVersion?: unknown }).saveVersion;
+    if (!LEGACY_SAVE_VERSIONS.includes(version as (typeof LEGACY_SAVE_VERSIONS)[number])) {
+      return {
+        ok: false,
+        error: `El guardado usa la versión ${String(
+          version,
+        )}; esta app requiere ${SAVE_VERSION}. Los guardados de versiones anteriores, como v0.1.0, no son compatibles.`,
+      };
+    }
+    if (!isRecord(parsed)) {
+      return {
+        ok: false,
+        error: "El archivo no es un guardado válido o está dañado.",
+      };
+    }
+    // v0.2.0 ya usa la forma completa: solo cambia la etiqueta de versión.
+    parsed = { ...parsed, saveVersion: SAVE_VERSION };
+  } else if (isRecord(parsed)) {
+    parsed = expandCompactSave(parsed);
+  }
+  const result = SaveGameSchema.safeParse(parsed);
+  if (!result.success) {
+    return {
+      ok: false,
+      error: "El archivo no es un guardado válido o está dañado.",
+    };
+  }
+  return { ok: true, value: result.data };
 }
