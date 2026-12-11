@@ -220,7 +220,18 @@ describe("determinismo de guardado y carga", () => {
       await state().advanceMonths(24);
     });
     const legacySave = makeSave(await snapshot());
-    const legacyText = JSON.stringify({ ...legacySave, saveVersion: "0.2.0" });
+    const {
+      eventFlags: _eventFlags,
+      scheduledChainEvents: _scheduledChainEvents,
+      ...legacyWorld
+    } = legacySave.world;
+    expect(_eventFlags).toBeDefined();
+    expect(_scheduledChainEvents).toBeDefined();
+    const legacyText = JSON.stringify({
+      ...legacySave,
+      saveVersion: "0.2.0",
+      world: legacyWorld,
+    });
 
     const parsed = parseSaveFile(legacyText);
     expect(parsed.ok).toBe(true);
@@ -228,6 +239,9 @@ describe("determinismo de guardado y carga", () => {
       return;
     }
     expect(parsed.value.saveVersion).toBe(SAVE_VERSION);
+    // La migración rellena el estado de cadenas que v0.2.0 no guardaba.
+    expect(parsed.value.world.eventFlags.COL).toEqual([]);
+    expect(parsed.value.world.scheduledChainEvents).toEqual([]);
     expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
 
     await act(async () => {

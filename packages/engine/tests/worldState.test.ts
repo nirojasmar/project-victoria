@@ -307,6 +307,8 @@ describe("contratos de mundo", () => {
       resolvedEvents: [],
       interactiveEventCooldowns: {},
       activeTemporaryModifiers: [],
+      eventFlags: { COL: [], RDM: [] },
+      scheduledChainEvents: [],
       inbox: [],
       inboxCooldowns: {},
       gameStatus: { status: "playing" },

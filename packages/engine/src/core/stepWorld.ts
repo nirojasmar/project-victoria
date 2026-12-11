@@ -559,7 +559,8 @@ export function stepWorld(
   if (
     options.dynamicEventCatalog !== undefined ||
     options.eventChoices !== undefined ||
-    world.activeTemporaryModifiers.length > 0
+    world.activeTemporaryModifiers.length > 0 ||
+    world.scheduledChainEvents.length > 0
   ) {
     const interactive = stepInteractiveEvents(
       { ...postTradeWorld, countries: finalCountries },
