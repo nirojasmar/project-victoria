@@ -3,7 +3,7 @@ import { getDifficultyPreset } from "../config/difficulty";
 import { assertFinite, clamp } from "../core/math";
 import type { CountryRuntimeState, PolicyDecisions } from "../schema/simulationState";
 import type { CountryId, WorldState } from "../schema/worldState";
-import { stepFiscal } from "../systems/fiscal";
+import { type FiscalDifficultyOptions, stepFiscal } from "../systems/fiscal";
 import { stepInflation } from "../systems/inflation";
 import { type InfrastructureId, stepInfrastructure } from "../systems/infrastructure";
 import { computeInvestmentClimateTarget } from "../systems/investment";
@@ -108,7 +108,7 @@ const METRIC_CAUSES: Record<PreviewMetric, string> = {
   informalityRate: "por la carga de impuestos directos y el gasto institucional",
   inflationRate: "por la tasa de interés y el tipo de cambio",
   infrastructure: "por el gasto público en infraestructura",
-  securityIndex: "por el gasto en defensa y justicia",
+  securityIndex: "por el gasto en defensa, justicia y educación",
   tradeBalance: "por aranceles y tipo de cambio",
 };
 
@@ -124,6 +124,13 @@ const MAGNITUDE_THRESHOLDS: Record<PreviewMetric, readonly [number, number]> = {
 
 /** Por debajo de este delta el efecto se considera nulo (ruido numérico). */
 const DIRECTION_EPSILON = 1e-12;
+
+const MAGNITUDE_LABELS: Record<PreviewMagnitude, string> = {
+  none: "",
+  low: "bajo",
+  medium: "medio",
+  high: "alto",
+};
 
 const NEUTRAL_REAL_RATE_BAND = 0.01;
 
@@ -202,8 +209,15 @@ function fiscalSnapshot(
   world: WorldState,
   tariffRevenueMonthly: number,
   config: EngineConfig,
+  difficultyOptions: FiscalDifficultyOptions,
 ): FiscalSnapshot {
-  const result = stepFiscal(country, world.global, { tariffRevenueMonthly }, config);
+  const result = stepFiscal(
+    country,
+    world.global,
+    { tariffRevenueMonthly },
+    config,
+    difficultyOptions,
+  );
   let revenue = 0;
   let spending = 0;
 
@@ -239,7 +253,7 @@ function effectOf(metric: PreviewMetric, delta: number): DirectionalEffect {
     direction === "neutral" ? "none" : magnitudeOf(Math.abs(delta), MAGNITUDE_THRESHOLDS[metric]);
   const verb =
     direction === "up" ? "sube" : direction === "down" ? "baja" : "se mantiene estable";
-  const impact = direction === "neutral" ? "" : ` (impacto ${magnitude})`;
+  const impact = direction === "neutral" ? "" : ` (impacto ${MAGNITUDE_LABELS[magnitude]})`;
 
   return {
     metric,
@@ -346,17 +360,25 @@ export function previewPolicyImpact(
   const currentTrade = stepTrade(current, world.global, config);
   const projectedTrade = stepTrade(projected, world.global, config);
 
+  const difficulty =
+    countryId === world.playerCountryId
+      ? getDifficultyPreset(world.difficulty)
+      : getDifficultyPreset("standard");
+  const fiscalDifficultyOptions = { fiscalToleranceBonus: -difficulty.riskPremiumDelta };
+
   const currentFiscal = fiscalSnapshot(
     current,
     world,
     tariffRevenue(current, current.trade.avgTariffRate, config),
     config,
+    fiscalDifficultyOptions,
   );
   const projectedFiscal = fiscalSnapshot(
     projected,
     world,
     tariffRevenue(projected, projected.trade.avgTariffRate, config),
     config,
+    fiscalDifficultyOptions,
   );
   const annualize = (monthlyDelta: number) =>
     assertFinite(
@@ -367,10 +389,6 @@ export function previewPolicyImpact(
   const currentInfrastructure = computeInfrastructureEquilibrium(current, config);
   const projectedInfrastructure = computeInfrastructureEquilibrium(projected, config);
 
-  const difficulty =
-    countryId === world.playerCountryId
-      ? getDifficultyPreset(world.difficulty)
-      : getDifficultyPreset("standard");
   const politics = stepPolitics(
     current,
     { taxChangeDelta: applied.taxChangeDelta, monthlyGdpPerCapitaGrowth: 0 },

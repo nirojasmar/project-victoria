@@ -312,23 +312,17 @@ function SecurityPanel({
   const stagedPolicies = useGameStore(selectors.stagedPolicies);
 
   const equilibriumTarget = computeSecurityEquilibrium(country);
-  const stagedDefense = stagedPolicies.budgetPctGdp?.defense;
-  const stagedJustice = stagedPolicies.budgetPctGdp?.adminAndJustice;
-  const hasStagedSecuritySpending =
-    (stagedDefense !== undefined &&
-      Math.abs(stagedDefense - country.fiscal.budgetPctGdp.defense) > 1e-9) ||
-    (stagedJustice !== undefined &&
-      Math.abs(stagedJustice - country.fiscal.budgetPctGdp.adminAndJustice) > 1e-9);
-  const projectedTarget = hasStagedSecuritySpending
+  const stagedBudget = stagedPolicies.budgetPctGdp;
+  const hasStagedBudget = stagedBudget !== undefined && Object.keys(stagedBudget).length > 0;
+  const projectedTarget = hasStagedBudget
     ? computeSecurityEquilibrium(applyPolicies(country, stagedPolicies).country)
     : null;
+  const showProjectedTarget =
+    projectedTarget !== null && Math.abs(projectedTarget - equilibriumTarget) > 1e-4;
   const securitySpending =
-    country.fiscal.budgetPctGdp.defense + country.fiscal.budgetPctGdp.adminAndJustice;
-  const averageInfrastructure =
-    (country.infrastructure.energy +
-      country.infrastructure.transport +
-      country.infrastructure.telecom) /
-    3;
+    country.fiscal.budgetPctGdp.defense +
+    country.fiscal.budgetPctGdp.adminAndJustice +
+    country.fiscal.budgetPctGdp.education;
 
   return (
     <section
@@ -389,7 +383,7 @@ function SecurityPanel({
             {formatIndex(equilibriumTarget)} / 100
           </span>
         </p>
-        {projectedTarget !== null ? (
+        {projectedTarget !== null && showProjectedTarget ? (
           <p className="text-xs text-slate-400">
             Con el borrador:{" "}
             <span
@@ -401,11 +395,12 @@ function SecurityPanel({
           </p>
         ) : null}
         <p data-testid="security-equilibrium-levers" className="mt-2 text-xs text-slate-400">
-          Lo suben el gasto en Defensa y Justicia ({formatPercentPrecise(securitySpending)} del
-          PIB), la estabilidad social ({formatIndex(country.politics.socialStability)} / 100) y la
-          infraestructura ({formatIndex(averageInfrastructure)} / 100). Lo frenan el conflicto
-          interno, la informalidad ({formatPercent(country.economy.informalityRate)}), el desempleo
-          ({formatPercent(country.economy.unemploymentRate)}) y la corrupción.
+          Lo suben el gasto en Defensa, Justicia y Educación (
+          {formatPercentPrecise(securitySpending)} del PIB) y la estabilidad social (
+          {formatIndex(country.politics.socialStability)} / 100). Lo frenan el conflicto interno, la
+          informalidad ({formatPercent(country.economy.informalityRate)}), el desempleo (
+          {formatPercent(country.economy.unemploymentRate)}) y la inflación (
+          {formatPercent(country.economy.inflationRate)}).
         </p>
       </div>
 

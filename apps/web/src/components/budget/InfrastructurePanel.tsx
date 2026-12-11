@@ -42,17 +42,17 @@ export function InfrastructurePanel() {
   const equilibrium = computeInfrastructureEquilibrium(country);
   const averageEquilibrium =
     (equilibrium.energy + equilibrium.transport + equilibrium.telecom) / 3;
-  const stagedInfrastructure = stagedPolicies.budgetPctGdp?.infrastructure;
-  const hasStagedInfrastructure =
-    stagedInfrastructure !== undefined &&
-    Math.abs(stagedInfrastructure - country.fiscal.budgetPctGdp.infrastructure) > 1e-9;
-  const projectedEquilibrium = hasStagedInfrastructure
+  const stagedBudget = stagedPolicies.budgetPctGdp;
+  const hasStagedBudget = stagedBudget !== undefined && Object.keys(stagedBudget).length > 0;
+  const projectedEquilibrium = hasStagedBudget
     ? computeInfrastructureEquilibrium(applyPolicies(country, stagedPolicies).country)
     : null;
   const averageProjected = projectedEquilibrium
     ? (projectedEquilibrium.energy + projectedEquilibrium.transport + projectedEquilibrium.telecom) /
       3
     : null;
+  const showProjected =
+    averageProjected !== null && Math.abs(averageProjected - averageEquilibrium) > 1e-4;
 
   return (
     <section
@@ -121,7 +121,7 @@ export function InfrastructurePanel() {
             {formatIndex(averageEquilibrium)} / 100
           </span>
         </p>
-        {averageProjected !== null ? (
+        {averageProjected !== null && showProjected ? (
           <p className="text-xs text-slate-400">
             Con el borrador:{" "}
             <span

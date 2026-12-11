@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  applyPolicies,
   computeInfrastructureEquilibrium,
   computeSecurityEquilibrium,
   previewPolicyImpact,
@@ -144,8 +145,42 @@ describe("Objetivos de equilibrio en la interfaz", () => {
       `${formatIndex(target)} / 100`,
     );
     const levers = txt(screen.getByTestId("security-equilibrium-levers").textContent ?? "");
-    expect(levers).toContain("Defensa y Justicia");
+    expect(levers).toContain("Defensa, Justicia y Educación");
     expect(levers).toContain("conflicto interno");
     expect(levers).toContain("informalidad");
+    expect(levers).toContain("inflación");
+  });
+
+  it("refleja el cambio en educación en el equilibrio de seguridad proyectado", async () => {
+    await startTab("Presupuesto e Infraestructura", "budget-tab");
+    fireEvent.change(slider("budget-slider-education"), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+
+    const country = state().world!.countries.COL!;
+    const projected = computeSecurityEquilibrium(
+      applyPolicies(country, state().stagedPolicies).country,
+    );
+    expect(await screen.findByTestId("security-equilibrium-projected")).toHaveTextContent(
+      txt(`${formatIndex(projected)} / 100`),
+    );
+  });
+
+  it("muestra los equilibrios proyectados tras el reescalado por encima del tope", async () => {
+    await startTab("Presupuesto e Infraestructura", "budget-tab");
+    fireEvent.change(slider("budget-slider-defense"), { target: { value: "80" } });
+
+    const country = state().world!.countries.COL!;
+    const projectedCountry = applyPolicies(country, state().stagedPolicies).country;
+    const projected = computeInfrastructureEquilibrium(projectedCountry);
+    const average = (projected.energy + projected.transport + projected.telecom) / 3;
+    expect(await screen.findByTestId("infrastructure-equilibrium-projected")).toHaveTextContent(
+      txt(`${formatIndex(average)} / 100`),
+    );
+
+    const projectedSecurity = computeSecurityEquilibrium(projectedCountry);
+    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+    expect(await screen.findByTestId("security-equilibrium-projected")).toHaveTextContent(
+      txt(`${formatIndex(projectedSecurity)} / 100`),
+    );
   });
 });

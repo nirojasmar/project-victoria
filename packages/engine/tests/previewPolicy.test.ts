@@ -123,6 +123,23 @@ describe("previewPolicyImpact", () => {
     }
   });
 
+  it("redacta los resúmenes en español sin magnitudes en inglés", () => {
+    const preview = previewPolicyImpact(makeWorld(), "COL", {
+      budgetPctGdp: { defense: 0.082, education: 0.06 },
+      taxRates: { corporate: 0.45 },
+    });
+
+    const assessed = preview.directionalEffects.filter((effect) => effect.direction !== "neutral");
+    expect(assessed.length).toBeGreaterThan(0);
+    for (const effect of preview.directionalEffects) {
+      expect(effect.summary, effect.metric).not.toMatch(/\b(low|medium|high|none)\b/i);
+    }
+    for (const effect of assessed) {
+      expect(effect.summary, effect.metric).toMatch(/\(impacto (bajo|medio|alto)\)/);
+    }
+    expect(effectOf(preview, "securityIndex").summary).toContain("educación");
+  });
+
   it("advierte reescalado del presupuesto y tasas fuera de rango", () => {
     const preview = previewPolicyImpact(makeWorld(), "COL", {
       budgetPctGdp: { infrastructure: 0.6, defense: 0.4 },
