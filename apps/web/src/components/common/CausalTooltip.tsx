@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { TrackedMetric } from "@victoria/engine";
 import {
   formatMetricValue,
@@ -23,6 +23,8 @@ export interface CausalTooltipProps {
   children?: ReactNode;
   /** Alineación del popover; `right` evita recortes en las tarjetas de la derecha. */
   align?: "left" | "right";
+  /** Se invoca al pasar de cerrado a abierto (clic, hover o foco). */
+  onOpen?: () => void;
 }
 
 /** Deltas por debajo de este umbral se consideran ruido de redondeo. */
@@ -47,13 +49,22 @@ export function CausalTooltip({
   formatDelta,
   children,
   align = "left",
+  onOpen,
 }: CausalTooltipProps) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const descriptionId = useId();
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  const wasOpen = useRef(false);
 
   const open = pinned || hovered || focused;
+
+  useEffect(() => {
+    if (open && !wasOpen.current) onOpenRef.current?.();
+    wasOpen.current = open;
+  }, [open]);
   const formatValue = format ?? ((value: number) => formatMetricValue(value, unit));
   const formatDeltaValue = formatDelta ?? ((delta: number) => formatSignedMetricDelta(delta, unit));
 

@@ -7,6 +7,7 @@ export function KpiStrip() {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
   const causalLog = useGameStore(selectors.causalLog);
+  const recordTutorialSignal = useGameStore((state) => state.recordTutorialSignal);
 
   if (!world || !playerCountryId) {
     return null;
@@ -18,6 +19,7 @@ export function KpiStrip() {
 
   const lastReport = causalLog[causalLog.length - 1];
   const report = lastReport?.countries[playerCountryId] ?? null;
+  const handleTooltipOpen = () => recordTutorialSignal("causal-tooltip-opened");
 
   return (
     <section
@@ -31,6 +33,7 @@ export function KpiStrip() {
         value={country.economy.gdpBillionsUsd}
         metric={report?.gdp}
         unit="billionsUsd"
+        onOpen={handleTooltipOpen}
       />
       <KpiCard
         label="Inflación"
@@ -39,6 +42,7 @@ export function KpiStrip() {
         metric={report?.inflationRate}
         unit="percent"
         invertColor
+        onOpen={handleTooltipOpen}
       />
       <KpiCard
         label="Desempleo"
@@ -47,6 +51,7 @@ export function KpiStrip() {
         metric={report?.unemploymentRate}
         unit="percent"
         invertColor
+        onOpen={handleTooltipOpen}
       />
       <KpiCard
         label="Déficit / Deuda-PIB"
@@ -55,6 +60,7 @@ export function KpiStrip() {
         metric={report?.debtToGdpRatio}
         unit="percent"
         invertColor
+        onOpen={handleTooltipOpen}
         subtitle={
           report === null
             ? "Sin cierre semanal aún"
@@ -67,6 +73,7 @@ export function KpiStrip() {
         value={country.lastFiscalBalanceBillions}
         metric={report?.fiscalBalance}
         unit="billionsUsd"
+        onOpen={handleTooltipOpen}
       />
       <KpiCard
         label="Seguridad"
@@ -75,6 +82,7 @@ export function KpiStrip() {
         metric={report?.securityIndex}
         unit="index"
         align="right"
+        onOpen={handleTooltipOpen}
       />
       <KpiCard
         label="Aprobación"
@@ -83,6 +91,7 @@ export function KpiStrip() {
         metric={report?.governmentApproval}
         unit="index"
         align="right"
+        onOpen={handleTooltipOpen}
       />
       <KpiCard
         label="Estabilidad Social"
@@ -91,6 +100,7 @@ export function KpiStrip() {
         metric={report?.socialStability}
         unit="index"
         align="right"
+        onOpen={handleTooltipOpen}
       />
     </section>
   );

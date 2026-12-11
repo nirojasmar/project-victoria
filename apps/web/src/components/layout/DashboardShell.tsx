@@ -19,6 +19,7 @@ import { KpiStrip } from "./KpiStrip";
 import { TopBar } from "./TopBar";
 import { GlossaryModal } from "../modals/GlossaryModal";
 import { SpotlightTour } from "../onboarding/SpotlightTour";
+import { TutorialMissionBanner } from "../onboarding/TutorialMissionBanner";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
@@ -183,6 +184,7 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
       <main className="mx-auto max-w-[1400px] space-y-4 px-4 py-4">
         <KpiStrip />
         <CrisisBanner />
+        <TutorialMissionBanner />
 
         <nav
           role="tablist"
