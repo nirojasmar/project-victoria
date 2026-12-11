@@ -19,6 +19,7 @@ import { createRng } from "../src/core/rng";
 import { runWorldSimulation } from "../src/core/worldRunner";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
+import { getCrisisDefeatWindow } from "../src/systems/crises";
 import { stepEvents } from "../src/systems/events";
 import { stepFiscal } from "../src/systems/fiscal";
 import { stepPolitics } from "../src/systems/politics";
@@ -55,20 +56,24 @@ describe("presets de dificultad", () => {
 
     expect(standard.crisisThresholdMultiplier).toBe(1);
     expect(standard.shockSeverityMultiplier).toBe(1);
-    expect(standard.fiscalToleranceBonus).toBe(0);
+    expect(standard.riskPremiumDelta).toBe(0);
     expect(standard.approvalDecayMultiplier).toBe(1);
+    expect(standard.approvalRecoveryMultiplier).toBe(1);
 
-    expect(easy.crisisThresholdMultiplier).toBeGreaterThan(1);
-    expect(hard.crisisThresholdMultiplier).toBeLessThan(1);
+    expect(easy.crisisThresholdMultiplier).toBe(1.4);
+    expect(hard.crisisThresholdMultiplier).toBe(0.75);
 
-    expect(easy.shockSeverityMultiplier).toBeLessThan(1);
-    expect(hard.shockSeverityMultiplier).toBeGreaterThan(1);
+    expect(easy.shockSeverityMultiplier).toBe(0.65);
+    expect(hard.shockSeverityMultiplier).toBe(1.35);
 
-    expect(easy.fiscalToleranceBonus).toBeGreaterThan(0);
-    expect(hard.fiscalToleranceBonus).toBeLessThan(0);
+    expect(easy.riskPremiumDelta).toBe(-0.015);
+    expect(hard.riskPremiumDelta).toBe(0.01);
 
-    expect(easy.approvalDecayMultiplier).toBeLessThan(1);
-    expect(hard.approvalDecayMultiplier).toBeGreaterThan(1);
+    expect(easy.approvalDecayMultiplier).toBe(0.65);
+    expect(hard.approvalDecayMultiplier).toBe(1.3);
+
+    expect(easy.approvalRecoveryMultiplier).toBe(1.25);
+    expect(hard.approvalRecoveryMultiplier).toBe(1);
 
     expect(DifficultyLevelSchema.parse("hard")).toBe("hard");
     expect(() => DifficultyLevelSchema.parse("impossible")).toThrow();
@@ -99,6 +104,39 @@ describe("presets de dificultad", () => {
     expect(standardRun.finalState).toEqual(defaultRun.finalState);
     expect(standardRun.history).toEqual(defaultRun.history);
     expect(standardRun.lastReport).toEqual(defaultRun.lastReport);
+  });
+
+  it("produce diferencias medibles entre easy, standard y hard con la misma semilla y políticas", () => {
+    const run = (difficulty: DifficultyLevel) =>
+      runWorldSimulation(PROFILES, {
+        months: 24,
+        seed: "difficulty-comparative",
+        difficulty,
+        playerCountryId: "COL",
+      });
+
+    const easy = run("easy");
+    const standard = run("standard");
+    const hard = run("hard");
+
+    const approval = (result: ReturnType<typeof run>) =>
+      result.finalState.countries.COL!.politics.governmentApproval;
+    const bondYield = (result: ReturnType<typeof run>) =>
+      result.finalState.countries.COL!.fiscal.bondYield10y;
+
+    expect(approval(easy)).toBeGreaterThan(approval(standard));
+    expect(approval(standard)).toBeGreaterThan(approval(hard));
+    expect(bondYield(easy)).toBeLessThan(bondYield(standard));
+    expect(bondYield(standard)).toBeLessThan(bondYield(hard));
+    expect(approval(easy) - approval(hard)).toBeGreaterThan(1);
+    expect(bondYield(hard) - bondYield(easy)).toBeGreaterThan(0.001);
+
+    const easyWindow = getCrisisDefeatWindow(ENGINE_CONFIG, "easy");
+    const standardWindow = getCrisisDefeatWindow(ENGINE_CONFIG, "standard");
+    const hardWindow = getCrisisDefeatWindow(ENGINE_CONFIG, "hard");
+    expect(easyWindow.activationWeeks).toBeGreaterThan(standardWindow.activationWeeks);
+    expect(standardWindow.activationWeeks).toBeGreaterThan(hardWindow.activationWeeks);
+    expect(easyWindow.defeatWeeks).toBeGreaterThan(hardWindow.defeatWeeks);
   });
 
   it("es 100% determinista con la misma semilla en cualquier dificultad", () => {
@@ -149,7 +187,7 @@ describe("impacto en sistemas", () => {
     );
   });
 
-  it("escala shocks negativos de eventos históricos en easy y hard", () => {
+  it("escala shocks negativos de eventos históricos solo en el país del jugador", () => {
     const catalog = WorldEventCatalogSchema.parse({
       description: "Catálogo sintético de prueba",
       events: [
@@ -166,6 +204,9 @@ describe("impacto en sistemas", () => {
               bondYieldShock: 0.01,
               tariffAndSanctionPenalty: 0.2,
             },
+            USA: {
+              governmentApprovalDelta: -4,
+            },
           },
         },
       ],
@@ -174,26 +215,37 @@ describe("impacto en sistemas", () => {
     const easyWorld = createInitialWorldState(PROFILES, {
       mode: "historical_2022",
       difficulty: "easy",
+      playerCountryId: "COL",
     });
     const stdWorld = createInitialWorldState(PROFILES, {
       mode: "historical_2022",
       difficulty: "standard",
+      playerCountryId: "COL",
     });
     const hardWorld = createInitialWorldState(PROFILES, {
       mode: "historical_2022",
       difficulty: "hard",
+      playerCountryId: "COL",
     });
 
     const easyRes = stepEvents(easyWorld, catalog, ENGINE_CONFIG);
     const stdRes = stepEvents(stdWorld, catalog, ENGINE_CONFIG);
     const hardRes = stepEvents(hardWorld, catalog, ENGINE_CONFIG);
 
-    expect(easyRes.oilPriceShockMultiplier).toBeLessThan(stdRes.oilPriceShockMultiplier);
-    expect(hardRes.oilPriceShockMultiplier).toBeGreaterThan(stdRes.oilPriceShockMultiplier);
+    // El shock global de petróleo afecta a todos los países: no escala por dificultad.
+    expect(easyRes.oilPriceShockMultiplier).toBe(stdRes.oilPriceShockMultiplier);
+    expect(hardRes.oilPriceShockMultiplier).toBe(stdRes.oilPriceShockMultiplier);
 
     const easyCol = easyRes.world.countries.COL!;
     const stdCol = stdRes.world.countries.COL!;
     const hardCol = hardRes.world.countries.COL!;
+    const easyUsa = easyRes.world.countries.USA!;
+    const stdUsa = stdRes.world.countries.USA!;
+    const hardUsa = hardRes.world.countries.USA!;
+
+    // El país IA conserva el preset estándar aunque el jugador elija easy/hard.
+    expect(easyUsa.politics.governmentApproval).toBe(stdUsa.politics.governmentApproval);
+    expect(hardUsa.politics.governmentApproval).toBe(stdUsa.politics.governmentApproval);
 
     expect(easyCol.economy.inflationRate).toBeLessThan(stdCol.economy.inflationRate);
     expect(hardCol.economy.inflationRate).toBeGreaterThan(stdCol.economy.inflationRate);
@@ -249,14 +301,17 @@ describe("impacto en sistemas", () => {
     const easyWorld = createInitialWorldState(PROFILES, {
       mode: "historical_2022",
       difficulty: "easy",
+      playerCountryId: "COL",
     });
     const stdWorld = createInitialWorldState(PROFILES, {
       mode: "historical_2022",
       difficulty: "standard",
+      playerCountryId: "COL",
     });
     const hardWorld = createInitialWorldState(PROFILES, {
       mode: "historical_2022",
       difficulty: "hard",
+      playerCountryId: "COL",
     });
 
     const depEasy = stepEvents(easyWorld, depreciationCatalog, ENGINE_CONFIG);
@@ -282,19 +337,19 @@ describe("impacto en sistemas", () => {
     );
   });
 
-  it("modula la prima de riesgo soberano con fiscalToleranceBonus y trazabilidad", () => {
+  it("modula la prima de riesgo soberano con riskPremiumDelta y trazabilidad", () => {
     const world = createInitialWorldState(PROFILES);
     const col = world.countries.COL!;
     const tradeInput = { tariffRevenueMonthly: 0.05 };
 
     const easy = stepFiscal(col, world.global, tradeInput, ENGINE_CONFIG, {
-      fiscalToleranceBonus: DIFFICULTY_PRESETS.easy.fiscalToleranceBonus,
+      fiscalToleranceBonus: -DIFFICULTY_PRESETS.easy.riskPremiumDelta,
     });
     const standard = stepFiscal(col, world.global, tradeInput, ENGINE_CONFIG, {
-      fiscalToleranceBonus: DIFFICULTY_PRESETS.standard.fiscalToleranceBonus,
+      fiscalToleranceBonus: -DIFFICULTY_PRESETS.standard.riskPremiumDelta,
     });
     const hard = stepFiscal(col, world.global, tradeInput, ENGINE_CONFIG, {
-      fiscalToleranceBonus: DIFFICULTY_PRESETS.hard.fiscalToleranceBonus,
+      fiscalToleranceBonus: -DIFFICULTY_PRESETS.hard.riskPremiumDelta,
     });
 
     expect(easy.country.fiscal.bondYield10y).toBeLessThan(
@@ -335,6 +390,37 @@ describe("impacto en sistemas", () => {
       standard.country.politics.governmentApproval,
     );
     expect(hard.country.politics.governmentApproval).toBeLessThan(
+      standard.country.politics.governmentApproval,
+    );
+  });
+
+  it("acelera la recuperación de aprobación en easy sin alterar presiones positivas en hard", () => {
+    const world = createInitialWorldState(PROFILES);
+    const col = world.countries.COL!;
+    const positiveInputs = {
+      taxChangeDelta: -0.02,
+      monthlyGdpPerCapitaGrowth: 0.006,
+      inflationRate: 0.02,
+      unemploymentRate: 0.05,
+    };
+
+    const easy = stepPolitics(col, positiveInputs, ENGINE_CONFIG, {
+      approvalDecayMultiplier: DIFFICULTY_PRESETS.easy.approvalDecayMultiplier,
+      approvalRecoveryMultiplier: DIFFICULTY_PRESETS.easy.approvalRecoveryMultiplier,
+    });
+    const standard = stepPolitics(col, positiveInputs, ENGINE_CONFIG, {
+      approvalDecayMultiplier: DIFFICULTY_PRESETS.standard.approvalDecayMultiplier,
+      approvalRecoveryMultiplier: DIFFICULTY_PRESETS.standard.approvalRecoveryMultiplier,
+    });
+    const hard = stepPolitics(col, positiveInputs, ENGINE_CONFIG, {
+      approvalDecayMultiplier: DIFFICULTY_PRESETS.hard.approvalDecayMultiplier,
+      approvalRecoveryMultiplier: DIFFICULTY_PRESETS.hard.approvalRecoveryMultiplier,
+    });
+
+    expect(easy.country.politics.governmentApproval).toBeGreaterThan(
+      standard.country.politics.governmentApproval,
+    );
+    expect(hard.country.politics.governmentApproval).toBe(
       standard.country.politics.governmentApproval,
     );
   });

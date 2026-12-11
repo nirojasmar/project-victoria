@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { historyDate, type DifficultyLevel, type PolicyDecisions } from "@victoria/engine";
+import {
+  getDifficultyPreset,
+  historyDate,
+  type DifficultyLevel,
+  type PolicyDecisions,
+} from "@victoria/engine";
 import { formatDateLabel, formatWeekProgress } from "../../lib/formatters";
 import { getCountryProfile } from "../../lib/countryCatalog";
 import { getCountryFlag } from "../../lib/icons";
@@ -17,6 +22,23 @@ const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
   standard: "Estándar",
   hard: "Realista",
 };
+
+/** Tooltip informativo derivado del preset; sin coeficientes duplicados en la UI. */
+function describeDifficulty(difficulty: DifficultyLevel): string {
+  const preset = getDifficultyPreset(difficulty);
+  const premium =
+    preset.riskPremiumDelta === 0
+      ? "sin ajuste"
+      : `${preset.riskPremiumDelta > 0 ? "+" : ""}${(preset.riskPremiumDelta * 100).toFixed(1)} pp`;
+  return [
+    preset.description,
+    `Desgaste de aprobación: ×${preset.approvalDecayMultiplier.toFixed(2)}`,
+    `Recuperación de aprobación: ×${preset.approvalRecoveryMultiplier.toFixed(2)}`,
+    `Prima de riesgo: ${premium}`,
+    `Severidad de shocks: ×${preset.shockSeverityMultiplier.toFixed(2)}`,
+    `Ventana de crisis: ×${preset.crisisThresholdMultiplier.toFixed(2)}`,
+  ].join("\n");
+}
 
 /** Número de cambios de política definidos en el borrador. */
 function countStagedPolicies(policies: PolicyDecisions): number {
@@ -137,6 +159,7 @@ export function TopBar({ onOpenSaveModal, onOpenGlossary, onOpenTutorial }: TopB
             </span>
             <span
               data-testid="difficulty-badge"
+              title={describeDifficulty(difficulty)}
               className="rounded-full border border-emerald-700 bg-emerald-950 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-300"
             >
               {DIFFICULTY_LABELS[difficulty]}
