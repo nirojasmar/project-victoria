@@ -49,7 +49,7 @@ La hoja de ruta avanza por entregas incrementales:
 2. **Motor headless para un país** (completada): tick mensual, sistemas económicos y fiscales, y un ejecutor de consola para partidas de diez años.
 3. **Mundo interconectado e IA básica** (completada): comercio entre los países y RdM, mercados globales, choques y eventos, y decisiones de los países controlados por la computadora.
 4. **Dashboard jugable — MVP v0.1** (completada): selección de país, indicadores, controles de gestión, explicaciones causales, gráficas e historial.
-5. **Jugabilidad semanal, crisis y *Buzón* — v0.2 Jugable** (completada): 480 ticks, dificultad, seguridad, *Journal*, eventos interactivos, derrota/hito y guardado `v0.2.0`.
+5. **Jugabilidad semanal, persistencia y onboarding — v0.2.2** (completada): 480 ticks, dificultad, seguridad, *Journal*, eventos históricos 2022–2026, previsión *What-If*, cadenas de eventos, guardado en IndexedDB `v0.3.0`, *Spotlight* y *Partida Tutorial*.
 6. **Profundidad socioeconómica y política:** bienes estratégicos, reformas, proyectos de infraestructura concretos y diplomacia económica.
 7. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
 8. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
@@ -79,9 +79,9 @@ La Fase 2 se ejecutó en seis olas:
 
 ## Estado actual
 
-Las Fases 1, 2, 3 y 3.5 están completadas: el **v0.2 Jugable** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante **480 ticks semanales** (10 años), con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país y dificultad, avanzar semanas, gestionar políticas, seguir los indicadores con explicaciones causales, ver gráficas e historial, resolver eventos desde el *Buzón*, consultar el *Journal* y guardar/recargar partidas `v0.2.0`.
+Las Fases 1, 2, 3, 3.5 y 3.6 están completadas: el **v0.2.2** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante **480 ticks semanales** (10 años), con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país, dificultad o *Partida Tutorial*, avanzar semanas, gestionar políticas con previsión *What-If*, seguir los indicadores con explicaciones causales, ver gráficas e historial, resolver eventos y cadenas desde el *Buzón*, consultar el *Journal* y guardar, sobrescribir, exportar o eliminar partidas `v0.3.0` en IndexedDB.
 
-Los 13 perfiles se validan con Zod y la cobertura es de **801 pruebas** (541 del motor, 27 del CLI y 233 de la web), más un `it.fails` documentado. Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego.
+Los 13 perfiles se validan con Zod y la cobertura es de **887 pruebas** (579 del motor, 27 del CLI y 281 de la web), más un `it.fails` documentado. Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos históricos 2022–2026, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego, incluidas las cadenas de eventos y la persistencia en IndexedDB.
 
 Las dependencias están al día (Vitest 5.1.2 y Zod 4.6.7), con las alertas de seguridad resueltas.
 
@@ -116,14 +116,15 @@ Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA
 
 ### Dashboard
 
-`pnpm dev` levanta la aplicación web. Al abrirla se elige uno de los 12 países jugables, la dificultad y la semilla, y se entra a una partida de 480 semanas. Desde el dashboard se puede:
+`pnpm dev` levanta la aplicación web. Al abrirla se elige uno de los 12 países jugables, la dificultad y la semilla, o se inicia directamente la *Partida Tutorial* (Colombia, dificultad fácil, semilla fija) con cinco misiones guiadas. Desde el dashboard se puede:
 
 - Avanzar semana a semana (o un mes), pausar y cambiar la velocidad.
 - Consultar los KPIs principales; el desglose causal de PIB, inflación y aprobación explica qué factores empujaron el cambio del último tick.
-- Revisar avisos del país (inflación, deuda, infraestructura, aprobación, seguridad), gráficas e historial.
-- Ajustar impuestos, gasto, infraestructura y política monetaria con sliders e input numérico exacto.
-- Resolver eventos interactivos en el *Buzón* y seguir objetivos, modificadores y seguridad en el *Journal*.
-- Guardar y recargar la partida `v0.2.0` sin perder la continuidad de la simulación.
+- Revisar avisos del país (inflación, deuda, infraestructura, aprobación, seguridad), el banner de crisis con cuenta regresiva, gráficas e historial.
+- Ajustar impuestos, gasto, infraestructura y política monetaria con sliders e input numérico exacto, viendo la previsión *What-If* antes de aplicar los cambios.
+- Resolver eventos interactivos y seguir cadenas ramificadas en el *Buzón*, y consultar objetivos, modificadores y seguridad en el *Journal*.
+- Seguir el *Spotlight* contextual de cada pestaña y las misiones del tutorial sin bloquear la partida.
+- Guardar, sobrescribir, cargar o eliminar partidas `v0.3.0` en IndexedDB, además de exportar e importar `.json` y usar el autoguardado.
 
 El motor corre en un Web Worker; la interfaz solo lee estado y resultados. Para añadir un país jugable basta con un JSON en [`packages/data/countries/`](packages/data/countries/) y registrarlo en el manifiesto [`packages/data/src/index.ts`](packages/data/src/index.ts), sin tocar React ni el motor.
 
