@@ -1,4 +1,11 @@
 import { useRef, useState, type KeyboardEvent } from "react";
+import {
+  CRISIS_IDS,
+  CRISIS_LABELS,
+  ENGINE_CONFIG,
+  getCrisisDefeatWindow,
+  type CrisisId,
+} from "@victoria/engine";
 import type { DashboardTab } from "../../store/useGameStore";
 import { selectors, useGameStore } from "../../store/useGameStore";
 import { TAB_ICONS } from "../../lib/icons";
@@ -39,6 +46,64 @@ const TABS: readonly TabDefinition[] = [
   { id: "charts", label: "Gráficas" },
   { id: "inbox", label: "Buzón" },
 ];
+
+/** Crisis cuya actividad sostenida termina la partida (coincide con `stepWorld`). */
+const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
+
+/**
+ * Banner fijo bajo los KPIs: muestra cualquier crisis en aviso o activa y la
+ * cuenta regresiva derivada de la misma ventana que usa el motor.
+ */
+function CrisisBanner() {
+  const world = useGameStore(selectors.world);
+  const playerCountryId = useGameStore(selectors.playerCountryId);
+  const difficulty = useGameStore(selectors.difficulty);
+  if (!world || !playerCountryId) {
+    return null;
+  }
+  const country = world.countries[playerCountryId];
+  if (!country) {
+    return null;
+  }
+
+  const alerts = CRISIS_IDS.filter(
+    (id) => country.crises[id].status !== "inactive",
+  );
+  if (alerts.length === 0) {
+    return null;
+  }
+
+  const window = getCrisisDefeatWindow(ENGINE_CONFIG, difficulty);
+  return (
+    <div
+      role="alert"
+      data-testid="crisis-banner"
+      className="rounded-lg border border-rose-700 bg-rose-950/60 px-3 py-2 text-sm text-rose-100"
+    >
+      <ul className="space-y-1">
+        {alerts.map((id) => {
+          const state = country.crises[id];
+          const isDefeat = DEFEAT_CRISES.includes(id);
+          const counter =
+            state.status === "active" && isDefeat
+              ? `Semana ${state.severityWeeks}/${window.totalWeeks} antes de destitución`
+              : state.status === "warning" && isDefeat
+                ? `Semana ${state.severityWeeks}/${window.activationWeeks} antes de activación`
+                : state.status === "active"
+                  ? `Activa desde hace ${state.severityWeeks} semanas`
+                  : `Aviso: ${state.severityWeeks} semanas consecutivas`;
+          return (
+            <li key={id} data-testid={`crisis-banner-${id}`}>
+              <span aria-hidden="true">{state.status === "active" ? "🚨" : "⚠️"}</span>{" "}
+              <strong>{CRISIS_LABELS[id]}</strong> —{" "}
+              {state.status === "active" ? "crisis activa" : "en aviso"} — {counter}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
   const activeTab = useGameStore(selectors.activeTab);
@@ -92,6 +157,7 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
       />
       <main className="mx-auto max-w-[1400px] space-y-4 px-4 py-4">
         <KpiStrip />
+        <CrisisBanner />
 
         <nav
           role="tablist"

@@ -608,7 +608,7 @@ describe("stepWorld: seguridad, journal y crisis", () => {
       usa.fiscal.debtToGdpRatio = 2;
       usa.fiscal.debtBillionsUsd = usa.economy.gdpBillionsUsd * 2;
       usa.fiscal.bondYield10y = 0.2;
-      usa.crises.debt = { status: "active", severityWeeks: 30 };
+      usa.crises.debt = { status: "active", severityWeeks: 12 };
       return world;
     };
 

@@ -11,8 +11,12 @@ export const ENGINE_CONFIG = {
   },
 
   gameStatus: {
-    /** Semanas consecutivas de crisis activa que provocan la derrota (× dificultad). */
-    maxCrisisWeeksBeforeDefeat: 30,
+    /**
+     * Semanas que una crisis letal debe permanecer activa para provocar la
+     * derrota (× dificultad). Con `crises.activePersistenceWeeks = 3`, la
+     * derrota llega 16 semanas después del primer aviso crítico en `standard`.
+     */
+    maxCrisisWeeksBeforeDefeat: 14,
     /** Hito de 10 años: 10 × ticksPerYear. */
     milestoneTicks: 480,
   },
@@ -462,7 +466,7 @@ export const ENGINE_CONFIG = {
 
   crises: {
     /** Semanas consecutivas en umbral crítico antes de declarar la crisis activa. */
-    activePersistenceWeeks: 4,
+    activePersistenceWeeks: 3,
     /** Semanas que cede el contador por cada semana sin condiciones de riesgo. */
     recoveryStepWeeks: 1,
     /** Techo del rendimiento soberano tras los saltos de prima de riesgo. */
@@ -471,13 +475,16 @@ export const ENGINE_CONFIG = {
     maxExchangeRateIndex: 1000,
     debt: {
       debtToGdpWarningThreshold: 1.4,
-      debtToGdpCriticalThreshold: 1.6,
-      bondYieldWarningThreshold: 0.14,
-      bondYieldCriticalThreshold: 0.18,
-      /** Deuda alta combinada con déficit anualizado extremo también activa. */
+      /** Deuda extrema sostenida: 150% del PIB. */
+      debtToGdpCriticalThreshold: 1.5,
+      bondYieldWarningThreshold: 0.08,
+      /** Bono a 10 años alto: 10% anual. */
+      bondYieldCriticalThreshold: 0.1,
+      /** Deuda alta combinada con déficit primario anualizado extremo también activa. */
       chronicDeficitDebtThreshold: 1.5,
-      deficitToGdpWarningThreshold: 0.08,
-      deficitToGdpCriticalThreshold: 0.12,
+      deficitToGdpWarningThreshold: 0.06,
+      /** Déficit primario anualizado extremo: 8% del PIB. */
+      deficitToGdpCriticalThreshold: 0.08,
       effects: {
         // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
         investmentClimate: { warning: 0, active: 4 },

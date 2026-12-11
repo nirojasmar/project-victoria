@@ -24,7 +24,7 @@ import {
   type WorldState,
 } from "../schema/worldState";
 import { decideAiPolicies } from "../systems/ai";
-import { stepCrises } from "../systems/crises";
+import { getCrisisDefeatWindow, stepCrises } from "../systems/crises";
 import { stepDemographics } from "../systems/demographics";
 import { stepEconomy, type EconomyStepResult } from "../systems/economy";
 import { stepEvents, type SectorGrowthShocks } from "../systems/events";
@@ -652,25 +652,12 @@ export function stepWorld(
   const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
   const nextTick = world.tick + 1;
-  const activationThresholdWeeks = Math.max(
-    1,
-    Math.round(
-      config.crises.activePersistenceWeeks *
-        difficultyPreset.crisisThresholdMultiplier,
-    ),
-  );
-  const defeatThresholdWeeks = Math.max(
-    1,
-    Math.round(
-      config.gameStatus.maxCrisisWeeksBeforeDefeat *
-        difficultyPreset.crisisThresholdMultiplier,
-    ),
-  );
+  const defeatWindow = getCrisisDefeatWindow(config, world.difficulty);
   const gameStatus = resolveGameStatus(
     previousGameStatus,
     playerCountryId === undefined ? undefined : finalCountries[playerCountryId],
-    activationThresholdWeeks,
-    defeatThresholdWeeks,
+    defeatWindow.activationWeeks,
+    defeatWindow.defeatWeeks,
     config.gameStatus.milestoneTicks,
     nextTick,
   );
