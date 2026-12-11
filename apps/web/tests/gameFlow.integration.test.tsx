@@ -250,7 +250,7 @@ describe("flujo completo de juego", () => {
     expect(screen.getByTestId("journal-entry-col_pacification")).toHaveTextContent(
       "Pacificación y Control Territorial",
     );
-    expect(screen.getByTestId("journal-weeks-col_pacification")).toHaveTextContent("0/24");
+    expect(screen.getByTestId("journal-weeks-col_pacification")).toHaveTextContent("0/48");
     expect(screen.getByTestId("security-panel")).toBeInTheDocument();
     expect(screen.getByTestId("security-index-value")).toHaveTextContent(/\d/);
     expect(screen.getByTestId("security-conflict-severity")).toHaveTextContent(/\d/);
