@@ -1212,6 +1212,615 @@
           }
         }
       ]
+    },
+    {
+      "id": "tax_reform_proposal",
+      "title": "Presión por una gran reforma tributaria",
+      "description": "El déficit fiscal y la presión social empujan al Gobierno a replantear el sistema tributario para ampliar la recaudación.",
+      "category": "economy",
+      "triggerConditions": [
+        { "metric": "fiscalBalancePctGdp", "operator": "<=", "threshold": -0.03, "label": "El déficit anual supera el 3 % del PIB" }
+      ],
+      "weeklyProbability": 0.02,
+      "cooldownWeeks": 40,
+      "onJournalCompleted": "col_fiscal_rule",
+      "forbidsFlags": ["tax_reform_active", "tax_reform_done"],
+      "chainId": "tax_reform",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "negotiate_reform",
+          "label": "Abrir una negociación tributaria",
+          "description": "Se convoca a empresarios, sindicatos y oposición para acordar una reforma gradual.",
+          "tradeoffSummary": "Reduce el riesgo político, pero exige concesiones y retrasa la recaudación.",
+          "effects": {
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": ["tax_reform_active"],
+          "nextEventId": "tax_reform_negotiation",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "postpone_reform",
+          "label": "Aplazar la reforma",
+          "description": "Se mantiene el sistema vigente y se recorta el gasto para contener el déficit.",
+          "tradeoffSummary": "Evita el conflicto inmediato, pero perpetúa el déficit y el desgaste fiscal.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "socialStabilityDelta": 2
+          },
+          "setsFlags": ["tax_reform_done"]
+        }
+      ]
+    },
+    {
+      "id": "tax_reform_negotiation",
+      "title": "Negociación de la reforma tributaria",
+      "description": "La mesa tripartita discute la amplitud de la reforma: bases, tasas y compensaciones.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["tax_reform_active"],
+      "forbidsFlags": ["tax_reform_done"],
+      "chainId": "tax_reform",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "comprehensive_reform",
+          "label": "Reforma integral",
+          "description": "Se amplía la base, se gravan las rentas altas y se simplifican las deducciones.",
+          "tradeoffSummary": "Mayor recaudación potencial, con fuerte resistencia política.",
+          "effects": {
+            "governmentApprovalDelta": -3,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": ["tax_reform_bold"],
+          "nextEventId": "tax_reform_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "minimal_reform",
+          "label": "Reforma mínima",
+          "description": "Se ajustan pocas tasas y se compensa a los sectores más afectados.",
+          "tradeoffSummary": "Menor conflicto, pero alivio fiscal limitado.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": ["tax_reform_gradual"],
+          "nextEventId": "tax_reform_outcome",
+          "chainDelayWeeks": 10
+        }
+      ]
+    },
+    {
+      "id": "tax_reform_outcome",
+      "title": "Cierre de la reforma tributaria",
+      "description": "Llega el momento de implementar el acuerdo y medir su impacto sobre la formalización y la inversión.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["tax_reform_active"],
+      "forbidsFlags": ["tax_reform_done"],
+      "chainId": "tax_reform",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "gradual_implementation",
+          "label": "Implementación gradual con incentivos",
+          "description": "Se despliega la reforma por fases y se premia la formalización voluntaria.",
+          "tradeoffSummary": "Mejora la recaudación y la confianza, con efectos más lentos.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 2
+          },
+          "grantsModifier": {
+            "id": "tax_formalization_boost",
+            "name": "Formalización y recaudación",
+            "description": "La reforma gradual incorpora contribuyentes y refuerza la base tributaria.",
+            "severity": 0.6,
+            "effects": {
+              "taxCollection": 0.008,
+              "stability": 4,
+              "investmentClimate": 2,
+              "gdpGrowthAnnual": 0.002
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["tax_reform_done"],
+          "clearsFlags": ["tax_reform_active"]
+        },
+        {
+          "id": "shock_implementation",
+          "label": "Aplicación inmediata y generalizada",
+          "description": "Se aplican todas las alícuotas de golpe y se fiscaliza con dureza.",
+          "tradeoffSummary": "Sube la recaudación de corto plazo, pero dispara la fuga de capitales.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 5,
+            "governmentApprovalDelta": -4
+          },
+          "grantsModifier": {
+            "id": "capital_flight_pressure",
+            "name": "Fuga de capitales",
+            "description": "La carga y la incertidumbre expulsan inversión y ahorro hacia el exterior.",
+            "severity": 0.7,
+            "effects": {
+              "investmentClimate": -8,
+              "gdpGrowthAnnual": -0.005,
+              "stability": -3
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["tax_reform_done"],
+          "clearsFlags": ["tax_reform_active"]
+        },
+        {
+          "id": "archive_reform",
+          "label": "Archivar la reforma",
+          "description": "El acuerdo se diluye y se mantiene el sistema anterior con ajustes menores.",
+          "tradeoffSummary": "Calma política con avances fiscales casi nulos.",
+          "effects": {
+            "governmentApprovalDelta": -1,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": ["tax_reform_done"],
+          "clearsFlags": ["tax_reform_active"]
+        }
+      ]
+    },
+    {
+      "id": "pacification_offensive",
+      "title": "Ofensiva de pacificación",
+      "description": "El conflicto interno sigue activo y el Gobierno debe elegir entre inversión social y mano dura para recuperar el territorio.",
+      "category": "security",
+      "triggerConditions": [
+        { "metric": "internalConflictSeverity", "operator": ">=", "threshold": 0.4, "label": "El conflicto interno es severo" }
+      ],
+      "weeklyProbability": 0.025,
+      "cooldownWeeks": 36,
+      "onJournalCompleted": "col_pacification",
+      "forbidsFlags": ["pacification_active", "pacification_done"],
+      "chainId": "pacification",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "social_investment_path",
+          "label": "Inversión social e institucional",
+          "description": "Se prioriza presencia del Estado, servicios básicos y justicia en las zonas más golpeadas.",
+          "tradeoffSummary": "Ataca las causas del conflicto con alto coste fiscal y resultados lentos.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -4,
+            "socialStabilityDelta": 3,
+            "securityIndexDelta": 1
+          },
+          "setsFlags": ["pacification_active"],
+          "nextEventId": "pacification_dialogue",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "hard_line_path",
+          "label": "Ofensiva de seguridad",
+          "description": "Se despliega fuerza pública y se recupera el control territorial por la vía militar.",
+          "tradeoffSummary": "Mejora la seguridad de corto plazo, pero tensiona la estabilidad social.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "securityIndexDelta": 4,
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": -3
+          },
+          "setsFlags": ["pacification_active"],
+          "nextEventId": "pacification_dialogue",
+          "chainDelayWeeks": 8
+        }
+      ]
+    },
+    {
+      "id": "pacification_dialogue",
+      "title": "Mesa de pacificación",
+      "description": "Las facciones y la sociedad civil se sientan a negociar el futuro del proceso de paz.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["pacification_active"],
+      "forbidsFlags": ["pacification_done"],
+      "chainId": "pacification",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "peace_agreement",
+          "label": "Acuerdo de paz y reintegración",
+          "description": "Se firma un acuerdo con garantías de reintegración y presencia estatal.",
+          "tradeoffSummary": "Abre un dividendo de paz, con riesgos de incumplimiento.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 2
+          },
+          "nextEventId": "pacification_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "prolonged_hard_line",
+          "label": "Mantener la mano dura",
+          "description": "Se descarta negociar y se prolonga la campaña de seguridad.",
+          "tradeoffSummary": "Sostiene la presión militar, pero erosiona la legitimidad y la estabilidad.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": -1
+          },
+          "nextEventId": "pacification_outcome",
+          "chainDelayWeeks": 10
+        }
+      ]
+    },
+    {
+      "id": "pacification_outcome",
+      "title": "Balance del proceso de pacificación",
+      "description": "El país evalúa si el proceso redujo la violencia o si el conflicto se recrudeció.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["pacification_active"],
+      "forbidsFlags": ["pacification_done"],
+      "chainId": "pacification",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "peace_dividend",
+          "label": "Consolidar el dividendo de paz",
+          "description": "Se sostienen las garantías, la reintegración y la inversión en los territorios.",
+          "tradeoffSummary": "Mejora seguridad, estabilidad e inversión de forma duradera.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2
+          },
+          "grantsModifier": {
+            "id": "peace_dividend",
+            "name": "Dividendo de paz",
+            "description": "La reducción del conflicto libera recursos y mejora el clima social y económico.",
+            "severity": 0.65,
+            "effects": {
+              "stability": 7,
+              "securityIndex": 5,
+              "investmentClimate": 4,
+              "gdpGrowthAnnual": 0.003
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["pacification_done"],
+          "clearsFlags": ["pacification_active"]
+        },
+        {
+          "id": "conflict_relapse",
+          "label": "Reconocer el recrudecimiento",
+          "description": "El proceso se rompe y el conflicto vuelve con más fuerza en varias regiones.",
+          "tradeoffSummary": "Castiga seguridad, estabilidad e inversión durante años.",
+          "effects": {
+            "governmentApprovalDelta": -3
+          },
+          "grantsModifier": {
+            "id": "conflict_relapse",
+            "name": "Recrudecimiento del conflicto",
+            "description": "La violencia se extiende y encarece la actividad económica en el territorio.",
+            "severity": 0.8,
+            "effects": {
+              "stability": -9,
+              "securityIndex": -7,
+              "investmentClimate": -6,
+              "gdpGrowthAnnual": -0.004
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["pacification_done"],
+          "clearsFlags": ["pacification_active"]
+        }
+      ]
+    },
+    {
+      "id": "currency_crisis_imf",
+      "title": "Crisis cambiaria y rescate financiero",
+      "description": "Las reservas se agotan y el país debe elegir entre un acuerdo con el FMI o controles cambiarios.",
+      "category": "foreign",
+      "triggerConditions": [
+        { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 30, "label": "Las reservas internacionales están en mínimos" }
+      ],
+      "weeklyProbability": 0.025,
+      "cooldownWeeks": 36,
+      "onJournalCompleted": "col_fiscal_rule",
+      "forbidsFlags": ["imf_active", "imf_done"],
+      "chainId": "imf_program",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "seek_imf",
+          "label": "Iniciar conversaciones con el FMI",
+          "description": "Se busca un programa de financiamiento con condiciones de ajuste y transparencia.",
+          "tradeoffSummary": "Aporta credibilidad y divisas, pero exige ajuste y sacrificio político.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": ["imf_active"],
+          "nextEventId": "imf_conditions",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "impose_controls",
+          "label": "Imponer controles cambiarios",
+          "description": "Se restringe la compra de divisas y se raciona el acceso al mercado oficial.",
+          "tradeoffSummary": "Frena la salida de reservas, pero ahuyenta inversión y comercio.",
+          "effects": {
+            "reservesBillionsUsd": 2,
+            "investmentClimateDelta": -3,
+            "exchangeRateShock": -2
+          },
+          "setsFlags": ["imf_active"],
+          "nextEventId": "imf_conditions",
+          "chainDelayWeeks": 8
+        }
+      ]
+    },
+    {
+      "id": "imf_conditions",
+      "title": "Condicionalidad del acuerdo",
+      "description": "El FMI presenta metas fiscales y reformas exigidas para desembolsar el programa.",
+      "category": "foreign",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["imf_active"],
+      "forbidsFlags": ["imf_done"],
+      "chainId": "imf_program",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "accept_conditionality",
+          "label": "Aceptar la condicionalidad",
+          "description": "Se firma el programa con ajuste fiscal, metas de reservas y reformas estructurales.",
+          "tradeoffSummary": "Desbloquea financiamiento y confianza, con coste social y político.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 4,
+            "governmentApprovalDelta": -4,
+            "investmentClimateDelta": 2
+          },
+          "nextEventId": "imf_program_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "reject_imf",
+          "label": "Rechazar el acuerdo y mantener controles",
+          "description": "Se descarta el programa y se sostiene la economía con administración cambiaria.",
+          "tradeoffSummary": "Preserva autonomía, pero profundiza el aislamiento y la inflación.",
+          "effects": {
+            "reservesBillionsUsd": 1,
+            "inflationShock": 0.008,
+            "governmentApprovalDelta": 2
+          },
+          "nextEventId": "imf_program_outcome",
+          "chainDelayWeeks": 10
+        }
+      ]
+    },
+    {
+      "id": "imf_program_outcome",
+      "title": "Resultado del programa financiero",
+      "description": "El mercado evalúa si el país recuperó el acceso al crédito o quedó aislado.",
+      "category": "foreign",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["imf_active"],
+      "forbidsFlags": ["imf_done"],
+      "chainId": "imf_program",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "credible_program",
+          "label": "Consolidar un programa creíble",
+          "description": "Se cumplen las metas y se reabre el acceso a los mercados internacionales.",
+          "tradeoffSummary": "Restaura confianza y baja la prima de riesgo de forma sostenida.",
+          "effects": {
+            "reservesBillionsUsd": 4,
+            "bondYieldShock": -0.01
+          },
+          "grantsModifier": {
+            "id": "imf_confidence",
+            "name": "Confianza financiera restaurada",
+            "description": "El cumplimiento del programa reduce el riesgo país y atrae inversión.",
+            "severity": 0.6,
+            "effects": {
+              "investmentClimate": 7,
+              "inflationAnnual": -0.01,
+              "gdpGrowthAnnual": 0.002
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["imf_done"],
+          "clearsFlags": ["imf_active"]
+        },
+        {
+          "id": "financial_isolation",
+          "label": "Asumir el aislamiento financiero",
+          "description": "Sin acuerdo, el país queda fuera de los mercados y depende del racionamiento de divisas.",
+          "tradeoffSummary": "Compra autonomía política a cambio de inversión, crecimiento y estabilidad de precios.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "reservesBillionsUsd": -2
+          },
+          "grantsModifier": {
+            "id": "financial_isolation",
+            "name": "Aislamiento financiero",
+            "description": "La falta de financiamiento encarece el capital y presiona la inflación.",
+            "severity": 0.75,
+            "effects": {
+              "investmentClimate": -9,
+              "gdpGrowthAnnual": -0.006,
+              "inflationAnnual": 0.01
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["imf_done"],
+          "clearsFlags": ["imf_active"]
+        }
+      ]
+    },
+    {
+      "id": "tech_policy_debate",
+      "title": "Estrategia de innovación y polo tecnológico",
+      "description": "El auge de telecomunicaciones y el gasto en I+D abren la discusión sobre cómo impulsar el sector tecnológico.",
+      "category": "technology",
+      "triggerConditions": [
+        { "metric": "technologyShare", "operator": ">=", "threshold": 0.04, "label": "El sector tecnológico alcanza escala estratégica" },
+        { "metric": "telecom", "operator": ">=", "threshold": 80, "label": "La conectividad permite escalar el ecosistema" }
+      ],
+      "weeklyProbability": 0.02,
+      "cooldownWeeks": 40,
+      "forbidsFlags": ["tech_policy_active", "tech_policy_done"],
+      "chainId": "tech_policy",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "startup_incentives",
+          "label": "Incentivar startups y capital privado",
+          "description": "Se ofrecen incentivos fiscales, fondos de riesgo y compras públicas a empresas jóvenes.",
+          "tradeoffSummary": "Dinamiza la innovación con coste fiscal y resultados inciertos.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": ["tech_policy_active"],
+          "nextEventId": "tech_policy_implementation",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "state_monopoly",
+          "label": "Crear un polo tecnológico estatal",
+          "description": "El Estado concentra la inversión en una empresa pública de tecnología y telecomunicaciones.",
+          "tradeoffSummary": "Control político y escala rápida, con riesgo de rigidez y clientelismo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -3,
+            "governmentApprovalDelta": 1,
+            "investmentClimateDelta": -2
+          },
+          "setsFlags": ["tech_policy_active"],
+          "nextEventId": "tech_policy_implementation",
+          "chainDelayWeeks": 8
+        }
+      ]
+    },
+    {
+      "id": "tech_policy_implementation",
+      "title": "Implementación del polo tecnológico",
+      "description": "El modelo elegido empieza a operar y define quién captura las rentas del sector.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["tech_policy_active"],
+      "forbidsFlags": ["tech_policy_done"],
+      "chainId": "tech_policy",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "open_ecosystem",
+          "label": "Abrir el ecosistema a la competencia",
+          "description": "Se permiten proveedores privados y se protege la propiedad intelectual.",
+          "tradeoffSummary": "Atrae talento y capital, con más competencia para el campeón local.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": -1
+          },
+          "nextEventId": "tech_policy_outcome",
+          "chainDelayWeeks": 10
+        },
+        {
+          "id": "consolidate_monopoly",
+          "label": "Consolidar el monopolio estatal",
+          "description": "Se concentran contratos y datos en la empresa pública para asegurar su viabilidad.",
+          "tradeoffSummary": "Asegura control y empleo, pero sofoca la innovación privada.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 1
+          },
+          "nextEventId": "tech_policy_outcome",
+          "chainDelayWeeks": 10
+        }
+      ]
+    },
+    {
+      "id": "tech_policy_outcome",
+      "title": "Madurez del polo tecnológico",
+      "description": "El sector tecnológico muestra si el modelo elegido elevó la productividad o instaló rigideces.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": ["tech_policy_active"],
+      "forbidsFlags": ["tech_policy_done"],
+      "chainId": "tech_policy",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "tech_productivity_boom",
+          "label": "Aprovechar el salto de productividad",
+          "description": "El ecosistema genera difusión tecnológica hacia el resto de la economía.",
+          "tradeoffSummary": "Mejora productividad e inversión de forma duradera.",
+          "effects": {
+            "gdpGrowthShock": 0.004,
+            "governmentApprovalDelta": 1
+          },
+          "grantsModifier": {
+            "id": "tech_productivity",
+            "name": "Productividad tecnológica",
+            "description": "La innovación se difunde y eleva la eficiencia del aparato productivo.",
+            "severity": 0.6,
+            "effects": {
+              "investmentClimate": 5,
+              "gdpGrowthAnnual": 0.004,
+              "transport": 1
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["tech_policy_done"],
+          "clearsFlags": ["tech_policy_active"]
+        },
+        {
+          "id": "state_rigidity",
+          "label": "Sostener la rigidez estatal",
+          "description": "El monopolio se burocratiza y frena la entrada de nuevos actores.",
+          "tradeoffSummary": "Preserva ingresos fiscales, pero lastra inversión y crecimiento.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2
+          },
+          "grantsModifier": {
+            "id": "state_rigidity",
+            "name": "Rigidez estatal",
+            "description": "La concentración estatal reduce la competencia y la adopción tecnológica.",
+            "severity": 0.65,
+            "effects": {
+              "investmentClimate": -5,
+              "gdpGrowthAnnual": -0.003,
+              "taxCollection": 0.002
+            },
+            "isRemovable": true
+          },
+          "setsFlags": ["tech_policy_done"],
+          "clearsFlags": ["tech_policy_active"]
+        }
+      ]
     }
   ]
 }
