@@ -3,10 +3,12 @@ import { getDifficultyPreset } from "../config/difficulty";
 import { assertFinite, clamp } from "../core/math";
 import type { CountryRuntimeState, PolicyDecisions } from "../schema/simulationState";
 import type { CountryId, WorldState } from "../schema/worldState";
+import { stepDemographics } from "../systems/demographics";
+import { stepEconomy } from "../systems/economy";
 import { type FiscalDifficultyOptions, stepFiscal } from "../systems/fiscal";
 import { stepInflation } from "../systems/inflation";
 import { type InfrastructureId, stepInfrastructure } from "../systems/infrastructure";
-import { computeInvestmentClimateTarget } from "../systems/investment";
+import { computeInvestmentClimateTarget, stepInvestmentClimate } from "../systems/investment";
 import { stepLabor } from "../systems/labor";
 import { POLICY_LIMITS, applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
@@ -175,13 +177,27 @@ export function computeInfrastructureEquilibrium(
       country.fiscal.budgetPctGdp.infrastructure *
       corruptionEfficiency;
     const structural = id === "transport" ? structuralWeekly : 0;
-    const equilibrium =
-      investmentCoefficient <= 0
-        ? infrastructure.minIndex
-        : infrastructure.diminishingReturnsScale *
-          (1 -
-            (infrastructure.monthlyDepreciation[id] / time.weeksPerMonth - structural) /
-              investmentCoefficient);
+    let equilibrium: number;
+    if (investmentCoefficient <= 0) {
+      const netStructuralWeekly =
+        structural - infrastructure.monthlyDepreciation[id] / time.weeksPerMonth;
+      equilibrium =
+        netStructuralWeekly > 0
+          ? infrastructure.maxIndex
+          : netStructuralWeekly < 0
+            ? infrastructure.minIndex
+            : clamp(
+                country.infrastructure[id],
+                infrastructure.minIndex,
+                infrastructure.maxIndex,
+              );
+    } else {
+      equilibrium =
+        infrastructure.diminishingReturnsScale *
+        (1 -
+          (infrastructure.monthlyDepreciation[id] / time.weeksPerMonth - structural) /
+            investmentCoefficient);
+    }
     result[id] = assertFinite(
       clamp(equilibrium, infrastructure.minIndex, infrastructure.maxIndex),
       `computeInfrastructureEquilibrium(${country.id}).${id}`,
@@ -403,25 +419,64 @@ export function previewPolicyImpact(
     "previewPolicyImpact.immediateApprovalDelta",
   );
 
-  const currentLabor = stepLabor(current, current.lastMonthlyGdpGrowth, config);
-  const projectedLabor = stepLabor(projected, projected.lastMonthlyGdpGrowth, config);
+  const currentDemographics = stepDemographics(current);
+  const currentInfrastructureStep = stepInfrastructure(currentDemographics, config);
+  const currentInvestment = stepInvestmentClimate(
+    currentInfrastructureStep.country,
+    currentInfrastructureStep,
+    config,
+  );
+  const currentEconomy = stepEconomy(
+    currentInvestment.country,
+    world.global,
+    currentInfrastructureStep,
+    currentInvestment.metric,
+    config,
+  );
+  const currentLabor = stepLabor(
+    currentEconomy.country,
+    currentEconomy.monthlyGdpGrowth,
+    config,
+  );
 
-  const infrastructureBottleneck =
-    stepInfrastructure(current, config).bottlenecks.energy;
-  const inflationInputs = (exchangeRateDelta: number) => ({
-    monthlyGdpGrowth: current.lastMonthlyGdpGrowth,
-    energyBottleneck: infrastructureBottleneck,
-    globalOilPriceIndex: world.global.globalOilPriceIndex,
-    exchangeRateDelta,
-  });
+  const projectedDemographics = stepDemographics(projected);
+  const projectedInfrastructureStep = stepInfrastructure(projectedDemographics, config);
+  const projectedInvestment = stepInvestmentClimate(
+    projectedInfrastructureStep.country,
+    projectedInfrastructureStep,
+    config,
+  );
+  const projectedEconomy = stepEconomy(
+    projectedInvestment.country,
+    world.global,
+    projectedInfrastructureStep,
+    projectedInvestment.metric,
+    config,
+  );
+  const projectedLabor = stepLabor(
+    projectedEconomy.country,
+    projectedEconomy.monthlyGdpGrowth,
+    config,
+  );
+
   const currentInflation = stepInflation(
     current,
-    inflationInputs(currentTrade.exchangeRateDelta),
+    {
+      monthlyGdpGrowth: currentEconomy.monthlyGdpGrowth,
+      energyBottleneck: currentInfrastructureStep.bottlenecks.energy,
+      globalOilPriceIndex: world.global.globalOilPriceIndex,
+      exchangeRateDelta: currentTrade.exchangeRateDelta,
+    },
     config,
   );
   const projectedInflation = stepInflation(
     projected,
-    inflationInputs(projectedTrade.exchangeRateDelta),
+    {
+      monthlyGdpGrowth: projectedEconomy.monthlyGdpGrowth,
+      energyBottleneck: projectedInfrastructureStep.bottlenecks.energy,
+      globalOilPriceIndex: world.global.globalOilPriceIndex,
+      exchangeRateDelta: projectedTrade.exchangeRateDelta,
+    },
     config,
   );
 
@@ -448,12 +503,12 @@ export function previewPolicyImpact(
         "investmentClimate",
         computeInvestmentClimateTarget(
           projected,
-          averageInfrastructure(current.infrastructure),
+          averageInfrastructure(projectedInfrastructureStep.country.infrastructure),
           config,
         ) -
           computeInvestmentClimateTarget(
             current,
-            averageInfrastructure(current.infrastructure),
+            averageInfrastructure(currentInfrastructureStep.country.infrastructure),
             config,
           ),
       ),

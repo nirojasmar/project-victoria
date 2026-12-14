@@ -245,6 +245,12 @@ describe("previewPolicyImpact", () => {
     expect(scenario.lastFiscalBalanceBillions).toBeLessThan(base.lastFiscalBalanceBillions);
   });
 
+  it("mejora el clima de inversión al aumentar solo gasto en infraestructura", () => {
+    const { preview } = compare({ budgetPctGdp: { infrastructure: 0.065 } });
+
+    expect(effectOf(preview, "investmentClimate").direction).toBe("up");
+  });
+
   it("coincide con 4 semanas al subir aranceles", () => {
     const { preview, base, scenario } = compare({ avgTariffRate: 0.15 });
 
@@ -276,6 +282,37 @@ describe("previewPolicyImpact", () => {
     ).toBeCloseTo(
       previewPolicyImpact(makeWorld("standard"), "ARG", staged).immediateApprovalDelta,
       10,
+    );
+  });
+
+  it("incluye el crecimiento estructural en el equilibrio con gasto cero", () => {
+    const world = makeWorld();
+    const base = world.countries.COL;
+    if (!base) throw new Error("COL ausente");
+    const country: CountryRuntimeState = {
+      ...base,
+      fiscal: {
+        ...base.fiscal,
+        budgetPctGdp: { ...base.fiscal.budgetPctGdp, infrastructure: 0 },
+      },
+      structuralModifiers: [
+        {
+          id: "test-transport-growth",
+          name: "Mejora logística",
+          description: "Prueba de crecimiento estructural del transporte",
+          severity: 1,
+          effects: { transport: 2 },
+          isRemovable: false,
+        },
+      ],
+    };
+    const equilibrium = computeInfrastructureEquilibrium(country);
+    const stepped = stepInfrastructure(country, ENGINE_CONFIG);
+
+    expect(equilibrium.transport).toBe(ENGINE_CONFIG.infrastructure.maxIndex);
+    expect(equilibrium.energy).toBe(ENGINE_CONFIG.infrastructure.minIndex);
+    expect(stepped.country.infrastructure.transport).toBeGreaterThan(
+      country.infrastructure.transport,
     );
   });
 
