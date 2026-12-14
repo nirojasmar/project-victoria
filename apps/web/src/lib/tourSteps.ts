@@ -173,28 +173,53 @@ const TOUR_TABS: readonly DashboardTab[] = [
   "charts",
 ];
 
+/** Decisiones de la sesión: respaldo si localStorage lanza SecurityError. */
+const memorySeen = new Set<DashboardTab>();
+let storageWriteFailed = false;
+
+function syncMemory(seen: ReadonlySet<DashboardTab>): void {
+  memorySeen.clear();
+  for (const tab of seen) memorySeen.add(tab);
+}
+
+function parseSeen(raw: string | null): Set<DashboardTab> {
+  if (!raw) return new Set();
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) return new Set();
+  return new Set(
+    parsed.filter((value): value is DashboardTab =>
+      TOUR_TABS.includes(value as DashboardTab),
+    ),
+  );
+}
+
 function readSeen(): Set<DashboardTab> {
+  let raw: string | null;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return new Set();
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(
-      parsed.filter((value): value is DashboardTab =>
-        TOUR_TABS.includes(value as DashboardTab),
-      ),
-    );
+    raw = window.localStorage.getItem(STORAGE_KEY);
   } catch {
-    // Almacenamiento restringido (modo privado, SecurityError) o JSON corrupto.
-    return new Set();
+    return new Set(memorySeen);
+  }
+  // Si una escritura falló, la memoria de la sesión es más reciente que storage.
+  if (storageWriteFailed) return new Set(memorySeen);
+  try {
+    const seen = parseSeen(raw);
+    syncMemory(seen);
+    return seen;
+  } catch {
+    // JSON corrupto: conservar lo decidido en memoria durante la sesión.
+    return new Set(memorySeen);
   }
 }
 
 function writeSeen(seen: ReadonlySet<DashboardTab>): void {
+  syncMemory(seen);
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...seen]));
+    storageWriteFailed = false;
   } catch {
-    // Sin persistencia disponible: el tour se reabrirá, pero nunca rompe la UI.
+    // Sin persistencia disponible: la decisión se conserva en memoria.
+    storageWriteFailed = true;
   }
 }
 
@@ -217,9 +242,12 @@ export function skipAllTabTours(): void {
 
 /** Reinicia todos los recorridos para volver a verlos. */
 export function resetTabTours(): void {
+  memorySeen.clear();
   try {
     window.localStorage.removeItem(STORAGE_KEY);
+    storageWriteFailed = false;
   } catch {
-    // Sin persistencia disponible: no hay nada que reiniciar.
+    // Sin persistencia disponible: la memoria de la sesión ya quedó limpia.
+    storageWriteFailed = true;
   }
 }

@@ -120,7 +120,11 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
   const [tourTab, setTourTab] = useState<DashboardTab | null>(null);
+  const [tourRestartKey, setTourRestartKey] = useState(0);
   const unreadCount = world?.inbox.filter((message) => !message.read).length ?? 0;
+  const gameOverOpen =
+    world?.gameStatus?.status === "defeat" ||
+    world?.gameStatus?.status === "milestone_reached";
 
   // Primer acceso a una pestaña: abre su micro-recorrido si aún no se vio.
   useEffect(() => {
@@ -141,6 +145,7 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
 
   const restartTours = () => {
     resetTabTours();
+    setTourRestartKey((key) => key + 1);
     setTourTab(activeTab);
   };
 
@@ -253,8 +258,10 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
       <GameOverModal />
       <GlossaryModal open={glossaryOpen} onClose={() => setGlossaryOpen(false)} />
       <SpotlightTour
+        key={tourRestartKey}
         tab={tourTab}
         label={TABS.find((tab) => tab.id === tourTab)?.label}
+        suspended={glossaryOpen || gameOverOpen}
         onClose={closeTour}
         onSkipAll={skipAllTours}
       />

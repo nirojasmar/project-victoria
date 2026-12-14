@@ -495,6 +495,41 @@ describe("Glosario, tutorial y dificultad", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tutorial" }));
     expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Economía");
   });
+
+  it("suspende el micro-recorrido mientras hay un modal bloqueante y lo reanuda al cerrarlo", async () => {
+    await startGame("COL");
+
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 1 de 3");
+    fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 2 de 3");
+
+    fireEvent.click(screen.getByRole("button", { name: "Glosario" }));
+    expect(screen.getByRole("dialog", { name: "Glosario" })).toBeInTheDocument();
+    expect(screen.queryByTestId("spotlight-tour")).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Glosario" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 2 de 3");
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      useGameStore.setState({
+        world: { ...world, gameStatus: { status: "defeat" } } as WorldState,
+      });
+    });
+    expect(screen.getByTestId("gameover-modal")).toBeInTheDocument();
+    expect(screen.queryByTestId("spotlight-tour")).not.toBeInTheDocument();
+
+    act(() => {
+      const world = state().world;
+      if (!world) throw new Error("mundo ausente");
+      useGameStore.setState({
+        world: { ...world, gameStatus: { status: "playing" } } as WorldState,
+      });
+    });
+    expect(screen.queryByTestId("gameover-modal")).not.toBeInTheDocument();
+    expect(screen.getByTestId("spotlight-tour")).toHaveTextContent("Paso 2 de 3");
+  });
 });
 
 describe("App", () => {

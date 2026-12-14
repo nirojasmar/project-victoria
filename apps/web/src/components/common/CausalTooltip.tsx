@@ -85,9 +85,8 @@ export function CausalTooltip({
     if (!open) return;
     const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      setPinned(false);
-      setHovered(false);
-      setFocused(false);
+      event.preventDefault();
+      close();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);

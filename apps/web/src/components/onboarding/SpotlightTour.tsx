@@ -14,6 +14,8 @@ export interface SpotlightTourProps {
   onClose: () => void;
   /** «Saltar todo»: marca todas las pestañas como vistas y cierra. */
   onSkipAll: () => void;
+  /** Oculta el recorrido sin perder el paso mientras hay un modal bloqueante. */
+  suspended?: boolean;
 }
 
 interface TargetRect {
@@ -75,7 +77,13 @@ function popoverStyle(rect: TargetRect | null, placement?: TourPlacement): CSSPr
  * Recorrido contextual por pestaña: oscurece el fondo salvo la sección
  * resaltada y ancla un popover explicativo junto a ella.
  */
-export function SpotlightTour({ tab, label, onClose, onSkipAll }: SpotlightTourProps) {
+export function SpotlightTour({
+  tab,
+  label,
+  onClose,
+  onSkipAll,
+  suspended = false,
+}: SpotlightTourProps) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<TargetRect | null>(null);
 
@@ -88,7 +96,7 @@ export function SpotlightTour({ tab, label, onClose, onSkipAll }: SpotlightTourP
   }, [tab]);
 
   useEffect(() => {
-    if (!tab || !step) {
+    if (!tab || !step || suspended) {
       setRect(null);
       return;
     }
@@ -96,22 +104,46 @@ export function SpotlightTour({ tab, label, onClose, onSkipAll }: SpotlightTourP
     update();
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
+
+    const target = document.querySelector(`[data-tour-id="${step.targetId}"]`);
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined" && target
+        ? new ResizeObserver(update)
+        : null;
+    if (target) resizeObserver?.observe(target);
+
+    const mutationObserver = new MutationObserver(update);
+    if (target) {
+      mutationObserver.observe(target, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+      if (target.parentElement) {
+        mutationObserver.observe(target.parentElement, { childList: true });
+      }
+    } else {
+      mutationObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
     return () => {
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
+      resizeObserver?.disconnect();
+      mutationObserver.disconnect();
     };
-  }, [tab, step]);
+  }, [tab, step, suspended]);
 
   useEffect(() => {
-    if (!tab) return;
+    if (!tab || suspended) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [tab, onClose]);
+  }, [tab, onClose, suspended]);
 
-  if (!tab || !step) {
+  if (!tab || !step || suspended) {
     return null;
   }
 
@@ -143,7 +175,7 @@ export function SpotlightTour({ tab, label, onClose, onSkipAll }: SpotlightTourP
         data-testid="spotlight-tour"
         data-target-id={step.targetId}
         style={popoverStyle(rect, step.placement)}
-        className="fixed z-50 rounded-2xl border border-sky-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl"
+        className="fixed z-40 rounded-2xl border border-sky-700/60 bg-slate-900 p-4 text-slate-100 shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs uppercase tracking-wide text-sky-400">
