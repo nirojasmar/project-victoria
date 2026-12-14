@@ -9,68 +9,72 @@ export interface SecurityStepResult {
   country: CountryRuntimeState;
   /** Índice de seguridad con la contribución de cada driver. */
   securityMetric: TrackedMetric;
+  /**
+   * Valor de equilibrio hacia el que converge `securityIndex` con las políticas
+   * y el contexto actuales. Permite mostrar el objetivo sin duplicar la fórmula.
+   */
+  equilibriumTarget: number;
+}
+
+/** Lleva un valor a su desviación estándar respecto del neutro, sin acotar. */
+function rawSignal(value: number, center: number, span: number): number {
+  const safeSpan = span > 0 ? span : 1;
+  return (value - center) / safeSpan;
+}
+
+/** Acota de forma suave, sin techo duro, para modelar rendimientos decrecientes. */
+function smoothBound(value: number, bound: number): number {
+  const safeBound = bound > 0 ? bound : 1;
+  return safeBound * Math.tanh(value / safeBound);
 }
 
 /** Lleva un valor a su desviación estándar respecto del neutro. */
 function normalize(value: number, center: number, span: number, bound: number): number {
-  const safeSpan = span > 0 ? span : 1;
-  return clamp((value - center) / safeSpan, -bound, bound);
+  return clamp(rawSignal(value, center, span), -bound, bound);
 }
 
 /**
- * Actualiza el índice de seguridad (`[0, 100]`) hacia un equilibrio suavizado.
+ * Calcula las presiones estructurales sobre el índice de seguridad.
  *
- * El equilibrio sube con el gasto en defensa, administración/justicia y
- * educación, y con la estabilidad social; baja con desempleo, informalidad,
- * inflación por encima del umbral y severidad del conflicto interno. Los
- * modificadores estructurales aportan sus efectos `securityIndex` como puntos
- * de índice ya calibrados (la severidad no se vuelve a multiplicar).
- *
- * Función pura y determinista: no muta `country` ni usa aleatoriedad.
+ * El gasto usa una curva suave (`tanh`) para que siga aportando más allá del
+ * 20 % del PIB sin un techo artificial; el resto de señales conserva su
+ * normalización acotada. Compartido por `stepSecurity` y
+ * `computeSecurityEquilibrium` para que el equilibrio mostrado y el simulado
+ * nunca diverjan.
  */
-export function stepSecurity(
+function computeSecurityPressures(
   country: CountryRuntimeState,
-  config: EngineConfig = ENGINE_CONFIG,
-): SecurityStepResult {
+  config: EngineConfig,
+): Driver[] {
   const { security } = config;
-  const previous = assertFinite(
-    country.security.securityIndex,
-    `stepSecurity(${country.id}).previousSecurityIndex`,
-  );
-  const conflictSeverity = clamp(
-    assertFinite(
-      country.security.internalConflictSeverity,
-      `stepSecurity(${country.id}).internalConflictSeverity`,
-    ),
-    0,
-    1,
-  );
 
   const defense = assertFinite(
     country.fiscal.budgetPctGdp.defense,
-    `stepSecurity(${country.id}).defense`,
+    `security(${country.id}).defense`,
   );
   const adminAndJustice = assertFinite(
     country.fiscal.budgetPctGdp.adminAndJustice,
-    `stepSecurity(${country.id}).adminAndJustice`,
+    `security(${country.id}).adminAndJustice`,
   );
   const education = assertFinite(
     country.fiscal.budgetPctGdp.education,
-    `stepSecurity(${country.id}).education`,
+    `security(${country.id}).education`,
   );
   const spending = defense + adminAndJustice + education;
   const bound = security.signalBound;
 
-  const spendingSignal = normalize(
-    assertFinite(spending, `stepSecurity(${country.id}).securitySpending`),
-    security.spendingBaseline,
-    security.spendingSpan,
-    bound,
+  const spendingSignal = smoothBound(
+    rawSignal(
+      assertFinite(spending, `security(${country.id}).securitySpending`),
+      security.spendingBaseline,
+      security.spendingSpan,
+    ),
+    security.spendingSignalBound,
   );
   const stabilitySignal = normalize(
     assertFinite(
       country.politics.socialStability,
-      `stepSecurity(${country.id}).socialStability`,
+      `security(${country.id}).socialStability`,
     ),
     security.stabilityNeutral,
     security.stabilitySpan,
@@ -79,7 +83,7 @@ export function stepSecurity(
   const unemploymentSignal = normalize(
     assertFinite(
       country.economy.unemploymentRate,
-      `stepSecurity(${country.id}).unemploymentRate`,
+      `security(${country.id}).unemploymentRate`,
     ),
     security.unemploymentNeutral,
     security.unemploymentSpan,
@@ -88,7 +92,7 @@ export function stepSecurity(
   const informalitySignal = normalize(
     assertFinite(
       country.economy.informalityRate,
-      `stepSecurity(${country.id}).informalityRate`,
+      `security(${country.id}).informalityRate`,
     ),
     security.informalityNeutral,
     security.informalitySpan,
@@ -99,7 +103,7 @@ export function stepSecurity(
       0,
       assertFinite(
         country.economy.inflationRate,
-        `stepSecurity(${country.id}).inflationRate`,
+        `security(${country.id}).inflationRate`,
       ) - security.inflationNeutral,
     ),
     0,
@@ -136,7 +140,14 @@ export function stepSecurity(
     {
       id: "internal_conflict",
       label: "Conflicto interno",
-      delta: -security.conflictPenalty * conflictSeverity,
+      delta: -security.conflictPenalty * clamp(
+        assertFinite(
+          country.security.internalConflictSeverity,
+          `security(${country.id}).internalConflictSeverity`,
+        ),
+        0,
+        1,
+      ),
     },
   ];
 
@@ -148,9 +159,83 @@ export function stepSecurity(
     pressures.push({
       id: `structural_modifier:${modifier.id}`,
       label: modifier.name,
-      delta: assertFinite(effect, `stepSecurity(${country.id}).${modifier.id}`),
+      delta: assertFinite(effect, `security(${country.id}).${modifier.id}`),
     });
   }
+
+  return pressures;
+}
+
+function equilibriumFromPressures(
+  country: CountryRuntimeState,
+  config: EngineConfig,
+  pressures: readonly Driver[],
+): number {
+  const { security } = config;
+  let target = security.baseIndex;
+  for (const driver of pressures) {
+    target += driver.delta;
+  }
+  return clamp(
+    assertFinite(target, `security(${country.id}).equilibriumTarget`),
+    security.minIndex,
+    security.maxIndex,
+  );
+}
+
+/**
+ * Equilibrio de `securityIndex` con las políticas y el contexto actuales.
+ *
+ * Función pura: no muta el país ni usa aleatoriedad. La usan la vista previa de
+ * políticas y la interfaz para mostrar el destino del índice sin reimplementar
+ * la fórmula del motor.
+ */
+export function computeSecurityEquilibrium(
+  country: CountryRuntimeState,
+  config: EngineConfig = ENGINE_CONFIG,
+): number {
+  return equilibriumFromPressures(
+    country,
+    config,
+    computeSecurityPressures(country, config),
+  );
+}
+
+/**
+ * Actualiza el índice de seguridad (`[0, 100]`) hacia un equilibrio suavizado.
+ *
+ * El equilibrio sube con el gasto en defensa, administración/justicia y
+ * educación, y con la estabilidad social; baja con desempleo, informalidad,
+ * inflación por encima del umbral y severidad del conflicto interno. Los
+ * modificadores estructurales aportan sus efectos `securityIndex` como puntos
+ * de índice ya calibrados (la severidad no se vuelve a multiplicar).
+ *
+ * Función pura y determinista: no muta `country` ni usa aleatoriedad.
+ */
+export function stepSecurity(
+  country: CountryRuntimeState,
+  config: EngineConfig = ENGINE_CONFIG,
+): SecurityStepResult {
+  const { security } = config;
+  const previous = assertFinite(
+    country.security.securityIndex,
+    `stepSecurity(${country.id}).previousSecurityIndex`,
+  );
+  const conflictSeverity = clamp(
+    assertFinite(
+      country.security.internalConflictSeverity,
+      `stepSecurity(${country.id}).internalConflictSeverity`,
+    ),
+    0,
+    1,
+  );
+
+  const pressures = computeSecurityPressures(country, config);
+  const equilibriumTarget = equilibriumFromPressures(
+    country,
+    config,
+    pressures,
+  );
 
   // Equilibrio completo; los drivers son la porción semanal de cada presión más
   // la brecha contra el nivel base, así su suma explica el cambio real.
@@ -198,5 +283,6 @@ export function stepSecurity(
       },
     },
     securityMetric: metric,
+    equilibriumTarget,
   };
 }

@@ -11,6 +11,13 @@ import type {
 } from "@victoria/engine";
 import { createSimulationClient, SimulationClientError, type SimulationClient } from "../worker/simulationClient";
 import type { SimulationSavePayload, SimulationStatePayload } from "../worker/protocol";
+import {
+  createInitialTutorialProgress,
+  evaluateTutorialProgress,
+  TUTORIAL_SCENARIO,
+  type TutorialProgress,
+  type TutorialSignal,
+} from "../lib/tutorialScenario";
 
 /** Semanas del objetivo MVP: 10 años × 48 semanas (Semana 0 = enero 2022). */
 export const MVP_GOAL_WEEKS = 480;
@@ -52,12 +59,19 @@ export interface GameData {
   /** Pausa automáticamente el reloj al quedar un evento interactivo pendiente. */
   autoPauseOnEvent: boolean;
   error: string | null;
+  /** Aviso persistente de fallo de autoguardado hasta que se descarta o se guarda con éxito. */
+  autosaveError: string | null;
+  /** Identificador de sesión: cambia al iniciar, cargar o reiniciar partida. */
+  sessionId: number;
   /** Se alcanzó la semana 480 del MVP. */
   mvpGoalReached: boolean;
   /** El jugador vio el aviso y continúa en modo libre. */
   mvpGoalAcknowledged: boolean;
   /** Avances reales de `advanceMonths`; 0 tras iniciar o cargar partida. */
   simulationStepsApplied: number;
+  /** Partida tutorial guiada activa (banner de misiones visible). */
+  isTutorialMode: boolean;
+  tutorialProgress: TutorialProgress;
 }
 
 export interface GameActions {
@@ -74,6 +88,10 @@ export interface GameActions {
   setSpeed: (speed: SimulationSpeed) => void;
   setActiveTab: (tab: DashboardTab) => void;
   setAutoPauseOnEvent: (enabled: boolean) => void;
+  /** Registra un aviso persistente de fallo de autoguardado. */
+  setAutosaveError: (error: string) => void;
+  /** Descarta el aviso de autoguardado. */
+  dismissAutosaveError: () => void;
   /** Envía la elección al motor y avanza la semana en la que se resuelve el evento. */
   resolveInboxEvent: (instanceId: string, optionId: string) => Promise<void>;
   /** Persiste en la sesión del motor que un mensaje fue leído. */
@@ -86,6 +104,12 @@ export interface GameActions {
   acknowledgeMvpGoal: () => void;
   /** Devuelve el store a la selección de país y libera el cliente propio. */
   resetGame: () => void;
+  /** Inicia la partida tutorial fija (COL, easy, seed tutorial-2022). */
+  startTutorialGame: () => Promise<void>;
+  /** Registra una interacción de UI relevante para las misiones del tutorial. */
+  recordTutorialSignal: (signal: TutorialSignal) => void;
+  /** Oculta el tutorial y deja seguir la misma partida libremente. */
+  continueFreePlayFromTutorial: () => void;
 }
 
 export type GameState = GameData & GameActions;
@@ -106,9 +130,13 @@ const INITIAL_DATA: GameData = {
   activeTab: "overview",
   autoPauseOnEvent: true,
   error: null,
+  autosaveError: null,
+  sessionId: 0,
   mvpGoalReached: false,
   mvpGoalAcknowledged: false,
   simulationStepsApplied: 0,
+  isTutorialMode: false,
+  tutorialProgress: createInitialTutorialProgress(),
 };
 
 let activeClient: SimulationClient | null = null;
@@ -289,9 +317,14 @@ export const useGameStore = create<GameState>()((set, get) => ({
         ...stateData(payload),
         stagedPolicies: {},
         isSimulating: false,
+        error: null,
+        autosaveError: null,
+        sessionId: get().sessionId + 1,
         mvpGoalReached: false,
         mvpGoalAcknowledged: false,
         simulationStepsApplied: 0,
+        isTutorialMode: false,
+        tutorialProgress: createInitialTutorialProgress(payload.world.tick),
       });
     } catch (error) {
       if (epoch !== sessionEpoch || initSeq !== initRequestSeq) {
@@ -304,6 +337,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   stagePolicyChange: (patch) => {
     set((state) => ({ stagedPolicies: mergePolicies(state.stagedPolicies, patch) }));
+    if ((patch.taxRates || patch.budgetPctGdp) && get().isTutorialMode) {
+      get().recordTutorialSignal("policy-adjusted");
+    }
   },
 
   resetStagedPolicies: () => {
@@ -370,6 +406,15 @@ export const useGameStore = create<GameState>()((set, get) => ({
           isSimulating: false,
           mvpGoalReached: current.mvpGoalReached || reachedGoal,
           simulationStepsApplied: current.simulationStepsApplied + 1,
+          ...(current.isTutorialMode && current.playerCountryId
+            ? {
+                tutorialProgress: evaluateTutorialProgress({
+                  world: payload.world,
+                  playerCountryId: current.playerCountryId,
+                  progress: current.tutorialProgress,
+                }),
+              }
+            : {}),
           ...(reachedGoal || pauseForEvent || isTerminalStatus(payload.world)
             ? { isPlaying: false }
             : {}),
@@ -404,12 +449,34 @@ export const useGameStore = create<GameState>()((set, get) => ({
     set({ autoPauseOnEvent });
   },
 
+  setAutosaveError: (autosaveError) => {
+    set({ autosaveError });
+  },
+
+  dismissAutosaveError: () => {
+    set({ autosaveError: null });
+  },
+
   setSpeed: (speed) => {
     set({ speed });
   },
 
   setActiveTab: (activeTab) => {
-    set({ activeTab });
+    set((state) => {
+      if (activeTab !== "journal" || !state.isTutorialMode || !state.world || !state.playerCountryId) {
+        return { activeTab };
+      }
+      const signals = { ...state.tutorialProgress.signals, "journal-visited": true };
+      return {
+        activeTab,
+        tutorialProgress: evaluateTutorialProgress({
+          world: state.world,
+          playerCountryId: state.playerCountryId,
+          progress: state.tutorialProgress,
+          signals,
+        }),
+      };
+    });
   },
 
   resolveInboxEvent: async (instanceId, optionId) => {
@@ -463,6 +530,38 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }
   },
 
+  startTutorialGame: async () => {
+    await get().startNewGame(TUTORIAL_SCENARIO);
+    if (get().screen !== "dashboard" || get().error) {
+      return;
+    }
+    set({
+      isTutorialMode: true,
+      tutorialProgress: createInitialTutorialProgress(get().world?.tick ?? 0),
+    });
+  },
+
+  recordTutorialSignal: (signal) => {
+    set((state) => {
+      if (!state.isTutorialMode || !state.world || !state.playerCountryId) {
+        return {};
+      }
+      const signals = { ...state.tutorialProgress.signals, [signal]: true };
+      return {
+        tutorialProgress: evaluateTutorialProgress({
+          world: state.world,
+          playerCountryId: state.playerCountryId,
+          progress: state.tutorialProgress,
+          signals,
+        }),
+      };
+    });
+  },
+
+  continueFreePlayFromTutorial: () => {
+    set({ isTutorialMode: false, tutorialProgress: createInitialTutorialProgress() });
+  },
+
   loadFromSave: async (payload, meta) => {
     const playerCountryId = meta?.playerCountryId ?? get().playerCountryId;
     if (!playerCountryId) {
@@ -495,9 +594,14 @@ export const useGameStore = create<GameState>()((set, get) => ({
         stagedPolicies: {},
         isSimulating: false,
         isPlaying: false,
+        error: null,
+        autosaveError: null,
+        sessionId: get().sessionId + 1,
         mvpGoalReached: goalReached,
         mvpGoalAcknowledged: goalReached,
         simulationStepsApplied: 0,
+        isTutorialMode: false,
+        tutorialProgress: createInitialTutorialProgress(result.world.tick),
       });
     } catch (error) {
       if (epoch !== sessionEpoch) {
@@ -531,7 +635,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     sessionEpoch += 1;
     pendingSteps = 0;
     releaseOwnedClient();
-    set({ ...INITIAL_DATA });
+    set({ ...INITIAL_DATA, sessionId: get().sessionId + 1 });
   },
 }));
 
@@ -552,7 +656,11 @@ export const selectors = {
   activeTab: (state: GameState) => state.activeTab,
   autoPauseOnEvent: (state: GameState) => state.autoPauseOnEvent,
   error: (state: GameState) => state.error,
+  autosaveError: (state: GameState) => state.autosaveError,
+  sessionId: (state: GameState) => state.sessionId,
   mvpGoalReached: (state: GameState) => state.mvpGoalReached,
   mvpGoalAcknowledged: (state: GameState) => state.mvpGoalAcknowledged,
   simulationStepsApplied: (state: GameState) => state.simulationStepsApplied,
+  isTutorialMode: (state: GameState) => state.isTutorialMode,
+  tutorialProgress: (state: GameState) => state.tutorialProgress,
 } as const;

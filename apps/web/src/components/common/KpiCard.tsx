@@ -27,6 +27,8 @@ export interface KpiCardProps {
   align?: "left" | "right";
   /** Icono decorativo de la tarjeta (emoji de `icons.ts`). */
   icon?: string;
+  /** Se invoca cuando el desglose causal se abre. */
+  onOpen?: () => void;
 }
 
 export function KpiCard({
@@ -40,6 +42,7 @@ export function KpiCard({
   formatDelta,
   align,
   icon,
+  onOpen,
 }: KpiCardProps) {
   const formatValue = format ?? ((current: number) => formatMetricValue(current, unit));
   const formatDeltaValue =
@@ -58,6 +61,7 @@ export function KpiCard({
         format={format}
         formatDelta={formatDelta}
         align={align}
+        onOpen={onOpen}
       >
         <div className="flex flex-col gap-1">
           <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">

@@ -32,6 +32,12 @@ export interface CrisisEffectMetrics {
   gdp: TrackedMetric;
 }
 
+/** Entradas opcionales del paso de crisis para evitar reconstrucciones imprecisas. */
+export interface CrisesStepOptions {
+  /** Interés mensual cargado en el tick fiscal, en miles de millones USD. */
+  interestServiceBillions?: number;
+}
+
 /** Resultado del paso semanal de crisis agudas. */
 export interface CrisesStepResult {
   /** País actualizado (nuevo objeto, la entrada no se muta). */
@@ -76,6 +82,37 @@ function scaledActiveWeeks(config: EngineConfig, multiplier: number): number {
   return Math.max(1, Math.round(config.crises.activePersistenceWeeks * safeMultiplier));
 }
 
+/** Ventana de derrota de una crisis letal, modulada por dificultad. */
+export interface CrisisDefeatWindow {
+  /** Semanas consecutivas bajo riesgo crítico antes de declarar la crisis activa. */
+  activationWeeks: number;
+  /** Semanas que la crisis debe permanecer activa antes de la derrota. */
+  defeatWeeks: number;
+  /** Semanas desde el primer aviso crítico hasta la derrota. */
+  totalWeeks: number;
+}
+
+/**
+ * Deriva de `ENGINE_CONFIG` y el preset de dificultad la ventana exacta de
+ * derrota. La comparten `stepWorld` y la UI para no duplicar calibración.
+ */
+export function getCrisisDefeatWindow(
+  config: EngineConfig = ENGINE_CONFIG,
+  difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+): CrisisDefeatWindow {
+  const multiplier = getDifficultyPreset(difficulty).crisisThresholdMultiplier;
+  const activationWeeks = scaledActiveWeeks(config, multiplier);
+  const defeatWeeks = Math.max(
+    1,
+    Math.round(config.gameStatus.maxCrisisWeeksBeforeDefeat * (multiplier > 0 ? multiplier : 1)),
+  );
+  return {
+    activationWeeks,
+    defeatWeeks,
+    totalWeeks: activationWeeks + defeatWeeks - 1,
+  };
+}
+
 function effectMagnitude(effect: EffectRange, status: CrisisStatus): number {
   if (status === "active") {
     return effect.active;
@@ -94,6 +131,7 @@ function debtSignal(
   country: CountryRuntimeState,
   config: EngineConfig,
   thresholdMultiplier: number,
+  options: CrisesStepOptions = {},
 ): CrisisSignal {
   const limits = config.crises.debt;
   const debt = assertFinite(
@@ -113,8 +151,22 @@ function debtSignal(
     `stepCrises(${country.id}).lastFiscalBalance`,
   );
   const safeGdp = gdp > 0 ? gdp : 1e-9;
-  const annualDeficitShare =
-    (Math.max(0, -balance) * config.time.ticksPerYear) / safeGdp;
+  // Déficit primario anualizado: excluye el servicio de intereses para que una
+  // deuda alta no se autodeclare en default solo por el coste financiero.
+  const annualInterestShare =
+    options.interestServiceBillions === undefined
+      ? debt * bondYield
+      : (assertFinite(
+          options.interestServiceBillions,
+          `stepCrises(${country.id}).interestServiceBillions`,
+        ) *
+          config.time.ticksPerYear) /
+        safeGdp;
+  const annualDeficitShare = Math.max(
+    0,
+    (Math.max(0, -balance) * config.time.ticksPerYear) / safeGdp -
+      annualInterestShare,
+  );
 
   const debtBondWarning =
     debt >= scaleUpperThreshold(limits.debtToGdpWarningThreshold, thresholdMultiplier) &&
@@ -307,6 +359,7 @@ export function stepCrises(
   country: CountryRuntimeState,
   config: EngineConfig = ENGINE_CONFIG,
   difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+  options: CrisesStepOptions = {},
 ): CrisesStepResult {
   const preset = getDifficultyPreset(difficulty);
   const thresholdMultiplier = preset.crisisThresholdMultiplier;
@@ -314,7 +367,7 @@ export function stepCrises(
   const activeWeeks = scaledActiveWeeks(config, thresholdMultiplier);
 
   const signals: Record<CrisisId, CrisisSignal> = {
-    debt: debtSignal(country, config, thresholdMultiplier),
+    debt: debtSignal(country, config, thresholdMultiplier, options),
     reserves: reservesSignal(country, config, thresholdMultiplier),
     hyperinflation: hyperinflationSignal(country, config, thresholdMultiplier),
     social: socialSignal(country, config, thresholdMultiplier),

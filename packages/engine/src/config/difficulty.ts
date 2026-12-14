@@ -30,16 +30,21 @@ export interface DifficultyPreset {
    */
   shockSeverityMultiplier: number;
   /**
-   * Margen sobre la prima de riesgo soberano (en tasa anual decimal):
-   * positivo en `easy` (suaviza prima/intereses), `0` en `standard`,
-   * negativo en `hard` (incrementa prima de riesgo).
+   * Delta sobre la prima de riesgo soberano (en tasa anual decimal):
+   * negativo en `easy` (alivia la prima), `0` en `standard`, positivo en
+   * `hard` (endurece la prima).
    */
-  fiscalToleranceBonus: number;
+  riskPremiumDelta: number;
   /**
    * Multiplicador sobre la caída de aprobación ante presiones negativas:
    * `< 1` atenúa (`easy`), `1.0` neutral (`standard`), `> 1` amplifica (`hard`).
    */
   approvalDecayMultiplier: number;
+  /**
+   * Multiplicador sobre la recuperación de aprobación ante presiones positivas:
+   * `> 1` acelera (`easy`), `1.0` neutral (`standard`).
+   */
+  approvalRecoveryMultiplier: number;
 }
 
 export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPreset>> = {
@@ -47,11 +52,12 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
     id: "easy",
     label: "Fácil",
     description:
-      "Shocks externos atenuados, mayor margen fiscal y menor desgaste de aprobación.",
-    crisisThresholdMultiplier: 1.25,
-    shockSeverityMultiplier: 0.75,
-    fiscalToleranceBonus: 0.005,
-    approvalDecayMultiplier: 0.8,
+      "Shocks externos atenuados, prima de riesgo reducida, crisis más lentas y aprobación más estable.",
+    crisisThresholdMultiplier: 1.4,
+    shockSeverityMultiplier: 0.65,
+    riskPremiumDelta: -0.015,
+    approvalDecayMultiplier: 0.65,
+    approvalRecoveryMultiplier: 1.25,
   },
   standard: {
     id: "standard",
@@ -60,18 +66,20 @@ export const DIFFICULTY_PRESETS: Readonly<Record<DifficultyLevel, DifficultyPres
       "Balance base calibrado del simulador sin bonificaciones ni penalizaciones.",
     crisisThresholdMultiplier: 1.0,
     shockSeverityMultiplier: 1.0,
-    fiscalToleranceBonus: 0,
+    riskPremiumDelta: 0,
     approvalDecayMultiplier: 1.0,
+    approvalRecoveryMultiplier: 1.0,
   },
   hard: {
     id: "hard",
     label: "Difícil",
     description:
-      "Shocks más severos, menor tolerancia de mercados a la deuda y mayor desgaste político.",
-    crisisThresholdMultiplier: 0.8,
+      "Shocks más severos, prima de riesgo más exigente, crisis más rápidas y mayor desgaste político.",
+    crisisThresholdMultiplier: 0.75,
     shockSeverityMultiplier: 1.35,
-    fiscalToleranceBonus: -0.005,
-    approvalDecayMultiplier: 1.25,
+    riskPremiumDelta: 0.01,
+    approvalDecayMultiplier: 1.3,
+    approvalRecoveryMultiplier: 1.0,
   },
 };
 

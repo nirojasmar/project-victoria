@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import ARG from "../../data/countries/ARG.json";
 import COL from "../../data/countries/COL.json";
 import { ENGINE_CONFIG } from "../src/config/constants";
 import type { DifficultyLevel } from "../src/config/difficulty";
 import { createInitialState } from "../src/core/initState";
+import { createInitialWorldState } from "../src/core/initWorldState";
 import { annualToWeeklyRate } from "../src/core/math";
+import { createRng } from "../src/core/rng";
+import { stepWorld } from "../src/core/stepWorld";
 import type { TrackedMetric } from "../src/core/tracked";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import {
@@ -12,7 +16,9 @@ import {
   createInitialCrisesState,
 } from "../src/schema/crises";
 import type { CountryRuntimeState } from "../src/schema/simulationState";
-import { stepCrises } from "../src/systems/crises";
+import type { WorldState } from "../src/schema/worldState";
+import { getCrisisDefeatWindow, stepCrises } from "../src/systems/crises";
+import { stepFiscal } from "../src/systems/fiscal";
 
 const baseCountry = createInitialState(CountryProfileSchema.parse(COL)).country;
 
@@ -57,6 +63,13 @@ function withPolitics(
   };
 }
 
+function withFiscalBalance(
+  country: CountryRuntimeState,
+  balanceBillionsUsd: number,
+): CountryRuntimeState {
+  return { ...country, lastFiscalBalanceBillions: balanceBillionsUsd };
+}
+
 function runCrisisWeeks(
   country: CountryRuntimeState,
   weeks: number,
@@ -90,10 +103,10 @@ describe("stepCrises", () => {
 
   it("activa la crisis de deuda con 190% de deuda y bono alto en menos de un año", () => {
     const stressed = withDebtMetrics(baseCountry, 1.9, 0.19);
-    const result = runCrisisWeeks(stressed, 4);
+    const result = runCrisisWeeks(stressed, 3);
 
     expect(result.crises.debt.status).toBe("active");
-    expect(result.crises.debt.severityWeeks).toBeGreaterThanOrEqual(4);
+    expect(result.crises.debt.severityWeeks).toBeGreaterThanOrEqual(3);
     expect(result.activated).toContain("debt");
     expect(result.alerts.some((alert) => alert.crisis === "debt")).toBe(true);
     expect(result.country.investmentClimate).toBeLessThan(
@@ -161,7 +174,7 @@ describe("stepCrises", () => {
       (stressed.trade.importsBillionsUsd / ENGINE_CONFIG.time.monthsPerYear) * 1.5,
     );
 
-    const result = runCrisisWeeks(stressed, 4);
+    const result = runCrisisWeeks(stressed, 3);
 
     expect(result.crises.reserves.status).toBe("active");
     expect(result.activated).toContain("reserves");
@@ -318,5 +331,137 @@ describe("stepCrises", () => {
     expect(() =>
       CrisisStateSchema.parse({ status: "inactive", severityWeeks: -1 }),
     ).toThrow();
+  });
+
+  it("expone una ventana de derrota de 16 semanas en standard", () => {
+    const window = getCrisisDefeatWindow(ENGINE_CONFIG, "standard");
+    expect(window.activationWeeks).toBe(3);
+    expect(window.totalWeeks).toBe(16);
+    expect(window.totalWeeks).toBeLessThanOrEqual(20);
+  });
+
+  it("activa la crisis de deuda con deuda 150% y bono 10%", () => {
+    const stressed = withDebtMetrics(baseCountry, 1.5, 0.1);
+    const result = runCrisisWeeks(stressed, 3);
+
+    expect(result.crises.debt.status).toBe("active");
+    expect(result.activated).toContain("debt");
+  });
+
+  it("activa la crisis de deuda con deuda 150% y déficit anualizado del 8%", () => {
+    const gdp = baseCountry.economy.gdpBillionsUsd;
+    const bondYield = 0;
+    const balance = -(0.08 * gdp) / ENGINE_CONFIG.time.ticksPerYear;
+    const stressed = withFiscalBalance(
+      withDebtMetrics(baseCountry, 1.5, bondYield),
+      balance,
+    );
+    const result = runCrisisWeeks(stressed, 3);
+
+    expect(result.crises.debt.status).toBe("active");
+    expect(result.activated).toContain("debt");
+  });
+
+  it("usa el interés fiscal exacto en el borde de déficit primario del 8,02%", () => {
+    const { global } = createInitialWorldState(
+      [CountryProfileSchema.parse(COL), CountryProfileSchema.parse(ARG)],
+      {
+        playerCountryId: "COL",
+        difficulty: "standard",
+      },
+    );
+    const activeWeeks = getCrisisDefeatWindow(ENGINE_CONFIG, "standard").activationWeeks;
+    const edgeCountry: CountryRuntimeState = {
+      ...baseCountry,
+      economy: { ...baseCountry.economy, gdpBillionsUsd: 100, inflationRate: 0.03 },
+      sectorGdpBillions: { ...baseCountry.sectorGdpBillions, oilAndMining: 0 },
+      fiscal: {
+        ...baseCountry.fiscal,
+        debtBillionsUsd: 160,
+        debtToGdpRatio: 1.6,
+        bondYield10y: 0.025,
+        otherRevenuePctGdp: 0,
+        taxRates: { income: 0, corporate: 0, consumption: 0 },
+        budgetPctGdp: {
+          infrastructure: 0.0802,
+          education: 0,
+          healthAndSocial: 0,
+          researchAndDev: 0,
+          defense: 0,
+          adminAndJustice: 0,
+        },
+      },
+      structuralModifiers: [],
+      crises: {
+        ...baseCountry.crises,
+        debt: { status: "warning", severityWeeks: activeWeeks - 1 },
+      },
+    };
+    const fiscal = stepFiscal(
+      edgeCountry,
+      { ...global, globalRiskFreeRate: 0.015 },
+      { tariffRevenueMonthly: 0 },
+      ENGINE_CONFIG,
+    );
+
+    expect(fiscal.interestServiceBillions).toBeCloseTo((160 * 0.025) / 48, 12);
+    const fallback = stepCrises(fiscal.country, ENGINE_CONFIG, "standard");
+    expect(fallback.crises.debt.status).toBe("warning");
+
+    const result = stepCrises(fiscal.country, ENGINE_CONFIG, "standard", {
+      interestServiceBillions: fiscal.interestServiceBillions,
+    });
+    expect(result.crises.debt.status).toBe("active");
+    expect(result.activated).toContain("debt");
+  });
+
+  it("declara derrota por estallido social en 20 semanas o menos en standard", () => {
+    const profiles = [
+      CountryProfileSchema.parse(COL),
+      CountryProfileSchema.parse(ARG),
+    ];
+    let world: WorldState = createInitialWorldState(profiles, {
+      playerCountryId: "COL",
+      difficulty: "standard",
+    });
+    const col = world.countries.COL;
+    if (!col) throw new Error("COL ausente");
+    world = {
+      ...world,
+      countries: {
+        ...world.countries,
+        COL: {
+          ...col,
+          politics: {
+            ...col.politics,
+            governmentApproval: 0,
+            socialStability: 0,
+          },
+        },
+      },
+    };
+    const decisions = {
+      COL: {
+        taxRates: { income: 0.7, corporate: 0.7, consumption: 0.7 },
+        budgetPctGdp: {
+          infrastructure: 0,
+          education: 0,
+          healthAndSocial: 0,
+          researchAndDev: 0,
+          defense: 0,
+          adminAndJustice: 0,
+        },
+      },
+    };
+
+    let weeks = 0;
+    while (world.gameStatus.status === "playing" && weeks < 20) {
+      world = stepWorld(world, decisions, createRng(`defeat-social-${weeks}`)).world;
+      weeks += 1;
+    }
+
+    expect(world.gameStatus.status).toBe("defeat");
+    expect(world.gameStatus.crisisType).toBe("social");
+    expect(weeks).toBeLessThanOrEqual(20);
   });
 });

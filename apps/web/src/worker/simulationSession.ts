@@ -1,7 +1,7 @@
 import {
   RAW_COUNTRY_PROFILES,
   RAW_DYNAMIC_EVENTS,
-  RAW_EVENTS_2022,
+  RAW_EVENTS_2022_2026,
   RAW_NEWS_TEMPLATES,
 } from "@victoria/data";
 import {
@@ -47,7 +47,7 @@ const COUNTRY_PROFILES = Object.freeze(
 );
 
 /** Catálogo histórico validado una sola vez al cargar el módulo del worker. */
-const EVENT_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022);
+const EVENT_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026);
 
 /** Eventos interactivos y plantillas del Buzón, validados una sola vez. */
 const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog =

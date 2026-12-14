@@ -182,6 +182,27 @@ describe("DynamicEventCatalogSchema — casos negativos", () => {
     expect(DynamicEventCatalogSchema.safeParse(invalid).success).toBe(false);
   });
 
+  it("rechaza opciones que encadenan a un evento inexistente", () => {
+    const invalid = catalogWithFirstDynamicEvent((event) => {
+      const [first] = event.options;
+      if (!first) throw new Error("el evento de prueba no tiene opciones");
+      return {
+        ...event,
+        options: [
+          { ...first, nextEventId: "missing-follow-up" },
+          ...event.options.slice(1),
+        ],
+      };
+    });
+    const parsed = DynamicEventCatalogSchema.safeParse(invalid);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.some((issue) => issue.path.includes("nextEventId"))).toBe(
+        true,
+      );
+    }
+  });
+
   it("rechaza operadores y métricas inválidas", () => {
     const invalidOperator = catalogWithFirstDynamicEvent((event) => ({
       ...event,
@@ -362,5 +383,127 @@ describe("robustez compartida", () => {
     expect(DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS)).toEqual(dynamicCatalog);
     expect(NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES)).toEqual(newsCatalog);
     expect(WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026)).toEqual(historicalCatalog);
+  });
+});
+
+describe("Cadenas de eventos ramificadas — catálogo real", () => {
+  const eventsById = new Map(dynamicCatalog.events.map((event) => [event.id, event]));
+  const chainIds = [
+    ...new Set(
+      dynamicCatalog.events.flatMap((event) => (event.chainId ? [event.chainId] : [])),
+    ),
+  ];
+  const chainSteps = (chainId: string) =>
+    dynamicCatalog.events
+      .filter((event) => event.chainId === chainId)
+      .sort((a, b) => (a.chainStep ?? 1) - (b.chainStep ?? 1));
+  const GENERAL_CHAIN_IDS = ["tax_reform", "pacification", "imf_program", "tech_policy"];
+
+  it("incluye al menos 4 cadenas con dos o más pasos ramificados", () => {
+    expect(chainIds.length).toBeGreaterThanOrEqual(4);
+    for (const chainId of chainIds) {
+      const steps = chainSteps(chainId);
+      expect(steps.length, chainId).toBeGreaterThanOrEqual(2);
+      expect(steps[0]?.chainStep, chainId).toBe(1);
+      for (const event of steps) {
+        if ((event.chainStep ?? 1) >= 2) {
+          expect(event.isChainFollowUp, event.id).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("todos los nextEventId existen, no retroceden y no forman ciclos", () => {
+    const graph = new Map<string, string[]>();
+    for (const event of dynamicCatalog.events) {
+      const nextIds = event.options.flatMap((option) =>
+        option.nextEventId ? [option.nextEventId] : [],
+      );
+      graph.set(event.id, nextIds);
+      const step = event.chainStep ?? 1;
+      for (const nextId of nextIds) {
+        expect(nextId, event.id).not.toBe(event.id);
+        const target = eventsById.get(nextId);
+        expect(target, `${event.id} -> ${nextId}`).toBeDefined();
+        expect(target?.chainId, `${event.id} -> ${nextId}`).toBe(event.chainId);
+        expect(target?.chainStep, `${event.id} -> ${nextId}`).toBeGreaterThanOrEqual(step);
+        expect(target?.chainStep, `${event.id} -> ${nextId}`).toBeLessThanOrEqual(step + 1);
+      }
+    }
+
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (id: string): void => {
+      if (visited.has(id)) return;
+      if (visiting.has(id)) throw new Error(`ciclo en la cadena de eventos: ${id}`);
+      visiting.add(id);
+      for (const nextId of graph.get(id) ?? []) visit(nextId);
+      visiting.delete(id);
+      visited.add(id);
+    };
+    for (const id of graph.keys()) visit(id);
+  });
+
+  it("cada opción terminal cierra la cadena con banderas que impiden repetir el bucle", () => {
+    for (const chainId of chainIds) {
+      const steps = chainSteps(chainId);
+      const first = steps[0];
+      const forbids = new Set(first?.forbidsFlags ?? []);
+      expect(forbids.size, chainId).toBeGreaterThan(0);
+
+      const terminalOptions = steps.flatMap((stepEvent) =>
+        stepEvent.options
+          .filter((option) => option.nextEventId === undefined)
+          .map((option) => ({ eventId: stepEvent.id, option })),
+      );
+      expect(terminalOptions.length, chainId).toBeGreaterThan(0);
+
+      for (const { eventId, option } of terminalOptions) {
+        const label = `${chainId}/${eventId}/${option.id}`;
+        const sets = new Set(option.setsFlags ?? []);
+        expect(sets.size, label).toBeGreaterThan(0);
+        expect([...sets].some((flag) => forbids.has(flag)), label).toBe(true);
+        if ((option.clearsFlags ?? []).length > 0) {
+          expect([...sets].some((flag) => forbids.has(flag)), label).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("cada cadena general ramifica en al menos dos destinos distintos", () => {
+    for (const chainId of GENERAL_CHAIN_IDS) {
+      const branchSizes = chainSteps(chainId).map(
+        (event) =>
+          new Set(
+            event.options.flatMap((option) => (option.nextEventId ? [option.nextEventId] : [])),
+          ).size,
+      );
+      expect(Math.max(...branchSizes), chainId).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("no acopla las cadenas generales a journals de un país", () => {
+    const countryJournal = /^(arg|bra|chn|col|deu|esp|gbr|jpn|mex|rus|sau|usa|rdm)_/;
+    for (const event of dynamicCatalog.events) {
+      if (!event.chainId) continue;
+      expect(event.onJournalCompleted ?? "", event.id).not.toMatch(countryJournal);
+    }
+  });
+
+  it("todas las banderas de las cadenas se escriben y se consumen", () => {
+    for (const chainId of GENERAL_CHAIN_IDS) {
+      const steps = chainSteps(chainId);
+      const written = new Set(
+        steps.flatMap((event) => event.options.flatMap((option) => option.setsFlags ?? [])),
+      );
+      const read = new Set(
+        steps.flatMap((event) => [
+          ...(event.requiresFlags ?? []),
+          ...(event.forbidsFlags ?? []),
+        ]),
+      );
+      for (const flag of written) expect(read.has(flag), `${chainId}/${flag}`).toBe(true);
+      for (const flag of read) expect(written.has(flag), `${chainId}/${flag}`).toBe(true);
+    }
   });
 });

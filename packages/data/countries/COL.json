@@ -96,17 +96,17 @@
         {
           "metric": "securityIndex",
           "operator": ">=",
-          "threshold": 72.0,
-          "label": "Índice de seguridad ≥ 72"
+          "threshold": 58.0,
+          "label": "Índice de seguridad ≥ 58"
         },
         {
           "metric": "transport",
           "operator": ">=",
-          "threshold": 65.0,
-          "label": "Infraestructura de transporte ≥ 65"
+          "threshold": 64.0,
+          "label": "Infraestructura de transporte ≥ 64"
         }
       ],
-      "requiredWeeks": 24,
+      "requiredWeeks": 48,
       "removesModifierId": "col_internal_conflict",
       "rewardModifier": {
         "id": "col_development_dividend",
