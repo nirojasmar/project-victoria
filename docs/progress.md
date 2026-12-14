@@ -405,8 +405,8 @@ Puntos de entrada nuevos o ampliados:
 **Evidencia de cierre:**
 
 - `pnpm typecheck`: correcto en engine, CLI y web, 0 errores.
-- `pnpm test`: **889 tests pasados** (579 engine + 27 CLI + 283 web), más 1 `it.fails`
-  documentado (580 ejecutados en el motor). La Fase 3.6 añadió 88 tests respecto de los 801 de la
+- `pnpm test`: **908 tests pasados** (585 engine + 27 CLI + 296 web), más 1 `it.fails`
+  documentado (586 ejecutados en el motor). La Fase 3.6 añadió 107 tests respecto de los 801 de la
   Fase 3.5.
 - `pnpm --filter @victoria/web build`: build de producción correcto (Vite), con la advertencia no
   bloqueante de tamaño de chunk.
@@ -536,8 +536,8 @@ Con esto queda cerrada formalmente la **Fase 3.6 (v0.2.2)**.
     tributaria completa (pasos 1→3 con `tax_formalization_boost`), guardado/sobrescritura/eliminación
     verificado contra `defaultSaveAdapter` y arranque de la *Partida Tutorial* (`COL`, `easy`, seed
     `tutorial-2022`) con misiones y *Spotlight* sin conflictos.
--   Conteo actualizado: **889 tests pasados** (579 engine + 27 CLI + 283 web), más 1 `it.fails`
-    documentado (580 ejecutados en el motor). La Fase 3.6 añadió 88 tests respecto de los 801 de la
+-   Conteo actualizado: **908 tests pasados** (585 engine + 27 CLI + 296 web), más 1 `it.fails`
+    documentado (586 ejecutados en el motor). La Fase 3.6 añadió 107 tests respecto de los 801 de la
     Fase 3.5.
 -   Compuertas en verde: `pnpm typecheck`, `pnpm test` y `pnpm --filter @victoria/web build`.
     La **Fase 3.6 (v0.2.2)** queda cerrada formalmente.
