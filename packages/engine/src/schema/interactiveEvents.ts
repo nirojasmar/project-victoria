@@ -246,6 +246,17 @@ export const DynamicEventCatalogSchema = z
       }
       seen.add(event.id);
     });
+    catalog.events.forEach((event, eventIndex) => {
+      event.options.forEach((option, optionIndex) => {
+        if (option.nextEventId !== undefined && !seen.has(option.nextEventId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `La opción "${option.id}" referencia el evento inexistente "${option.nextEventId}"`,
+            path: ["events", eventIndex, "options", optionIndex, "nextEventId"],
+          });
+        }
+      });
+    });
   });
 
 export type DynamicEventCatalog = z.infer<typeof DynamicEventCatalogSchema>;

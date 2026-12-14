@@ -1117,6 +1117,110 @@ describe("cadenas de eventos", () => {
     ).toBe(false);
   });
 
+  it("descarta follow-ups cuyas condiciones métricas ya no se cumplen y mantiene los vacíos", () => {
+    const baseWorld = makeWorld("COL");
+    const col = baseWorld.countries.COL;
+    if (col === undefined) throw new Error("Falta COL");
+    const followCatalog = catalog([
+      event({
+        id: "follow-met-true",
+        chainId: "reform",
+        chainStep: 2,
+        isChainFollowUp: true,
+        triggerConditions: [
+          {
+            metric: "governmentApproval",
+            operator: ">=",
+            threshold: col.politics.governmentApproval,
+          },
+        ],
+        options: [option("a"), option("b")],
+      }),
+      event({
+        id: "follow-met-false",
+        chainId: "reform",
+        chainStep: 2,
+        isChainFollowUp: true,
+        triggerConditions: [{ metric: "socialStability", operator: ">", threshold: 100 }],
+        options: [option("a"), option("b")],
+      }),
+      event({
+        id: "follow-no-conditions",
+        chainId: "reform",
+        chainStep: 2,
+        isChainFollowUp: true,
+        triggerConditions: [],
+        options: [option("a"), option("b")],
+      }),
+    ]);
+    const scheduledWorld = {
+      ...baseWorld,
+      scheduledChainEvents: followCatalog.events.map((entry) => ({
+        eventId: entry.id,
+        countryId: "COL" as const,
+        triggerTick: baseWorld.tick,
+        chainId: "reform",
+      })),
+    };
+    const result = stepInteractiveEvents(
+      scheduledWorld,
+      { catalog: followCatalog, playerCountryId: "COL", config: config() },
+      createRng("follow-conditions"),
+    );
+    const triggeredIds = result.triggered
+      .filter((pending) => pending.countryId === "COL")
+      .map((pending) => pending.eventId);
+    expect(triggeredIds).toContain("follow-met-true");
+    expect(triggeredIds).toContain("follow-no-conditions");
+    expect(triggeredIds).not.toContain("follow-met-false");
+  });
+
+  it("difiere un follow-up duplicado para IA en el mismo tick y lo resuelve una sola vez por tick", () => {
+    const baseWorld = makeWorld();
+    const followCatalog = catalog([
+      event({
+        id: "follow-ai",
+        chainId: "reform",
+        chainStep: 2,
+        isChainFollowUp: true,
+        options: [option("a", { governmentApprovalDelta: 1 }), option("b")],
+      }),
+    ]);
+    const scheduled = {
+      eventId: "follow-ai",
+      countryId: "COL" as const,
+      triggerTick: baseWorld.tick,
+      chainId: "reform",
+    };
+    const scheduledWorld = {
+      ...baseWorld,
+      scheduledChainEvents: [scheduled, { ...scheduled }],
+    };
+    const first = stepInteractiveEvents(
+      scheduledWorld,
+      { catalog: followCatalog, config: config() },
+      createRng("follow-ia"),
+    );
+    const colResolved = first.resolved.filter(
+      (entry) => entry.countryId === "COL" && entry.eventId === "follow-ai",
+    );
+    expect(colResolved).toHaveLength(1);
+    expect(first.world.scheduledChainEvents).toHaveLength(1);
+
+    const nextTickWorld = { ...first.world, tick: first.world.tick + 1 };
+    const second = stepInteractiveEvents(
+      nextTickWorld,
+      { catalog: followCatalog, config: config() },
+      createRng("follow-ia-next"),
+    );
+    const secondResolved = second.resolved.filter(
+      (entry) => entry.countryId === "COL" && entry.eventId === "follow-ai",
+    );
+    expect(secondResolved).toHaveLength(1);
+    expect(secondResolved[0]?.instanceId).not.toBe(colResolved[0]?.instanceId);
+    expect(second.world.scheduledChainEvents).toHaveLength(0);
+  });
+
   it("funciona para países IA y no muta la entrada", () => {
     const initial = makeWorld();
     const snapshot = structuredClone(initial);
