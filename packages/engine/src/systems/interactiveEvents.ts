@@ -889,6 +889,7 @@ export function stepInteractiveEvents(
   if (options.catalog !== undefined) {
     const remainingScheduled: ScheduledChainEvent[] = [];
     let chained: ScheduledChainEvent[] = [];
+    const dispatchedKeys = new Set<string>();
     for (const scheduled of scheduledChainEvents) {
       if (scheduled.triggerTick > tick) {
         remainingScheduled.push(scheduled);
@@ -905,12 +906,15 @@ export function stepInteractiveEvents(
       const countryId = scheduled.countryId;
       const isPlayer = playerCountryId !== undefined && countryId === playerCountryId;
       if (
-        !meetsEventGuards(eventFlags[countryId] ?? [], getCountry(countryId), event)
+        !meetsEventGuards(eventFlags[countryId] ?? [], getCountry(countryId), event) ||
+        !meetsAllConditions(getCountry(countryId), world.global, event, config)
       ) {
-        // El destino ya no aplica (banderas canceladas): la cadena se descarta.
+        // El destino ya no aplica (banderas o condiciones métricas): la cadena se descarta.
         continue;
       }
+      const dispatchKey = `${countryId}:${event.id}`;
       if (
+        dispatchedKeys.has(dispatchKey) ||
         remainingPending.some(
           (pending) => pending.countryId === countryId && pending.eventId === event.id,
         )
@@ -944,6 +948,7 @@ export function stepInteractiveEvents(
         };
         remainingPending.push(pending);
         triggered.push(pending);
+        dispatchedKeys.add(dispatchKey);
         continue;
       }
 
@@ -990,6 +995,7 @@ export function stepInteractiveEvents(
         tick,
         date,
       });
+      dispatchedKeys.add(dispatchKey);
     }
     scheduledChainEvents = [...remainingScheduled, ...chained];
   }

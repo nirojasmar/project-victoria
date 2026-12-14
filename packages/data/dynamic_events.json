@@ -1223,7 +1223,7 @@
           "metric": "fiscalBalancePctGdp",
           "operator": "<=",
           "threshold": -0.05,
-          "label": "El déficit anual supera el 5 % del PIB"
+          "label": "El déficit anual es del 5 % del PIB o más"
         }
       ],
       "weeklyProbability": 0.002,

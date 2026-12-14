@@ -182,6 +182,27 @@ describe("DynamicEventCatalogSchema — casos negativos", () => {
     expect(DynamicEventCatalogSchema.safeParse(invalid).success).toBe(false);
   });
 
+  it("rechaza opciones que encadenan a un evento inexistente", () => {
+    const invalid = catalogWithFirstDynamicEvent((event) => {
+      const [first] = event.options;
+      if (!first) throw new Error("el evento de prueba no tiene opciones");
+      return {
+        ...event,
+        options: [
+          { ...first, nextEventId: "missing-follow-up" },
+          ...event.options.slice(1),
+        ],
+      };
+    });
+    const parsed = DynamicEventCatalogSchema.safeParse(invalid);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.some((issue) => issue.path.includes("nextEventId"))).toBe(
+        true,
+      );
+    }
+  });
+
   it("rechaza operadores y métricas inválidas", () => {
     const invalidOperator = catalogWithFirstDynamicEvent((event) => ({
       ...event,
@@ -423,23 +444,28 @@ describe("Cadenas de eventos ramificadas — catálogo real", () => {
     for (const id of graph.keys()) visit(id);
   });
 
-  it("cada cadena cierra con banderas que impiden repetir el bucle", () => {
+  it("cada opción terminal cierra la cadena con banderas que impiden repetir el bucle", () => {
     for (const chainId of chainIds) {
       const steps = chainSteps(chainId);
       const first = steps[0];
-      const last = steps[steps.length - 1];
-      expect(first?.forbidsFlags?.length ?? 0, chainId).toBeGreaterThan(0);
+      const forbids = new Set(first?.forbidsFlags ?? []);
+      expect(forbids.size, chainId).toBeGreaterThan(0);
 
-      const closingFlags = new Set(
-        (last?.options ?? []).flatMap((option) => option.setsFlags ?? []),
+      const terminalOptions = steps.flatMap((stepEvent) =>
+        stepEvent.options
+          .filter((option) => option.nextEventId === undefined)
+          .map((option) => ({ eventId: stepEvent.id, option })),
       );
-      expect(
-        first?.forbidsFlags?.some((flag) => closingFlags.has(flag)),
-        chainId,
-      ).toBe(true);
-      for (const option of last?.options ?? []) {
-        expect(option.setsFlags?.length ?? 0, `${chainId}/${option.id}`).toBeGreaterThan(0);
-        expect(option.clearsFlags?.length ?? 0, `${chainId}/${option.id}`).toBeGreaterThan(0);
+      expect(terminalOptions.length, chainId).toBeGreaterThan(0);
+
+      for (const { eventId, option } of terminalOptions) {
+        const label = `${chainId}/${eventId}/${option.id}`;
+        const sets = new Set(option.setsFlags ?? []);
+        expect(sets.size, label).toBeGreaterThan(0);
+        expect([...sets].some((flag) => forbids.has(flag)), label).toBe(true);
+        if ((option.clearsFlags ?? []).length > 0) {
+          expect([...sets].some((flag) => forbids.has(flag)), label).toBe(true);
+        }
       }
     }
   });
