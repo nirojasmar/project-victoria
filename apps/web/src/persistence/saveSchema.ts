@@ -28,10 +28,13 @@ export const SAVE_VERSION = "0.3.0";
 const LEGACY_SAVE_VERSIONS = ["0.2.0"] as const;
 
 /** Cifras significativas a las que se cuantifican las series históricas. */
-const QUANTIZE_DIGITS = 6;
+const QUANTIZE_DIGITS = 5;
 
 /** Meses recientes de `causalLog` que conservan el desglose completo por país. */
 const CAUSAL_DETAIL_MONTHS = 4;
+
+/** Informes de resumen (acciones IA y eventos) que conserva el guardado. */
+const CAUSAL_SUMMARY_MONTHS = 12;
 
 const MODES = ["sandbox", "historical_2022"] as const;
 
@@ -177,7 +180,7 @@ export function isWorldState(value: unknown): value is WorldState {
     return false;
   }
   const countries = value.countries;
-  return value.countryOrder.every((id) => {
+  const orderValid = value.countryOrder.every((id) => {
     const country = countries[id as string];
     return (
       isRecord(country) &&
@@ -193,6 +196,26 @@ export function isWorldState(value: unknown): value is WorldState {
       )
     );
   });
+  if (!orderValid) {
+    return false;
+  }
+  const knownCountryIds = new Set(value.countryOrder as string[]);
+  const isKnownCountry = (countryId: unknown): boolean =>
+    typeof countryId === "string" &&
+    knownCountryIds.has(countryId) &&
+    isRecord(countries[countryId]);
+  if (
+    !value.scheduledChainEvents.every((event) =>
+      isKnownCountry((event as { countryId?: unknown }).countryId),
+    ) ||
+    !value.pendingEvents.every((event) =>
+      isKnownCountry((event as { countryId?: unknown }).countryId),
+    ) ||
+    !Object.keys(value.eventFlags).every((countryId) => isKnownCountry(countryId))
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function isHistorySeries(value: unknown, expectedPoints: number): boolean {
@@ -587,8 +610,9 @@ function compactHistory(history: WorldHistorySeries): CompactWorldHistorySeries 
 }
 
 /**
- * Reduce el registro causal: solo los últimos meses conservan el desglose del
- * país jugador y cada acción de IA queda como resumen para el feed. Los meses
+ * Reduce el registro causal: conserva los últimos 12 meses como resumen para
+ * el feed (acciones IA, eventos y global sin drivers) y solo los 4 más
+ * recientes mantienen el desglose completo del país jugador. Los meses
  * anteriores al último pierden los drivers, que la interfaz solo lee del
  * informe más reciente, para mantener el guardado por debajo de 350 KB.
  */
@@ -598,11 +622,16 @@ function compactCausalLog(
 ): CompactMonthlyReport[] {
   const lastTick = reports.at(-1)?.tick ?? -1;
   return reports
-    .filter((report) => report.tick > lastTick - CAUSAL_DETAIL_MONTHS)
+    .filter((report) => report.tick > lastTick - CAUSAL_SUMMARY_MONTHS)
     .map((report) => {
-      const playerReport = report.countries[playerCountryId];
+      const detailed = report.tick > lastTick - CAUSAL_DETAIL_MONTHS;
+      const playerReport = detailed ? report.countries[playerCountryId] : undefined;
       const aiActions: Record<string, CompactAiAction> = {};
       for (const [countryId, action] of Object.entries(report.aiActions)) {
+        // Los resúmenes antiguos solo alimentan el feed (acciones aplicadas).
+        if (!detailed && !action.applied && action.reasons.length === 0) {
+          continue;
+        }
         aiActions[countryId] = { applied: action.applied, reasons: action.reasons };
       }
       const compact: CompactMonthlyReport = {

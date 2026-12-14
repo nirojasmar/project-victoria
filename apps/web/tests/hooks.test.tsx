@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RngState, WorldHistorySeries, WorldMonthlyReport, WorldState } from "@victoria/engine";
 import { useAutosave } from "../src/hooks/useAutosave";
 import { useSimulationClock } from "../src/hooks/useSimulationClock";
-import { AUTOSAVE_KEY } from "../src/persistence/storage";
+import { AUTOSAVE_KEY, defaultSaveAdapter } from "../src/persistence/storage";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import type { SimulationClient } from "../src/worker/simulationClient";
 import type {
@@ -153,7 +153,7 @@ describe("useAutosave", () => {
     });
 
     await waitFor(() => {
-      expect(state().error).toContain("almacenamiento del navegador está lleno");
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
     });
   });
 
@@ -175,19 +175,19 @@ describe("useAutosave", () => {
       await state().advanceMonths(3);
     });
     await waitFor(() => {
-      expect(state().error).toContain("almacenamiento del navegador está lleno");
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
     });
 
     // El usuario descarta el aviso: un fallo nuevo no debe volver a mostrarlo.
     act(() => {
-      useGameStore.setState({ error: null });
+      state().dismissAutosaveError();
     });
     await act(async () => {
       await state().advanceMonths(1);
       await state().advanceMonths(2);
       await Promise.resolve();
     });
-    expect(state().error).toBeNull();
+    expect(state().autosaveError).toBeNull();
 
     // Un guardado correcto limpia el estado de fallo: el siguiente error sí avisa.
     spy.mockRestore();
@@ -203,8 +203,182 @@ describe("useAutosave", () => {
       await state().advanceMonths(4);
     });
     await waitFor(() => {
-      expect(state().error).toContain("almacenamiento del navegador está lleno");
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
     });
     spy.mockRestore();
+  });
+
+  it("mantiene visible el aviso de autoguardado tras avanzar ticks hasta descartarlo o guardar con éxito", async () => {
+    let spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("lleno", "QuotaExceededError");
+    });
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    renderHook(() => useAutosave());
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
+    });
+
+    // `advanceMonths` limpia `error`, pero el aviso de autoguardado debe persistir.
+    await act(async () => {
+      await state().advanceMonths(1);
+    });
+    expect(state().error).toBeNull();
+    expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
+
+    await act(async () => {
+      await state().advanceMonths(2);
+    });
+    expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
+
+    act(() => {
+      state().dismissAutosaveError();
+    });
+    expect(state().autosaveError).toBeNull();
+
+    // Un autoguardado exitoso también limpia el aviso y rearma el aviso siguiente.
+    spy.mockRestore();
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(localStorage.getItem(AUTOSAVE_KEY)).not.toBeNull();
+    });
+    expect(state().autosaveError).toBeNull();
+
+    spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("lleno", "QuotaExceededError");
+    });
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
+    });
+    spy.mockRestore();
+  });
+
+  it("reinicia la supresión de fallos al iniciar una nueva partida", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("lleno", "QuotaExceededError");
+    });
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    renderHook(() => useAutosave());
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
+    });
+
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    expect(state().autosaveError).toBeNull();
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toContain("almacenamiento del navegador está lleno");
+    });
+  });
+
+  it("procesa un autoguardado fallido que termina después del siguiente avance", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    renderHook(() => useAutosave());
+
+    let resolveSave!: (result: Awaited<ReturnType<typeof defaultSaveAdapter.saveAutosave>>) => void;
+    const pending = new Promise<Awaited<ReturnType<typeof defaultSaveAdapter.saveAutosave>>>(
+      (resolve) => {
+        resolveSave = resolve;
+      },
+    );
+    const saveSpy = vi.spyOn(defaultSaveAdapter, "saveAutosave").mockReturnValueOnce(pending);
+
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledTimes(1);
+    });
+
+    await act(async () => {
+      await state().advanceMonths(1);
+      resolveSave({ ok: false, error: "fallo diferido" });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toBe("fallo diferido");
+    });
+  });
+
+  it("procesa un autoguardado exitoso que termina después del siguiente avance", async () => {
+    const client = createSyntheticClient();
+    setSimulationClient(client);
+    await act(async () => {
+      await state().startNewGame(NEW_GAME);
+    });
+    renderHook(() => useAutosave());
+
+    const saveSpy = vi
+      .spyOn(defaultSaveAdapter, "saveAutosave")
+      .mockResolvedValueOnce({ ok: false, error: "fallo inicial" });
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toBe("fallo inicial");
+    });
+
+    let resolveSave!: (result: Awaited<ReturnType<typeof defaultSaveAdapter.saveAutosave>>) => void;
+    const pending = new Promise<Awaited<ReturnType<typeof defaultSaveAdapter.saveAutosave>>>(
+      (resolve) => {
+        resolveSave = resolve;
+      },
+    );
+    saveSpy.mockReturnValueOnce(pending);
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    await waitFor(() => {
+      expect(saveSpy).toHaveBeenCalledTimes(2);
+    });
+
+    await act(async () => {
+      await state().advanceMonths(1);
+      resolveSave({ ok: true, value: undefined });
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toBeNull();
+    });
+
+    // El éxito también rearma `failedRef`: el siguiente fallo vuelve a avisar.
+    saveSpy.mockResolvedValueOnce({ ok: false, error: "fallo posterior" });
+    await act(async () => {
+      await state().advanceMonths(2);
+    });
+    await waitFor(() => {
+      expect(state().autosaveError).toBe("fallo posterior");
+    });
   });
 });

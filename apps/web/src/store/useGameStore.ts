@@ -59,6 +59,10 @@ export interface GameData {
   /** Pausa automáticamente el reloj al quedar un evento interactivo pendiente. */
   autoPauseOnEvent: boolean;
   error: string | null;
+  /** Aviso persistente de fallo de autoguardado hasta que se descarta o se guarda con éxito. */
+  autosaveError: string | null;
+  /** Identificador de sesión: cambia al iniciar, cargar o reiniciar partida. */
+  sessionId: number;
   /** Se alcanzó la semana 480 del MVP. */
   mvpGoalReached: boolean;
   /** El jugador vio el aviso y continúa en modo libre. */
@@ -84,6 +88,10 @@ export interface GameActions {
   setSpeed: (speed: SimulationSpeed) => void;
   setActiveTab: (tab: DashboardTab) => void;
   setAutoPauseOnEvent: (enabled: boolean) => void;
+  /** Registra un aviso persistente de fallo de autoguardado. */
+  setAutosaveError: (error: string) => void;
+  /** Descarta el aviso de autoguardado. */
+  dismissAutosaveError: () => void;
   /** Envía la elección al motor y avanza la semana en la que se resuelve el evento. */
   resolveInboxEvent: (instanceId: string, optionId: string) => Promise<void>;
   /** Persiste en la sesión del motor que un mensaje fue leído. */
@@ -122,6 +130,8 @@ const INITIAL_DATA: GameData = {
   activeTab: "overview",
   autoPauseOnEvent: true,
   error: null,
+  autosaveError: null,
+  sessionId: 0,
   mvpGoalReached: false,
   mvpGoalAcknowledged: false,
   simulationStepsApplied: 0,
@@ -307,6 +317,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
         ...stateData(payload),
         stagedPolicies: {},
         isSimulating: false,
+        error: null,
+        autosaveError: null,
+        sessionId: get().sessionId + 1,
         mvpGoalReached: false,
         mvpGoalAcknowledged: false,
         simulationStepsApplied: 0,
@@ -434,6 +447,14 @@ export const useGameStore = create<GameState>()((set, get) => ({
 
   setAutoPauseOnEvent: (autoPauseOnEvent) => {
     set({ autoPauseOnEvent });
+  },
+
+  setAutosaveError: (autosaveError) => {
+    set({ autosaveError });
+  },
+
+  dismissAutosaveError: () => {
+    set({ autosaveError: null });
   },
 
   setSpeed: (speed) => {
@@ -573,6 +594,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
         stagedPolicies: {},
         isSimulating: false,
         isPlaying: false,
+        error: null,
+        autosaveError: null,
+        sessionId: get().sessionId + 1,
         mvpGoalReached: goalReached,
         mvpGoalAcknowledged: goalReached,
         simulationStepsApplied: 0,
@@ -611,7 +635,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     sessionEpoch += 1;
     pendingSteps = 0;
     releaseOwnedClient();
-    set({ ...INITIAL_DATA });
+    set({ ...INITIAL_DATA, sessionId: get().sessionId + 1 });
   },
 }));
 
@@ -632,6 +656,8 @@ export const selectors = {
   activeTab: (state: GameState) => state.activeTab,
   autoPauseOnEvent: (state: GameState) => state.autoPauseOnEvent,
   error: (state: GameState) => state.error,
+  autosaveError: (state: GameState) => state.autosaveError,
+  sessionId: (state: GameState) => state.sessionId,
   mvpGoalReached: (state: GameState) => state.mvpGoalReached,
   mvpGoalAcknowledged: (state: GameState) => state.mvpGoalAcknowledged,
   simulationStepsApplied: (state: GameState) => state.simulationStepsApplied,

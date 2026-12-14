@@ -140,6 +140,7 @@ export class IndexedDbSaveAdapter implements SaveStorageAdapter {
       AUTOSAVE_KEY,
       ...Array.from({ length: SAVE_SLOTS }, (_, index) => slotKey(index + 1)),
     ];
+    let failed = false;
     for (const legacyKey of legacyKeys) {
       let raw: string | null;
       try {
@@ -159,14 +160,49 @@ export class IndexedDbSaveAdapter implements SaveStorageAdapter {
           ? AUTOSAVE_DB_KEY
           : legacyKey.slice(SAVE_KEY_PREFIX.length);
       try {
-        if ((await this.readMetaRecord(db, targetKey)) === null) {
-          await this.writeRecord(db, targetKey, parsed.value);
-        }
+        await this.migrateLegacyRecord(db, targetKey, parsed.value);
         localStorage.removeItem(legacyKey);
       } catch {
         // Conserva la copia heredada si la escritura no se confirma.
+        failed = true;
       }
     }
+    if (failed) {
+      // Permite reintentar en la próxima operación las claves que quedaron pendientes.
+      this.migrationPromise = null;
+    }
+  }
+
+  /**
+   * Comprueba la existencia de la meta y escribe payload y meta en una única
+   * transacción: otra pestaña no puede intercalar un guardado más nuevo.
+   */
+  private async migrateLegacyRecord(
+    db: IDBDatabase,
+    key: string,
+    save: SaveGame,
+  ): Promise<void> {
+    const payload = serializeSaveFile(save);
+    const transaction = db.transaction(
+      [SAVE_META_STORE, SAVE_PAYLOAD_STORE],
+      "readwrite",
+    );
+    const done = transactionDone(transaction);
+    const metaStore = transaction.objectStore(SAVE_META_STORE);
+    const payloadStore = transaction.objectStore(SAVE_PAYLOAD_STORE);
+    const existing = metaStore.get(key);
+    existing.onsuccess = () => {
+      if (existing.result !== undefined) {
+        return;
+      }
+      try {
+        payloadStore.put(payload, key);
+        metaStore.put(saveMetaFromSave(save), key);
+      } catch {
+        transaction.abort();
+      }
+    };
+    await done;
   }
 
   private async readMetaRecord(
