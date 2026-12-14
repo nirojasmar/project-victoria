@@ -502,6 +502,7 @@ export function stepWorld(
       security.country,
       config,
       isPlayer ? world.difficulty : "standard",
+      { interestServiceBillions: fiscal.interestServiceBillions },
     );
     const journal = stepJournal(crises.country, config);
 

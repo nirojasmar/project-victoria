@@ -18,6 +18,7 @@ import {
 import type { CountryRuntimeState } from "../src/schema/simulationState";
 import type { WorldState } from "../src/schema/worldState";
 import { getCrisisDefeatWindow, stepCrises } from "../src/systems/crises";
+import { stepFiscal } from "../src/systems/fiscal";
 
 const baseCountry = createInitialState(CountryProfileSchema.parse(COL)).country;
 
@@ -357,6 +358,59 @@ describe("stepCrises", () => {
     );
     const result = runCrisisWeeks(stressed, 3);
 
+    expect(result.crises.debt.status).toBe("active");
+    expect(result.activated).toContain("debt");
+  });
+
+  it("usa el interés fiscal exacto en el borde de déficit primario del 8,02%", () => {
+    const { global } = createInitialWorldState(
+      [CountryProfileSchema.parse(COL), CountryProfileSchema.parse(ARG)],
+      {
+        playerCountryId: "COL",
+        difficulty: "standard",
+      },
+    );
+    const activeWeeks = getCrisisDefeatWindow(ENGINE_CONFIG, "standard").activationWeeks;
+    const edgeCountry: CountryRuntimeState = {
+      ...baseCountry,
+      economy: { ...baseCountry.economy, gdpBillionsUsd: 100, inflationRate: 0.03 },
+      sectorGdpBillions: { ...baseCountry.sectorGdpBillions, oilAndMining: 0 },
+      fiscal: {
+        ...baseCountry.fiscal,
+        debtBillionsUsd: 160,
+        debtToGdpRatio: 1.6,
+        bondYield10y: 0.025,
+        otherRevenuePctGdp: 0,
+        taxRates: { income: 0, corporate: 0, consumption: 0 },
+        budgetPctGdp: {
+          infrastructure: 0.0802,
+          education: 0,
+          healthAndSocial: 0,
+          researchAndDev: 0,
+          defense: 0,
+          adminAndJustice: 0,
+        },
+      },
+      structuralModifiers: [],
+      crises: {
+        ...baseCountry.crises,
+        debt: { status: "warning", severityWeeks: activeWeeks - 1 },
+      },
+    };
+    const fiscal = stepFiscal(
+      edgeCountry,
+      { ...global, globalRiskFreeRate: 0.015 },
+      { tariffRevenueMonthly: 0 },
+      ENGINE_CONFIG,
+    );
+
+    expect(fiscal.interestServiceBillions).toBeCloseTo((160 * 0.025) / 48, 12);
+    const fallback = stepCrises(fiscal.country, ENGINE_CONFIG, "standard");
+    expect(fallback.crises.debt.status).toBe("warning");
+
+    const result = stepCrises(fiscal.country, ENGINE_CONFIG, "standard", {
+      interestServiceBillions: fiscal.interestServiceBillions,
+    });
     expect(result.crises.debt.status).toBe("active");
     expect(result.activated).toContain("debt");
   });
