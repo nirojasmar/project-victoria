@@ -162,6 +162,10 @@ describe("determinismo de guardado y carga", () => {
     }
     expect(parsed.value.world).toEqual(save.world);
     expect(parsed.value.rngState).toEqual(save.rngState);
+    // Conserva los 12 resúmenes recientes y solo detalla los 4 últimos meses.
+    expect(parsed.value.causalLog).toHaveLength(12);
+    expect(parsed.value.causalLog[0]?.tick).toBe(108);
+    expect(parsed.value.causalLog[0]?.countries).toEqual({});
     // Las series por país se reconstruyen desde los ticks/dates globales.
     for (const series of Object.values(parsed.value.history.countries)) {
       expect(series.ticks).toEqual(parsed.value.history.ticks);
@@ -398,6 +402,41 @@ describe("SaveGameSchema", () => {
         history: { ...save.history, ticks: save.history.ticks.slice(0, -1) },
       }).success,
     ).toBe(false);
+  });
+
+  it("rechaza eventos programados para un país desconocido y acepta uno existente", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    const scheduled = {
+      eventId: "chain-test",
+      countryId: "COL",
+      triggerTick: 0,
+      chainId: "chain-1",
+    };
+
+    const valid = {
+      ...save,
+      world: { ...save.world, scheduledChainEvents: [scheduled] },
+    };
+    expect(SaveGameSchema.safeParse(valid).success).toBe(true);
+
+    const withCountry = (countryId: string) => ({
+      ...save,
+      world: {
+        ...save.world,
+        scheduledChainEvents: [{ ...scheduled, countryId }],
+      },
+    });
+    const unknown = withCountry("ZZZ");
+    expect(SaveGameSchema.safeParse(unknown).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(unknown)).ok).toBe(false);
+    expect(SaveGameSchema.safeParse(withCountry("COL")).success).toBe(true);
+
+    const unknownFlags = {
+      ...save,
+      world: { ...save.world, eventFlags: { ...save.world.eventFlags, ZZZ: [] } },
+    };
+    expect(SaveGameSchema.safeParse(unknownFlags).success).toBe(false);
   });
 
   it("rechaza NaN e Infinity en el histórico y países no jugables", async () => {
@@ -933,6 +972,53 @@ describe("IndexedDbSaveAdapter", () => {
     },
     30_000,
   );
+
+  it("la migración heredada no sobrescribe un espacio ya existente en IndexedDB", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    adapterDbCounter += 1;
+    const dbName = `victoria_saves_test_${adapterDbCounter}`;
+    const writer = new IndexedDbSaveAdapter({ dbName });
+    expect((await writer.saveSlot(1, save)).ok).toBe(true);
+
+    const older: SaveGame = { ...save, savedAt: "2025-01-01T00:00:00.000Z" };
+    localStorage.setItem(slotKey(1), JSON.stringify(older));
+
+    const adapter = new IndexedDbSaveAdapter({ dbName });
+    const slots = await adapter.listSlots();
+    expect(slots[0]?.meta?.savedAt).toBe(save.savedAt);
+    expect(localStorage.getItem(slotKey(1))).toBeNull();
+  }, 30_000);
+
+  it("reintenta migrar las claves heredadas tras un fallo de escritura", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    localStorage.setItem(slotKey(1), JSON.stringify(save));
+    const adapter = makeAdapter();
+    const originalPut = IDBObjectStore.prototype.put;
+    const putSpy = vi
+      .spyOn(IDBObjectStore.prototype, "put")
+      .mockImplementation(function (
+        this: IDBObjectStore,
+        value: unknown,
+        key?: IDBValidKey,
+      ) {
+        if (this.name === "save_payloads") {
+          throw new DOMException("lleno", "QuotaExceededError");
+        }
+        return originalPut.call(this, value, key);
+      });
+
+    const failed = await adapter.listSlots();
+    expect(failed[0]?.meta).toBeNull();
+    expect(localStorage.getItem(slotKey(1))).not.toBeNull();
+
+    putSpy.mockRestore();
+    const migrated = await adapter.listSlots();
+    expect(migrated[0]?.meta?.tick).toBe(save.world.tick);
+    expect(localStorage.getItem(slotKey(1))).toBeNull();
+    expect((await adapter.loadSlot(1)).ok).toBe(true);
+  }, 30_000);
 
   it("conserva las entradas heredadas inválidas sin bloquear la migración", async () => {
     localStorage.setItem(slotKey(2), "{ roto");
