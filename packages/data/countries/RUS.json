@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0475,
     "informalityRate": 0.1916,
     "centralBankRate": 0.085,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 301.82,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 79.9,
-    "transport": 52.0,
+    "transport": 52,
     "telecom": 92.24
   },
   "politics": {
     "socialStability": 36.7,
-    "governmentApproval": 69.0,
+    "governmentApproval": 69,
     "startingSituation": "Consolidación autoritaria tras la detención de Navalny (2021), elevadas reservas internacionales, superávit energético y despliegue de más de 150.000 tropas en la frontera con Ucrania."
   },
+  "regimeType": "hybrid",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "rusia_unida",
+      "name": "Rusia Unida",
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0.5
+      },
+      "lowerSeatsShare": 0.65,
+      "upperSeatsShare": 0.7,
+      "loyalty": 85,
+      "inCoalition": true
+    },
+    {
+      "id": "kprf",
+      "name": "Partido Comunista",
+      "ideology": {
+        "economic": -0.5,
+        "institutional": 0.3
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.15,
+      "loyalty": 60,
+      "inCoalition": false
+    },
+    {
+      "id": "ldpr",
+      "name": "Partido Liberal Democrático",
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.4
+      },
+      "lowerSeatsShare": 0.1,
+      "upperSeatsShare": 0.08,
+      "loyalty": 62,
+      "inCoalition": false
+    },
+    {
+      "id": "nuevas_personas",
+      "name": "Nuevas Personas",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.15
+      },
+      "lowerSeatsShare": 0.07,
+      "upperSeatsShare": 0.07,
+      "loyalty": 50,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_protective",
+    "security_justice": "justice_iron_fist"
+  },
+  "initialResourceEndowments": {
+    "food": 0.6,
+    "energy": 1,
+    "minerals": 0.85,
+    "materials": 0.6,
+    "machinery": 0.65,
+    "pharma": 0.35,
+    "electronics": 0.35,
+    "armaments": 0.85
+  },
   "security": {
-    "securityIndex": 55.0,
+    "securityIndex": 55,
     "internalConflictSeverity": 0.2
   },
   "structuralModifiers": [
@@ -76,10 +147,10 @@
       "description": "Las sanciones internacionales, el aislamiento financiero y el desvío de recursos al conflicto lastran la inversión y la productividad.",
       "severity": 0.75,
       "effects": {
-        "investmentClimate": -10.0,
+        "investmentClimate": -10,
         "gdpGrowthAnnual": -0.01,
         "inflationAnnual": 0.02,
-        "stability": -5.0,
+        "stability": -5,
         "taxCollection": -0.01
       },
       "isRemovable": true
@@ -113,9 +184,9 @@
         "description": "La normalización de las relaciones exteriores reduce el aislamiento y reactiva la inversión.",
         "severity": 0.6,
         "effects": {
-          "investmentClimate": 6.0,
+          "investmentClimate": 6,
           "gdpGrowthAnnual": 0.004,
-          "stability": 4.0
+          "stability": 4
         },
         "isRemovable": false
       }
@@ -129,13 +200,13 @@
         {
           "metric": "socialStability",
           "operator": ">=",
-          "threshold": 50.0,
+          "threshold": 50,
           "label": "Estabilidad social ≥ 50"
         },
         {
           "metric": "governmentApproval",
           "operator": ">=",
-          "threshold": 60.0,
+          "threshold": 60,
           "label": "Aprobación ≥ 60"
         }
       ],
@@ -146,9 +217,9 @@
         "description": "Instituciones más creíbles mejoran la recaudación y el clima de inversión.",
         "severity": 0.4,
         "effects": {
-          "stability": 4.0,
+          "stability": 4,
           "taxCollection": 0.005,
-          "investmentClimate": 4.0
+          "investmentClimate": 4
         },
         "isRemovable": false
       }

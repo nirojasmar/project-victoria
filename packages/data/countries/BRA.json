@@ -24,7 +24,7 @@
     "unemploymentRate": 0.1316,
     "informalityRate": 0.3828,
     "centralBankRate": 0.0925,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 1485.21,
@@ -33,7 +33,7 @@
     "reservesBillionsUsd": 362.21,
     "creditRating": "BB-",
     "creditRatingScore": 13,
-    "otherRevenuePctGdp": 0.10,
+    "otherRevenuePctGdp": 0.1,
     "isReserveCurrency": false,
     "taxRates": {
       "income": 0.08,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 59.7,
-    "transport": 64.0,
+    "transport": 64,
     "telecom": 84.15
   },
   "politics": {
     "socialStability": 40.2,
-    "governmentApproval": 24.0,
+    "governmentApproval": 24,
     "startingSituation": "Alta tasa de interés y desempleo elevado, aprobación presidencial en mínimos históricos tras la pandemia y profunda polarización de cara a las elecciones de octubre de 2022."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "pt",
+      "name": "Partido dos Trabalhadores",
+      "ideology": {
+        "economic": -0.5,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.28,
+      "upperSeatsShare": 0.26,
+      "loyalty": 65,
+      "inCoalition": true
+    },
+    {
+      "id": "pl",
+      "name": "Partido Liberal",
+      "ideology": {
+        "economic": 0.7,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.3,
+      "upperSeatsShare": 0.32,
+      "loyalty": 60,
+      "inCoalition": false
+    },
+    {
+      "id": "psd",
+      "name": "Partido Social Democrático",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.2,
+      "upperSeatsShare": 0.22,
+      "loyalty": 55,
+      "inCoalition": true
+    },
+    {
+      "id": "mdb",
+      "name": "Movimento Democrático Brasileiro",
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.1
+      },
+      "lowerSeatsShare": 0.22,
+      "upperSeatsShare": 0.2,
+      "loyalty": 50,
+      "inCoalition": true
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_public_universal",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_progressive",
+    "trade_regime": "trade_managed",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.9,
+    "energy": 0.65,
+    "minerals": 0.8,
+    "materials": 0.6,
+    "machinery": 0.4,
+    "pharma": 0.4,
+    "electronics": 0.25,
+    "armaments": 0.35
+  },
   "security": {
-    "securityIndex": 58.0,
+    "securityIndex": 58,
     "internalConflictSeverity": 0.15
   },
   "structuralModifiers": [
@@ -76,10 +147,10 @@
       "description": "Deuda creciente y una tasa real alta comprimen la inversión y elevan el costo del crédito.",
       "severity": 0.5,
       "effects": {
-        "investmentClimate": -5.0,
+        "investmentClimate": -5,
         "gdpGrowthAnnual": -0.004,
         "inflationAnnual": 0.01,
-        "stability": -3.0
+        "stability": -3
       },
       "isRemovable": true
     }
@@ -112,8 +183,8 @@
         "description": "La mejora de calificación reduce el costo de financiamiento y atrae capital.",
         "severity": 0.45,
         "effects": {
-          "stability": 3.0,
-          "investmentClimate": 5.0,
+          "stability": 3,
+          "investmentClimate": 5,
           "taxCollection": 0.004
         },
         "isRemovable": false
@@ -145,7 +216,7 @@
         "description": "Más empleo formal eleva la recaudación y la productividad agregada.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 4.0,
+          "investmentClimate": 4,
           "gdpGrowthAnnual": 0.005,
           "taxCollection": 0.01
         },

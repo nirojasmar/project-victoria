@@ -1,0 +1,63 @@
+{
+  "food": {
+    "type": "primary",
+    "parentSector": "agriculture",
+    "inputs": {},
+    "basePriceIndex": 100
+  },
+  "energy": {
+    "type": "primary",
+    "parentSector": "oilAndMining",
+    "inputs": {},
+    "basePriceIndex": 100
+  },
+  "minerals": {
+    "type": "primary",
+    "parentSector": "oilAndMining",
+    "inputs": {},
+    "basePriceIndex": 100
+  },
+  "materials": {
+    "type": "primary",
+    "parentSector": "industry",
+    "inputs": {},
+    "basePriceIndex": 100
+  },
+  "machinery": {
+    "type": "advanced",
+    "parentSector": "industry",
+    "inputs": {
+      "minerals": 1.0,
+      "energy": 0.5
+    },
+    "basePriceIndex": 100
+  },
+  "pharma": {
+    "type": "advanced",
+    "parentSector": "technology",
+    "inputs": {
+      "food": 1.0,
+      "energy": 0.4
+    },
+    "basePriceIndex": 100
+  },
+  "electronics": {
+    "type": "advanced",
+    "parentSector": "technology",
+    "inputs": {
+      "minerals": 1.0,
+      "energy": 0.5
+    },
+    "basePriceIndex": 100
+  },
+  "armaments": {
+    "type": "advanced",
+    "parentSector": "industry",
+    "inputs": {
+      "minerals": 0.8,
+      "machinery": 0.6,
+      "electronics": 0.4
+    },
+    "basePriceIndex": 100
+  }
+}

@@ -273,15 +273,25 @@ describe("Fase 4 — esquemas de gabinete", () => {
 });
 
 describe("Fase 4 — extensión retrocompatible de CountryProfile y WorldState", () => {
-  it("los 13 perfiles reales parsean y reciben defaults de los nuevos bloques", () => {
+  it("los 13 perfiles reales parsean con los bloques de Fase 4 poblados", () => {
     for (const raw of RAW_COUNTRY_PROFILES) {
       const profile = CountryProfileSchema.parse(raw);
-      expect(profile.regimeType).toBe("democracy");
-      expect(profile.hasUpperChamber).toBe(false);
-      expect(profile.electionIntervalWeeks).toBe(192);
-      expect(profile.factions).toEqual([]);
-      expect(profile.initialLaws).toEqual({});
-      expect(profile.initialResourceEndowments).toEqual({});
+      expect(["democracy", "hybrid", "autocracy"]).toContain(profile.regimeType);
+      expect(profile.electionIntervalWeeks === 0 || profile.electionIntervalWeeks === 192).toBe(
+        true,
+      );
+      expect(profile.factions.length).toBeGreaterThanOrEqual(3);
+      expect(Object.keys(profile.initialLaws).sort()).toEqual(
+        [
+          "education",
+          "health",
+          "labor",
+          "security_justice",
+          "tax_system",
+          "trade_regime",
+        ].sort(),
+      );
+      expect(Object.keys(profile.initialResourceEndowments).length).toBeGreaterThan(0);
     }
   });
 
@@ -334,8 +344,10 @@ describe("Fase 4 — extensión retrocompatible de CountryProfile y WorldState",
 
     for (const id of world.countryOrder) {
       expect(world.resources?.[id]?.policies.energy.regulatoryStance).toBe("neutral");
-      expect(world.parliament?.[id]?.regimeType).toBe("democracy");
-      expect(world.parliament?.[id]?.weeksUntilElection).toBe(192);
+      expect(["democracy", "hybrid", "autocracy"]).toContain(world.parliament?.[id]?.regimeType);
+      expect(world.parliament?.[id]?.weeksUntilElection).toBe(
+        world.parliament?.[id]?.electionIntervalWeeks,
+      );
       expect(world.activeBill?.[id]).toBeUndefined();
       expect(world.cabinet?.[id]).toEqual({});
     }

@@ -15,6 +15,9 @@ import EVENTS_2022 from "../events_2022.json";
 import EVENTS_2022_2026 from "../events_2022_2026.json";
 import DYNAMIC_EVENTS from "../dynamic_events.json";
 import NEWS_TEMPLATES from "../news_templates.json";
+import RESOURCES from "../resources.json";
+import REFORMS from "../reforms.json";
+import MINISTERS_POOL from "../ministers_pool.json";
 
 /** Perfiles crudos de país, sin validar, para consumo estático desde bundlers. */
 export const RAW_COUNTRY_PROFILES = Object.freeze([
@@ -44,3 +47,12 @@ export const RAW_DYNAMIC_EVENTS: typeof DYNAMIC_EVENTS = DYNAMIC_EVENTS;
 
 /** Catálogo crudo de plantillas de noticias y ministerios, sin validar. */
 export const RAW_NEWS_TEMPLATES: typeof NEWS_TEMPLATES = NEWS_TEMPLATES;
+
+/** Catálogo crudo de los 8 recursos (4 primarios + 4 avanzados), sin validar. */
+export const RAW_RESOURCE_CATALOG: typeof RESOURCES = RESOURCES;
+
+/** Catálogo crudo de las 18 leyes de reforma macro (6 categorías × 3), sin validar. */
+export const RAW_REFORM_LAWS: typeof REFORMS = REFORMS;
+
+/** Pool crudo de candidatos a ministros para las 5 carteras, sin validar. */
+export const RAW_MINISTERS_POOL: typeof MINISTERS_POOL = MINISTERS_POOL;

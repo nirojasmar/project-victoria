@@ -24,7 +24,7 @@
     "unemploymentRate": 0.1381,
     "informalityRate": 0.6324,
     "centralBankRate": 0.03,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 205.13,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 45.8,
-    "transport": 58.0,
+    "transport": 58,
     "telecom": 77.34
   },
   "politics": {
     "socialStability": 36.6,
-    "governmentApproval": 24.0,
+    "governmentApproval": 24,
     "startingSituation": "Fuerte rebote post-pandemia (+10.7% en 2021), pero tras el Paro Nacional de 2021 perdió el grado de inversión; entra a elecciones presidenciales de 2022 con alta polarización y déficit fiscal."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "pacto_historico",
+      "name": "Pacto Histórico",
+      "ideology": {
+        "economic": -0.5,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.42,
+      "upperSeatsShare": 0.4,
+      "loyalty": 65,
+      "inCoalition": true
+    },
+    {
+      "id": "centro_democratico",
+      "name": "Centro Democrático",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.25,
+      "upperSeatsShare": 0.26,
+      "loyalty": 60,
+      "inCoalition": false
+    },
+    {
+      "id": "partido_liberal",
+      "name": "Partido Liberal",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.18,
+      "loyalty": 55,
+      "inCoalition": true
+    },
+    {
+      "id": "cambio_radical",
+      "name": "Cambio Radical",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.05
+      },
+      "lowerSeatsShare": 0.15,
+      "upperSeatsShare": 0.16,
+      "loyalty": 50,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_mixed",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_managed",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.6,
+    "energy": 0.65,
+    "minerals": 0.65,
+    "materials": 0.45,
+    "machinery": 0.25,
+    "pharma": 0.35,
+    "electronics": 0.15,
+    "armaments": 0.3
+  },
   "security": {
-    "securityIndex": 42.0,
+    "securityIndex": 42,
     "internalConflictSeverity": 0.65
   },
   "structuralModifiers": [
@@ -76,10 +147,10 @@
       "description": "Presencia de grupos armados ilegales, economías ilícitas y violencia rural que encarecen la inversión y limitan la movilidad.",
       "severity": 0.8,
       "effects": {
-        "securityIndex": -6.0,
-        "investmentClimate": -10.0,
-        "transport": -5.0,
-        "stability": -6.0,
+        "securityIndex": -6,
+        "investmentClimate": -10,
+        "transport": -5,
+        "stability": -6,
         "gdpGrowthAnnual": -0.006,
         "taxCollection": -0.01
       },
@@ -96,13 +167,13 @@
         {
           "metric": "securityIndex",
           "operator": ">=",
-          "threshold": 58.0,
+          "threshold": 58,
           "label": "Índice de seguridad ≥ 58"
         },
         {
           "metric": "transport",
           "operator": ">=",
-          "threshold": 64.0,
+          "threshold": 64,
           "label": "Infraestructura de transporte ≥ 64"
         }
       ],
@@ -114,10 +185,10 @@
         "description": "La pacificación libera territorios productivos, reduce costos logísticos y atrae inversión.",
         "severity": 0.5,
         "effects": {
-          "investmentClimate": 6.0,
+          "investmentClimate": 6,
           "gdpGrowthAnnual": 0.005,
           "taxCollection": 0.008,
-          "stability": 4.0
+          "stability": 4
         },
         "isRemovable": false
       }
@@ -148,8 +219,8 @@
         "description": "La consolidación fiscal reduce la prima de riesgo y libera recursos para inversión.",
         "severity": 0.4,
         "effects": {
-          "stability": 3.0,
-          "investmentClimate": 3.0,
+          "stability": 3,
+          "investmentClimate": 3,
           "taxCollection": 0.004
         },
         "isRemovable": false
@@ -181,7 +252,7 @@
         "description": "Más empleo formal amplía la base tributaria y eleva la productividad.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 3.0,
+          "investmentClimate": 3,
           "gdpGrowthAnnual": 0.003,
           "taxCollection": 0.008
         },

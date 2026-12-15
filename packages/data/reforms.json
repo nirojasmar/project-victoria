@@ -1,0 +1,247 @@
+[
+  {
+    "id": "edu_public_universal",
+    "category": "education",
+    "name": "Educación Pública Universal",
+    "description": "Financiación pública amplia y gratuita. Mejora la estabilidad y la formación del capital humano a costa de mayor carga fiscal y menor atractivo para la inversión privada.",
+    "ideologyTarget": { "economic": -0.5, "institutional": -0.2 },
+    "effects": {
+      "gdpGrowthAnnual": 0.001,
+      "stability": 1.5,
+      "taxCollection": 0.003,
+      "investmentClimate": -1.0
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "edu_mixed",
+    "category": "education",
+    "name": "Sistema Educativo Mixto",
+    "description": "Combina financiación pública con provisión privada concertada. Trade-off moderado que preserva estabilidad y atractivo inversor sin cambios bruscos.",
+    "ideologyTarget": { "economic": 0.0, "institutional": 0.0 },
+    "effects": {
+      "investmentClimate": 0.5,
+      "gdpGrowthAnnual": 0.0005,
+      "stability": 0.5,
+      "taxCollection": 0.001
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "edu_market_vouchers",
+    "category": "education",
+    "name": "Vales y Elección Escolar",
+    "description": "Subvenciones portables y competencia entre centros. Favorece la inversión y la eficiencia, pero reduce la recaudación y puede aumentar la desigualdad.",
+    "ideologyTarget": { "economic": 0.6, "institutional": 0.3 },
+    "effects": {
+      "investmentClimate": 1.5,
+      "gdpGrowthAnnual": 0.001,
+      "taxCollection": -0.004,
+      "stability": -0.5
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "health_public_universal",
+    "category": "health",
+    "name": "Salud Universal Pública",
+    "description": "Cobertura sanitaria universal financiada con impuestos. Refuerza la estabilidad social y la recaudación, pero exige gasto público e inversión privada contenida.",
+    "ideologyTarget": { "economic": -0.55, "institutional": -0.15 },
+    "effects": {
+      "stability": 2.0,
+      "investmentClimate": -1.0,
+      "taxCollection": 0.003,
+      "gdpGrowthAnnual": 0.0005
+    },
+    "baseWeeksPerStage": 6
+  },
+  {
+    "id": "health_mixed",
+    "category": "health",
+    "name": "Sistema Mixto",
+    "description": "Aseguramiento público con seguros privados complementarios. Equilibrio entre cobertura, coste fiscal y contención de precios.",
+    "ideologyTarget": { "economic": 0.05, "institutional": 0.05 },
+    "effects": {
+      "stability": 0.8,
+      "investmentClimate": 0.3,
+      "taxCollection": 0.001,
+      "inflationAnnual": -0.002
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "health_private_insured",
+    "category": "health",
+    "name": "Seguros Privados Regulados",
+    "description": "Aseguramiento privado con regulación mínima. Estimula la inversión y alivia el gasto público, pero presiona los precios y debilita la cohesión social.",
+    "ideologyTarget": { "economic": 0.65, "institutional": 0.25 },
+    "effects": {
+      "investmentClimate": 1.5,
+      "inflationAnnual": 0.005,
+      "stability": -1.0
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "labor_flexibilization",
+    "category": "labor",
+    "name": "Flexibilización Laboral",
+    "description": "Reduce costes de despido y amplía la contratación temporal. Mejora la inversión y el crecimiento, a cambio de menor protección y estabilidad.",
+    "ideologyTarget": { "economic": 0.6, "institutional": 0.1 },
+    "effects": {
+      "investmentClimate": 1.5,
+      "gdpGrowthAnnual": 0.0015,
+      "stability": -1.2
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "labor_standard_protection",
+    "category": "labor",
+    "name": "Protección Estándar",
+    "description": "Mantiene indemnizaciones y negociación colectiva. Refuerza la estabilidad social, con costes de inversión y cierta rigidez de precios.",
+    "ideologyTarget": { "economic": -0.35, "institutional": 0.0 },
+    "effects": {
+      "stability": 1.2,
+      "investmentClimate": -0.5,
+      "inflationAnnual": 0.002
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "labor_formalization_incentives",
+    "category": "labor",
+    "name": "Formalización Incentivada",
+    "description": "Incentivos fiscales a la contratación formal y simplificación administrativa. Aumenta la recaudación y la inversión con un impacto social moderado.",
+    "ideologyTarget": { "economic": 0.05, "institutional": -0.1 },
+    "effects": {
+      "taxCollection": 0.004,
+      "investmentClimate": 0.8,
+      "stability": 0.4,
+      "inflationAnnual": -0.001
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "tax_progressive",
+    "category": "tax_system",
+    "name": "Tributación Progresiva",
+    "description": "Tipos marginales altos para rentas y patrimonios elevados. Mejora la recaudación y la estabilidad, pero penaliza la inversión privada.",
+    "ideologyTarget": { "economic": -0.5, "institutional": -0.1 },
+    "effects": {
+      "taxCollection": 0.004,
+      "stability": 1.0,
+      "investmentClimate": -1.2
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "tax_balanced_mixed",
+    "category": "tax_system",
+    "name": "Sistema Tributario Mixto",
+    "description": "Equilibrio entre impuestos directos e indirectos con tipos moderados. Mantiene la recaudación y la inversión sin grandes redistribuciones.",
+    "ideologyTarget": { "economic": 0.05, "institutional": 0.05 },
+    "effects": {
+      "taxCollection": 0.001,
+      "investmentClimate": 0.3,
+      "stability": 0.2
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "tax_flat_low",
+    "category": "tax_system",
+    "name": "Impuesto Plano Bajo",
+    "description": "Tipo único reducido para atraer inversión y actividad. Estimula la inversión, pero erosiona la recaudación y la cohesión social.",
+    "ideologyTarget": { "economic": 0.7, "institutional": 0.35 },
+    "effects": {
+      "investmentClimate": 2.0,
+      "taxCollection": -0.008,
+      "stability": -0.8
+    },
+    "baseWeeksPerStage": 6
+  },
+  {
+    "id": "trade_open",
+    "category": "trade_regime",
+    "name": "Comercio Abierto",
+    "description": "Aranceles bajos y libre circulación de bienes y capitales. Impulsa el crecimiento y contiene la inflación, con mayor exposición y menor estabilidad.",
+    "ideologyTarget": { "economic": 0.6, "institutional": -0.1 },
+    "effects": {
+      "gdpGrowthAnnual": 0.002,
+      "investmentClimate": 1.2,
+      "inflationAnnual": -0.003,
+      "stability": -0.3
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "trade_managed",
+    "category": "trade_regime",
+    "name": "Comercio Gestionado",
+    "description": "Apertura selectiva con acuerdos comerciales y aranceles moderados. Equilibra competitividad, recaudación y protección de sectores clave.",
+    "ideologyTarget": { "economic": 0.05, "institutional": 0.1 },
+    "effects": {
+      "investmentClimate": 0.4,
+      "taxCollection": 0.002,
+      "stability": 0.4,
+      "inflationAnnual": 0.001
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "trade_protective",
+    "category": "trade_regime",
+    "name": "Protección Estratégica",
+    "description": "Aranceles altos y sustitución de importaciones. Protege la producción local y la recaudación, pero encarece precios y frena inversión y crecimiento.",
+    "ideologyTarget": { "economic": -0.35, "institutional": 0.45 },
+    "effects": {
+      "investmentClimate": -1.0,
+      "stability": 0.5,
+      "taxCollection": 0.003,
+      "gdpGrowthAnnual": -0.0015,
+      "inflationAnnual": 0.004
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "justice_restorative",
+    "category": "security_justice",
+    "name": "Justicia Restaurativa",
+    "description": "Enfoque en mediación, rehabilitación y garantías procesales. Mejora la seguridad y la estabilidad a largo plazo con menor inversión en infraestructura.",
+    "ideologyTarget": { "economic": -0.25, "institutional": -0.3 },
+    "effects": {
+      "securityIndex": 1.5,
+      "stability": 1.0,
+      "investmentClimate": 0.3,
+      "taxCollection": -0.001
+    },
+    "baseWeeksPerStage": 5
+  },
+  {
+    "id": "justice_standard",
+    "category": "security_justice",
+    "name": "Ordenamiento Estándar",
+    "description": "Marco penal y policial convencional sin reformas profundas. Mantiene la seguridad y la estabilidad con costes moderados.",
+    "ideologyTarget": { "economic": 0.0, "institutional": 0.0 },
+    "effects": {
+      "securityIndex": 0.5,
+      "stability": 0.2
+    },
+    "baseWeeksPerStage": 4
+  },
+  {
+    "id": "justice_iron_fist",
+    "category": "security_justice",
+    "name": "Mano Dura y Seguridad",
+    "description": "Aumento de penas, vigilancia y gasto policial. Eleva la seguridad de forma inmediata, pero tensiona la inversión y la confianza institucional.",
+    "ideologyTarget": { "economic": 0.2, "institutional": 0.55 },
+    "effects": {
+      "securityIndex": 2.5,
+      "stability": 0.5,
+      "investmentClimate": -0.8,
+      "taxCollection": -0.002
+    },
+    "baseWeeksPerStage": 5
+  }
+]

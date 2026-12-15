@@ -7,12 +7,12 @@
   "baselineYear": 2021,
   "startDate": "2022-01",
   "demographics": {
-    "populationMillions": 5232.0,
+    "populationMillions": 5232,
     "populationGrowthRate": 0.0115
   },
   "economy": {
     "gdpBillionsUsd": 34331.49,
-    "gdpPerCapitaPppUsd": 14500.0,
+    "gdpPerCapitaPppUsd": 14500,
     "sectors": {
       "agriculture": 0.065,
       "oilAndMining": 0.065,
@@ -24,13 +24,13 @@
     "unemploymentRate": 0.065,
     "informalityRate": 0.45,
     "centralBankRate": 0.035,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 22315.47,
     "debtToGdpRatio": 0.65,
     "bondYield10y": 0.045,
-    "reservesBillionsUsd": 4500.0,
+    "reservesBillionsUsd": 4500,
     "creditRating": "BBB",
     "creditRatingScore": 9,
     "otherRevenuePctGdp": 0.08,
@@ -56,18 +56,77 @@
     "oilMiningExportShare": 0.18
   },
   "infrastructure": {
-    "energy": 68.0,
-    "transport": 62.0,
-    "telecom": 75.0
+    "energy": 68,
+    "transport": 62,
+    "telecom": 75
   },
   "politics": {
-    "socialStability": 55.0,
-    "governmentApproval": 50.0,
+    "socialStability": 55,
+    "governmentApproval": 50,
     "startingSituation": "Entidad abstracta que representa el ~35% del PIB mundial restante para equilibrar los flujos comerciales globales."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": false,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "democratas_globales",
+      "name": "Bloque Democrático Global",
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.4,
+      "upperSeatsShare": 0.4,
+      "loyalty": 55,
+      "inCoalition": true
+    },
+    {
+      "id": "socialdemocratas",
+      "name": "Alianza Socialdemócrata",
+      "ideology": {
+        "economic": -0.4,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.35,
+      "upperSeatsShare": 0.35,
+      "loyalty": 55,
+      "inCoalition": true
+    },
+    {
+      "id": "tecnocracias",
+      "name": "Tecnocracias Autoritarias",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.5
+      },
+      "lowerSeatsShare": 0.25,
+      "upperSeatsShare": 0.25,
+      "loyalty": 55,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_mixed",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_managed",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.65,
+    "energy": 0.65,
+    "minerals": 0.65,
+    "materials": 0.6,
+    "machinery": 0.5,
+    "pharma": 0.5,
+    "electronics": 0.45,
+    "armaments": 0.45
+  },
   "security": {
-    "securityIndex": 65.0,
-    "internalConflictSeverity": 0.0
+    "securityIndex": 65,
+    "internalConflictSeverity": 0
   },
   "structuralModifiers": [],
   "journalEntries": [],
