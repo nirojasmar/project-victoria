@@ -19,7 +19,7 @@ El MVP se concentra en:
 - Eventos interactivos con decisiones y un *Buzón* que explica sus *trade-offs*.
 - Indicadores con explicaciones de sus principales causas, para que los cambios no sean una “caja negra”.
 
-La investigación y el gasto de defensa estarán representados de forma simplificada en el MVP. La investigación, la política avanzada, los mercados detallados y los conflictos quedan para fases posteriores.
+La investigación y el gasto de defensa estarán representados de forma simplificada en el MVP. La investigación, los mercados detallados y los conflictos quedan para fases posteriores.
 
 ## Escenario inicial
 
@@ -50,7 +50,7 @@ La hoja de ruta avanza por entregas incrementales:
 3. **Mundo interconectado e IA básica** (completada): comercio entre los países y RdM, mercados globales, choques y eventos, y decisiones de los países controlados por la computadora.
 4. **Dashboard jugable — MVP v0.1** (completada): selección de país, indicadores, controles de gestión, explicaciones causales, gráficas e historial.
 5. **Jugabilidad semanal, persistencia y onboarding — v0.2.2** (completada), en cuatro olas: (1) persistencia IndexedDB `v0.3.0` y eventos históricos 2022–2026 con crisis y derrota; (2) rebalanceo de seguridad, dificultad diferenciada y previsión *What-If*; (3) cadenas de eventos ramificadas con *Buzón*; (4) *Spotlight* por pestaña y *Partida Tutorial* de cinco misiones.
-6. **Profundidad socioeconómica y política:** bienes estratégicos, reformas, proyectos de infraestructura concretos y diplomacia económica.
+6. **Profundidad socioeconómica y política — v0.3 (completada):** en seis olas (0-5): 8 recursos con control indirecto (precios, capacidad, subsidios, aranceles y comercio), Congreso de reformas macro (6 categorías de leyes) y ciclos electorales, Gabinete de 5 ministros IA delegables, guardado `v0.4.0` con migración desde `v0.2.0`/`v0.3.0` y calibración global a 480 semanas; ver [Calibración de Fase 4](docs/calibracion_fase4.md).
 7. **Investigación y defensa:** desarrollo tecnológico, industria de defensa y diseño modular de equipamiento.
 8. **Expansión y pulido — v1.0:** más países, mapa interactivo y soporte para modificaciones.
 
@@ -77,11 +77,22 @@ La Fase 2 se ejecutó en seis olas:
 4. **IA económica v1:** regla de Taylor, consolidación fiscal, estímulo, aranceles e inversión en infraestructura para los países no jugados.
 5. **Orquestación:** `stepWorld`, `runWorldSimulation`, modo `--world` del CLI, invariantes de conservación, contagio mundial y calibración global.
 
+### Fase 4: profundidad socioeconómica y política (completada)
+
+La Fase 4 (v0.3) se desarrolló en seis olas (0-5):
+
+0. **Ola 0 — Contratos, datos y persistencia:** esquemas Zod de recursos, reformas/Congreso y gabinete; catálogos *data-driven* (`resources.json`, `reforms.json`, `ministers_pool.json`), extensión de los 13 perfiles de país y migrador de guardado `0.3.0 → 0.4.0` (con compatibilidad `0.2.0`).
+1. **Ola 1 — Recursos indirectos y comercio por bien:** 8 recursos (`food`, `energy`, `minerals`, `materials`, `machinery`, `pharma`, `electronics`, `armaments`) con capacidad, producción, cuellos de botella de insumos, comercio bilateral conservativo, precios globales en `[40, 250]` y cierre del canal aranceles → PIB.
+2. **Ola 2 — Congreso, reformas y elecciones:** 6 categorías de leyes macro (18 reformas), flujo bicameral o por facciones (`Estudio → Debate → Cámara Baja → Cámara Alta`), concesiones, sobornos con riesgo de escándalo y ciclos electorales.
+3. **Ola 3 — Gabinete IA y orquestación:** 5 ministerios (`finance`, `central_bank`, `industry_trade`, `infra_social`, `security_defense`) con mandatos, competencia, integridad, delegación, memorandos al *Buzón* e integración en `stepWorld`, `previewPolicyImpact` y el Web Worker.
+4. **Ola 4 — Interfaz web v0.3:** pestañas de Recursos, Congreso y Gabinete integradas en el dashboard, con badges de delegación y *Spotlight* contextual.
+5. **Ola 5 — Invariantes, calibración y cierre:** invariantes a 480 semanas, flujo E2E en web con recarga determinista `v0.4.0` y calibración global documentada en [Calibración de Fase 4](docs/calibracion_fase4.md).
+
 ## Estado actual
 
-Las Fases 1, 2, 3, 3.5 y 3.6 están completadas: el **v0.2.2** está disponible. El motor simula un país o el mundo completo (12 países jugables más RdM) durante **480 ticks semanales** (10 años), con resultados reproducibles por semilla, y el CLI exporta tabla, CSV y JSON. El dashboard web permite elegir país, dificultad o *Partida Tutorial*, avanzar semanas, gestionar políticas con previsión *What-If*, seguir los indicadores con explicaciones causales, ver gráficas e historial, resolver eventos y cadenas desde el *Buzón*, consultar el *Journal* y guardar, sobrescribir, exportar o eliminar partidas `v0.3.0` en IndexedDB.
+Están completadas las Fases 1, 2, 3, 3.5, 3.6 y 4 (v0.3), por lo que la versión actual disponible es **v0.3**. El mundo de 13 entidades (12 países + RdM) mantiene 8 recursos con control indirecto (precios, capacidad, subsidios, aranceles y comercio), un Congreso de reformas macro con elecciones y un Gabinete de 5 ministros IA delegables; el CLI exporta tablas/CSV/JSON y el dashboard incluye los paneles de recursos, Congreso y gabinete.
 
-Los 13 perfiles se validan con Zod y la cobertura es de **908 pruebas** (585 del motor, 27 del CLI y 296 de la web), más un `it.fails` documentado. Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos históricos 2022–2026, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego, incluidas las cadenas de eventos y la persistencia en IndexedDB.
+Los 13 perfiles se validan con Zod y la cobertura es de **1024 pruebas** (680 del motor, 27 del CLI y 317 de la web). Incluye invariantes mundiales a 480 ticks, conservación del comercio, contagio, eventos históricos 2022–2026, calibración semanal, simulación de 120 meses desde la UI y verificación del flujo completo de juego, incluidas las cadenas de eventos y la persistencia en IndexedDB.
 
 Las dependencias están al día (Vitest 5.1.2 y Zod 4.6.7), con las alertas de seguridad resueltas.
 
@@ -124,7 +135,7 @@ Países disponibles: ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RUS, SAU y USA
 - Ajustar impuestos, gasto, infraestructura y política monetaria con sliders e input numérico exacto, viendo la previsión *What-If* antes de aplicar los cambios.
 - Resolver eventos interactivos y seguir cadenas ramificadas en el *Buzón*, y consultar objetivos, modificadores y seguridad en el *Journal*.
 - Seguir el *Spotlight* contextual de cada pestaña y las misiones del tutorial sin bloquear la partida.
-- Guardar, sobrescribir, cargar o eliminar partidas `v0.3.0` en IndexedDB, además de exportar e importar `.json` y usar el autoguardado.
+- Guardar, sobrescribir, cargar o eliminar partidas `v0.4.0` en IndexedDB (con migración automática desde `v0.2.0`/`v0.3.0`), además de exportar e importar `.json` y usar el autoguardado.
 
 El motor corre en un Web Worker; la interfaz solo lee estado y resultados. Para añadir un país jugable basta con un JSON en [`packages/data/countries/`](packages/data/countries/) y registrarlo en el manifiesto [`packages/data/src/index.ts`](packages/data/src/index.ts), sin tocar React ni el motor.
 
@@ -137,3 +148,4 @@ Los documentos de referencia son:
 - [Calibración de Fase 1](docs/calibracion_fase1.md)
 - [Calibración de Fase 2](docs/calibracion_fase2.md)
 - [Calibración de Fase 3.5](docs/calibracion_fase3_5.md)
+- [Calibración de Fase 4](docs/calibracion_fase4.md)
