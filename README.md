@@ -81,12 +81,12 @@ La Fase 2 se ejecutó en seis olas:
 
 La Fase 4 (v0.3) se desarrolló en seis olas (0-5):
 
-1. **Ola 0 — Cimientos y recursos:** 8 recursos (`food`, `energy`, `minerals`, `materials`, `machinery`, `pharma`, `electronics`, `armaments`) con precios globales, capacidad, producción, demanda, escasez de insumos y comercio bilateral; contratos Zod y datos versionados.
-2. **Ola 1 — Congreso, reformas y elecciones:** 6 categorías de leyes macro con 3 reformas cada una, negociación con facciones, concesiones, sobornos con riesgo de escándalo, promulgación y ciclos electorales.
-3. **Ola 2 — Gabinete de ministros IA:** 5 ministerios (`finance`, `central_bank`, `industry_trade`, `infra_social`, `security_defense`) con mandatos, competencia, integridad, ideología, delegación y acciones de emergencia.
-4. **Ola 3 — Interfaz web:** paneles para recursos, reformas del Congreso/elecciones y gabinete integrados en el dashboard.
-5. **Ola 4 — Persistencia y calibración:** guardado `v0.4.0` en IndexedDB con migración desde `0.2.0` y `0.3.0`, exportación/importación JSON, invariantes de Fase 4, simulación a 480 semanas y calibración documentada en [Calibración de Fase 4](docs/calibracion_fase4.md).
-6. **Ola 5 — Cierre:** cobertura de pruebas, compuerta completa y documentación de cierre de la fase.
+0. **Ola 0 — Contratos, datos y persistencia:** esquemas Zod de recursos, reformas/Congreso y gabinete; catálogos *data-driven* (`resources.json`, `reforms.json`, `ministers_pool.json`), extensión de los 13 perfiles de país y migrador de guardado `0.3.0 → 0.4.0` (con compatibilidad `0.2.0`).
+1. **Ola 1 — Recursos indirectos y comercio por bien:** 8 recursos (`food`, `energy`, `minerals`, `materials`, `machinery`, `pharma`, `electronics`, `armaments`) con capacidad, producción, cuellos de botella de insumos, comercio bilateral conservativo, precios globales en `[40, 250]` y cierre del canal aranceles → PIB.
+2. **Ola 2 — Congreso, reformas y elecciones:** 6 categorías de leyes macro (18 reformas), flujo bicameral o por facciones (`Estudio → Debate → Cámara Baja → Cámara Alta`), concesiones, sobornos con riesgo de escándalo y ciclos electorales.
+3. **Ola 3 — Gabinete IA y orquestación:** 5 ministerios (`finance`, `central_bank`, `industry_trade`, `infra_social`, `security_defense`) con mandatos, competencia, integridad, delegación, memorandos al *Buzón* e integración en `stepWorld`, `previewPolicyImpact` y el Web Worker.
+4. **Ola 4 — Interfaz web v0.3:** pestañas de Recursos, Congreso y Gabinete integradas en el dashboard, con badges de delegación y *Spotlight* contextual.
+5. **Ola 5 — Invariantes, calibración y cierre:** invariantes a 480 semanas, flujo E2E en web con recarga determinista `v0.4.0` y calibración global documentada en [Calibración de Fase 4](docs/calibracion_fase4.md).
 
 ## Estado actual
 
