@@ -1,6 +1,14 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { DEFAULT_DIFFICULTY, type DifficultyLevel } from "../config/difficulty";
+import type { CabinetState } from "../schema/cabinet";
 import type { CountryProfile } from "../schema/countryProfile";
+import type { ActiveBill, ParliamentState } from "../schema/politicsLaws";
+import type { CountryResourcesState } from "../schema/resources";
+import {
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+  createResourceEndowmentMap,
+} from "../schema/resources";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import {
   assertCountryId,
@@ -200,17 +208,37 @@ export function createInitialWorldState(
     globalDemandGrowthAnnual: INITIAL_GLOBAL_ENVIRONMENT.globalDemandGrowthAnnual,
     oilSupplyIndex: 100,
     oilDemandIndex: 100,
+    resourcePrices: createDefaultResourcePriceMap(),
   };
 
   const aiMemory: WorldState["aiMemory"] = {};
-  for (const id of countryOrder) {
-    aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
-  }
-
   const eventFlags: WorldState["eventFlags"] = {};
-  for (const id of countryOrder) {
+  const resources: Record<CountryId, CountryResourcesState> = {};
+  const parliament: Record<CountryId, ParliamentState> = {};
+  const activeBill: Partial<Record<CountryId, ActiveBill>> = {};
+  const cabinet: Record<CountryId, CabinetState> = {};
+  orderedProfiles.forEach((profile, index) => {
+    const id = countryOrder[index] ?? assertCountryId(profile.id);
+    aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
     eventFlags[id] = [];
-  }
+    resources[id] = {
+      policies: createDefaultResourcePolicyMap(),
+      endowments: createResourceEndowmentMap(profile.initialResourceEndowments),
+    };
+    const electionIntervalWeeks = profile.electionIntervalWeeks ?? 192;
+    parliament[id] = {
+      regimeType: profile.regimeType ?? "democracy",
+      hasUpperChamber: profile.hasUpperChamber ?? false,
+      electionIntervalWeeks,
+      weeksUntilElection: electionIntervalWeeks > 0 ? electionIntervalWeeks : 0,
+      factions: (profile.factions ?? []).map((faction) => ({
+        ...faction,
+        ideology: { ...faction.ideology },
+      })),
+      activeLaws: { ...(profile.initialLaws ?? {}) },
+    };
+    cabinet[id] = {};
+  });
 
   return {
     tick: 0,
@@ -235,6 +263,10 @@ export function createInitialWorldState(
     inbox: [],
     inboxCooldowns: {},
     gameStatus: { status: "playing" },
+    resources,
+    parliament,
+    activeBill,
+    cabinet,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 }

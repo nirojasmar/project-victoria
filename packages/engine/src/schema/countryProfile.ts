@@ -5,6 +5,12 @@ import {
   JournalEntrySchema,
   StructuralModifierSchema,
 } from "./journal";
+import {
+  PoliticalFactionsSchema,
+  ReformLawSelectionSchema,
+  RegimeTypeSchema,
+} from "./politicsLaws";
+import { ResourceEndowmentsSchema } from "./resources";
 
 /** Tolerancia al comprobar que las participaciones sectoriales suman 1.0. */
 const SECTOR_SHARE_SUM_TOLERANCE = 1e-4;
@@ -127,6 +133,12 @@ export const CountryProfileSchema = z
         startingSituation: z.string().min(1),
       })
       .strict(),
+    regimeType: RegimeTypeSchema.default("democracy"),
+    hasUpperChamber: z.boolean().default(false),
+    electionIntervalWeeks: z.number().int().nonnegative().default(192),
+    factions: PoliticalFactionsSchema,
+    initialLaws: ReformLawSelectionSchema,
+    initialResourceEndowments: ResourceEndowmentsSchema,
     security: CountrySecuritySchema.default({
       securityIndex: 65,
       internalConflictSeverity: 0,

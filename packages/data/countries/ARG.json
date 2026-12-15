@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0874,
     "informalityRate": 0.4914,
     "centralBankRate": 0.38,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 394.12,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 61.4,
-    "transport": 56.0,
+    "transport": 56,
     "telecom": 89.23
   },
   "politics": {
     "socialStability": 61.3,
-    "governmentApproval": 34.0,
+    "governmentApproval": 34,
     "startingSituation": "Inflación cercana al 50%, escasez de reservas internacionales, derrota oficialista en legislativas 2021 y renegociación crítica de deuda con el FMI en 2022."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "frente_todos",
+      "name": "Frente de Todos",
+      "ideology": {
+        "economic": -0.4,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.46,
+      "upperSeatsShare": 0.48,
+      "loyalty": 60,
+      "inCoalition": true
+    },
+    {
+      "id": "juntos_cambio",
+      "name": "Juntos por el Cambio",
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.1
+      },
+      "lowerSeatsShare": 0.4,
+      "upperSeatsShare": 0.4,
+      "loyalty": 70,
+      "inCoalition": false
+    },
+    {
+      "id": "libertarios",
+      "name": "La Libertad Avanza",
+      "ideology": {
+        "economic": 0.85,
+        "institutional": 0.4
+      },
+      "lowerSeatsShare": 0.08,
+      "upperSeatsShare": 0.06,
+      "loyalty": 50,
+      "inCoalition": false
+    },
+    {
+      "id": "provinciales",
+      "name": "Bloques Provinciales",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.06,
+      "upperSeatsShare": 0.06,
+      "loyalty": 55,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_public_universal",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_progressive",
+    "trade_regime": "trade_managed",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.85,
+    "energy": 0.55,
+    "minerals": 0.55,
+    "materials": 0.55,
+    "machinery": 0.35,
+    "pharma": 0.45,
+    "electronics": 0.2,
+    "armaments": 0.35
+  },
   "security": {
-    "securityIndex": 70.0,
+    "securityIndex": 70,
     "internalConflictSeverity": 0.05
   },
   "structuralModifiers": [
@@ -76,10 +147,10 @@
       "description": "Restricciones cambiarias y múltiples tipos de cambio que desalientan la inversión extranjera y alimentan la inflación.",
       "severity": 0.55,
       "effects": {
-        "investmentClimate": -8.0,
+        "investmentClimate": -8,
         "inflationAnnual": 0.03,
         "gdpGrowthAnnual": -0.005,
-        "stability": -4.0
+        "stability": -4
       },
       "isRemovable": true
     }
@@ -112,7 +183,7 @@
         "description": "La normalización cambiaria reabre el financiamiento externo y reactiva las exportaciones.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 5.0,
+          "investmentClimate": 5,
           "gdpGrowthAnnual": 0.004,
           "taxCollection": 0.005
         },
@@ -128,7 +199,7 @@
         {
           "metric": "reservesBillionsUsd",
           "operator": ">=",
-          "threshold": 55.0,
+          "threshold": 55,
           "label": "Reservas ≥ 55 mil millones USD"
         },
         {
@@ -145,8 +216,8 @@
         "description": "Un colchón de reservas y un déficit contenido reducen la prima de riesgo soberano.",
         "severity": 0.35,
         "effects": {
-          "stability": 4.0,
-          "investmentClimate": 3.0,
+          "stability": 4,
+          "investmentClimate": 3,
           "taxCollection": 0.003
         },
         "isRemovable": false
