@@ -28,6 +28,7 @@ import { JournalTab } from "../journal/JournalTab";
 import { ChartsTab } from "../charts/ChartsTab";
 import { WorldFeedPanel } from "../news/WorldFeedPanel";
 import { InboxTab } from "../inbox/InboxTab";
+import { CabinetTab } from "../cabinet/CabinetTab";
 import { GameOverModal } from "../modals/GameOverModal";
 
 export interface DashboardShellProps {
@@ -47,6 +48,7 @@ const TABS: readonly TabDefinition[] = [
   { id: "trade", label: "Comercio y Mundo" },
   { id: "journal", label: "Journal" },
   { id: "charts", label: "Gráficas" },
+  { id: "cabinet", label: "Gabinete" },
   { id: "inbox", label: "Buzón" },
 ];
 
@@ -249,6 +251,8 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <JournalTab />
           ) : activeTab === "charts" ? (
             <ChartsTab />
+          ) : activeTab === "cabinet" ? (
+            <CabinetTab />
           ) : (
             <InboxTab />
           )}

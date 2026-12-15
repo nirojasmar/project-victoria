@@ -31,7 +31,16 @@ export interface PolicySlidersProps {
   stagedPolicies: PolicyDecisions;
   onStage: (patch: PolicyDecisions) => void;
   onReset: () => void;
+  /** Palancas gestionadas actualmente por un ministro IA delegado. */
+  aiManaged?: {
+    centralBankRate?: boolean;
+    income?: boolean;
+    corporate?: boolean;
+    consumption?: boolean;
+  };
 }
+
+const AI_MANAGED_LABEL = "Gestionado por Ministro IA";
 
 function taxPatch(key: TaxKey, value: number): PolicyDecisions {
   switch (key) {
@@ -90,6 +99,7 @@ export function PolicySliders({
   stagedPolicies,
   onStage,
   onReset,
+  aiManaged = {},
 }: PolicySlidersProps) {
   const currentRate = country.economy.centralBankRate;
   const draftRate = stagedPolicies.centralBankRate ?? currentRate;
@@ -135,19 +145,29 @@ export function PolicySliders({
       </div>
 
       <div className="mt-4 space-y-3">
-        <NumericSlider
-          id="central-bank-rate"
-          label="Tasa de interés del banco central"
-          description="Tasa nominal anual fijada por la autoridad monetaria."
-          tooltip={CENTRAL_BANK_TOOLTIP}
-          value={draftRate}
-          currentValue={currentRate}
-          min={POLICY_LIMITS.centralBankRateMin}
-          max={POLICY_LIMITS.centralBankRateMax}
-          step={0.001}
-          testId="slider-central-bank-rate"
-          onChange={(value) => onStage({ centralBankRate: value })}
-        />
+        <div className="space-y-1">
+          <NumericSlider
+            id="central-bank-rate"
+            label="Tasa de interés del banco central"
+            description="Tasa nominal anual fijada por la autoridad monetaria."
+            tooltip={CENTRAL_BANK_TOOLTIP}
+            value={draftRate}
+            currentValue={currentRate}
+            min={POLICY_LIMITS.centralBankRateMin}
+            max={POLICY_LIMITS.centralBankRateMax}
+            step={0.001}
+            testId="slider-central-bank-rate"
+            onChange={(value) => onStage({ centralBankRate: value })}
+          />
+          {aiManaged.centralBankRate ? (
+            <p
+              data-testid="ai-managed-central-bank-rate"
+              className="text-[11px] font-medium text-sky-300"
+            >
+              {AI_MANAGED_LABEL}
+            </p>
+          ) : null}
+        </div>
         <div className="space-y-1 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
           <RealRateBadge realRate={currentRate - inflation} />
           <RealRateBadge realRate={draftRate - inflation} draft />
@@ -162,20 +182,29 @@ export function PolicySliders({
             const currentTax = country.fiscal.taxRates[key];
             const draftTax = stagedPolicies.taxRates?.[key] ?? currentTax;
             return (
-              <NumericSlider
-                key={key}
-                id={`tax-rate-${key}`}
-                label={label}
-                description={description}
-                tooltip={TAX_TOOLTIPS[key]}
-                value={draftTax}
-                currentValue={currentTax}
-                min={POLICY_LIMITS.taxRateMin}
-                max={POLICY_LIMITS.taxRateMax}
-                step={0.001}
-                testId={`slider-tax-${key}`}
-                onChange={(value) => onStage(taxPatch(key, value))}
-              />
+              <div key={key} className="space-y-1">
+                <NumericSlider
+                  id={`tax-rate-${key}`}
+                  label={label}
+                  description={description}
+                  tooltip={TAX_TOOLTIPS[key]}
+                  value={draftTax}
+                  currentValue={currentTax}
+                  min={POLICY_LIMITS.taxRateMin}
+                  max={POLICY_LIMITS.taxRateMax}
+                  step={0.001}
+                  testId={`slider-tax-${key}`}
+                  onChange={(value) => onStage(taxPatch(key, value))}
+                />
+                {aiManaged[key] ? (
+                  <p
+                    data-testid={`ai-managed-tax-${key}`}
+                    className="text-[11px] font-medium text-sky-300"
+                  >
+                    {AI_MANAGED_LABEL}
+                  </p>
+                ) : null}
+              </div>
             );
           })}
         </div>
