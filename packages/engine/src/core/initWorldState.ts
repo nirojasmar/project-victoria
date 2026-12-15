@@ -9,7 +9,7 @@ import {
   createDefaultResourcePriceMap,
   createResourceEndowmentMap,
 } from "../schema/resources";
-import type { CountryRuntimeState } from "../schema/simulationState";
+import type { CountryRuntimeState, SectorGdpBillions } from "../schema/simulationState";
 import {
   assertCountryId,
   createZeroBilateralMatrix,
@@ -20,6 +20,11 @@ import {
   type SimulationMode,
   type WorldState,
 } from "../schema/worldState";
+import {
+  createDefaultResourceCatalogMap,
+  createInitialResourceStates,
+  type ResourceCatalogMap,
+} from "../systems/resources";
 import { buildInitialBilateralTradeMatrix } from "../systems/worldTradeInit";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "./initState";
 import { assertFinite } from "./math";
@@ -30,7 +35,17 @@ export interface WorldInitOptions {
   config?: EngineConfig;
   /** País controlado por el jugador; debe existir entre los perfiles. */
   playerCountryId?: CountryId;
+  /** Catálogo de recursos para inicializar los estados productivos. */
+  resourceCatalog?: ResourceCatalogMap;
 }
+
+const EMPTY_SECTOR_GDP: SectorGdpBillions = {
+  agriculture: 0,
+  oilAndMining: 0,
+  industry: 0,
+  services: 0,
+  technology: 0,
+};
 
 function compareIds(a: CountryProfile, b: CountryProfile): number {
   // Comparación ASCII directa: `localeCompare` variaría según la plataforma.
@@ -217,13 +232,22 @@ export function createInitialWorldState(
   const parliament: Record<CountryId, ParliamentState> = {};
   const activeBill: Partial<Record<CountryId, ActiveBill>> = {};
   const cabinet: Record<CountryId, CabinetState> = {};
+  const resourceCatalog = options?.resourceCatalog ?? createDefaultResourceCatalogMap();
   orderedProfiles.forEach((profile, index) => {
     const id = countryOrder[index] ?? assertCountryId(profile.id);
     aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
     eventFlags[id] = [];
+    const endowments = createResourceEndowmentMap(profile.initialResourceEndowments);
+    const runtimeCountry = countries[id];
     resources[id] = {
       policies: createDefaultResourcePolicyMap(),
-      endowments: createResourceEndowmentMap(profile.initialResourceEndowments),
+      endowments,
+      states: createInitialResourceStates(
+        runtimeCountry?.sectorGdpBillions ?? EMPTY_SECTOR_GDP,
+        endowments,
+        resourceCatalog,
+        config,
+      ),
     };
     const electionIntervalWeeks = profile.electionIntervalWeeks ?? 192;
     parliament[id] = {

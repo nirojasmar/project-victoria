@@ -17,14 +17,18 @@ import {
   ResourceEndowmentMapSchema,
   ResourcePolicyMapSchema,
   ResourcePriceMapSchema,
+  ResourceStateMapSchema,
   ScheduledChainEventSchema,
   StructuralModifierSchema,
+  createDefaultResourceCatalogMap,
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
+  createInitialResourceStates,
   createResourceEndowmentMap,
   type HistorySeries,
   type MonthlyReport,
   type RngState,
+  type SectorGdpBillions,
   type TrackedMetric,
   type SimulationMode,
   type WorldGlobalHistorySeries,
@@ -160,6 +164,12 @@ function isCountryResourcesEntry(value: unknown): boolean {
   if (
     !Object.hasOwn(value, "endowments") ||
     !ResourceEndowmentMapSchema.safeParse(value.endowments).success
+  ) {
+    return false;
+  }
+  if (
+    !Object.hasOwn(value, "states") ||
+    !ResourceStateMapSchema.safeParse(value.states).success
   ) {
     return false;
   }
@@ -908,6 +918,32 @@ function expandCompactCausalLog(value: unknown): unknown {
   });
 }
 
+function profileInitialSectorGdp(
+  profile: ReturnType<typeof getCountryProfile>,
+): SectorGdpBillions {
+  if (!profile) {
+    return { agriculture: 0, oilAndMining: 0, industry: 0, services: 0, technology: 0 };
+  }
+  const { gdpBillionsUsd, sectors } = profile.economy;
+  const totalShare =
+    sectors.agriculture +
+    sectors.oilAndMining +
+    sectors.industry +
+    sectors.services +
+    sectors.technology;
+  if (!(totalShare > 0)) {
+    return { agriculture: 0, oilAndMining: 0, industry: 0, services: 0, technology: 0 };
+  }
+  const gdpPerShare = gdpBillionsUsd / totalShare;
+  return {
+    agriculture: sectors.agriculture * gdpPerShare,
+    oilAndMining: sectors.oilAndMining * gdpPerShare,
+    industry: sectors.industry * gdpPerShare,
+    services: sectors.services * gdpPerShare,
+    technology: sectors.technology * gdpPerShare,
+  };
+}
+
 /** Hidrata los bloques de Fase 4 que un mundo v0.3.0 no guardaba. */
 function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, unknown> {
   const countryOrder = Array.isArray(world.countryOrder)
@@ -917,12 +953,20 @@ function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, 
   const parliament: Record<string, unknown> = {};
   const activeBill: Record<string, unknown> = {};
   const cabinet: Record<string, unknown> = {};
+  const resourceCatalog = createDefaultResourceCatalogMap();
   for (const id of countryOrder) {
     const profile = getCountryProfile(id);
     const electionIntervalWeeks = profile?.electionIntervalWeeks ?? 192;
+    const endowments = createResourceEndowmentMap(profile?.initialResourceEndowments);
     resources[id] = {
       policies: createDefaultResourcePolicyMap(),
-      endowments: createResourceEndowmentMap(profile?.initialResourceEndowments),
+      endowments,
+      states: createInitialResourceStates(
+        profileInitialSectorGdp(profile),
+        endowments,
+        resourceCatalog,
+        ENGINE_CONFIG,
+      ),
     };
     parliament[id] = {
       regimeType: profile?.regimeType ?? "democracy",

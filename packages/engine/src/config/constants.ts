@@ -189,6 +189,87 @@ export const ENGINE_CONFIG = {
     },
   },
 
+  resources: {
+    /** Cotas de seguridad del precio global (índice base 100). */
+    priceMin: 10,
+    priceMax: 1000,
+    /** Capacidad instalada inicial = PIB sectorial padre × dotación × esta constante. */
+    initialCapacityPerSectorGdp: 0.4,
+    profitability: {
+      /** Peso del costo de la receta de insumos sobre el precio de venta. */
+      inputCostWeight: 0.5,
+      /** Margen neutral del productor en puntos de índice. */
+      neutralMargin: 0,
+      marginSpan: 100,
+      signalBound: 2,
+    },
+    production: {
+      /** Utilización objetivo de la capacidad instalada. */
+      utilization: 0.85,
+      /** Penalización de eficiencia por fracción de insumos no cubierta. */
+      shortagePenaltyStrength: 1,
+      minEfficiency: 0.2,
+    },
+    demand: {
+      /** Crecimiento anual base de la demanda interna de cada recurso. */
+      baseGrowthAnnual: 0.02,
+    },
+    capacityGrowth: {
+      /** Crecimiento anual base de la capacidad instalada. */
+      baseGrowthAnnual: 0.01,
+      profitabilitySensitivity: 0.0005,
+      investmentClimateSensitivity: 0.0004,
+      infrastructureSensitivity: 0.0004,
+      /** Crecimiento semanal por punto de subsidio (fracción del PIB). */
+      subsidySensitivity: 0.02,
+      regulatoryWeekly: {
+        restrict: -0.001,
+        neutral: 0,
+        promote: 0.001,
+      },
+      neutralInvestmentClimate: 50,
+      investmentClimateSpan: 50,
+      neutralInfrastructure: 50,
+      infrastructureSpan: 50,
+      signalBound: 2,
+      /** Límites semanales de crecimiento/decrecimiento de la capacidad. */
+      minWeeklyGrowth: -0.006,
+      maxWeeklyGrowth: 0.006,
+    },
+    sectorProductivity: {
+      neutral: 1,
+      sensitivity: 0.5,
+      min: 0.5,
+      max: 1.5,
+      /** Pesos de salud de recursos por sector; cada fila suma 1. */
+      resourceWeights: {
+        agriculture: { food: 0.5, energy: 0.2, machinery: 0.15, materials: 0.1, pharma: 0.05 },
+        oilAndMining: { energy: 0.45, minerals: 0.4, machinery: 0.15 },
+        industry: {
+          materials: 0.3,
+          machinery: 0.25,
+          energy: 0.2,
+          minerals: 0.15,
+          electronics: 0.1,
+        },
+        services: {
+          energy: 0.35,
+          electronics: 0.25,
+          materials: 0.15,
+          machinery: 0.15,
+          food: 0.1,
+        },
+        technology: {
+          electronics: 0.35,
+          machinery: 0.2,
+          pharma: 0.2,
+          energy: 0.15,
+          materials: 0.1,
+        },
+      },
+    },
+  },
+
   labor: {
     okunCoefficient: 0.35,
     unemploymentMin: 0.015,
