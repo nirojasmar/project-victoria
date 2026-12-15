@@ -332,13 +332,31 @@ function estimateChamberSupport(
       config,
       cabinet,
     );
+    const weightedContribution = seatShare * supportProbability.value;
+    let weightedDriverSum = 0;
     for (const driver of supportProbability.drivers) {
       const delta = driver.delta * seatShare;
+      weightedDriverSum += delta;
       const existing = aggregatedDrivers.get(driver.id);
       if (existing === undefined) {
         aggregatedDrivers.set(driver.id, { ...driver, delta });
       } else {
         existing.delta += delta;
+      }
+    }
+    // El recorte de la facción (incluido `range_cap`) debe sumar exactamente
+    // `seatShare * supportProbability.value`, aunque se hayan filtrado ruidos.
+    const clampAdjustment = weightedContribution - weightedDriverSum;
+    if (clampAdjustment !== 0) {
+      const existing = aggregatedDrivers.get("range_cap");
+      if (existing === undefined) {
+        aggregatedDrivers.set("range_cap", {
+          id: "range_cap",
+          label: "Límite de rango",
+          delta: clampAdjustment,
+        });
+      } else {
+        existing.delta += clampAdjustment;
       }
     }
     factions.push({
@@ -347,7 +365,7 @@ function estimateChamberSupport(
       inCoalition: faction.inCoalition,
       seatShare,
       supportProbability,
-      weightedContribution: seatShare * supportProbability.value,
+      weightedContribution,
     });
   }
 
@@ -674,10 +692,29 @@ export function applyLegislativeAction(
         config.politics.minIndex,
         config.politics.maxIndex,
       );
-      const integrityFactor =
-        cabinetIntegrity < neutralIntegrity
-          ? 1 + ((neutralIntegrity - cabinetIntegrity) / neutralIntegrity) * lowIntegrityMultiplier
-          : 1;
+      let integrityFactor = 1;
+      if (cabinetIntegrity < neutralIntegrity) {
+        const lowSpan = neutralIntegrity > 0 ? neutralIntegrity : 1;
+        integrityFactor =
+          1 + ((neutralIntegrity - cabinetIntegrity) / lowSpan) * lowIntegrityMultiplier;
+      } else if (cabinetIntegrity > neutralIntegrity) {
+        const highReduction = assertFinite(
+          config.legislation.bribeHighIntegrityRiskReduction,
+          "legislation.bribeHighIntegrityRiskReduction",
+        );
+        const minMultiplier = assertFinite(
+          config.legislation.bribeMinIntegrityRiskMultiplier,
+          "legislation.bribeMinIntegrityRiskMultiplier",
+        );
+        const maxIntegrity = assertFinite(
+          config.politics.maxIndex,
+          "politics.maxIndex",
+        );
+        const highSpan = maxIntegrity - neutralIntegrity;
+        const fraction =
+          highSpan > 0 ? clamp((cabinetIntegrity - neutralIntegrity) / highSpan, 0, 1) : 0;
+        integrityFactor = Math.max(minMultiplier, 1 - fraction * highReduction);
+      }
       const bill = copyBill(activeBill);
       bill.supportBonus = assertFinite(
         bill.supportBonus + supportBonus,

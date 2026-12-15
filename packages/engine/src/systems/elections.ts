@@ -118,6 +118,7 @@ export function stepElections(
 
   const weeksAfterTick = weeksUntil - 1;
   if (weeksAfterTick > 0) {
+    nextParliament.weeksUntilElection = weeksAfterTick;
     return {
       country,
       parliament: nextParliament,

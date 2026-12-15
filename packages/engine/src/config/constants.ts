@@ -549,6 +549,10 @@ export const ENGINE_CONFIG = {
     bribeCabinetIntegrityNeutral: 50,
     /** Multiplicador extra de riesgo con integridad mínima. */
     bribeLowIntegrityRiskMultiplier: 1,
+    /** Reducción máxima del riesgo con integridad de gabinete alta (share 0-1). */
+    bribeHighIntegrityRiskReduction: 0.5,
+    /** Multiplicador mínimo de riesgo con integridad de gabinete alta. */
+    bribeMinIntegrityRiskMultiplier: 0.25,
     /** Penalización de aprobación cuando estalla un escándalo legislativo. */
     scandalApprovalPenalty: 12,
     /** Penalización de estabilidad cuando estalla un escándalo legislativo. */

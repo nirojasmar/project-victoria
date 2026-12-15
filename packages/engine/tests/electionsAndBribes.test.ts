@@ -195,6 +195,27 @@ describe("acciones legislativas", () => {
     expect(corrupt.activeBill!.scandalRisk).toBeGreaterThan(normal.activeBill!.scandalRisk);
   });
 
+  it("la integridad alta del gabinete reduce el riesgo de escándalo del soborno", () => {
+    const bill = makeBill("edu_public_universal", "education", { stage: "debate" });
+    const bribeWithIntegrity = (cabinetIntegrity: number) =>
+      applyLegislativeAction(
+        colCountry,
+        colParliament,
+        bill,
+        { type: "bribe_faction", factionId: "cambio_radical" },
+        { catalog, cabinetIntegrity },
+      );
+    const low = bribeWithIntegrity(20);
+    const neutral = bribeWithIntegrity(50);
+    const high = bribeWithIntegrity(90);
+    expect(low.activeBill!.scandalRisk).toBeGreaterThan(neutral.activeBill!.scandalRisk);
+    expect(high.activeBill!.scandalRisk).toBeLessThan(neutral.activeBill!.scandalRisk);
+    expect(neutral.activeBill!.scandalRisk).toBeCloseTo(
+      ENGINE_CONFIG.legislation.bribeScandalRiskIncrement,
+      12,
+    );
+  });
+
   it("sobornar mejora la probabilidad de aprobar una ley impopular", () => {
     const law = catalog["tax_flat_low"]!;
     const bill = makeBill("tax_flat_low", "tax_system", { stage: "lower_chamber" });
@@ -291,6 +312,9 @@ describe("escándalo de corrupción legislativa", () => {
     expect(chain.length).toBeGreaterThanOrEqual(2);
     const first = chain.find((event) => event.chainStep === 1)!;
     expect(first).toBeDefined();
+    expect(first.requiresFlags).toContain(LEGISLATIVE_CORRUPTION_FLAG);
+    expect(first.triggerConditions).toEqual([]);
+    expect(first.weeklyProbability).toBe(1);
     expect(first.forbidsFlags).toContain("legislative_corruption_resolved");
     expect(chain.filter((event) => event.chainStep === 2).every((event) => event.isChainFollowUp)).toBe(
       true,
@@ -336,6 +360,27 @@ describe("ciclos electorales", () => {
       expect(faction.lowerSeatsShare).toBeLessThanOrEqual(1);
       expect(faction.upperSeatsShare).toBeGreaterThanOrEqual(0);
       expect(faction.upperSeatsShare).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("un bucle de semanas decrementa el contador en el parlamento y celebra elecciones en la semana exacta", () => {
+    const interval = colParliament.electionIntervalWeeks;
+    const rng = createRng(123);
+    let country = colCountry;
+    let parliament = colParliament;
+    for (let week = 1; week <= interval; week += 1) {
+      const result = stepElections(country, parliament, rng, ENGINE_CONFIG, { tick: week });
+      country = result.country;
+      parliament = result.parliament;
+      if (week < interval) {
+        expect(result.held).toBe(false);
+        expect(result.weeksUntilElection).toBe(interval - week);
+        expect(result.parliament.weeksUntilElection).toBe(interval - week);
+      } else {
+        expect(result.held).toBe(true);
+        expect(result.weeksUntilElection).toBe(interval);
+        expect(result.parliament.weeksUntilElection).toBe(interval);
+      }
     }
   });
 

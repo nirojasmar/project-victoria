@@ -2277,22 +2277,12 @@
       "title": "Escándalo de corrupción legislativa",
       "description": "La prensa revela pagos y concesiones irregulares para asegurar votos en el Congreso.",
       "category": "politics",
-      "triggerConditions": [
-        {
-          "metric": "governmentApproval",
-          "operator": "<=",
-          "threshold": 45,
-          "label": "El gobierno llega debilitado al escándalo"
-        },
-        {
-          "metric": "socialStability",
-          "operator": "<=",
-          "threshold": 65,
-          "label": "La tensión social amplifica la crisis"
-        }
-      ],
-      "weeklyProbability": 0.02,
+      "triggerConditions": [],
+      "weeklyProbability": 1,
       "cooldownWeeks": 20,
+      "requiresFlags": [
+        "legislative_corruption_scandal"
+      ],
       "forbidsFlags": [
         "legislative_corruption_active",
         "legislative_corruption_resolved"

@@ -360,6 +360,68 @@ describe("estimateBillSupport — trazabilidad por facción y cámara", () => {
     expect(baseline.upperChamber).toBeDefined();
     expect(baseline.upperChamber?.factions).toHaveLength(colParliament.factions.length);
   });
+
+  it("recorta el apoyo saturado de cada facción antes de ponderar por escaños", () => {
+    const law = catalog.health_mixed;
+    if (!law) throw new Error("Falta health_mixed en el catálogo");
+    const config = {
+      ...ENGINE_CONFIG,
+      legislation: { ...ENGINE_CONFIG.legislation, coalitionBonusPct: 16 },
+    } as unknown as typeof ENGINE_CONFIG;
+    const parliament: ParliamentState = {
+      ...colParliament,
+      hasUpperChamber: false,
+      factions: [
+        {
+          id: "sat_high",
+          name: "Facción saturada alta",
+          ideology: { ...law.ideologyTarget },
+          lowerSeatsShare: 0.5,
+          upperSeatsShare: 0.5,
+          loyalty: 100,
+          inCoalition: true,
+        },
+        {
+          id: "sat_low",
+          name: "Facción saturada baja",
+          ideology: { economic: -1, institutional: -1 },
+          lowerSeatsShare: 0.5,
+          upperSeatsShare: 0.5,
+          loyalty: 0,
+          inCoalition: false,
+        },
+      ],
+    };
+    const bill = makeBill("health_mixed", "health", { stage: "lower_chamber" });
+    const lower = estimateBillSupport(
+      withApproval(colCountry, 50),
+      parliament,
+      bill,
+      law,
+      config,
+    ).lowerChamber;
+
+    const high = lower.factions.find((faction) => faction.factionId === "sat_high")!;
+    const low = lower.factions.find((faction) => faction.factionId === "sat_low")!;
+    const rawSupport = (metric: typeof high.supportProbability): number =>
+      metric.drivers.reduce(
+        (sum, driver) => (driver.id === "range_cap" ? sum : sum + driver.delta),
+        0,
+      );
+
+    expect(high.supportProbability.value).toBe(100);
+    expect(low.supportProbability.value).toBe(0);
+    expect(rawSupport(high.supportProbability)).toBeGreaterThan(120);
+    expect(rawSupport(low.supportProbability)).toBeLessThan(0);
+
+    const weightedSum = lower.factions.reduce(
+      (sum, faction) => sum + faction.weightedContribution,
+      0,
+    );
+    expect(Math.abs(lower.supportProbability.value - weightedSum)).toBeLessThan(1e-9);
+    expect(lower.supportProbability.value).toBeCloseTo(50, 10);
+    expect(lower.passes).toBe(false);
+  });
 });
 
 describe("stepLegislation — casos borde, pureza y determinismo", () => {
