@@ -41,6 +41,7 @@ describe("icons", () => {
       "inbox",
       "economy",
       "budget",
+      "resources",
       "trade",
       "journal",
       "charts",
