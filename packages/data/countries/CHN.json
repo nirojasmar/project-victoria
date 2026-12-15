@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0455,
     "informalityRate": 0.35,
     "centralBankRate": 0.038,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 13123.42,
@@ -57,16 +57,75 @@
   },
   "infrastructure": {
     "energy": 73.8,
-    "transport": 74.0,
+    "transport": 74,
     "telecom": 90.6
   },
   "politics": {
     "socialStability": 40.8,
-    "governmentApproval": 91.0,
+    "governmentApproval": 91,
     "startingSituation": "Control estatal centralizado, política estricta de 'COVID Cero' que frena la demanda interna y cadenas de suministro, y tensiones crecientes en el estrecho de Taiwán."
   },
+  "regimeType": "autocracy",
+  "hasUpperChamber": false,
+  "electionIntervalWeeks": 0,
+  "factions": [
+    {
+      "id": "tecno_reformistas",
+      "name": "Tecnócratas Reformistas",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": -0.2
+      },
+      "lowerSeatsShare": 0.55,
+      "upperSeatsShare": 0.55,
+      "loyalty": 85,
+      "inCoalition": true
+    },
+    {
+      "id": "intereses_estatales",
+      "name": "Intereses Estatales",
+      "ideology": {
+        "economic": -0.3,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.3,
+      "upperSeatsShare": 0.3,
+      "loyalty": 75,
+      "inCoalition": true
+    },
+    {
+      "id": "bloque_seguridad",
+      "name": "Bloque de Seguridad",
+      "ideology": {
+        "economic": 0,
+        "institutional": 0.6
+      },
+      "lowerSeatsShare": 0.15,
+      "upperSeatsShare": 0.15,
+      "loyalty": 80,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_public_universal",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_managed",
+    "security_justice": "justice_iron_fist"
+  },
+  "initialResourceEndowments": {
+    "food": 0.4,
+    "energy": 0.45,
+    "minerals": 0.6,
+    "materials": 0.8,
+    "machinery": 0.95,
+    "pharma": 0.6,
+    "electronics": 1,
+    "armaments": 0.75
+  },
   "security": {
-    "securityIndex": 78.0,
+    "securityIndex": 78,
     "internalConflictSeverity": 0.05
   },
   "structuralModifiers": [
@@ -76,9 +135,9 @@
       "description": "El ajuste del sector inmobiliario y la debilidad del consumo interno lastran el crecimiento.",
       "severity": 0.5,
       "effects": {
-        "investmentClimate": -6.0,
+        "investmentClimate": -6,
         "gdpGrowthAnnual": -0.008,
-        "stability": -2.0
+        "stability": -2
       },
       "isRemovable": true
     }
@@ -111,7 +170,7 @@
         "description": "Un consumo interno robusto reduce la dependencia de la inversión y estabiliza el crecimiento.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 3.0,
+          "investmentClimate": 3,
           "gdpGrowthAnnual": 0.004
         },
         "isRemovable": false
@@ -143,7 +202,7 @@
         "description": "Menor apalancamiento local libera recursos para inversión productiva.",
         "severity": 0.35,
         "effects": {
-          "stability": 3.0,
+          "stability": 3,
           "taxCollection": 0.005
         },
         "isRemovable": false

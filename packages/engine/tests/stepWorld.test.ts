@@ -20,7 +20,16 @@ import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
 import type { TrackedMetric } from "../src/core/tracked";
-import type { BilateralTradeMatrix, WorldState } from "../src/schema/worldState";
+import type {
+  BilateralTradeMatrix,
+  WorldDecisions,
+  WorldState,
+} from "../src/schema/worldState";
+import { createDefaultMinistersPool } from "../src/systems/cabinet";
+import {
+  createDefaultReformCatalog,
+  LEGISLATIVE_CORRUPTION_FLAG,
+} from "../src/systems/legislation";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
 
@@ -663,5 +672,461 @@ describe("stepWorld: inmutabilidad y determinismo con condiciones de derrota", (
 
     const second = stepWorld(world, {}, createRng("deterministic-defeat"));
     expect(second).toEqual(first);
+  });
+});
+
+describe("stepWorld: orquestación Fase 4 (gabinete, recursos y legislativo)", () => {
+  it("es determinista con ministros IA delegados, leyes activas y políticas de recursos", () => {
+    const world = smallWorld("USA");
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.economy.inflationRate = 0.18;
+    const pool = createDefaultMinistersPool();
+    const socialMinister = pool.find((minister) => minister.ministry === "infra_social");
+    if (!socialMinister) throw new Error("Ministro social ausente");
+    const decisions: WorldDecisions = {
+      USA: {
+        resourcePolicies: {
+          electronics: { subsidyPctGdp: 0.015, regulatoryStance: "promote" },
+          energy: { tariffRate: 0.08 },
+        },
+        cabinetActions: [
+          { type: "appoint_minister", ministry: "infra_social", ministerId: socialMinister.id },
+          { type: "set_mandate", ministry: "infra_social", mandate: "infrastructure_push" },
+          { type: "set_delegated", ministry: "infra_social", delegated: true },
+        ],
+      },
+    };
+    const snapshot = structuredClone(world);
+    const run = () => {
+      let current = world;
+      const rng = createRng("phase4-orchestration");
+      for (let tick = 0; tick < 6; tick += 1) {
+        current = stepWorld(
+          current,
+          tick === 0 ? decisions : { USA: {} },
+          rng,
+          { config: deterministicConfig() },
+        ).world;
+      }
+      return current;
+    };
+
+    const first = run();
+    const second = run();
+    expect(JSON.stringify(first)).toBe(JSON.stringify(second));
+    expect(world).toEqual(snapshot);
+    expect(first.resources?.USA?.policies.electronics.subsidyPctGdp).toBe(0.015);
+    expect(first.resources?.USA?.policies.electronics.regulatoryStance).toBe("promote");
+    expect(first.resources?.USA?.policies.energy.tariffRate).toBe(0.08);
+  });
+
+  it("prioriza la decisión del jugador y deja actuar al ministro en otras palancas", () => {
+    const world = smallWorld("USA");
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.economy.inflationRate = 0.2;
+    usa.fiscal.budgetPctGdp.infrastructure = 0;
+    const initialInfrastructureShare = usa.fiscal.budgetPctGdp.infrastructure;
+    const pool = createDefaultMinistersPool();
+    const centralBankMinister = pool.find((minister) => minister.ministry === "central_bank");
+    const socialMinister = pool.find((minister) => minister.ministry === "infra_social");
+    if (!centralBankMinister || !socialMinister) throw new Error("Ministros ausentes");
+
+    const { world: next, report } = stepWorld(
+      world,
+      {
+        USA: {
+          centralBankRate: 0.25,
+          cabinetActions: [
+            {
+              type: "appoint_minister",
+              ministry: "central_bank",
+              ministerId: centralBankMinister.id,
+            },
+            { type: "set_mandate", ministry: "central_bank", mandate: "anti_inflation" },
+            { type: "set_delegated", ministry: "central_bank", delegated: true },
+            {
+              type: "appoint_minister",
+              ministry: "infra_social",
+              ministerId: socialMinister.id,
+            },
+            { type: "set_mandate", ministry: "infra_social", mandate: "infrastructure_push" },
+            { type: "set_delegated", ministry: "infra_social", delegated: true },
+          ],
+        },
+      },
+      createRng("cabinet-priority"),
+      { config: deterministicConfig() },
+    );
+    const nextUsa = next.countries.USA;
+    if (!nextUsa) throw new Error("USA ausente tras el tick");
+
+    expect(nextUsa.economy.centralBankRate).toBe(0.25);
+    expect(report.aiActions.USA?.decisions.centralBankRate).toBe(0.25);
+    expect(nextUsa.fiscal.budgetPctGdp.infrastructure).toBeGreaterThan(initialInfrastructureShare);
+    const ministerMemos = next.inbox.filter(
+      (message) => message.category === "minister" && message.id.startsWith("cabinet:USA:"),
+    );
+    expect(ministerMemos.some((message) => message.id.endsWith(":central_bank"))).toBe(true);
+    expect(ministerMemos.some((message) => message.id.endsWith(":infra_social"))).toBe(true);
+    expect(next.cabinet?.USA?.central_bank?.delegated).toBe(true);
+  });
+
+  it("tramita una ley con legislativeActions hasta promulgarla en stepWorld", () => {
+    const world = smallWorld("USA");
+    const parliament = world.parliament?.USA;
+    if (!parliament) throw new Error("Parlamento USA ausente");
+    const catalog = createDefaultReformCatalog();
+    const law = Object.values(catalog).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("No hay ley alternativa para la prueba");
+    parliament.hasUpperChamber = false;
+    parliament.weeksUntilElection = 1000;
+    parliament.factions = parliament.factions.map((faction) => ({
+      ...faction,
+      ideology: { ...law.ideologyTarget },
+      inCoalition: true,
+      loyalty: 100,
+    }));
+
+    let current = world;
+    for (let tick = 0; tick < 60; tick += 1) {
+      const decisions: WorldDecisions = {
+        USA:
+          tick === 0
+            ? { legislativeActions: [{ type: "propose_law", lawId: law.id }] }
+            : {},
+      };
+      current = stepWorld(current, decisions, createRng(`law-pass-${tick}`), {
+        config: deterministicConfig(),
+      }).world;
+      if (current.parliament?.USA?.activeLaws[law.category] === law.id) break;
+    }
+
+    expect(current.parliament?.USA?.activeLaws[law.category]).toBe(law.id);
+    expect(
+      current.countries.USA?.structuralModifiers.some(
+        (modifier) => modifier.id === `law:${law.category}`,
+      ),
+    ).toBe(true);
+  });
+
+  it("propaga escándalo legislativo a eventFlags e inbox tras sobornar", () => {
+    const world = smallWorld("USA");
+    const parliament = world.parliament?.USA;
+    if (!parliament || parliament.factions.length === 0) {
+      throw new Error("Parlamento USA ausente");
+    }
+    const catalog = createDefaultReformCatalog();
+    const law = Object.values(catalog).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("No hay ley alternativa para la prueba");
+    const factionId = parliament.factions[0]!.id;
+    const config = {
+      ...structuredClone(ENGINE_CONFIG),
+      stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+      legislation: { ...ENGINE_CONFIG.legislation, scandalWeeklyProbabilityScale: 1 },
+    } as unknown as EngineConfig;
+    const actions: NonNullable<WorldDecisions["USA"]>["legislativeActions"] = [
+      { type: "propose_law", lawId: law.id },
+      ...Array.from({ length: 10 }, () => ({
+        type: "bribe_faction" as const,
+        factionId,
+      })),
+    ];
+
+    let current = world;
+    const rng = createRng("scandal-seed");
+    let sawFlag = false;
+    let sawMessage = false;
+    for (let tick = 0; tick < 30; tick += 1) {
+      const decisions: WorldDecisions = {
+        USA: tick === 0 ? { legislativeActions: actions } : {},
+      };
+      current = stepWorld(current, decisions, rng, { config }).world;
+      if ((current.eventFlags.USA ?? []).includes(LEGISLATIVE_CORRUPTION_FLAG)) {
+        sawFlag = true;
+      }
+      if (
+        current.inbox.some(
+          (message) =>
+            message.category === "crisis" &&
+            message.linkedEventId === "legislative_corruption_scandal",
+        )
+      ) {
+        sawMessage = true;
+      }
+      if (sawFlag && sawMessage) break;
+    }
+
+    expect(sawFlag).toBe(true);
+    expect(sawMessage).toBe(true);
+    expect(current.activeBill?.USA?.bribeCount).toBe(10);
+  });
+
+  it("ejecuta elecciones al llegar weeksUntilElection a cero", () => {
+    const world = smallWorld("USA");
+    const parliament = world.parliament?.USA;
+    if (!parliament) throw new Error("Parlamento USA ausente");
+    parliament.weeksUntilElection = 1;
+
+    const { world: next } = stepWorld(world, { USA: {} }, createRng("elections-step"), {
+      config: deterministicConfig(),
+    });
+    const nextParliament = next.parliament?.USA;
+    if (!nextParliament) throw new Error("Parlamento USA ausente tras el tick");
+
+    expect(nextParliament.weeksUntilElection).toBe(nextParliament.electionIntervalWeeks);
+    expect(next.inbox.some((message) => message.id.startsWith("election:"))).toBe(true);
+    const lowerSum = nextParliament.factions.reduce(
+      (total, faction) => total + faction.lowerSeatsShare,
+      0,
+    );
+    const upperSum = nextParliament.factions.reduce(
+      (total, faction) => total + faction.upperSeatsShare,
+      0,
+    );
+    expect(Math.abs(lowerSum - 1)).toBeLessThan(1e-6);
+    expect(Math.abs(upperSum - 1)).toBeLessThan(1e-6);
+  });
+
+  it("conserva el flag de escándalo legislativo hasta celebrar elecciones y penaliza la coalición", () => {
+    const world = smallWorld("USA");
+    const parliament = world.parliament?.USA;
+    if (!parliament || parliament.factions.length === 0) {
+      throw new Error("Parlamento USA ausente");
+    }
+    const catalog = createDefaultReformCatalog();
+    const law = Object.values(catalog).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("No hay ley alternativa para la prueba");
+    const factionId = parliament.factions[0]!.id;
+    const config = {
+      ...structuredClone(ENGINE_CONFIG),
+      stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+      legislation: { ...ENGINE_CONFIG.legislation, scandalWeeklyProbabilityScale: 1 },
+    } as unknown as EngineConfig;
+    const actions: NonNullable<WorldDecisions["USA"]>["legislativeActions"] = [
+      { type: "propose_law", lawId: law.id },
+      ...Array.from({ length: 10 }, () => ({
+        type: "bribe_faction" as const,
+        factionId,
+      })),
+    ];
+    parliament.weeksUntilElection = 40;
+
+    let current = world;
+    const rng = createRng("scandal-seed");
+    let erupted = false;
+    for (let tick = 0; tick < 30; tick += 1) {
+      const decisions: WorldDecisions = {
+        USA: tick === 0 ? { legislativeActions: actions } : {},
+      };
+      current = stepWorld(current, decisions, rng, { config }).world;
+      if ((current.eventFlags.USA ?? []).includes(LEGISLATIVE_CORRUPTION_FLAG)) {
+        erupted = true;
+        break;
+      }
+    }
+    expect(erupted).toBe(true);
+
+    for (let tick = 0; tick < 2; tick += 1) {
+      const weeksBefore = current.parliament?.USA?.weeksUntilElection;
+      const result = stepWorld(current, { USA: {} }, rng, { config });
+      current = result.world;
+      expect((current.eventFlags.USA ?? []).includes(LEGISLATIVE_CORRUPTION_FLAG)).toBe(true);
+      expect(
+        result.world.inbox.some((message) => message.id.startsWith("election:")),
+      ).toBe(false);
+      expect(current.parliament?.USA?.weeksUntilElection).toBe((weeksBefore ?? 0) - 1);
+    }
+
+    const withFlag = cloneWorld(current);
+    const withoutFlag = cloneWorld(current);
+    withoutFlag.eventFlags.USA = (withoutFlag.eventFlags.USA ?? []).filter(
+      (flag) => flag !== LEGISLATIVE_CORRUPTION_FLAG,
+    );
+    if (!withFlag.parliament?.USA || !withoutFlag.parliament?.USA) {
+      throw new Error("Parlamento USA ausente en clones");
+    }
+    withFlag.parliament.USA.weeksUntilElection = 1;
+    withoutFlag.parliament.USA.weeksUntilElection = 1;
+
+    const flaggedResult = stepWorld(withFlag, { USA: {} }, createRng("scandal-election-penalty"), {
+      config,
+    });
+    const unflaggedResult = stepWorld(
+      withoutFlag,
+      { USA: {} },
+      createRng("scandal-election-penalty"),
+      { config },
+    );
+
+    expect((flaggedResult.world.eventFlags.USA ?? []).includes(LEGISLATIVE_CORRUPTION_FLAG)).toBe(
+      false,
+    );
+    expect(flaggedResult.world.parliament?.USA?.weeksUntilElection).toBe(
+      flaggedResult.world.parliament?.USA?.electionIntervalWeeks,
+    );
+    expect(flaggedResult.world.inbox.some((message) => message.id.startsWith("election:"))).toBe(
+      true,
+    );
+    const coalitionLowerShare = (state: WorldState): number =>
+      (state.parliament?.USA?.factions ?? [])
+        .filter((faction) => faction.inCoalition)
+        .reduce((total, faction) => total + faction.lowerSeatsShare, 0);
+    expect(coalitionLowerShare(flaggedResult.world)).toBeLessThan(
+      coalitionLowerShare(unflaggedResult.world),
+    );
+  });
+
+  it("incluye el rechazo parlamentario en el informe con la aprobación inicial del tick", () => {
+    const world = smallWorld("USA");
+    const parliament = world.parliament?.USA;
+    if (!parliament) throw new Error("Parlamento USA ausente");
+    const catalog = createDefaultReformCatalog();
+    const law = Object.values(catalog).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("No hay ley alternativa para la prueba");
+    parliament.hasUpperChamber = false;
+    parliament.weeksUntilElection = 1000;
+    parliament.factions = parliament.factions.map((faction) => ({
+      ...faction,
+      ideology: {
+        economic: -law.ideologyTarget.economic,
+        institutional: -law.ideologyTarget.institutional,
+      },
+      inCoalition: false,
+      loyalty: 0,
+    }));
+    world.activeBill = {
+      USA: {
+        lawId: law.id,
+        category: law.category,
+        stage: "lower_chamber",
+        weeksInStage: law.baseWeeksPerStage - 1,
+        supportBonus: 0,
+        concessionsApplied: [],
+        bribeCount: 0,
+        scandalRisk: 0,
+      },
+    };
+    const tickStartApproval = world.countries.USA?.politics.governmentApproval;
+    if (tickStartApproval === undefined) throw new Error("USA ausente");
+
+    const { world: next, report } = stepWorld(
+      world,
+      { USA: {} },
+      createRng("rejected-trace"),
+      { config: deterministicConfig() },
+    );
+
+    expect(next.activeBill?.USA).toBeUndefined();
+    const approval = report.countries.USA?.governmentApproval;
+    if (!approval) throw new Error("Métrica de aprobación ausente");
+    expect(approval.previous).toBeCloseTo(tickStartApproval, 6);
+    const rejectionDriver = approval.drivers.find((driver) => driver.id === "bill_rejected");
+    expect(rejectionDriver).toBeDefined();
+    expect(rejectionDriver?.delta).toBeCloseTo(-ENGINE_CONFIG.legislation.rejectionApprovalPenalty, 6);
+    expectDriversExplain(approval, "USA.governmentApproval");
+    expectUniqueDriverIds(approval, "USA.governmentApproval");
+  });
+
+  it("incluye el escándalo legislativo en aprobación y estabilidad con el valor inicial del tick", () => {
+    const world = smallWorld("USA");
+    const parliament = world.parliament?.USA;
+    if (!parliament || parliament.factions.length === 0) {
+      throw new Error("Parlamento USA ausente");
+    }
+    const catalog = createDefaultReformCatalog();
+    const law = Object.values(catalog).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("No hay ley alternativa para la prueba");
+    const factionId = parliament.factions[0]!.id;
+    const config = {
+      ...structuredClone(ENGINE_CONFIG),
+      stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+      legislation: { ...ENGINE_CONFIG.legislation, scandalWeeklyProbabilityScale: 1 },
+    } as unknown as EngineConfig;
+    const actions: NonNullable<WorldDecisions["USA"]>["legislativeActions"] = [
+      { type: "propose_law", lawId: law.id },
+      ...Array.from({ length: 10 }, () => ({
+        type: "bribe_faction" as const,
+        factionId,
+      })),
+    ];
+
+    let current = world;
+    const rng = createRng("scandal-seed");
+    let erupted = false;
+    for (let tick = 0; tick < 30; tick += 1) {
+      const tickStartApproval = current.countries.USA?.politics.governmentApproval;
+      const tickStartStability = current.countries.USA?.politics.socialStability;
+      if (tickStartApproval === undefined || tickStartStability === undefined) {
+        throw new Error("USA ausente");
+      }
+      const decisions: WorldDecisions = {
+        USA: tick === 0 ? { legislativeActions: actions } : {},
+      };
+      const result = stepWorld(current, decisions, rng, { config });
+      current = result.world;
+      if ((current.eventFlags.USA ?? []).includes(LEGISLATIVE_CORRUPTION_FLAG)) {
+        erupted = true;
+        const usaReport = result.report.countries.USA;
+        if (!usaReport) throw new Error("Informe USA ausente");
+        const approval = usaReport.governmentApproval;
+        const stability = usaReport.socialStability;
+        expect(approval.previous).toBeCloseTo(tickStartApproval, 6);
+        expect(approval.drivers.some((driver) => driver.id === LEGISLATIVE_CORRUPTION_FLAG)).toBe(
+          true,
+        );
+        expectDriversExplain(approval, "USA.governmentApproval");
+        expectUniqueDriverIds(approval, "USA.governmentApproval");
+        expect(stability.previous).toBeCloseTo(tickStartStability, 6);
+        expect(
+          stability.drivers.some(
+            (driver) => driver.id === `${LEGISLATIVE_CORRUPTION_FLAG}_stability`,
+          ),
+        ).toBe(true);
+        expectDriversExplain(stability, "USA.socialStability");
+        expectUniqueDriverIds(stability, "USA.socialStability");
+        break;
+      }
+    }
+    expect(erupted).toBe(true);
+  });
+
+  it("simula 120 semanas con los sistemas de Fase 4 en menos de 500 ms", () => {
+    const world = smallWorld("USA");
+    const pool = createDefaultMinistersPool();
+    const financeMinister = pool.find((minister) => minister.ministry === "finance");
+    if (!financeMinister) throw new Error("Ministro de finanzas ausente");
+    let current = world;
+    const decisions: WorldDecisions = {
+      USA: {
+        cabinetActions: [
+          { type: "appoint_minister", ministry: "finance", ministerId: financeMinister.id },
+          { type: "set_delegated", ministry: "finance", delegated: true },
+        ],
+      },
+    };
+    const started = performance.now();
+    const rng = createRng("phase4-performance");
+    for (let tick = 0; tick < 120; tick += 1) {
+      current = stepWorld(current, tick === 0 ? decisions : { USA: {} }, rng, {
+        config: deterministicConfig(),
+      }).world;
+    }
+    const elapsed = performance.now() - started;
+
+    expect(current.tick).toBe(120);
+    expect(elapsed).toBeLessThan(500);
+    expectFiniteNumbers(current, "current");
   });
 });

@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0414,
     "informalityRate": 0.5775,
     "centralBankRate": 0.055,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 746.49,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 55.5,
-    "transport": 58.0,
+    "transport": 58,
     "telecom": 81.18
   },
   "politics": {
     "socialStability": 42.4,
-    "governmentApproval": 58.0,
+    "governmentApproval": 58,
     "startingSituation": "Alta informalidad laboral (>57%) y bajo gasto en infraestructura pública, con consolidación del proyecto político del Ejecutivo y disputas energéticas dentro del T-MEC."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "morena",
+      "name": "Morena",
+      "ideology": {
+        "economic": -0.45,
+        "institutional": -0.35
+      },
+      "lowerSeatsShare": 0.5,
+      "upperSeatsShare": 0.48,
+      "loyalty": 78,
+      "inCoalition": true
+    },
+    {
+      "id": "pan",
+      "name": "Partido Acción Nacional",
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.24,
+      "upperSeatsShare": 0.28,
+      "loyalty": 62,
+      "inCoalition": false
+    },
+    {
+      "id": "pri",
+      "name": "Partido Revolucionario Institucional",
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.16,
+      "loyalty": 54,
+      "inCoalition": false
+    },
+    {
+      "id": "mc",
+      "name": "Movimiento Ciudadano",
+      "ideology": {
+        "economic": 0,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.08,
+      "upperSeatsShare": 0.08,
+      "loyalty": 52,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_public_universal",
+    "health": "health_mixed",
+    "labor": "labor_formalization_incentives",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_open",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.55,
+    "energy": 0.55,
+    "minerals": 0.7,
+    "materials": 0.55,
+    "machinery": 0.55,
+    "pharma": 0.35,
+    "electronics": 0.45,
+    "armaments": 0.35
+  },
   "security": {
-    "securityIndex": 52.0,
+    "securityIndex": 52,
     "internalConflictSeverity": 0.25
   },
   "structuralModifiers": [
@@ -76,10 +147,10 @@
       "description": "La violencia y la impunidad encarecen la operación, limitan la movilidad y desalientan la inversión.",
       "severity": 0.6,
       "effects": {
-        "securityIndex": -5.0,
-        "investmentClimate": -5.0,
-        "transport": -3.0,
-        "stability": -2.0
+        "securityIndex": -5,
+        "investmentClimate": -5,
+        "transport": -3,
+        "stability": -2
       },
       "isRemovable": true
     }
@@ -94,7 +165,7 @@
         {
           "metric": "securityIndex",
           "operator": ">=",
-          "threshold": 65.0,
+          "threshold": 65,
           "label": "Índice de seguridad ≥ 65"
         },
         {
@@ -112,9 +183,9 @@
         "description": "La mejora de seguridad reactiva la inversión y reduce costos logísticos.",
         "severity": 0.45,
         "effects": {
-          "investmentClimate": 5.0,
+          "investmentClimate": 5,
           "gdpGrowthAnnual": 0.003,
-          "stability": 2.0
+          "stability": 2
         },
         "isRemovable": false
       }
@@ -145,7 +216,7 @@
         "description": "Más formalidad amplía la recaudación y la productividad.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 3.0,
+          "investmentClimate": 3,
           "taxCollection": 0.008,
           "gdpGrowthAnnual": 0.003
         },

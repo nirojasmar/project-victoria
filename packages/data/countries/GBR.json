@@ -7,7 +7,7 @@
   "baselineYear": 2021,
   "startDate": "2022-01",
   "demographics": {
-    "populationMillions": 67.0,
+    "populationMillions": 67,
     "populationGrowthRate": 0.0036
   },
   "economy": {
@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0455,
     "informalityRate": 0.1,
     "centralBankRate": 0.0025,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 3290.4,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 67.8,
-    "transport": 74.0,
+    "transport": 74,
     "telecom": 95.45
   },
   "politics": {
     "socialStability": 65.3,
-    "governmentApproval": 26.0,
+    "governmentApproval": 26,
     "startingSituation": "Primer año completo fuera de la UE (Brexit), escándalo Partygate hundiendo la aprobación de Boris Johnson y presiones inflacionarias y fiscales crecientes."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "conservative",
+      "name": "Partido Conservador",
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.48,
+      "upperSeatsShare": 0.46,
+      "loyalty": 65,
+      "inCoalition": true
+    },
+    {
+      "id": "labour",
+      "name": "Partido Laborista",
+      "ideology": {
+        "economic": -0.4,
+        "institutional": -0.05
+      },
+      "lowerSeatsShare": 0.38,
+      "upperSeatsShare": 0.36,
+      "loyalty": 66,
+      "inCoalition": false
+    },
+    {
+      "id": "libdem",
+      "name": "Liberal Demócratas",
+      "ideology": {
+        "economic": -0.15,
+        "institutional": -0.2
+      },
+      "lowerSeatsShare": 0.09,
+      "upperSeatsShare": 0.12,
+      "loyalty": 58,
+      "inCoalition": false
+    },
+    {
+      "id": "snp_verdes",
+      "name": "SNP y Verdes",
+      "ideology": {
+        "economic": -0.4,
+        "institutional": 0.1
+      },
+      "lowerSeatsShare": 0.05,
+      "upperSeatsShare": 0.06,
+      "loyalty": 55,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_open",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.3,
+    "energy": 0.4,
+    "minerals": 0.3,
+    "materials": 0.45,
+    "machinery": 0.65,
+    "pharma": 0.75,
+    "electronics": 0.55,
+    "armaments": 0.6
+  },
   "security": {
-    "securityIndex": 85.0,
+    "securityIndex": 85,
     "internalConflictSeverity": 0.02
   },
   "structuralModifiers": [
@@ -76,7 +147,7 @@
       "description": "Barreras aduaneras y regulatorias con la UE elevan costos, frenan la inversión y presionan los precios.",
       "severity": 0.4,
       "effects": {
-        "investmentClimate": -4.0,
+        "investmentClimate": -4,
         "inflationAnnual": 0.006,
         "gdpGrowthAnnual": -0.003
       },
@@ -99,7 +170,7 @@
         {
           "metric": "investmentClimate",
           "operator": ">=",
-          "threshold": 75.0,
+          "threshold": 75,
           "label": "Clima de inversión ≥ 75"
         }
       ],
@@ -111,7 +182,7 @@
         "description": "Un marco comercial más fluido reduce costos y reactiva la inversión.",
         "severity": 0.35,
         "effects": {
-          "investmentClimate": 3.0,
+          "investmentClimate": 3,
           "gdpGrowthAnnual": 0.002
         },
         "isRemovable": false
@@ -143,7 +214,7 @@
         "description": "Menor costo de deuda libera recursos para inversión y servicios públicos.",
         "severity": 0.3,
         "effects": {
-          "stability": 2.0,
+          "stability": 2,
           "taxCollection": 0.004
         },
         "isRemovable": false

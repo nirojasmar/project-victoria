@@ -1,7 +1,10 @@
 import type { TrackedMetric } from "../core/tracked";
+import type { CabinetAction } from "../systems/cabinet";
+import type { LegislativeAction } from "../systems/legislation";
 import type { CountryProfile } from "./countryProfile";
 import type { CountryCrisesState, CrisisAlert } from "./crises";
 import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journal";
+import type { ResourceId, ResourcePolicy } from "./resources";
 
 /** Identificadores de los cinco sectores productivos. */
 export type SectorId = keyof CountryProfile["economy"]["sectors"];
@@ -79,6 +82,12 @@ export interface PolicyDecisions {
   centralBankRate?: number;
   budgetPctGdp?: Partial<CountryProfile["fiscal"]["budgetPctGdp"]>;
   avgTariffRate?: number;
+  /** Políticas indirectas por recurso; cada campo es opcional y se fusiona sobre la actual. */
+  resourcePolicies?: Partial<Record<ResourceId, Partial<ResourcePolicy>>>;
+  /** Acciones legislativas discretas a aplicar antes de avanzar el trámite. */
+  legislativeActions?: readonly LegislativeAction[];
+  /** Acciones de gabinete discretas a aplicar antes de evaluar ministros IA. */
+  cabinetActions?: readonly CabinetAction[];
 }
 
 /** Métricas trazables que resume el tick mensual. */

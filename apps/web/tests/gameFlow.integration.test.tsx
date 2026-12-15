@@ -3,8 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InboxMessage, PendingInteractiveEvent } from "@victoria/engine";
 import App from "../src/App";
-import { createSaveGame, SaveGameSchema } from "../src/persistence/saveSchema";
+import { createSaveGame, SaveGameSchema, SAVE_VERSION } from "../src/persistence/saveSchema";
 import { defaultSaveAdapter, loadFromSlot, saveToSlot } from "../src/persistence/storage";
+import { skipAllTabTours } from "../src/lib/tourSteps";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
 
@@ -374,7 +375,7 @@ describe("flujo completo de juego", () => {
     expect(within(dialog).getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
   });
 
-  it("recorre las cinco pestañas y el feed mundial sin errores de consola", async () => {
+  it("recorre todas las pestañas, incluidas Recursos, Congreso y Gabinete, sin errores de consola", async () => {
     client = await startFromCountryScreen("flujo-pestanas-5-2");
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -384,10 +385,16 @@ describe("flujo completo de juego", () => {
     await screen.findByTestId("economy-tab");
     fireEvent.click(screen.getByRole("tab", { name: "Presupuesto e Infraestructura" }));
     await screen.findByTestId("budget-tab");
+    fireEvent.click(screen.getByRole("tab", { name: "Recursos" }));
+    await screen.findByTestId("resources-tab");
+    fireEvent.click(screen.getByRole("tab", { name: "Congreso" }));
+    await screen.findByTestId("congress-tab");
     fireEvent.click(screen.getByRole("tab", { name: "Comercio y Mundo" }));
     await screen.findByTestId("trade-tab");
     fireEvent.click(screen.getByRole("tab", { name: "Gráficas" }));
     await screen.findByTestId("charts-tab");
+    fireEvent.click(screen.getByRole("tab", { name: "Gabinete" }));
+    await screen.findByTestId("cabinet-tab");
 
     fireEvent.click(screen.getByRole("button", { name: "Feed mundial" }));
     await screen.findByTestId("world-feed-panel");
@@ -438,7 +445,7 @@ describe("flujo completo de juego", () => {
         "2026-01-01T00:00:00.000Z",
       );
       expect(SaveGameSchema.safeParse(save).success).toBe(true);
-      expect(save.saveVersion).toBe("0.3.0");
+      expect(save.saveVersion).toBe("0.4.0");
       expect(save.world.difficulty).toBe("standard");
       expect(save.world.week).toBeGreaterThanOrEqual(1);
       expect(save.world.week).toBeLessThanOrEqual(4);
@@ -747,5 +754,190 @@ describe("flujo completo de juego", () => {
       expect(screen.getByTestId("spotlight-tour")).toBeInTheDocument();
     },
     30_000,
+  );
+
+  it(
+    "flujo integral v0.3: recursos, reforma, ministro IA, guardado v0.4.0 y determinismo tras recarga",
+    async () => {
+      const seed = "flujo-integral-v0-3";
+      await defaultSaveAdapter.deleteSlot(1);
+      skipAllTabTours();
+      client = await startFromCountryScreen(seed);
+      act(() => state().setAutoPauseOnEvent(false));
+
+      // 1. Recursos: subsidio + postura de fomento + arancel en borrador y avance.
+      fireEvent.click(screen.getByRole("tab", { name: "Recursos" }));
+      await screen.findByTestId("resources-tab");
+      const productionBefore = state().world!.resources!.COL!.states.food.production;
+
+      fireEvent.change(screen.getByTestId("resource-subsidy-food"), {
+        target: { value: "10" },
+      });
+      fireEvent.change(screen.getByTestId("resource-stance-food"), {
+        target: { value: "promote" },
+      });
+      fireEvent.change(screen.getByTestId("resource-tariff-food"), {
+        target: { value: "5" },
+      });
+      expect(state().stagedPolicies.resourcePolicies?.food?.subsidyPctGdp).toBeCloseTo(
+        0.1,
+        5,
+      );
+      expect(state().stagedPolicies.resourcePolicies?.food?.regulatoryStance).toBe(
+        "promote",
+      );
+      expect(state().stagedPolicies.resourcePolicies?.food?.tariffRate).toBeCloseTo(0.05, 5);
+
+      await advanceUi("+4 Sem", 4);
+      expect(state().stagedPolicies).toEqual({});
+      const resourcesAfter = state().world!.resources!.COL!;
+      expect(resourcesAfter.policies.food.subsidyPctGdp).toBeCloseTo(0.1, 5);
+      expect(resourcesAfter.policies.food.regulatoryStance).toBe("promote");
+      expect(resourcesAfter.policies.food.tariffRate).toBeCloseTo(0.05, 5);
+      expect(resourcesAfter.states.food.production).toBeGreaterThan(productionBefore);
+      expect(screen.getByTestId("resource-production-food")).toHaveTextContent(/\d/);
+
+      // 2. Congreso: presentar reforma, negociar con las facciones y promulgar.
+      fireEvent.click(screen.getByRole("tab", { name: "Congreso" }));
+      await screen.findByTestId("congress-tab");
+      fireEvent.click(screen.getByTestId("propose-law-edu_public_universal"));
+      await waitFor(() =>
+        expect(state().world?.activeBill?.COL?.lawId).toBe("edu_public_universal"),
+      );
+      const factions = state().world!.parliament!.COL!.factions;
+      for (const faction of factions) {
+        const select = screen.getByTestId("concession-faction-select");
+        fireEvent.change(select, { target: { value: faction.id } });
+        fireEvent.click(screen.getByRole("button", { name: "Ofrecer Concesión" }));
+        await waitFor(() =>
+          expect(state().world?.activeBill?.COL?.concessionsApplied).toContain(faction.id),
+        );
+      }
+
+      let expectedTick = state().world!.tick;
+      let guard = 0;
+      while (state().world?.activeBill?.COL !== undefined && guard < 15) {
+        expectedTick += 4;
+        await advanceUi("+4 Sem", expectedTick);
+        guard += 1;
+      }
+      expect(state().world?.activeBill?.COL).toBeUndefined();
+      expect(state().world?.parliament?.COL?.activeLaws.education).toBe(
+        "edu_public_universal",
+      );
+      await waitFor(() =>
+        expect(
+          within(screen.getByTestId("reform-law-edu_public_universal")).getByText(
+            "Ley vigente",
+          ),
+        ).toBeInTheDocument(),
+      );
+
+      // 3. Gabinete: nombrar ministro, delegar a IA, avanzar 4 semanas y ver
+      // acción real y memorando en el Buzón.
+      fireEvent.click(screen.getByRole("tab", { name: "Gabinete" }));
+      await screen.findByTestId("cabinet-tab");
+      fireEvent.change(screen.getByTestId("cabinet-minister-select-central_bank"), {
+        target: { value: "min_cb_1" },
+      });
+      await waitFor(() =>
+        expect(state().world?.cabinet?.COL?.central_bank?.minister.id).toBe("min_cb_1"),
+      );
+      fireEvent.change(screen.getByTestId("cabinet-mandate-central_bank"), {
+        target: { value: "anti_inflation" },
+      });
+      await waitFor(() =>
+        expect(state().world?.cabinet?.COL?.central_bank?.mandate).toBe("anti_inflation"),
+      );
+      fireEvent.click(screen.getByTestId("cabinet-delegate-central_bank"));
+      await waitFor(() =>
+        expect(state().world?.cabinet?.COL?.central_bank?.delegated).toBe(true),
+      );
+
+      const rateBefore = state().world!.countries.COL!.economy.centralBankRate;
+      expectedTick = state().world!.tick + 4;
+      await advanceUi("+4 Sem", expectedTick);
+      expect(state().world?.cabinet?.COL?.central_bank?.lastActionTick).toBeGreaterThanOrEqual(0);
+      expect(state().world?.countries.COL?.economy.centralBankRate).not.toBe(rateBefore);
+      const cabinetMemo = (state().world?.inbox ?? []).find(
+        (message) =>
+          message.category === "minister" &&
+          message.sender === "David Chen" &&
+          message.title.includes("Estabilidad de precios — Banco Central"),
+      );
+      expect(cabinetMemo).toBeDefined();
+      expect(cabinetMemo?.body).toContain("tasa de política monetaria");
+
+      fireEvent.click(screen.getByRole("tab", { name: /^Buzón/ }));
+      await screen.findByRole("region", { name: "Buzón" });
+      fireEvent.click(screen.getByRole("button", { name: "Ministerios" }));
+      await waitFor(() =>
+        expect(
+          screen.getAllByText(/Estabilidad de precios — Banco Central/).length,
+        ).toBeGreaterThan(0),
+      );
+
+      // 4. Guardar en IndexedDB v0.4.0, continuar como referencia, recargar y
+      // verificar determinismo exacto.
+      fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+      const dialog = await screen.findByRole("dialog", { name: "Guardar partida" });
+      const slot = await within(dialog).findByTestId("save-slot-1");
+      fireEvent.click(within(slot).getByRole("button", { name: "Guardar" }));
+      await waitFor(() =>
+        expect(within(dialog).getByTestId("save-load-message")).toHaveTextContent(
+          "Partida guardada en el espacio 1.",
+        ),
+      );
+      const stored = await defaultSaveAdapter.loadSlot(1);
+      expect(stored.ok).toBe(true);
+      if (!stored.ok) throw new Error("El guardado v0.4.0 no se pudo leer");
+      expect(stored.value.saveVersion).toBe("0.4.0");
+      expect(SAVE_VERSION).toBe("0.4.0");
+      expect(SaveGameSchema.safeParse(stored.value).success).toBe(true);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+      const savedTick = state().world!.tick;
+      await advanceStore(8);
+      const continuousWorld = state().world;
+      if (!continuousWorld) throw new Error("La rama continua no produjo WorldState");
+      expect(continuousWorld.tick).toBe(savedTick + 8);
+
+      client.dispose();
+      setSimulationClient(null);
+      act(() => {
+        state().resetGame();
+      });
+      expect(state().world).toBeNull();
+
+      client = createSimulationClient({ inMemory: true });
+      setSimulationClient(client);
+      await act(async () => {
+        await state().loadFromSave(stored.value, {
+          playerCountryId: "COL",
+          seed,
+        });
+      });
+      act(() => state().setAutoPauseOnEvent(false));
+      expect(state().world?.tick).toBe(savedTick);
+      await advanceStore(8);
+
+      const reloadedWorld = state().world;
+      if (!reloadedWorld) throw new Error("La rama recargada no produjo WorldState");
+      expect(reloadedWorld.tick).toBe(savedTick + 8);
+      expect(reloadedWorld.resources).toEqual(continuousWorld.resources);
+      expect(reloadedWorld.parliament).toEqual(continuousWorld.parliament);
+      expect(reloadedWorld.cabinet).toEqual(continuousWorld.cabinet);
+      expect(reloadedWorld.global.resourcePrices).toEqual(
+        continuousWorld.global.resourcePrices,
+      );
+      expect(reloadedWorld.countries.COL?.economy).toEqual(
+        continuousWorld.countries.COL?.economy,
+      );
+      expect(reloadedWorld).toEqual(continuousWorld);
+      assertFinite(reloadedWorld);
+      await defaultSaveAdapter.deleteSlot(1);
+    },
+    120_000,
   );
 });

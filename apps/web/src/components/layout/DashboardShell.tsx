@@ -23,11 +23,14 @@ import { TutorialMissionBanner } from "../onboarding/TutorialMissionBanner";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
+import { ResourcesTab } from "../resources/ResourcesTab";
+import { CongressTab } from "../congress/CongressTab";
 import { TradeAndWorldTab } from "../trade/TradeAndWorldTab";
 import { JournalTab } from "../journal/JournalTab";
 import { ChartsTab } from "../charts/ChartsTab";
 import { WorldFeedPanel } from "../news/WorldFeedPanel";
 import { InboxTab } from "../inbox/InboxTab";
+import { CabinetTab } from "../cabinet/CabinetTab";
 import { GameOverModal } from "../modals/GameOverModal";
 
 export interface DashboardShellProps {
@@ -44,9 +47,12 @@ const TABS: readonly TabDefinition[] = [
   { id: "overview", label: "Resumen" },
   { id: "economy", label: "Economía" },
   { id: "budget", label: "Presupuesto e Infraestructura" },
+  { id: "resources", label: "Recursos" },
+  { id: "congress", label: "Congreso" },
   { id: "trade", label: "Comercio y Mundo" },
   { id: "journal", label: "Journal" },
   { id: "charts", label: "Gráficas" },
+  { id: "cabinet", label: "Gabinete" },
   { id: "inbox", label: "Buzón" },
 ];
 
@@ -243,12 +249,18 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <EconomyTab />
           ) : activeTab === "budget" ? (
             <BudgetTab />
+          ) : activeTab === "resources" ? (
+            <ResourcesTab />
+          ) : activeTab === "congress" ? (
+            <CongressTab />
           ) : activeTab === "trade" ? (
             <TradeAndWorldTab />
           ) : activeTab === "journal" ? (
             <JournalTab />
           ) : activeTab === "charts" ? (
             <ChartsTab />
+          ) : activeTab === "cabinet" ? (
+            <CabinetTab />
           ) : (
             <InboxTab />
           )}

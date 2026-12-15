@@ -9,6 +9,9 @@
     "./events": "./events_2022.json",
     "./events-2022-2026": "./events_2022_2026.json",
     "./dynamic-events": "./dynamic_events.json",
-    "./news-templates": "./news_templates.json"
+    "./news-templates": "./news_templates.json",
+    "./resources": "./resources.json",
+    "./reforms": "./reforms.json",
+    "./ministers-pool": "./ministers_pool.json"
   }
 }

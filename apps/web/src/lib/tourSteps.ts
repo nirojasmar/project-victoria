@@ -98,6 +98,52 @@ export const TAB_TOUR_STEPS: Record<DashboardTab, readonly TabTourStep[]> = {
       placement: "top",
     },
   ],
+  resources: [
+    {
+      id: "overview",
+      targetId: "resources-overview",
+      title: "Recursos y estímulos indirectos",
+      body: "Los ocho recursos se agrupan en primarios y avanzados. Revisa su estado antes de ajustar estímulos o aranceles.",
+      placement: "bottom",
+    },
+    {
+      id: "cards",
+      targetId: "resources-cards",
+      title: "Producción, demanda y comercio",
+      body: "Cada recurso muestra producción local, demanda interna, balance con comercio neto, precio global base 100 y alertas de escasez de insumos.",
+      placement: "top",
+    },
+    {
+      id: "preview",
+      targetId: "resources-preview",
+      title: "Previsión de impacto",
+      body: "Mueve subsidios, postura regulatoria o aranceles específicos. Con cambios en borrador verás aquí el efecto estimado antes de aplicarlo.",
+      placement: "top",
+    },
+  ],
+  congress: [
+    {
+      id: "header",
+      targetId: "congress-header",
+      title: "Composición parlamentaria",
+      body: "Consulta el régimen, las próximas elecciones y los escaños, ideología y lealtad de cada facción en las cámaras.",
+      placement: "bottom",
+    },
+    {
+      id: "bill",
+      targetId: "congress-bill",
+      title: "Proyecto de ley activo",
+      body: "Sigue las etapas de tramitación, la proyección de voto con su desglose causal y las concesiones o sobornos disponibles.",
+      placement: "top",
+    },
+    {
+      id: "catalog",
+      targetId: "congress-catalog",
+      title: "Catálogo de reformas",
+      body: "Revisa las alternativas de cada área, sus efectos y costes, y presenta una nueva reforma cuando no haya otra en tramitación.",
+      placement: "top",
+    },
+  ],
   trade: [
     {
       id: "panel",
@@ -153,6 +199,22 @@ export const TAB_TOUR_STEPS: Record<DashboardTab, readonly TabTourStep[]> = {
       placement: "top",
     },
   ],
+  cabinet: [
+    {
+      id: "passives",
+      targetId: "cabinet-passives",
+      title: "Bonos del gabinete",
+      body: "La integridad y competencia medias y la ideología del gabinete influyen en el riesgo de escándalo y la negociación legislativa.",
+      placement: "bottom",
+    },
+    {
+      id: "ministries",
+      targetId: "cabinet-ministries",
+      title: "Carteras y mandatos",
+      body: "Nombra ministros, elige su mandato y delega la cartera a la IA. Los ministros ajustan solo sus palancas cada 4 semanas y dejan memorandos en el Buzón.",
+      placement: "top",
+    },
+  ],
 };
 
 /** Pasos del micro-recorrido de una pestaña. */
@@ -168,9 +230,12 @@ const TOUR_TABS: readonly DashboardTab[] = [
   "inbox",
   "economy",
   "budget",
+  "resources",
+  "congress",
   "trade",
   "journal",
   "charts",
+  "cabinet",
 ];
 
 /** Decisiones de la sesión: respaldo si localStorage lanza SecurityError. */

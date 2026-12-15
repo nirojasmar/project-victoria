@@ -23,8 +23,8 @@
     "inflationRate": 0.0309,
     "unemploymentRate": 0.1493,
     "informalityRate": 0.0569,
-    "centralBankRate": 0.0,
-    "exchangeRateIndex": 100.0
+    "centralBankRate": 0,
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 1689.2,
@@ -57,16 +57,87 @@
   },
   "infrastructure": {
     "energy": 72.6,
-    "transport": 78.0,
+    "transport": 78,
     "telecom": 95.45
   },
   "politics": {
     "socialStability": 65.2,
-    "governmentApproval": 41.0,
+    "governmentApproval": 41,
     "startingSituation": "Desempleo estructural cercano al 15% y deuda pública sobre el 115% del PIB; desescalada en Cataluña tras los indultos de 2021 y giro diplomático en el Sáhara Occidental en 2022."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "psoe",
+      "name": "PSOE",
+      "ideology": {
+        "economic": -0.35,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.35,
+      "upperSeatsShare": 0.34,
+      "loyalty": 68,
+      "inCoalition": true
+    },
+    {
+      "id": "pp",
+      "name": "Partido Popular",
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.32,
+      "upperSeatsShare": 0.34,
+      "loyalty": 66,
+      "inCoalition": false
+    },
+    {
+      "id": "vox",
+      "name": "VOX",
+      "ideology": {
+        "economic": 0.75,
+        "institutional": 0.5
+      },
+      "lowerSeatsShare": 0.15,
+      "upperSeatsShare": 0.14,
+      "loyalty": 55,
+      "inCoalition": false
+    },
+    {
+      "id": "unidas_podemos",
+      "name": "Unidas Podemos",
+      "ideology": {
+        "economic": -0.65,
+        "institutional": -0.25
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.18,
+      "loyalty": 60,
+      "inCoalition": true
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_progressive",
+    "trade_regime": "trade_open",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.55,
+    "energy": 0.3,
+    "minerals": 0.35,
+    "materials": 0.55,
+    "machinery": 0.65,
+    "pharma": 0.6,
+    "electronics": 0.5,
+    "armaments": 0.45
+  },
   "security": {
-    "securityIndex": 82.0,
+    "securityIndex": 82,
     "internalConflictSeverity": 0.08
   },
   "structuralModifiers": [
@@ -76,9 +147,9 @@
       "description": "Un mercado laboral rígido mantiene alto el desempleo juvenil y limita la productividad.",
       "severity": 0.55,
       "effects": {
-        "investmentClimate": -4.0,
+        "investmentClimate": -4,
         "gdpGrowthAnnual": -0.003,
-        "stability": -3.0
+        "stability": -3
       },
       "isRemovable": true
     }
@@ -111,9 +182,9 @@
         "description": "Un mercado laboral más dinámico eleva la inversión y la estabilidad social.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 4.0,
+          "investmentClimate": 4,
           "gdpGrowthAnnual": 0.004,
-          "stability": 2.0
+          "stability": 2
         },
         "isRemovable": false
       }
@@ -127,7 +198,7 @@
         {
           "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 1.0,
+          "threshold": 1,
           "label": "Deuda ≤ 100% del PIB"
         },
         {
@@ -144,7 +215,7 @@
         "description": "La reducción de deuda mejora la prima de riesgo y libera recursos.",
         "severity": 0.35,
         "effects": {
-          "stability": 2.0,
+          "stability": 2,
           "taxCollection": 0.003
         },
         "isRemovable": false

@@ -189,6 +189,87 @@ export const ENGINE_CONFIG = {
     },
   },
 
+  resources: {
+    /** Cotas de seguridad del precio global (índice base 100). */
+    priceMin: 40,
+    priceMax: 250,
+    /** Capacidad instalada inicial = PIB sectorial padre × dotación × esta constante. */
+    initialCapacityPerSectorGdp: 0.4,
+    profitability: {
+      /** Peso del costo de la receta de insumos sobre el precio de venta. */
+      inputCostWeight: 0.5,
+      /** Margen neutral del productor en puntos de índice. */
+      neutralMargin: 0,
+      marginSpan: 100,
+      signalBound: 2,
+    },
+    production: {
+      /** Utilización objetivo de la capacidad instalada. */
+      utilization: 0.85,
+      /** Penalización de eficiencia por fracción de insumos no cubierta (calibrada a 480 semanas). */
+      shortagePenaltyStrength: 0.2,
+      minEfficiency: 0.2,
+    },
+    demand: {
+      /** Crecimiento anual base de la demanda interna de cada recurso. */
+      baseGrowthAnnual: 0.02,
+    },
+    capacityGrowth: {
+      /** Crecimiento anual base de la capacidad instalada. */
+      baseGrowthAnnual: 0.01,
+      profitabilitySensitivity: 0.0005,
+      investmentClimateSensitivity: 0.0004,
+      infrastructureSensitivity: 0.0004,
+      /** Crecimiento semanal por punto de subsidio (fracción del PIB). */
+      subsidySensitivity: 0.02,
+      regulatoryWeekly: {
+        restrict: -0.001,
+        neutral: 0,
+        promote: 0.001,
+      },
+      neutralInvestmentClimate: 50,
+      investmentClimateSpan: 50,
+      neutralInfrastructure: 50,
+      infrastructureSpan: 50,
+      signalBound: 2,
+      /** Límites semanales de crecimiento/decrecimiento de la capacidad. */
+      minWeeklyGrowth: -0.006,
+      maxWeeklyGrowth: 0.006,
+    },
+    sectorProductivity: {
+      neutral: 1,
+      sensitivity: 0.5,
+      min: 0.5,
+      max: 1.5,
+      /** Pesos de salud de recursos por sector; cada fila suma 1. */
+      resourceWeights: {
+        agriculture: { food: 0.5, energy: 0.2, machinery: 0.15, materials: 0.1, pharma: 0.05 },
+        oilAndMining: { energy: 0.45, minerals: 0.4, machinery: 0.15 },
+        industry: {
+          materials: 0.3,
+          machinery: 0.25,
+          energy: 0.2,
+          minerals: 0.15,
+          electronics: 0.1,
+        },
+        services: {
+          energy: 0.35,
+          electronics: 0.25,
+          materials: 0.15,
+          machinery: 0.15,
+          food: 0.1,
+        },
+        technology: {
+          electronics: 0.35,
+          machinery: 0.2,
+          pharma: 0.2,
+          energy: 0.15,
+          materials: 0.1,
+        },
+      },
+    },
+  },
+
   labor: {
     okunCoefficient: 0.35,
     unemploymentMin: 0.015,
@@ -264,6 +345,40 @@ export const ENGINE_CONFIG = {
     structuralAnchorRate: 0.25,
     /** Annual speed at which level effects (exchange, oil, tariffs) converge. */
     levelEffectsRate: 1,
+  },
+
+  worldResourceTrade: {
+    /** Fracción de la oferta/demanda mundial que se intercambia bilateralmente. */
+    tradeOpennessShare: 0.25,
+    /** Peso de la afinidad comercial previa frente al reparto uniforme. */
+    affinityWeight: 0.75,
+    /** Penalizaciones multiplicativas por arancel promedio, arancel específico y fricción. */
+    avgTariffPenalty: 1.2,
+    resourceTariffPenalty: 1.5,
+    frictionPenalty: 1,
+    minTradeWeight: 0.05,
+    /** Dinámica semanal del precio global de cada recurso (índice base 100). */
+    priceBase: 100,
+    priceAdjustmentSensitivity: 0.02,
+    priceReversionWeekly: 0.01,
+    priceMin: 40,
+    priceMax: 250,
+    economyChannel: {
+      /** Sensibilidad semanal del crecimiento a la presión de costos importados. */
+      inputCostSensitivity: 0.0001,
+      /** Sensibilidad semanal del crecimiento a la contracción de insumos importados. */
+      inputContractionSensitivity: 0.001,
+      /**
+       * Sensibilidad semanal del crecimiento a la productividad de recursos.
+       * Se aplica de forma aditiva sobre `(multiplicador - 1)` para que el
+       * signo sea coherente aunque el crecimiento base sea negativo.
+       */
+      productivityGrowthSensitivity: 0.001,
+      /** Sensibilidad semanal del crecimiento a aranceles/fricciones sobre exportaciones. */
+      exportDemandSensitivity: 0.015,
+      /** Techo de exposición exportadora sectorial (valor exportado / PIB sectorial). */
+      maxSectorExportExposure: 2,
+    },
   },
 
   inflation: {
@@ -390,6 +505,92 @@ export const ENGINE_CONFIG = {
     sectorGrowthAmplitude: 0.002,
     /** Amplitud del shock anual del crecimiento de la demanda global (decimal). */
     demandGrowthAmplitude: 0.005,
+  },
+
+  legislation: {
+    /** Apoyo base (0-100) de cada facción antes de modular por ideología y contexto. */
+    baseFactionSupportPct: 50,
+    /** Puntos máximos que suma o resta la afinidad ideológica con la ley. */
+    ideologyWeightPct: 45,
+    /** Pesos relativos de los ejes económico e institucional en la distancia. */
+    ideologyEconomicWeight: 0.6,
+    ideologyInstitutionalWeight: 0.4,
+    /** Bono de apoyo de las facciones de la coalición de gobierno. */
+    coalitionBonusPct: 8,
+    /** Lealtad partidaria neutra y puntos por punto de lealtad respecto del neutro. */
+    loyaltyNeutral: 50,
+    loyaltyWeightPct: 0.2,
+    /** Aprobación de gobierno neutra y puntos por punto de aprobación respecto del neutro. */
+    approvalNeutral: 50,
+    approvalWeightPct: 0.2,
+    /** Puntos por unidad de `ActiveBill.supportBonus` (concesiones/sobornos). */
+    supportBonusWeightPct: 100,
+    /** Puntos máximos de afinidad pasiva del gabinete con la ley. */
+    cabinetAlignmentWeightPct: 5,
+    /** Mayoría simple estricta: el apoyo debe superar este share de escaños. */
+    majorityThresholdShare: 0.5,
+    /** Penalización moderada de aprobación al caer un proyecto en votación. */
+    rejectionApprovalPenalty: 3,
+    /** Coste menor de aprobación al retirar voluntariamente un proyecto. */
+    withdrawApprovalPenalty: 1,
+    /** Apoyo adicional (unidad de `supportBonus`) que compra una concesión. */
+    concessionSupportBonus: 0.05,
+    /** Duración del compromiso temporal asociado a una concesión (semanas). */
+    concessionDurationWeeks: 24,
+    /** Efectos del modificador temporal que representa la concesión. */
+    concessionStabilityEffect: 0.5,
+    /** Apoyo adicional (unidad de `supportBonus`) que compra un soborno. */
+    bribeSupportBonus: 0.12,
+    /** Desembolso fiscal directo de un soborno (miles de millones USD). */
+    bribeCostBillionsUsd: 1.5,
+    /** Riesgo de escándalo añadido por cada soborno (share 0-1). */
+    bribeScandalRiskIncrement: 0.18,
+    /** Integridad de gabinete neutra (0-100): por debajo agrava el riesgo. */
+    bribeCabinetIntegrityNeutral: 50,
+    /** Multiplicador extra de riesgo con integridad mínima. */
+    bribeLowIntegrityRiskMultiplier: 1,
+    /** Reducción máxima del riesgo con integridad de gabinete alta (share 0-1). */
+    bribeHighIntegrityRiskReduction: 0.5,
+    /** Multiplicador mínimo de riesgo con integridad de gabinete alta. */
+    bribeMinIntegrityRiskMultiplier: 0.25,
+    /** Penalización de aprobación cuando estalla un escándalo legislativo. */
+    scandalApprovalPenalty: 12,
+    /** Penalización de estabilidad cuando estalla un escándalo legislativo. */
+    scandalStabilityPenalty: 8,
+    /** Probabilidad semanal de erupción por unidad de `scandalRisk`. */
+    scandalWeeklyProbabilityScale: 0.35,
+    /** Riesgo residual tras la erupción del escándalo. */
+    scandalRiskAfterEruption: 0,
+    minSupportPct: 0,
+    maxSupportPct: 100,
+  },
+
+  elections: {
+    /** Peso de la aprobación de gobierno en el desempeño electoral. */
+    approvalWeight: 0.5,
+    /** Sensibilidad a la inflación: exceso sobre el neutro por unidad de span. */
+    inflationWeight: 0.35,
+    inflationNeutral: 0.03,
+    inflationSpan: 0.05,
+    /** Sensibilidad al desempleo: exceso sobre el neutro por unidad de span. */
+    unemploymentWeight: 0.35,
+    unemploymentNeutral: 0.08,
+    unemploymentSpan: 0.06,
+    /** Sensibilidad al crecimiento anualizado por unidad de span. */
+    growthWeight: 0.25,
+    growthSpan: 0.05,
+    /** Cuánto traslada el desempeño macro al multiplicador de la coalición. */
+    governmentSensitivity: 0.2,
+    /** Ventaja institucional de la coalición en regímenes híbridos. */
+    hybridIncumbencyBias: 0.1,
+    /** Penalización del multiplicador de la coalición por escándalo reciente. */
+    scandalCoalitionPenalty: 0.2,
+    /** Ruido determinista aplicado al peso de cada facción (share). */
+    noiseAmplitude: 0.08,
+    minCoalitionMultiplier: 0.4,
+    maxCoalitionMultiplier: 1.8,
+    minSeatShare: 0,
+    maxSeatShare: 1,
   },
 
   politics: {
@@ -633,6 +834,110 @@ export const ENGINE_CONFIG = {
     tariffStep: 0.005,
     /** Recorte por revisión del arancel medio (decimal). */
     tariffCutStep: 0.01,
+  },
+
+  cabinet: {
+    /** Semanas entre acciones ordinarias de un ministro delegado. */
+    cadenceWeeks: 4,
+    /** Cambio mínimo (en valor absoluto) para emitir una decisión. */
+    changeEpsilon: 1e-6,
+    /** Decimales a los que se redondean los ajustes para evitar ruido numérico. */
+    roundingDecimals: 6,
+    competence: {
+      min: 0,
+      max: 100,
+      /** Factor mínimo de ajuste con competencia 0. */
+      minFactor: 0.25,
+      /** Incremento del factor al pasar de competencia mínima a máxima. */
+      factorSpan: 0.75,
+    },
+    emergencies: {
+      inflationThreshold: 0.15,
+      deficitToGdpThreshold: 0.06,
+      socialStabilityThreshold: 25,
+      securityIndexThreshold: 40,
+      internalConflictThreshold: 0.6,
+      resourceShortageThreshold: 0.35,
+    },
+    monetary: {
+      neutralRealRate: 0.005,
+      inflationTarget: 0.03,
+      neutralUnemploymentRate: 0.06,
+      antiInflationInflationWeight: 1.5,
+      antiInflationUnemploymentWeight: 0.15,
+      balancedInflationWeight: 0.8,
+      balancedUnemploymentWeight: 0.35,
+      proGrowthInflationWeight: 0.3,
+      proGrowthUnemploymentWeight: 1,
+      antiInflationStep: 0.015,
+      balancedStep: 0.01,
+      proGrowthStep: 0.01,
+    },
+    finance: {
+      targetDeficitShare: 0.03,
+      austerityDebtTrigger: 0.7,
+      austerityTaxStep: 0.006,
+      balancedTaxStep: 0.004,
+      balancedTaxCutStep: 0.003,
+      balancedDebtCutThreshold: 0.45,
+      growthStimulusGrowthThreshold: 0,
+      growthStimulusUnemploymentThreshold: 0.1,
+      growthStimulusStep: 0.008,
+      minCorporateTaxRate: 0.1,
+      minIncomeTaxRate: 0.02,
+      informalityThreshold: 0.45,
+      maxTaxRate: 0.55,
+    },
+    trade: {
+      freeTradeTargetTariff: 0.02,
+      industrialTargetTariff: 0.08,
+      protectionTargetTariff: 0.15,
+      freeTradeStep: 0.01,
+      industrialStep: 0.006,
+      protectionStep: 0.01,
+      resourceTariffStep: 0.005,
+      resourceSubsidyStep: 0.002,
+      resourceSubsidyCutStep: 0.003,
+      maxResourceTariff: 0.3,
+      /** Techo de subsidio por recurso; evita espiral fiscal del gabinete a 480 semanas. */
+      maxResourceSubsidy: 0.005,
+      industrialResources: ["minerals", "materials", "machinery", "electronics"],
+      strategicResources: ["food", "energy", "pharma", "armaments"],
+    },
+    social: {
+      infrastructureTargetIndex: 60,
+      socialStabilityTargetIndex: 55,
+      infraWeights: { energy: 0.4, transport: 0.35, telecom: 0.25 },
+      targetBudgetShares: {
+        infrastructure: 0.03,
+        education: 0.06,
+        healthAndSocial: 0.09,
+        researchAndDev: 0.015,
+      },
+      infrastructurePushStep: 0.003,
+      researchPushStep: 0.001,
+      educationStep: 0.002,
+      healthStep: 0.003,
+      balancedStep: 0.002,
+      maxBudgetTotalShare: 0.85,
+    },
+    security: {
+      securityTargetIndex: 65,
+      conflictThreshold: 0.35,
+      defenseStep: 0.003,
+      adminJusticeStep: 0.002,
+      deterrenceStep: 0.004,
+      civicOrderStep: 0.003,
+      /** Cap total de gasto público bajo mandato de seguridad; contiene defensa en países en crisis. */
+      maxBudgetTotalShare: 0.3,
+    },
+    passives: {
+      neutralIntegrity: 50,
+      neutralCompetence: 50,
+      neutralIdeology: 0,
+      ideologyMin: -1,
+      ideologyMax: 1,
+    },
   },
 } as const;
 
