@@ -10,6 +10,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   economy: "Economía",
   budget: "Presupuesto",
   resources: "Recursos",
+  congress: "Congreso",
   trade: "Comercio y Mundo",
   journal: "Journal",
   charts: "Gráficas",

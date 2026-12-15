@@ -33,6 +33,7 @@ export type DashboardTab =
   | "economy"
   | "budget"
   | "resources"
+  | "congress"
   | "trade"
   | "journal"
   | "charts"

@@ -10,6 +10,7 @@ export type TabIconId =
   | "economy"
   | "budget"
   | "resources"
+  | "congress"
   | "trade"
   | "journal"
   | "charts"
@@ -31,10 +32,11 @@ export const TAB_ICONS: Record<TabIconId, string> = {
   economy: "📈",
   budget: "🏗️",
   resources: "⛏️",
+  congress: "🏛️",
   trade: "🌐",
   journal: "📓",
   charts: "📉",
-  cabinet: "🏛️",
+  cabinet: "💼",
 };
 
 export const KPI_ICONS: Record<KpiIconId, string> = {
