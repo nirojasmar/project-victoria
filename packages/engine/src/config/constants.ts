@@ -507,6 +507,34 @@ export const ENGINE_CONFIG = {
     demandGrowthAmplitude: 0.005,
   },
 
+  legislation: {
+    /** Apoyo base (0-100) de cada facción antes de modular por ideología y contexto. */
+    baseFactionSupportPct: 50,
+    /** Puntos máximos que suma o resta la afinidad ideológica con la ley. */
+    ideologyWeightPct: 45,
+    /** Pesos relativos de los ejes económico e institucional en la distancia. */
+    ideologyEconomicWeight: 0.6,
+    ideologyInstitutionalWeight: 0.4,
+    /** Bono de apoyo de las facciones de la coalición de gobierno. */
+    coalitionBonusPct: 8,
+    /** Lealtad partidaria neutra y puntos por punto de lealtad respecto del neutro. */
+    loyaltyNeutral: 50,
+    loyaltyWeightPct: 0.2,
+    /** Aprobación de gobierno neutra y puntos por punto de aprobación respecto del neutro. */
+    approvalNeutral: 50,
+    approvalWeightPct: 0.2,
+    /** Puntos por unidad de `ActiveBill.supportBonus` (concesiones/sobornos). */
+    supportBonusWeightPct: 100,
+    /** Puntos máximos de afinidad pasiva del gabinete con la ley. */
+    cabinetAlignmentWeightPct: 5,
+    /** Mayoría simple estricta: el apoyo debe superar este share de escaños. */
+    majorityThresholdShare: 0.5,
+    /** Penalización moderada de aprobación al caer un proyecto en votación. */
+    rejectionApprovalPenalty: 3,
+    minSupportPct: 0,
+    maxSupportPct: 100,
+  },
+
   politics: {
     approval: {
       gdpPerCapitaGrowthWeight: 0.5,
