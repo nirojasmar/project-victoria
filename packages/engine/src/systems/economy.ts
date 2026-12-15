@@ -31,6 +31,16 @@ export interface EconomyStepResult {
   sectorGrowthRates: Record<SectorId, number>;
 }
 
+/** Señales de recursos y comercio que acoplan la oferta al PIB sectorial. */
+export interface EconomyResourceTradeChannel {
+  sectorProductivityMultipliers?: Partial<Record<SectorId, number>>;
+  importedInputCostIndex?: number;
+  importDependencyRatio?: number;
+  importContraction?: number;
+  exportBarrier?: number;
+  sectorExportExposure?: Partial<Record<SectorId, number>>;
+}
+
 type SectorConfig = EngineConfig["economy"]["sectors"][SectorId];
 
 type BetaKey =
@@ -81,10 +91,49 @@ export function stepEconomy(
   investmentMetric: TrackedMetric,
   config: EngineConfig,
   sectorGrowthShocks: Partial<Record<SectorId, number>> = {},
+  resourceTradeChannel?: EconomyResourceTradeChannel,
 ): EconomyStepResult {
   const economy = config.economy;
   const { neutral, span } = economy;
   const bound = economy.signalBound;
+  const channelConfig = config.worldResourceTrade.economyChannel;
+  const priceBase = config.worldResourceTrade.priceBase;
+  const importDependency = clamp(
+    assertFinite(
+      resourceTradeChannel?.importDependencyRatio ?? 0,
+      `economy(${country.id}).importDependencyRatio`,
+    ),
+    0,
+    1,
+  );
+  const importContraction = clamp(
+    assertFinite(
+      resourceTradeChannel?.importContraction ?? 0,
+      `economy(${country.id}).importContraction`,
+    ),
+    0,
+    1,
+  );
+  const exportBarrier = Math.max(
+    0,
+    assertFinite(
+      resourceTradeChannel?.exportBarrier ?? 0,
+      `economy(${country.id}).exportBarrier`,
+    ),
+  );
+  const importedCostSignal = normalize(
+    assertFinite(
+      resourceTradeChannel?.importedInputCostIndex ?? priceBase,
+      `economy(${country.id}).importedInputCostIndex`,
+    ),
+    priceBase,
+    priceBase,
+    bound,
+  );
+  const importedCostGrowth =
+    -channelConfig.inputCostSensitivity * importedCostSignal * importDependency;
+  const contractionGrowth =
+    -channelConfig.inputContractionSensitivity * importContraction * importDependency;
 
   const realRate = country.economy.centralBankRate - country.economy.inflationRate;
   const educationAndRd =
@@ -298,6 +347,61 @@ export function stepEconomy(
         label: modifier.label,
         delta: previous * modifier.weekly,
       });
+    }
+
+    const sectorProductivity = clamp(
+      assertFinite(
+        resourceTradeChannel?.sectorProductivityMultipliers?.[id] ?? 1,
+        `economy(${country.id}).${id}.sectorProductivity`,
+      ),
+      config.resources.sectorProductivity.min,
+      config.resources.sectorProductivity.max,
+    );
+    if (sectorProductivity !== 1) {
+      const productivityDelta = growth * (sectorProductivity - 1);
+      growth *= sectorProductivity;
+      sectorDeltas.push({
+        id: "resource_productivity",
+        label: "Productividad de recursos",
+        delta: previous * productivityDelta,
+      });
+    }
+
+    if (importedCostGrowth !== 0) {
+      growth += importedCostGrowth;
+      sectorDeltas.push({
+        id: "imported_input_cost",
+        label: "Costo de insumos importados",
+        delta: previous * importedCostGrowth,
+      });
+    }
+    if (contractionGrowth !== 0) {
+      growth += contractionGrowth;
+      sectorDeltas.push({
+        id: "imported_input_contraction",
+        label: "Contracción de insumos importados",
+        delta: previous * contractionGrowth,
+      });
+    }
+    if (exportBarrier > 0) {
+      const exportExposure = clamp(
+        assertFinite(
+          resourceTradeChannel?.sectorExportExposure?.[id] ?? 0,
+          `economy(${country.id}).${id}.sectorExportExposure`,
+        ),
+        0,
+        channelConfig.maxSectorExportExposure,
+      );
+      const exportGrowth =
+        -channelConfig.exportDemandSensitivity * exportBarrier * exportExposure;
+      if (exportGrowth !== 0) {
+        growth += exportGrowth;
+        sectorDeltas.push({
+          id: "resource_export_demand",
+          label: "Demanda de exportaciones de recursos",
+          delta: previous * exportGrowth,
+        });
+      }
     }
 
     const shock = assertFinite(

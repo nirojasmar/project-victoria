@@ -191,8 +191,8 @@ export const ENGINE_CONFIG = {
 
   resources: {
     /** Cotas de seguridad del precio global (índice base 100). */
-    priceMin: 10,
-    priceMax: 1000,
+    priceMin: 40,
+    priceMax: 250,
     /** Capacidad instalada inicial = PIB sectorial padre × dotación × esta constante. */
     initialCapacityPerSectorGdp: 0.4,
     profitability: {
@@ -345,6 +345,34 @@ export const ENGINE_CONFIG = {
     structuralAnchorRate: 0.25,
     /** Annual speed at which level effects (exchange, oil, tariffs) converge. */
     levelEffectsRate: 1,
+  },
+
+  worldResourceTrade: {
+    /** Fracción de la oferta/demanda mundial que se intercambia bilateralmente. */
+    tradeOpennessShare: 0.25,
+    /** Peso de la afinidad comercial previa frente al reparto uniforme. */
+    affinityWeight: 0.75,
+    /** Penalizaciones multiplicativas por arancel promedio, arancel específico y fricción. */
+    avgTariffPenalty: 1.2,
+    resourceTariffPenalty: 1.5,
+    frictionPenalty: 1,
+    minTradeWeight: 0.05,
+    /** Dinámica semanal del precio global de cada recurso (índice base 100). */
+    priceBase: 100,
+    priceAdjustmentSensitivity: 0.02,
+    priceReversionWeekly: 0.01,
+    priceMin: 40,
+    priceMax: 250,
+    economyChannel: {
+      /** Sensibilidad semanal del crecimiento a la presión de costos importados. */
+      inputCostSensitivity: 0.0001,
+      /** Sensibilidad semanal del crecimiento a la contracción de insumos importados. */
+      inputContractionSensitivity: 0.001,
+      /** Sensibilidad semanal del crecimiento a aranceles/fricciones sobre exportaciones. */
+      exportDemandSensitivity: 0.015,
+      /** Techo de exposición exportadora sectorial (valor exportado / PIB sectorial). */
+      maxSectorExportExposure: 2,
+    },
   },
 
   inflation: {

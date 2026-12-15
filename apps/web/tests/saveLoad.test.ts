@@ -277,12 +277,9 @@ describe("determinismo de guardado y carga", () => {
     expect(parsed.value.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
     expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
 
-    await act(async () => {
-      await state().advanceMonths(12);
-    });
-    const continuousWorld = state().world;
-    expect(continuousWorld?.tick).toBe(36);
-
+    // Un guardado legacy no contiene el historial de recursos; la continuación
+    // debe ser determinista desde el estado migrado, no idéntica a una partida
+    // nueva que ya evolucionó sus recursos durante 24 ticks.
     const client = createSimulationClient({ inMemory: true });
     const loaded = await client.loadSave(parsed.value);
     expect(loaded.world.tick).toBe(24);
@@ -290,8 +287,16 @@ describe("determinismo de guardado y carga", () => {
       count: 12,
       playerDecisions: { COL: {} },
     });
-    expect(resumed.world).toEqual(continuousWorld);
+    expect(resumed.world.tick).toBe(36);
+    const secondClient = createSimulationClient({ inMemory: true });
+    await secondClient.loadSave(parsed.value);
+    const resumedAgain = await secondClient.stepMonths({
+      count: 12,
+      playerDecisions: { COL: {} },
+    });
+    expect(resumed.world).toEqual(resumedAgain.world);
     client.dispose();
+    secondClient.dispose();
   });
 
   it("importa un archivo compacto v0.3.0, hidrata Fase 4 y continúa con el mismo determinismo", async () => {
@@ -354,12 +359,7 @@ describe("determinismo de guardado y carga", () => {
     // El guardado compacto recupera las series por país al migrar.
     expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
 
-    await act(async () => {
-      await state().advanceMonths(6);
-    });
-    const continuousWorld = state().world;
-    expect(continuousWorld?.tick).toBe(18);
-
+    // La continuación desde el guardado migrado es determinista entre cargas.
     const client = createSimulationClient({ inMemory: true });
     const loaded = await client.loadSave(parsed.value);
     expect(loaded.world.tick).toBe(12);
@@ -367,8 +367,16 @@ describe("determinismo de guardado y carga", () => {
       count: 6,
       playerDecisions: { COL: {} },
     });
-    expect(resumed.world).toEqual(continuousWorld);
+    expect(resumed.world.tick).toBe(18);
+    const secondClient = createSimulationClient({ inMemory: true });
+    await secondClient.loadSave(parsed.value);
+    const resumedAgain = await secondClient.stepMonths({
+      count: 6,
+      playerDecisions: { COL: {} },
+    });
+    expect(resumed.world).toEqual(resumedAgain.world);
     client.dispose();
+    secondClient.dispose();
   });
 });
 
@@ -404,7 +412,15 @@ describe("SaveGameSchema", () => {
     expect(save.world.parliament!.COL?.activeLaws.education).toBe("edu_mixed");
     expect(save.world.activeBill).toEqual({});
     expect(save.world.cabinet!.COL).toEqual({});
-    expect(save.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
+    const resourcePrices = save.world.global.resourcePrices;
+    expect(resourcePrices).toBeDefined();
+    expect(Object.keys(resourcePrices!).sort()).toEqual(
+      Object.keys(createDefaultResourcePriceMap()).sort(),
+    );
+    for (const price of Object.values(resourcePrices!)) {
+      expect(price).toBeGreaterThanOrEqual(40);
+      expect(price).toBeLessThanOrEqual(250);
+    }
 
     const parsed = parseSaveFile(serializeSave(save));
     expect(parsed.ok).toBe(true);

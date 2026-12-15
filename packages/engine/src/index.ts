@@ -41,6 +41,7 @@ export * from "./systems/policies";
 export * from "./systems/politics";
 export * from "./systems/resources";
 export * from "./systems/security";
+export * from "./systems/worldResourceTrade";
 export * from "./systems/stochastic";
 export * from "./systems/trade";
 export * from "./systems/worldTrade";
