@@ -1,15 +1,22 @@
 import { z } from "zod";
 import {
+  ActiveBillSchema,
+  CabinetStateSchema,
   CountryCrisesStateSchema,
+  CountryResourcesStateSchema,
   CountrySecuritySchema,
   DifficultyLevelSchema,
   ENGINE_CONFIG,
   GameOverStateSchema,
   InboxMessageSchema,
   JournalEntrySchema,
+  ParliamentStateSchema,
   PendingInteractiveEventSchema,
+  ResourcePriceMapSchema,
   ScheduledChainEventSchema,
   StructuralModifierSchema,
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
   type HistorySeries,
   type MonthlyReport,
   type RngState,
@@ -20,12 +27,13 @@ import {
   type WorldMonthlyReport,
   type WorldState,
 } from "@victoria/engine";
+import { getCountryProfile } from "../lib/countryCatalog";
 import type { SimulationSavePayload } from "../worker/protocol";
 
-export const SAVE_VERSION = "0.3.0";
+export const SAVE_VERSION = "0.4.0";
 
 /** Versiones que se importan aplicando una migración de solo lectura. */
-const LEGACY_SAVE_VERSIONS = ["0.2.0"] as const;
+const LEGACY_SAVE_VERSIONS = ["0.2.0", "0.3.0"] as const;
 
 /** Cifras significativas a las que se cuantifican las series históricas. */
 const QUANTIZE_DIGITS = 5;
@@ -137,7 +145,20 @@ export function isWorldState(value: unknown): value is WorldState {
   ) {
     return false;
   }
-  if (!isRecord(value.countries) || !hasValidGlobalMetrics(value.global)) {
+  if (
+    !isRecord(value.countries) ||
+    !isRecord(value.global) ||
+    !hasValidGlobalMetrics(value.global) ||
+    !ResourcePriceMapSchema.safeParse(value.global.resourcePrices).success
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.resources) ||
+    !isRecord(value.parliament) ||
+    !isRecord(value.activeBill) ||
+    !isRecord(value.cabinet)
+  ) {
     return false;
   }
   if (!isRecord(value.bilateralTrade) || !isRecord(value.tradeFrictions)) {
@@ -204,6 +225,27 @@ export function isWorldState(value: unknown): value is WorldState {
     typeof countryId === "string" &&
     knownCountryIds.has(countryId) &&
     isRecord(countries[countryId]);
+  const resources = value.resources;
+  const parliament = value.parliament;
+  const activeBill = value.activeBill;
+  const cabinet = value.cabinet;
+  if (
+    !value.countryOrder.every(
+      (id) =>
+        CountryResourcesStateSchema.safeParse(resources[id]).success &&
+        ParliamentStateSchema.safeParse(parliament[id]).success &&
+        CabinetStateSchema.safeParse(cabinet[id]).success,
+    ) ||
+    !Object.keys(resources).every((countryId) => isKnownCountry(countryId)) ||
+    !Object.keys(parliament).every((countryId) => isKnownCountry(countryId)) ||
+    !Object.keys(cabinet).every((countryId) => isKnownCountry(countryId)) ||
+    !Object.entries(activeBill).every(
+      ([countryId, bill]) =>
+        isKnownCountry(countryId) && ActiveBillSchema.safeParse(bill).success,
+    )
+  ) {
+    return false;
+  }
   if (
     !value.scheduledChainEvents.every((event) =>
       isKnownCountry((event as { countryId?: unknown }).countryId),
@@ -709,7 +751,7 @@ function compactMonthlyReport(report: MonthlyReport, withDrivers: boolean): Mont
 }
 
 /**
- * Serializa un guardado en formato compacto v0.3.0. `world` y `rngState` se
+ * Serializa un guardado en formato compacto v0.4.0. `world` y `rngState` se
  * mantienen intactos: solo se cuantifican las series históricas.
  */
 export function serializeSaveFile(save: SaveGame): string {
@@ -764,6 +806,64 @@ function expandCompactCausalLog(value: unknown): unknown {
   });
 }
 
+/** Hidrata los bloques de Fase 4 que un mundo v0.3.0 no guardaba. */
+function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, unknown> {
+  const countryOrder = Array.isArray(world.countryOrder)
+    ? world.countryOrder.filter((id): id is string => typeof id === "string")
+    : [];
+  const resources: Record<string, unknown> = {};
+  const parliament: Record<string, unknown> = {};
+  const activeBill: Record<string, unknown> = {};
+  const cabinet: Record<string, unknown> = {};
+  for (const id of countryOrder) {
+    const profile = getCountryProfile(id);
+    const electionIntervalWeeks = profile?.electionIntervalWeeks ?? 192;
+    resources[id] = { policies: createDefaultResourcePolicyMap() };
+    parliament[id] = {
+      regimeType: profile?.regimeType ?? "democracy",
+      hasUpperChamber: profile?.hasUpperChamber ?? false,
+      electionIntervalWeeks,
+      weeksUntilElection: electionIntervalWeeks > 0 ? electionIntervalWeeks : 0,
+      factions: (profile?.factions ?? []).map((faction) => ({
+        ...faction,
+        ideology: { ...faction.ideology },
+      })),
+      activeLaws: { ...(profile?.initialLaws ?? {}) },
+    };
+    cabinet[id] = {};
+  }
+  return {
+    ...world,
+    global: isRecord(world.global)
+      ? { ...world.global, resourcePrices: createDefaultResourcePriceMap() }
+      : world.global,
+    resources,
+    parliament,
+    activeBill,
+    cabinet,
+  };
+}
+
+function migrateLegacySave(save: Record<string, unknown>): Record<string, unknown> {
+  let world = save.world;
+  if (save.saveVersion === "0.2.0" && isRecord(world)) {
+    // v0.2.0 no incluía el estado de cadenas: se rellena con valores neutros.
+    const countryOrder = Array.isArray(world.countryOrder)
+      ? world.countryOrder.filter((id): id is string => typeof id === "string")
+      : [];
+    world = {
+      eventFlags: Object.fromEntries(countryOrder.map((id) => [id, [] as string[]])),
+      scheduledChainEvents: [],
+      ...world,
+    };
+  }
+  return {
+    ...save,
+    saveVersion: SAVE_VERSION,
+    world: isRecord(world) ? hydrateLegacyWorldV040(world) : world,
+  };
+}
+
 export type SaveFileResult =
   | { ok: true; value: SaveGame }
   | { ok: false; error: string };
@@ -800,28 +900,9 @@ export function parseSaveFile(text: string): SaveFileResult {
         error: "El archivo no es un guardado válido o está dañado.",
       };
     }
-    // v0.2.0 no incluía el estado de cadenas: se rellena con valores neutros.
-    const legacyWorld = (parsed as { world?: unknown }).world;
-    const legacyCountryOrder =
-      isRecord(legacyWorld) && Array.isArray(legacyWorld.countryOrder)
-        ? legacyWorld.countryOrder.filter((id): id is string => typeof id === "string")
-        : [];
-    parsed = {
-      ...parsed,
-      saveVersion: SAVE_VERSION,
-      ...(isRecord(legacyWorld)
-        ? {
-            world: {
-              eventFlags: Object.fromEntries(
-                legacyCountryOrder.map((id) => [id, [] as string[]]),
-              ),
-              scheduledChainEvents: [],
-              ...legacyWorld,
-            },
-          }
-        : {}),
-    };
-  } else if (isRecord(parsed)) {
+    parsed = migrateLegacySave(parsed);
+  }
+  if (isRecord(parsed)) {
     parsed = expandCompactSave(parsed);
   }
   const result = SaveGameSchema.safeParse(parsed);

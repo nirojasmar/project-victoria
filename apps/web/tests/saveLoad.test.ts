@@ -2,6 +2,10 @@ import "fake-indexeddb/auto";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+} from "@victoria/engine";
 import App from "../src/App";
 import { SaveLoadModal } from "../src/components/modals/SaveLoadModal";
 import {
@@ -227,14 +231,25 @@ describe("determinismo de guardado y carga", () => {
     const {
       eventFlags: _eventFlags,
       scheduledChainEvents: _scheduledChainEvents,
-      ...legacyWorld
+      resources: _resources,
+      parliament: _parliament,
+      activeBill: _activeBill,
+      cabinet: _cabinet,
+      global: legacyGlobal,
+      ...legacyWorldBase
     } = legacySave.world;
     expect(_eventFlags).toBeDefined();
     expect(_scheduledChainEvents).toBeDefined();
+    expect(_resources).toBeDefined();
+    expect(_parliament).toBeDefined();
+    expect(_activeBill).toBeDefined();
+    expect(_cabinet).toBeDefined();
+    const { resourcePrices: _resourcePrices, ...legacyGlobalBase } = legacyGlobal;
+    expect(_resourcePrices).toBeDefined();
     const legacyText = JSON.stringify({
       ...legacySave,
       saveVersion: "0.2.0",
-      world: legacyWorld,
+      world: { ...legacyWorldBase, global: legacyGlobalBase },
     });
 
     const parsed = parseSaveFile(legacyText);
@@ -243,9 +258,14 @@ describe("determinismo de guardado y carga", () => {
       return;
     }
     expect(parsed.value.saveVersion).toBe(SAVE_VERSION);
-    // La migración rellena el estado de cadenas que v0.2.0 no guardaba.
+    // La migración rellena el estado de cadenas y los bloques de Fase 4.
     expect(parsed.value.world.eventFlags.COL).toEqual([]);
     expect(parsed.value.world.scheduledChainEvents).toEqual([]);
+    expect(parsed.value.world.resources!.COL?.policies).toEqual(createDefaultResourcePolicyMap());
+    expect(parsed.value.world.parliament!.COL?.regimeType).toBe("democracy");
+    expect(parsed.value.world.activeBill).toEqual({});
+    expect(parsed.value.world.cabinet!.COL).toEqual({});
+    expect(parsed.value.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
     expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
 
     await act(async () => {
@@ -264,10 +284,75 @@ describe("determinismo de guardado y carga", () => {
     expect(resumed.world).toEqual(continuousWorld);
     client.dispose();
   });
+
+  it("importa un archivo compacto v0.3.0, hidrata Fase 4 y continúa con el mismo determinismo", async () => {
+    await startGame("migracion-0-3-0");
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(12);
+    });
+    const current = makeSave(await snapshot());
+    const legacyRaw = JSON.parse(serializeSave(current)) as Record<string, unknown>;
+    legacyRaw.saveVersion = "0.3.0";
+    const legacyWorld = legacyRaw.world as Record<string, unknown>;
+    delete legacyWorld.resources;
+    delete legacyWorld.parliament;
+    delete legacyWorld.activeBill;
+    delete legacyWorld.cabinet;
+    delete (legacyWorld.global as Record<string, unknown>).resourcePrices;
+
+    const parsed = parseSaveFile(JSON.stringify(legacyRaw));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    expect(parsed.value.saveVersion).toBe(SAVE_VERSION);
+    expect(parsed.value.world.tick).toBe(12);
+    expect(parsed.value.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
+    const migratedResources = parsed.value.world.resources!;
+    const migratedParliament = parsed.value.world.parliament!;
+    const migratedCabinet = parsed.value.world.cabinet!;
+    const migratedActiveBill = parsed.value.world.activeBill!;
+    for (const countryId of parsed.value.world.countryOrder) {
+      expect(migratedResources[countryId]?.policies).toEqual(
+        createDefaultResourcePolicyMap(),
+      );
+      expect(migratedParliament[countryId]).toBeDefined();
+      expect(migratedCabinet[countryId]).toEqual({});
+    }
+    const colParliament = migratedParliament.COL;
+    expect(colParliament?.regimeType).toBe("democracy");
+    expect(colParliament?.hasUpperChamber).toBe(true);
+    expect(colParliament?.electionIntervalWeeks).toBe(192);
+    expect(colParliament?.weeksUntilElection).toBe(192);
+    expect(colParliament?.factions).toHaveLength(4);
+    expect(colParliament?.activeLaws.education).toBe("edu_mixed");
+    // Sin proyecto activo no se crea la clave del país (nunca null).
+    expect(migratedActiveBill).toEqual({});
+    expect("COL" in migratedActiveBill).toBe(false);
+    // El guardado compacto recupera las series por país al migrar.
+    expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
+
+    await act(async () => {
+      await state().advanceMonths(6);
+    });
+    const continuousWorld = state().world;
+    expect(continuousWorld?.tick).toBe(18);
+
+    const client = createSimulationClient({ inMemory: true });
+    const loaded = await client.loadSave(parsed.value);
+    expect(loaded.world.tick).toBe(12);
+    const resumed = await client.stepMonths({
+      count: 6,
+      playerDecisions: { COL: {} },
+    });
+    expect(resumed.world).toEqual(continuousWorld);
+    client.dispose();
+  });
 });
 
 describe("SaveGameSchema", () => {
-  it("serializa y deserializa v0.3.0 con dificultad, semana, seguridad, journal, crisis, eventos, buzón y gameStatus", async () => {
+  it("serializa y deserializa v0.4.0 con recursos, parlamento, proyecto activo, gabinete y precios", async () => {
     await startGame("esquema-5-3");
     await act(async () => {
       await state().advanceMonths(1);
@@ -278,8 +363,8 @@ describe("SaveGameSchema", () => {
       throw new Error("Falta Colombia en la partida de prueba.");
     }
 
-    expect(save.saveVersion).toBe("0.3.0");
-    expect(SAVE_VERSION).toBe("0.3.0");
+    expect(save.saveVersion).toBe("0.4.0");
+    expect(SAVE_VERSION).toBe("0.4.0");
     expect(save.world.week).toBeGreaterThanOrEqual(1);
     expect(save.world.week).toBeLessThanOrEqual(4);
     expect(save.world.difficulty).toBe("standard");
@@ -292,6 +377,13 @@ describe("SaveGameSchema", () => {
     expect(Array.isArray(save.world.pendingEvents)).toBe(true);
     expect(Array.isArray(save.world.inbox)).toBe(true);
     expect(save.world.gameStatus.status).toBe("playing");
+    expect(save.world.resources!.COL?.policies).toEqual(createDefaultResourcePolicyMap());
+    expect(save.world.parliament!.COL?.regimeType).toBe("democracy");
+    expect(save.world.parliament!.COL?.hasUpperChamber).toBe(true);
+    expect(save.world.parliament!.COL?.activeLaws.education).toBe("edu_mixed");
+    expect(save.world.activeBill).toEqual({});
+    expect(save.world.cabinet!.COL).toEqual({});
+    expect(save.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
 
     const parsed = parseSaveFile(serializeSave(save));
     expect(parsed.ok).toBe(true);
@@ -458,6 +550,87 @@ describe("SaveGameSchema", () => {
     expect(SaveGameSchema.safeParse(withGdp(Number.POSITIVE_INFINITY)).success).toBe(false);
     expect(SaveGameSchema.safeParse({ ...save, playerCountryId: "RDM" }).success).toBe(false);
   });
+
+  it("valida los bloques de Fase 4 y rechaza proyectos nulos o datos inválidos", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    const resources = save.world.resources;
+    const cabinet = save.world.cabinet;
+    const prices = save.world.global.resourcePrices;
+    if (!resources?.COL || !cabinet?.COL || !prices) {
+      throw new Error("Faltan bloques de Fase 4 en el guardado de prueba.");
+    }
+    expect(save.world.activeBill).toEqual({});
+    expect("COL" in save.world.activeBill!).toBe(false);
+
+    const bill = {
+      lawId: "edu_mixed",
+      category: "education",
+      stage: "study",
+      weeksInStage: 0,
+      supportBonus: 0,
+      concessionsApplied: [],
+      bribeCount: 0,
+      scandalRisk: 0,
+    };
+    expect(
+      SaveGameSchema.safeParse({
+        ...save,
+        world: { ...save.world, activeBill: { COL: bill } },
+      }).success,
+    ).toBe(true);
+
+    const invalidWorlds: Record<string, unknown>[] = [
+      { ...save.world, resources: undefined },
+      { ...save.world, parliament: undefined },
+      { ...save.world, activeBill: undefined },
+      { ...save.world, cabinet: undefined },
+      { ...save.world, activeBill: { COL: null } },
+      { ...save.world, activeBill: { ZZZ: bill } },
+      {
+        ...save.world,
+        global: { ...save.world.global, resourcePrices: { ...prices, food: 0 } },
+      },
+      {
+        ...save.world,
+        global: { ...save.world.global, resourcePrices: { ...prices, extra: 100 } },
+      },
+      {
+        ...save.world,
+        resources: {
+          ...resources,
+          COL: { policies: { ...resources.COL.policies, food: { regulatoryStance: "invalid" } } },
+        },
+      },
+      {
+        ...save.world,
+        parliament: { ...save.world.parliament, COL: { regimeType: "democracy" } },
+      },
+      {
+        ...save.world,
+        cabinet: { ...cabinet, COL: { finance: "invalid" } },
+      },
+      {
+        ...save.world,
+        resources: { ...resources, ZZZ: resources.COL },
+      },
+      {
+        ...save.world,
+        cabinet: { ...cabinet, ZZZ: {} },
+      },
+    ];
+    for (const world of invalidWorlds) {
+      expect(SaveGameSchema.safeParse({ ...save, world }).success).toBe(false);
+    }
+    expect(
+      parseSaveFile(
+        JSON.stringify({
+          ...save,
+          world: { ...save.world, activeBill: { COL: null } },
+        }),
+      ).ok,
+    ).toBe(false);
+  });
 });
 
 describe("almacenamiento local", () => {
@@ -551,6 +724,10 @@ describe("validación de guardados corruptos", () => {
       {},
       { ...baseGlobal, worldGdpBillionsUsd: Number.NaN },
       { ...baseGlobal, globalOilPriceIndex: Number.POSITIVE_INFINITY },
+      {
+        ...baseGlobal,
+        resourcePrices: { ...baseGlobal.resourcePrices, food: Number.NaN },
+      },
     ];
 
     const client = createSimulationClient({ inMemory: true });
