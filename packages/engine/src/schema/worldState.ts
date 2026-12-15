@@ -2,8 +2,11 @@ import { z } from "zod";
 import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
 import type { DifficultyLevel } from "../config/difficulty";
+import type { CabinetState } from "./cabinet";
 import { CrisisIdSchema, type CrisisId } from "./crises";
 import type { InboxMessage } from "./inbox";
+import type { ActiveBill, ParliamentState } from "./politicsLaws";
+import type { CountryResourcesState, ResourcePriceMap } from "./resources";
 import type {
   ActiveTemporaryModifier,
   PendingInteractiveEvent,
@@ -52,6 +55,8 @@ export interface GlobalMarketState extends GlobalEnvironmentState {
   oilSupplyIndex: number;
   /** Índice de demanda energética global con base 100. */
   oilDemandIndex: number;
+  /** Precios globales de los ocho recursos (índice base 100). */
+  resourcePrices?: ResourcePriceMap;
   /** Trazabilidad del precio global del petróleo cuando la produce un sistema. */
   globalOilPriceMetric?: TrackedMetric;
 }
@@ -135,6 +140,14 @@ export interface WorldState {
   inboxCooldowns: Record<string, number>;
   /** Desenlace de la partida; `playing` mientras no haya derrota ni hito. */
   gameStatus: GameOverState;
+  /** Estado de recursos y políticas indirectas por país. */
+  resources?: Record<CountryId, CountryResourcesState>;
+  /** Estado parlamentario y facciones por país. */
+  parliament?: Record<CountryId, ParliamentState>;
+  /** Proyecto de ley activo por país, o `null` si no hay trámite. */
+  activeBill?: Partial<Record<CountryId, ActiveBill>>;
+  /** Gabinete de ministros por país. */
+  cabinet?: Record<CountryId, CabinetState>;
   /** País controlado por el jugador; su colapso decide la derrota. */
   playerCountryId?: CountryId;
 }
