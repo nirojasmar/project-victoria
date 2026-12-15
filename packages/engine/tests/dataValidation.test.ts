@@ -8,7 +8,11 @@ import {
 } from "@victoria/data";
 import { MINISTRY_IDS, MinisterSchema } from "../src/schema/cabinet";
 import { ReformCategoryIdSchema, ReformLawSchema } from "../src/schema/politicsLaws";
-import { RESOURCE_IDS, ResourceCatalogSchema } from "../src/schema/resources";
+import {
+  RESOURCE_IDS,
+  ResourceCatalogSchema,
+  createResourceEndowmentMap,
+} from "../src/schema/resources";
 import ARG from "../../data/countries/ARG.json";
 import BRA from "../../data/countries/BRA.json";
 import CHN from "../../data/countries/CHN.json";
@@ -470,6 +474,21 @@ describe("Catálogos Fase 4", () => {
       expect(parliament?.weeksUntilElection, profile.id).toBe(profile.electionIntervalWeeks);
       expect(parliament?.activeLaws, profile.id).toEqual(profile.initialLaws);
       expect(parliament?.factions, profile.id).toEqual(profile.factions);
+
+      const resources = world.resources?.[profile.id];
+      const expectedEndowments = createResourceEndowmentMap(profile.initialResourceEndowments);
+      expect(resources?.endowments, profile.id).toEqual(expectedEndowments);
+      expect(resources?.endowments, profile.id).not.toBe(profile.initialResourceEndowments);
     }
+
+    // El mapa de dotaciones se copia en profundidad (sin referencias compartidas).
+    const colWorld = world.resources?.COL;
+    const colProfile = profiles.find((profile) => profile.id === "COL");
+    if (!colWorld || !colProfile) throw new Error("Falta COL");
+    const sourceEndowments = colProfile.initialResourceEndowments;
+    const originalEnergy = colWorld.endowments.energy;
+    colWorld.endowments.energy = (originalEnergy ?? 0) + 5;
+    expect(sourceEndowments.energy).toBe(originalEnergy);
+    expect(colWorld.endowments).not.toBe(world.resources?.RDM?.endowments);
   });
 });

@@ -144,7 +144,7 @@ export interface WorldState {
   resources?: Record<CountryId, CountryResourcesState>;
   /** Estado parlamentario y facciones por país. */
   parliament?: Record<CountryId, ParliamentState>;
-  /** Proyecto de ley activo por país, o `null` si no hay trámite. */
+  /** Proyecto de ley activo por país; la ausencia de clave significa sin trámite activo. */
   activeBill?: Partial<Record<CountryId, ActiveBill>>;
   /** Gabinete de ministros por país. */
   cabinet?: Record<CountryId, CabinetState>;

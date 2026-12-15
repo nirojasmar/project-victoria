@@ -16,12 +16,15 @@ import {
   ReformLawSelectionSchema,
 } from "../src/schema/politicsLaws";
 import {
+  CountryResourcesStateSchema,
   RESOURCE_IDS,
   ResourceCatalogSchema,
+  ResourceEndowmentMapSchema,
   ResourceEndowmentsSchema,
   ResourcePolicyMapSchema,
   ResourcePolicySchema,
   ResourcePriceMapSchema,
+  createResourceEndowmentMap,
 } from "../src/schema/resources";
 
 const validFaction = {
@@ -118,7 +121,40 @@ describe("Fase 4 — esquemas de recursos", () => {
     expect(ResourceEndowmentsSchema.parse({ energy: 1.2 }).energy).toBe(1.2);
     expect(ResourceEndowmentsSchema.safeParse({ food: -0.1 }).success).toBe(false);
   });
+
+  it("completa el mapa de dotaciones con 0 y exige los 8 recursos", () => {
+    const map = createResourceEndowmentMap({ energy: 1.2 });
+    expect(map).toEqual({
+      food: 0,
+      energy: 1.2,
+      minerals: 0,
+      materials: 0,
+      machinery: 0,
+      pharma: 0,
+      electronics: 0,
+      armaments: 0,
+    });
+    expect(ResourceEndowmentMapSchema.parse(map)).toEqual(map);
+    expect(createResourceEndowmentMap()).not.toBe(createResourceEndowmentMap());
+
+    const { food: _food, ...missingFood } = map;
+    expect(ResourceEndowmentMapSchema.safeParse(missingFood).success).toBe(false);
+    expect(ResourceEndowmentMapSchema.safeParse({ ...map, pharma: -1 }).success).toBe(false);
+
+    const withDefault = CountryResourcesStateSchema.parse({
+      policies: createDefaultPolicyMap(),
+    });
+    expect(withDefault.endowments).toEqual(createResourceEndowmentMap());
+    const otherDefault = CountryResourcesStateSchema.parse({
+      policies: createDefaultPolicyMap(),
+    });
+    expect(otherDefault.endowments).not.toBe(withDefault.endowments);
+  });
 });
+
+function createDefaultPolicyMap() {
+  return ResourcePolicyMapSchema.parse({});
+}
 
 describe("Fase 4 — esquemas políticos y de reformas", () => {
   it("valida vectores ideológicos en [-1, 1]", () => {
@@ -343,7 +379,13 @@ describe("Fase 4 — extensión retrocompatible de CountryProfile y WorldState",
     }
 
     for (const id of world.countryOrder) {
+      const profile = profiles.find((candidate) => candidate.id === id);
+      if (!profile) throw new Error(`Falta el perfil ${id}`);
       expect(world.resources?.[id]?.policies.energy.regulatoryStance).toBe("neutral");
+      expect(world.resources?.[id]?.endowments).toEqual(
+        createResourceEndowmentMap(profile.initialResourceEndowments),
+      );
+      expect(world.resources?.[id]?.endowments).not.toBe(profile.initialResourceEndowments);
       expect(["democracy", "hybrid", "autocracy"]).toContain(world.parliament?.[id]?.regimeType);
       expect(world.parliament?.[id]?.weeksUntilElection).toBe(
         world.parliament?.[id]?.electionIntervalWeeks,
@@ -355,5 +397,14 @@ describe("Fase 4 — extensión retrocompatible de CountryProfile y WorldState",
     expect(world.resources?.COL?.policies.food).not.toBe(
       world.resources?.RDM?.policies.food,
     );
+    expect(world.resources?.COL?.endowments).not.toBe(world.resources?.RDM?.endowments);
+
+    // Mutar el mundo no debe alterar el perfil de origen.
+    const col = profiles.find((candidate) => candidate.id === "COL");
+    const before = col?.initialResourceEndowments.energy;
+    const colEndowments = world.resources?.COL?.endowments;
+    if (!colEndowments) throw new Error("Faltan dotaciones de COL");
+    colEndowments.energy = (colEndowments.energy ?? 0) + 10;
+    expect(col?.initialResourceEndowments.energy).toBe(before);
   });
 });

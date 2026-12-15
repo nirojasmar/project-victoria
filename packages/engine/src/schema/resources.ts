@@ -132,10 +132,44 @@ export const ResourceEndowmentsSchema = z
 
 export type ResourceEndowments = z.infer<typeof ResourceEndowmentsSchema>;
 
+/** Mapa completo de dotaciones: los ocho recursos con valor finito no negativo. */
+export const ResourceEndowmentMapSchema = z
+  .object({
+    food: finiteNumber.nonnegative(),
+    energy: finiteNumber.nonnegative(),
+    minerals: finiteNumber.nonnegative(),
+    materials: finiteNumber.nonnegative(),
+    machinery: finiteNumber.nonnegative(),
+    pharma: finiteNumber.nonnegative(),
+    electronics: finiteNumber.nonnegative(),
+    armaments: finiteNumber.nonnegative(),
+  })
+  .strict();
+
+export type ResourceEndowmentMap = z.infer<typeof ResourceEndowmentMapSchema>;
+
+/** Completa una dotación parcial con 0 en los recursos ausentes (objeto nuevo). */
+export function createResourceEndowmentMap(
+  partial?: Partial<Record<ResourceId, number>>,
+): ResourceEndowmentMap {
+  return {
+    food: partial?.food ?? 0,
+    energy: partial?.energy ?? 0,
+    minerals: partial?.minerals ?? 0,
+    materials: partial?.materials ?? 0,
+    machinery: partial?.machinery ?? 0,
+    pharma: partial?.pharma ?? 0,
+    electronics: partial?.electronics ?? 0,
+    armaments: partial?.armaments ?? 0,
+  };
+}
+
 /** Bloque de recursos de un país dentro del estado del mundo. */
 export const CountryResourcesStateSchema = z
   .object({
     policies: ResourcePolicyMapSchema,
+    // Default seguro para tests unitarios; los guardados 0.4.0 exigen el mapa completo.
+    endowments: ResourceEndowmentMapSchema.default(() => createResourceEndowmentMap()),
   })
   .strict();
 

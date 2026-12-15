@@ -7,6 +7,7 @@ import type { CountryResourcesState } from "../schema/resources";
 import {
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
+  createResourceEndowmentMap,
 } from "../schema/resources";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import {
@@ -220,7 +221,10 @@ export function createInitialWorldState(
     const id = countryOrder[index] ?? assertCountryId(profile.id);
     aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
     eventFlags[id] = [];
-    resources[id] = { policies: createDefaultResourcePolicyMap() };
+    resources[id] = {
+      policies: createDefaultResourcePolicyMap(),
+      endowments: createResourceEndowmentMap(profile.initialResourceEndowments),
+    };
     const electionIntervalWeeks = profile.electionIntervalWeeks ?? 192;
     parliament[id] = {
       regimeType: profile.regimeType ?? "democracy",

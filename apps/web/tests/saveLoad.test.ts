@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
+  createResourceEndowmentMap,
+  type ActiveBill,
 } from "@victoria/engine";
+import { getCountryProfile } from "../src/lib/countryCatalog";
 import App from "../src/App";
 import { SaveLoadModal } from "../src/components/modals/SaveLoadModal";
 import {
@@ -262,6 +265,12 @@ describe("determinismo de guardado y carga", () => {
     expect(parsed.value.world.eventFlags.COL).toEqual([]);
     expect(parsed.value.world.scheduledChainEvents).toEqual([]);
     expect(parsed.value.world.resources!.COL?.policies).toEqual(createDefaultResourcePolicyMap());
+    expect(parsed.value.world.resources!.COL?.endowments).toEqual(
+      createResourceEndowmentMap(getCountryProfile("COL")?.initialResourceEndowments),
+    );
+    expect(parsed.value.world.resources!.COL?.endowments).not.toBe(
+      getCountryProfile("COL")?.initialResourceEndowments,
+    );
     expect(parsed.value.world.parliament!.COL?.regimeType).toBe("democracy");
     expect(parsed.value.world.activeBill).toEqual({});
     expect(parsed.value.world.cabinet!.COL).toEqual({});
@@ -317,9 +326,21 @@ describe("determinismo de guardado y carga", () => {
       expect(migratedResources[countryId]?.policies).toEqual(
         createDefaultResourcePolicyMap(),
       );
+      expect(migratedResources[countryId]?.endowments).toEqual(
+        createResourceEndowmentMap(getCountryProfile(countryId)?.initialResourceEndowments),
+      );
       expect(migratedParliament[countryId]).toBeDefined();
       expect(migratedCabinet[countryId]).toEqual({});
     }
+    const colProfile = getCountryProfile("COL");
+    const migratedColEndowments = migratedResources.COL?.endowments;
+    if (!colProfile || !migratedColEndowments) throw new Error("Faltan dotaciones de COL");
+    const profileEnergy = colProfile.initialResourceEndowments.energy;
+    const migratedEnergy = migratedColEndowments.energy;
+    migratedColEndowments.energy = (migratedEnergy ?? 0) + 7;
+    expect(colProfile.initialResourceEndowments.energy).toBe(profileEnergy);
+    expect(migratedColEndowments).not.toBe(migratedResources.RDM?.endowments);
+    migratedColEndowments.energy = migratedEnergy ?? 0;
     const colParliament = migratedParliament.COL;
     expect(colParliament?.regimeType).toBe("democracy");
     expect(colParliament?.hasUpperChamber).toBe(true);
@@ -549,6 +570,90 @@ describe("SaveGameSchema", () => {
     expect(SaveGameSchema.safeParse(withGdp(Number.NaN)).success).toBe(false);
     expect(SaveGameSchema.safeParse(withGdp(Number.POSITIVE_INFINITY)).success).toBe(false);
     expect(SaveGameSchema.safeParse({ ...save, playerCountryId: "RDM" }).success).toBe(false);
+  });
+
+  it("rechaza guardados 0.4.0 incompletos aunque los esquemas tengan defaults", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    const clone = () => JSON.parse(JSON.stringify(save)) as SaveGame;
+    const bill: ActiveBill = {
+      lawId: "edu_mixed",
+      category: "education",
+      stage: "study",
+      weeksInStage: 0,
+      supportBonus: 0,
+      concessionsApplied: [],
+      bribeCount: 0,
+      scandalRisk: 0,
+    };
+
+    const missingPrice = clone();
+    const prices = missingPrice.world.global.resourcePrices as Record<string, unknown>;
+    delete prices.food;
+    expect(SaveGameSchema.safeParse(missingPrice).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingPrice)).ok).toBe(false);
+
+    const missingPolicy = clone();
+    const policies = missingPolicy.world.resources!.COL!.policies as unknown as Record<
+      string,
+      unknown
+    >;
+    delete policies.food;
+    expect(SaveGameSchema.safeParse(missingPolicy).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingPolicy)).ok).toBe(false);
+
+    const missingTariff = clone();
+    const foodPolicy = missingTariff.world.resources!.COL!.policies.food as unknown as Record<
+      string,
+      unknown
+    >;
+    delete foodPolicy.tariffRate;
+    expect(SaveGameSchema.safeParse(missingTariff).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingTariff)).ok).toBe(false);
+
+    const missingEndowments = clone();
+    delete (missingEndowments.world.resources!.COL as unknown as Record<string, unknown>)
+      .endowments;
+    expect(SaveGameSchema.safeParse(missingEndowments).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingEndowments)).ok).toBe(false);
+
+    const missingFactions = clone();
+    delete (missingFactions.world.parliament!.COL as unknown as Record<string, unknown>).factions;
+    expect(SaveGameSchema.safeParse(missingFactions).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingFactions)).ok).toBe(false);
+
+    const missingActiveLaws = clone();
+    delete (missingActiveLaws.world.parliament!.COL as unknown as Record<string, unknown>)
+      .activeLaws;
+    expect(SaveGameSchema.safeParse(missingActiveLaws).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingActiveLaws)).ok).toBe(false);
+
+    const missingWeeksInStage = clone();
+    missingWeeksInStage.world.activeBill = { COL: bill };
+    const activeBill = missingWeeksInStage.world.activeBill!;
+    delete (activeBill.COL as unknown as Record<string, unknown>).weeksInStage;
+    expect(SaveGameSchema.safeParse(missingWeeksInStage).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingWeeksInStage)).ok).toBe(false);
+
+    const missingDelegated = clone();
+    missingDelegated.world.cabinet = {
+      COL: {
+        finance: {
+          minister: {
+            id: "min_fin_1",
+            name: "Ana Ruiz",
+            ministry: "finance",
+            competence: 80,
+            integrity: 65,
+            ideology: { economic: 0.1, institutional: 0.2 },
+          },
+          mandate: "stability",
+          lastActionTick: -1,
+        },
+      },
+    } as unknown as SaveGame["world"]["cabinet"];
+    expect(SaveGameSchema.safeParse(missingDelegated).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(missingDelegated)).ok).toBe(false);
   });
 
   it("valida los bloques de Fase 4 y rechaza proyectos nulos o datos inválidos", async () => {

@@ -10,13 +10,18 @@ import {
   GameOverStateSchema,
   InboxMessageSchema,
   JournalEntrySchema,
+  MINISTRY_IDS,
   ParliamentStateSchema,
   PendingInteractiveEventSchema,
+  RESOURCE_IDS,
+  ResourceEndowmentMapSchema,
+  ResourcePolicyMapSchema,
   ResourcePriceMapSchema,
   ScheduledChainEventSchema,
   StructuralModifierSchema,
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
+  createResourceEndowmentMap,
   type HistorySeries,
   type MonthlyReport,
   type RngState,
@@ -35,8 +40,8 @@ export const SAVE_VERSION = "0.4.0";
 /** Versiones que se importan aplicando una migración de solo lectura. */
 const LEGACY_SAVE_VERSIONS = ["0.2.0", "0.3.0"] as const;
 
-/** Cifras significativas a las que se cuantifican las series históricas. */
-const QUANTIZE_DIGITS = 5;
+/** Cifras significativas a las que se cuantifican las series históricas (4 mantiene el guardado de 120 meses bajo 350 KB). */
+const QUANTIZE_DIGITS = 4;
 
 /** Meses recientes de `causalLog` que conservan el desglose completo por país. */
 const CAUSAL_DETAIL_MONTHS = 4;
@@ -115,6 +120,97 @@ export function hasValidGlobalMetrics(value: unknown): boolean {
   return GLOBAL_METRIC_KEYS.every((key) => isFiniteNumber(value[key]));
 }
 
+const RESOURCE_POLICY_KEYS = ["subsidyPctGdp", "regulatoryStance", "tariffRate"] as const;
+
+const ACTIVE_BILL_KEYS = [
+  "lawId",
+  "category",
+  "stage",
+  "weeksInStage",
+  "supportBonus",
+  "concessionsApplied",
+  "bribeCount",
+  "scandalRisk",
+] as const;
+
+const MINISTER_MANDATE_KEYS = ["delegated", "lastActionTick"] as const;
+
+// Los esquemas del motor usan `.default(...)`; en guardados 0.4.0 las claves
+// deben existir explícitamente para no aceptar archivos incompletos.
+function isCountryResourcesEntry(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { policies } = value;
+  if (
+    !isRecord(policies) ||
+    !RESOURCE_IDS.every((id) => Object.hasOwn(policies, id))
+  ) {
+    return false;
+  }
+  for (const id of RESOURCE_IDS) {
+    const policy = policies[id];
+    if (
+      !isRecord(policy) ||
+      !RESOURCE_POLICY_KEYS.every((key) => Object.hasOwn(policy, key))
+    ) {
+      return false;
+    }
+  }
+  if (
+    !Object.hasOwn(value, "endowments") ||
+    !ResourceEndowmentMapSchema.safeParse(value.endowments).success
+  ) {
+    return false;
+  }
+  return (
+    ResourcePolicyMapSchema.safeParse(policies).success &&
+    CountryResourcesStateSchema.safeParse(value).success
+  );
+}
+
+function isParliamentEntry(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  if (
+    !Object.hasOwn(value, "factions") ||
+    !Object.hasOwn(value, "activeLaws") ||
+    !Array.isArray(value.factions) ||
+    !isRecord(value.activeLaws)
+  ) {
+    return false;
+  }
+  return ParliamentStateSchema.safeParse(value).success;
+}
+
+function isActiveBillEntry(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    ACTIVE_BILL_KEYS.every((key) => Object.hasOwn(value, key)) &&
+    ActiveBillSchema.safeParse(value).success
+  );
+}
+
+function isCabinetEntry(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  for (const ministry of MINISTRY_IDS) {
+    const mandate = value[ministry];
+    if (mandate === undefined) {
+      continue;
+    }
+    if (
+      !isRecord(mandate) ||
+      !MINISTER_MANDATE_KEYS.every((key) => Object.hasOwn(mandate, key))
+    ) {
+      return false;
+    }
+  }
+  return CabinetStateSchema.safeParse(value).success;
+}
+
 /** Validación estructural del mundo: suficiente para rechazar archivos corruptos sin duplicar todo el modelo. */
 export function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value)) {
@@ -148,8 +244,15 @@ export function isWorldState(value: unknown): value is WorldState {
   if (
     !isRecord(value.countries) ||
     !isRecord(value.global) ||
-    !hasValidGlobalMetrics(value.global) ||
-    !ResourcePriceMapSchema.safeParse(value.global.resourcePrices).success
+    !hasValidGlobalMetrics(value.global)
+  ) {
+    return false;
+  }
+  const resourcePrices = value.global.resourcePrices;
+  if (
+    !isRecord(resourcePrices) ||
+    !RESOURCE_IDS.every((id) => Object.hasOwn(resourcePrices, id)) ||
+    !ResourcePriceMapSchema.safeParse(resourcePrices).success
   ) {
     return false;
   }
@@ -232,16 +335,15 @@ export function isWorldState(value: unknown): value is WorldState {
   if (
     !value.countryOrder.every(
       (id) =>
-        CountryResourcesStateSchema.safeParse(resources[id]).success &&
-        ParliamentStateSchema.safeParse(parliament[id]).success &&
-        CabinetStateSchema.safeParse(cabinet[id]).success,
+        isCountryResourcesEntry(resources[id]) &&
+        isParliamentEntry(parliament[id]) &&
+        isCabinetEntry(cabinet[id]),
     ) ||
     !Object.keys(resources).every((countryId) => isKnownCountry(countryId)) ||
     !Object.keys(parliament).every((countryId) => isKnownCountry(countryId)) ||
     !Object.keys(cabinet).every((countryId) => isKnownCountry(countryId)) ||
     !Object.entries(activeBill).every(
-      ([countryId, bill]) =>
-        isKnownCountry(countryId) && ActiveBillSchema.safeParse(bill).success,
+      ([countryId, bill]) => isKnownCountry(countryId) && isActiveBillEntry(bill),
     )
   ) {
     return false;
@@ -818,7 +920,10 @@ function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, 
   for (const id of countryOrder) {
     const profile = getCountryProfile(id);
     const electionIntervalWeeks = profile?.electionIntervalWeeks ?? 192;
-    resources[id] = { policies: createDefaultResourcePolicyMap() };
+    resources[id] = {
+      policies: createDefaultResourcePolicyMap(),
+      endowments: createResourceEndowmentMap(profile?.initialResourceEndowments),
+    };
     parliament[id] = {
       regimeType: profile?.regimeType ?? "democracy",
       hasUpperChamber: profile?.hasUpperChamber ?? false,
