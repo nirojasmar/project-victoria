@@ -31,6 +31,10 @@ function senderLabel(sender: string): string {
   return SENDER_LABELS[sender] ?? sender;
 }
 
+function categoryLabel(category: InboxMessage["category"]): string {
+  return category === "minister" ? "Ministerio" : category.replace("_", " ");
+}
+
 export function InboxTab() {
   const world = useGameStore(selectors.world);
   const isSimulating = useGameStore(selectors.isSimulating);
@@ -170,7 +174,7 @@ export function InboxTab() {
                           className="h-2 w-2 rounded-full bg-sky-400"
                         />
                       ) : null}
-                      <span className="capitalize">{message.category.replace("_", " ")}</span>
+                      <span className="capitalize">{categoryLabel(message.category)}</span>
                     </span>
                   </span>
                   <span className="mt-1 block text-sm font-semibold text-slate-100">

@@ -525,6 +525,54 @@ function noOpAction(
 }
 
 /**
+ * Incremento estimado de riesgo de escándalo por soborno según la integridad
+ * media del gabinete (0-100; usa el valor neutro si falta).
+ */
+export function estimateBribeScandalRiskIncrement(
+  cabinetIntegrity?: number,
+  config: EngineConfig = ENGINE_CONFIG,
+): number {
+  const riskIncrement = assertFinite(
+    config.legislation.bribeScandalRiskIncrement,
+    "legislation.bribeScandalRiskIncrement",
+  );
+  const neutralIntegrity = assertFinite(
+    config.legislation.bribeCabinetIntegrityNeutral,
+    "legislation.bribeCabinetIntegrityNeutral",
+  );
+  const lowIntegrityMultiplier = assertFinite(
+    config.legislation.bribeLowIntegrityRiskMultiplier,
+    "legislation.bribeLowIntegrityRiskMultiplier",
+  );
+  const clampedIntegrity = clamp(
+    assertFinite(cabinetIntegrity ?? neutralIntegrity, "legislation.cabinetIntegrity"),
+    config.politics.minIndex,
+    config.politics.maxIndex,
+  );
+  let integrityFactor = 1;
+  if (clampedIntegrity < neutralIntegrity) {
+    const lowSpan = neutralIntegrity > 0 ? neutralIntegrity : 1;
+    integrityFactor =
+      1 + ((neutralIntegrity - clampedIntegrity) / lowSpan) * lowIntegrityMultiplier;
+  } else if (clampedIntegrity > neutralIntegrity) {
+    const highReduction = assertFinite(
+      config.legislation.bribeHighIntegrityRiskReduction,
+      "legislation.bribeHighIntegrityRiskReduction",
+    );
+    const minMultiplier = assertFinite(
+      config.legislation.bribeMinIntegrityRiskMultiplier,
+      "legislation.bribeMinIntegrityRiskMultiplier",
+    );
+    const maxIntegrity = assertFinite(config.politics.maxIndex, "politics.maxIndex");
+    const highSpan = maxIntegrity - neutralIntegrity;
+    const fraction =
+      highSpan > 0 ? clamp((clampedIntegrity - neutralIntegrity) / highSpan, 0, 1) : 0;
+    integrityFactor = Math.max(minMultiplier, 1 - fraction * highReduction);
+  }
+  return riskIncrement * integrityFactor;
+}
+
+/**
  * Aplica una acción legislativa puntual sin avanzar la semana.
  *
  * `propose_law` y `withdraw_bill` operan sobre el proyecto; las concesiones
@@ -672,49 +720,10 @@ export function applyLegislativeAction(
         config.legislation.bribeCostBillionsUsd,
         "legislation.bribeCostBillionsUsd",
       );
-      const riskIncrement = assertFinite(
-        config.legislation.bribeScandalRiskIncrement,
-        "legislation.bribeScandalRiskIncrement",
+      const riskIncrement = estimateBribeScandalRiskIncrement(
+        options.cabinetIntegrity,
+        config,
       );
-      const neutralIntegrity = assertFinite(
-        config.legislation.bribeCabinetIntegrityNeutral,
-        "legislation.bribeCabinetIntegrityNeutral",
-      );
-      const lowIntegrityMultiplier = assertFinite(
-        config.legislation.bribeLowIntegrityRiskMultiplier,
-        "legislation.bribeLowIntegrityRiskMultiplier",
-      );
-      const cabinetIntegrity = clamp(
-        assertFinite(
-          options.cabinetIntegrity ?? neutralIntegrity,
-          "legislation.cabinetIntegrity",
-        ),
-        config.politics.minIndex,
-        config.politics.maxIndex,
-      );
-      let integrityFactor = 1;
-      if (cabinetIntegrity < neutralIntegrity) {
-        const lowSpan = neutralIntegrity > 0 ? neutralIntegrity : 1;
-        integrityFactor =
-          1 + ((neutralIntegrity - cabinetIntegrity) / lowSpan) * lowIntegrityMultiplier;
-      } else if (cabinetIntegrity > neutralIntegrity) {
-        const highReduction = assertFinite(
-          config.legislation.bribeHighIntegrityRiskReduction,
-          "legislation.bribeHighIntegrityRiskReduction",
-        );
-        const minMultiplier = assertFinite(
-          config.legislation.bribeMinIntegrityRiskMultiplier,
-          "legislation.bribeMinIntegrityRiskMultiplier",
-        );
-        const maxIntegrity = assertFinite(
-          config.politics.maxIndex,
-          "politics.maxIndex",
-        );
-        const highSpan = maxIntegrity - neutralIntegrity;
-        const fraction =
-          highSpan > 0 ? clamp((cabinetIntegrity - neutralIntegrity) / highSpan, 0, 1) : 0;
-        integrityFactor = Math.max(minMultiplier, 1 - fraction * highReduction);
-      }
       const bill = copyBill(activeBill);
       bill.supportBonus = assertFinite(
         bill.supportBonus + supportBonus,
@@ -726,7 +735,7 @@ export function applyLegislativeAction(
       );
       bill.scandalRisk = clamp(
         assertFinite(activeBill.scandalRisk, `activeBill(${bill.lawId}).scandalRisk`) +
-          riskIncrement * integrityFactor,
+          riskIncrement,
         0,
         1,
       );

@@ -23,6 +23,14 @@ const BUDGET_ITEMS: readonly { key: BudgetKey; label: string }[] = [
 const TOTAL_MIN = POLICY_LIMITS.budgetTotalMin;
 const TOTAL_MAX = POLICY_LIMITS.budgetTotalMax;
 
+const SOCIAL_BUDGET_KEYS: readonly BudgetKey[] = [
+  "infrastructure",
+  "education",
+  "healthAndSocial",
+  "researchAndDev",
+];
+const SECURITY_BUDGET_KEYS: readonly BudgetKey[] = ["defense", "adminAndJustice"];
+
 const BUDGET_TOOLTIPS: Record<BudgetKey, string> = {
   infrastructure:
     "Financia carreteras, energía y telecomunicaciones; eleva los índices de infraestructura y la productividad. Su efecto es decreciente y depende de la eficiencia del gasto; subir esta partida sin recortar otra aumenta el gasto total y la presión fiscal.",
@@ -56,6 +64,12 @@ export function BudgetTab() {
   const baseBudget = country.fiscal.budgetPctGdp;
   const draft = stagedPolicies.budgetPctGdp ?? {};
   const hasDraft = Object.keys(draft).length > 0;
+  const cabinet = world.cabinet?.[playerCountryId];
+  const socialDelegated = cabinet?.infra_social?.delegated === true;
+  const securityDelegated = cabinet?.security_defense?.delegated === true;
+  const isAiManaged = (key: BudgetKey): boolean =>
+    (socialDelegated && SOCIAL_BUDGET_KEYS.includes(key)) ||
+    (securityDelegated && SECURITY_BUDGET_KEYS.includes(key));
 
   const effectiveShare = (key: BudgetKey): number => draft[key] ?? baseBudget[key];
   const total = BUDGET_ITEMS.reduce((sum, { key }) => sum + effectiveShare(key), 0);
@@ -98,21 +112,30 @@ export function BudgetTab() {
 
         <div className="grid gap-4 md:grid-cols-2">
           {BUDGET_ITEMS.map(({ key, label }) => (
-            <NumericSlider
-              key={key}
-              id={`budget-slider-${key}`}
-              label={label}
-              tooltip={BUDGET_TOOLTIPS[key]}
-              value={effectiveShare(key)}
-              currentValue={baseBudget[key]}
-              min={0}
-              max={TOTAL_MAX}
-              step={0.0001}
-              precision={2}
-              testId={`budget-slider-${key}`}
-              formatValue={formatPercentPrecise}
-              onChange={(value) => stageShare(key, value)}
-            />
+            <div key={key} className="space-y-1">
+              <NumericSlider
+                id={`budget-slider-${key}`}
+                label={label}
+                tooltip={BUDGET_TOOLTIPS[key]}
+                value={effectiveShare(key)}
+                currentValue={baseBudget[key]}
+                min={0}
+                max={TOTAL_MAX}
+                step={0.0001}
+                precision={2}
+                testId={`budget-slider-${key}`}
+                formatValue={formatPercentPrecise}
+                onChange={(value) => stageShare(key, value)}
+              />
+              {isAiManaged(key) ? (
+                <p
+                  data-testid={`ai-managed-budget-${key}`}
+                  className="text-[11px] font-medium text-sky-300"
+                >
+                  Gestionado por Ministro IA
+                </p>
+              ) : null}
+            </div>
           ))}
         </div>
 
