@@ -153,6 +153,22 @@ export const TAB_TOUR_STEPS: Record<DashboardTab, readonly TabTourStep[]> = {
       placement: "top",
     },
   ],
+  cabinet: [
+    {
+      id: "passives",
+      targetId: "cabinet-passives",
+      title: "Bonos del gabinete",
+      body: "La integridad y competencia medias y la ideología del gabinete influyen en el riesgo de escándalo y la negociación legislativa.",
+      placement: "bottom",
+    },
+    {
+      id: "ministries",
+      targetId: "cabinet-ministries",
+      title: "Carteras y mandatos",
+      body: "Nombra ministros, elige su mandato y delega la cartera a la IA. Los ministros ajustan solo sus palancas cada 4 semanas y dejan memorandos en el Buzón.",
+      placement: "top",
+    },
+  ],
 };
 
 /** Pasos del micro-recorrido de una pestaña. */
@@ -171,6 +187,7 @@ const TOUR_TABS: readonly DashboardTab[] = [
   "trade",
   "journal",
   "charts",
+  "cabinet",
 ];
 
 /** Decisiones de la sesión: respaldo si localStorage lanza SecurityError. */

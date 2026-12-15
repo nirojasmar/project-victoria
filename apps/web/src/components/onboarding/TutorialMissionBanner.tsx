@@ -13,6 +13,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   journal: "Journal",
   charts: "Gráficas",
   inbox: "Buzón",
+  cabinet: "Gabinete",
 };
 
 export function TutorialMissionBanner() {
