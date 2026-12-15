@@ -507,6 +507,92 @@ export const ENGINE_CONFIG = {
     demandGrowthAmplitude: 0.005,
   },
 
+  legislation: {
+    /** Apoyo base (0-100) de cada facción antes de modular por ideología y contexto. */
+    baseFactionSupportPct: 50,
+    /** Puntos máximos que suma o resta la afinidad ideológica con la ley. */
+    ideologyWeightPct: 45,
+    /** Pesos relativos de los ejes económico e institucional en la distancia. */
+    ideologyEconomicWeight: 0.6,
+    ideologyInstitutionalWeight: 0.4,
+    /** Bono de apoyo de las facciones de la coalición de gobierno. */
+    coalitionBonusPct: 8,
+    /** Lealtad partidaria neutra y puntos por punto de lealtad respecto del neutro. */
+    loyaltyNeutral: 50,
+    loyaltyWeightPct: 0.2,
+    /** Aprobación de gobierno neutra y puntos por punto de aprobación respecto del neutro. */
+    approvalNeutral: 50,
+    approvalWeightPct: 0.2,
+    /** Puntos por unidad de `ActiveBill.supportBonus` (concesiones/sobornos). */
+    supportBonusWeightPct: 100,
+    /** Puntos máximos de afinidad pasiva del gabinete con la ley. */
+    cabinetAlignmentWeightPct: 5,
+    /** Mayoría simple estricta: el apoyo debe superar este share de escaños. */
+    majorityThresholdShare: 0.5,
+    /** Penalización moderada de aprobación al caer un proyecto en votación. */
+    rejectionApprovalPenalty: 3,
+    /** Coste menor de aprobación al retirar voluntariamente un proyecto. */
+    withdrawApprovalPenalty: 1,
+    /** Apoyo adicional (unidad de `supportBonus`) que compra una concesión. */
+    concessionSupportBonus: 0.05,
+    /** Duración del compromiso temporal asociado a una concesión (semanas). */
+    concessionDurationWeeks: 24,
+    /** Efectos del modificador temporal que representa la concesión. */
+    concessionStabilityEffect: 0.5,
+    /** Apoyo adicional (unidad de `supportBonus`) que compra un soborno. */
+    bribeSupportBonus: 0.12,
+    /** Desembolso fiscal directo de un soborno (miles de millones USD). */
+    bribeCostBillionsUsd: 1.5,
+    /** Riesgo de escándalo añadido por cada soborno (share 0-1). */
+    bribeScandalRiskIncrement: 0.18,
+    /** Integridad de gabinete neutra (0-100): por debajo agrava el riesgo. */
+    bribeCabinetIntegrityNeutral: 50,
+    /** Multiplicador extra de riesgo con integridad mínima. */
+    bribeLowIntegrityRiskMultiplier: 1,
+    /** Reducción máxima del riesgo con integridad de gabinete alta (share 0-1). */
+    bribeHighIntegrityRiskReduction: 0.5,
+    /** Multiplicador mínimo de riesgo con integridad de gabinete alta. */
+    bribeMinIntegrityRiskMultiplier: 0.25,
+    /** Penalización de aprobación cuando estalla un escándalo legislativo. */
+    scandalApprovalPenalty: 12,
+    /** Penalización de estabilidad cuando estalla un escándalo legislativo. */
+    scandalStabilityPenalty: 8,
+    /** Probabilidad semanal de erupción por unidad de `scandalRisk`. */
+    scandalWeeklyProbabilityScale: 0.35,
+    /** Riesgo residual tras la erupción del escándalo. */
+    scandalRiskAfterEruption: 0,
+    minSupportPct: 0,
+    maxSupportPct: 100,
+  },
+
+  elections: {
+    /** Peso de la aprobación de gobierno en el desempeño electoral. */
+    approvalWeight: 0.5,
+    /** Sensibilidad a la inflación: exceso sobre el neutro por unidad de span. */
+    inflationWeight: 0.35,
+    inflationNeutral: 0.03,
+    inflationSpan: 0.05,
+    /** Sensibilidad al desempleo: exceso sobre el neutro por unidad de span. */
+    unemploymentWeight: 0.35,
+    unemploymentNeutral: 0.08,
+    unemploymentSpan: 0.06,
+    /** Sensibilidad al crecimiento anualizado por unidad de span. */
+    growthWeight: 0.25,
+    growthSpan: 0.05,
+    /** Cuánto traslada el desempeño macro al multiplicador de la coalición. */
+    governmentSensitivity: 0.2,
+    /** Ventaja institucional de la coalición en regímenes híbridos. */
+    hybridIncumbencyBias: 0.1,
+    /** Penalización del multiplicador de la coalición por escándalo reciente. */
+    scandalCoalitionPenalty: 0.2,
+    /** Ruido determinista aplicado al peso de cada facción (share). */
+    noiseAmplitude: 0.08,
+    minCoalitionMultiplier: 0.4,
+    maxCoalitionMultiplier: 1.8,
+    minSeatShare: 0,
+    maxSeatShare: 1,
+  },
+
   politics: {
     approval: {
       gdpPerCapitaGrowthWeight: 0.5,
