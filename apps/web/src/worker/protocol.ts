@@ -1,6 +1,8 @@
 import type {
+  CabinetAction,
   CountryId,
   DifficultyLevel,
+  LegislativeAction,
   RngState,
   SimulationMode,
   WorldDecisions,
@@ -60,6 +62,16 @@ export interface MarkInboxReadPayload {
   messageId: string;
 }
 
+/** Datos de `APPLY_LEGISLATIVE_ACTION`. */
+export interface ApplyLegislativeActionPayload {
+  action: LegislativeAction;
+}
+
+/** Datos de `APPLY_CABINET_ACTION`. */
+export interface ApplyCabinetActionPayload {
+  action: CabinetAction;
+}
+
 export type InitWorldRequest = {
   type: "INIT_WORLD";
   requestId: string;
@@ -94,13 +106,27 @@ export type ContinueGameRequest = {
   requestId: string;
 };
 
+export type ApplyLegislativeActionRequest = {
+  type: "APPLY_LEGISLATIVE_ACTION";
+  requestId: string;
+  payload: ApplyLegislativeActionPayload;
+};
+
+export type ApplyCabinetActionRequest = {
+  type: "APPLY_CABINET_ACTION";
+  requestId: string;
+  payload: ApplyCabinetActionPayload;
+};
+
 export type SimulationRequest =
   | InitWorldRequest
   | StepMonthsRequest
   | LoadSaveRequest
   | GetSaveSnapshotRequest
   | MarkInboxReadRequest
-  | ContinueGameRequest;
+  | ContinueGameRequest
+  | ApplyLegislativeActionRequest
+  | ApplyCabinetActionRequest;
 
 /** El worker está cargado y listo para recibir peticiones. */
 export interface ReadyResponse {
@@ -142,6 +168,8 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set([
   "GET_SAVE_SNAPSHOT",
   "MARK_INBOX_READ",
   "CONTINUE_GAME",
+  "APPLY_LEGISLATIVE_ACTION",
+  "APPLY_CABINET_ACTION",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {

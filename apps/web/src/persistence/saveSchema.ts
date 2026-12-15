@@ -501,6 +501,55 @@ function isPolicyDecisions(value: unknown): boolean {
       return false;
     }
   }
+  if (value.resourcePolicies !== undefined) {
+    if (!isRecord(value.resourcePolicies)) return false;
+    for (const [resourceId, policy] of Object.entries(value.resourcePolicies)) {
+      if (!(RESOURCE_IDS as readonly string[]).includes(resourceId) || !isRecord(policy)) {
+        return false;
+      }
+      for (const key of ["subsidyPctGdp", "tariffRate"] as const) {
+        if (policy[key] !== undefined && !isFiniteNumber(policy[key])) return false;
+      }
+      if (
+        policy.regulatoryStance !== undefined &&
+        policy.regulatoryStance !== "restrict" &&
+        policy.regulatoryStance !== "neutral" &&
+        policy.regulatoryStance !== "promote"
+      ) {
+        return false;
+      }
+    }
+  }
+  if (value.legislativeActions !== undefined) {
+    if (!Array.isArray(value.legislativeActions)) return false;
+    for (const action of value.legislativeActions) {
+      if (!isRecord(action) || typeof action.type !== "string") return false;
+      if (action.type === "propose_law" && typeof action.lawId !== "string") return false;
+      if (action.type === "withdraw_bill") continue;
+      if (action.type === "offer_concession" || action.type === "bribe_faction") {
+        if (typeof action.factionId !== "string") return false;
+        continue;
+      }
+      if (action.type !== "propose_law") return false;
+    }
+  }
+  if (value.cabinetActions !== undefined) {
+    if (!Array.isArray(value.cabinetActions)) return false;
+    for (const action of value.cabinetActions) {
+      if (!isRecord(action) || typeof action.type !== "string") return false;
+      if (!(MINISTRY_IDS as readonly string[]).includes(String(action.ministry))) return false;
+      if (action.type === "appoint_minister" && typeof action.ministerId !== "string") return false;
+      if (action.type === "set_mandate" && typeof action.mandate !== "string") return false;
+      if (action.type === "set_delegated" && typeof action.delegated !== "boolean") return false;
+      if (
+        action.type !== "appoint_minister" &&
+        action.type !== "set_mandate" &&
+        action.type !== "set_delegated"
+      ) {
+        return false;
+      }
+    }
+  }
   return true;
 }
 

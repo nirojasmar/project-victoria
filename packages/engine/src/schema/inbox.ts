@@ -4,13 +4,18 @@ import {
   NewsTemplateSeveritySchema,
 } from "./interactiveEvents";
 
+/** Categoría de mensaje del Buzón; incluye "minister" para memorandos de ministros IA. */
+export const InboxCategorySchema = NewsTemplateCategorySchema;
+
+export type InboxCategory = z.infer<typeof InboxCategorySchema>;
+
 /** Mensaje del Buzón del jugador. */
 export const InboxMessageSchema = z
   .object({
     id: z.string().min(1),
     tick: z.number().int().nonnegative(),
     date: z.string().min(1),
-    category: NewsTemplateCategorySchema,
+    category: InboxCategorySchema,
     sender: z.string().min(1),
     title: z.string().min(1),
     body: z.string().min(1),

@@ -835,6 +835,108 @@ export const ENGINE_CONFIG = {
     /** Recorte por revisión del arancel medio (decimal). */
     tariffCutStep: 0.01,
   },
+
+  cabinet: {
+    /** Semanas entre acciones ordinarias de un ministro delegado. */
+    cadenceWeeks: 4,
+    /** Cambio mínimo (en valor absoluto) para emitir una decisión. */
+    changeEpsilon: 1e-6,
+    /** Decimales a los que se redondean los ajustes para evitar ruido numérico. */
+    roundingDecimals: 6,
+    competence: {
+      min: 0,
+      max: 100,
+      /** Factor mínimo de ajuste con competencia 0. */
+      minFactor: 0.25,
+      /** Incremento del factor al pasar de competencia mínima a máxima. */
+      factorSpan: 0.75,
+    },
+    emergencies: {
+      inflationThreshold: 0.15,
+      deficitToGdpThreshold: 0.06,
+      socialStabilityThreshold: 25,
+      securityIndexThreshold: 40,
+      internalConflictThreshold: 0.6,
+      resourceShortageThreshold: 0.35,
+    },
+    monetary: {
+      neutralRealRate: 0.005,
+      inflationTarget: 0.03,
+      neutralUnemploymentRate: 0.06,
+      antiInflationInflationWeight: 1.5,
+      antiInflationUnemploymentWeight: 0.15,
+      balancedInflationWeight: 0.8,
+      balancedUnemploymentWeight: 0.35,
+      proGrowthInflationWeight: 0.3,
+      proGrowthUnemploymentWeight: 1,
+      antiInflationStep: 0.015,
+      balancedStep: 0.01,
+      proGrowthStep: 0.01,
+    },
+    finance: {
+      targetDeficitShare: 0.03,
+      austerityDebtTrigger: 0.7,
+      austerityTaxStep: 0.006,
+      balancedTaxStep: 0.004,
+      balancedTaxCutStep: 0.003,
+      balancedDebtCutThreshold: 0.45,
+      growthStimulusGrowthThreshold: 0,
+      growthStimulusUnemploymentThreshold: 0.1,
+      growthStimulusStep: 0.008,
+      minCorporateTaxRate: 0.1,
+      minIncomeTaxRate: 0.02,
+      informalityThreshold: 0.45,
+      maxTaxRate: 0.55,
+    },
+    trade: {
+      freeTradeTargetTariff: 0.02,
+      industrialTargetTariff: 0.08,
+      protectionTargetTariff: 0.15,
+      freeTradeStep: 0.01,
+      industrialStep: 0.006,
+      protectionStep: 0.01,
+      resourceTariffStep: 0.005,
+      resourceSubsidyStep: 0.002,
+      resourceSubsidyCutStep: 0.003,
+      maxResourceTariff: 0.3,
+      maxResourceSubsidy: 0.02,
+      industrialResources: ["minerals", "materials", "machinery", "electronics"],
+      strategicResources: ["food", "energy", "pharma", "armaments"],
+    },
+    social: {
+      infrastructureTargetIndex: 60,
+      socialStabilityTargetIndex: 55,
+      infraWeights: { energy: 0.4, transport: 0.35, telecom: 0.25 },
+      targetBudgetShares: {
+        infrastructure: 0.03,
+        education: 0.06,
+        healthAndSocial: 0.09,
+        researchAndDev: 0.015,
+      },
+      infrastructurePushStep: 0.003,
+      researchPushStep: 0.001,
+      educationStep: 0.002,
+      healthStep: 0.003,
+      balancedStep: 0.002,
+      maxBudgetTotalShare: 0.85,
+    },
+    security: {
+      securityTargetIndex: 65,
+      conflictThreshold: 0.35,
+      defenseStep: 0.003,
+      adminJusticeStep: 0.002,
+      deterrenceStep: 0.004,
+      civicOrderStep: 0.003,
+      maxBudgetTotalShare: 0.85,
+    },
+    passives: {
+      neutralIntegrity: 50,
+      neutralCompetence: 50,
+      neutralIdeology: 0,
+      ideologyMin: -1,
+      ideologyMax: 1,
+    },
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;

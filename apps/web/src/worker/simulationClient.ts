@@ -1,5 +1,7 @@
 import {
   isSimulationResponse,
+  type ApplyCabinetActionPayload,
+  type ApplyLegislativeActionPayload,
   type InitWorldPayload,
   type MarkInboxReadPayload,
   type SimulationErrorCode,
@@ -37,6 +39,8 @@ export interface SimulationClient {
   getSaveSnapshot(): Promise<SimulationSavePayload>;
   markInboxRead(payload: MarkInboxReadPayload): Promise<SimulationStatePayload>;
   continueGame(): Promise<SimulationStatePayload>;
+  applyLegislativeAction?(payload: ApplyLegislativeActionPayload): Promise<SimulationStatePayload>;
+  applyCabinetAction?(payload: ApplyCabinetActionPayload): Promise<SimulationStatePayload>;
   dispose(): void;
 }
 
@@ -219,6 +223,22 @@ class SimulationClientImpl implements SimulationClient {
 
   continueGame(): Promise<SimulationStatePayload> {
     return this.request((requestId) => ({ type: "CONTINUE_GAME", requestId }), expectState);
+  }
+
+  applyLegislativeAction(
+    payload: ApplyLegislativeActionPayload,
+  ): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "APPLY_LEGISLATIVE_ACTION", requestId, payload }),
+      expectState,
+    );
+  }
+
+  applyCabinetAction(payload: ApplyCabinetActionPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "APPLY_CABINET_ACTION", requestId, payload }),
+      expectState,
+    );
   }
 
   dispose(): void {
