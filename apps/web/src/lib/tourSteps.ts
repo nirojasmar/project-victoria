@@ -98,6 +98,29 @@ export const TAB_TOUR_STEPS: Record<DashboardTab, readonly TabTourStep[]> = {
       placement: "top",
     },
   ],
+  congress: [
+    {
+      id: "header",
+      targetId: "congress-header",
+      title: "Composición parlamentaria",
+      body: "Consulta el régimen, las próximas elecciones y los escaños, ideología y lealtad de cada facción en las cámaras.",
+      placement: "bottom",
+    },
+    {
+      id: "bill",
+      targetId: "congress-bill",
+      title: "Proyecto de ley activo",
+      body: "Sigue las etapas de tramitación, la proyección de voto con su desglose causal y las concesiones o sobornos disponibles.",
+      placement: "top",
+    },
+    {
+      id: "catalog",
+      targetId: "congress-catalog",
+      title: "Catálogo de reformas",
+      body: "Revisa las alternativas de cada área, sus efectos y costes, y presenta una nueva reforma cuando no haya otra en tramitación.",
+      placement: "top",
+    },
+  ],
   trade: [
     {
       id: "panel",
@@ -168,6 +191,7 @@ const TOUR_TABS: readonly DashboardTab[] = [
   "inbox",
   "economy",
   "budget",
+  "congress",
   "trade",
   "journal",
   "charts",

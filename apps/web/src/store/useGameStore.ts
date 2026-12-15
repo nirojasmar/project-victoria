@@ -27,7 +27,7 @@ import {
 export const MVP_GOAL_WEEKS = 480;
 
 export type GameScreen = "select_country" | "dashboard";
-export type DashboardTab = "overview" | "inbox" | "economy" | "budget" | "trade" | "journal" | "charts";
+export type DashboardTab = "overview" | "inbox" | "economy" | "budget" | "congress" | "trade" | "journal" | "charts";
 export type SimulationSpeed = 1 | 2 | 4;
 
 /** Datos necesarios para iniciar una partida nueva. */
