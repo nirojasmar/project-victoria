@@ -1,8 +1,10 @@
 import { RAW_REFORM_LAWS } from "@victoria/data";
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { assertFinite, clamp } from "../core/math";
+import type { Rng } from "../core/rng";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CabinetState } from "../schema/cabinet";
+import type { InboxMessage } from "../schema/inbox";
 import type { StructuralModifier } from "../schema/journal";
 import {
   ReformLawSchema,
@@ -57,7 +59,59 @@ export interface LegislationStepResult {
   support?: BillSupportEstimate;
   promulgatedLaw?: ReformLaw;
   approvalMetric?: TrackedMetric;
+  scandal?: LegislativeScandal;
 }
+
+/** Acción discreta del jugador o de la IA sobre la tramitación en curso. */
+export type LegislativeAction =
+  | { type: "propose_law"; lawId: string }
+  | { type: "withdraw_bill" }
+  | { type: "offer_concession"; factionId: string }
+  | { type: "bribe_faction"; factionId: string };
+
+export interface LegislativeActionOptions {
+  catalog?: ReformCatalog;
+  config?: EngineConfig;
+  /** Integridad media del gabinete en 0-100; agrava el riesgo de soborno. */
+  cabinetIntegrity?: number;
+}
+
+/** Compromiso temporal que el llamador debe materializar en el mundo. */
+export interface ConcessionGrant {
+  factionId: string;
+  durationWeeks: number;
+  modifier: StructuralModifier;
+}
+
+/** Bandera narrativa y métricas del escándalo legislativo. */
+export interface LegislativeScandal {
+  flag: string;
+  message: InboxMessage;
+  approvalMetric: TrackedMetric;
+  stabilityMetric: TrackedMetric;
+}
+
+export interface LegislativeActionResult {
+  country: CountryRuntimeState;
+  parliament: ParliamentState;
+  activeBill?: ActiveBill;
+  action: LegislativeAction;
+  applied: boolean;
+  reason?: string;
+  approvalMetric?: TrackedMetric;
+  /** Desembolso fiscal directo que el llamador debe aplicar (miles de millones USD). */
+  bribeCostBillionsUsd?: number;
+  concession?: ConcessionGrant;
+}
+
+export interface LegislativeScandalContext {
+  tick?: number;
+  date?: string;
+}
+
+/** Bandera narrativa que habilita la cadena de escándalo en `dynamic_events`. */
+export const LEGISLATIVE_CORRUPTION_FLAG = "legislative_corruption_scandal";
+const LEGISLATIVE_SCANDAL_EVENT_ID = "legislative_corruption_scandal";
 
 /** Prefijo estable del modificador estructural de una ley vigente. */
 export function lawModifierId(category: ReformCategoryId): string {
@@ -435,6 +489,340 @@ function promulgateLaw(
   };
 }
 
+function noOpAction(
+  country: CountryRuntimeState,
+  parliament: ParliamentState,
+  activeBill: ActiveBill | undefined,
+  action: LegislativeAction,
+  reason: string,
+): LegislativeActionResult {
+  return {
+    country,
+    parliament,
+    action,
+    applied: false,
+    reason,
+    ...(activeBill === undefined ? {} : { activeBill: copyBill(activeBill) }),
+  };
+}
+
+/**
+ * Aplica una acción legislativa puntual sin avanzar la semana.
+ *
+ * `propose_law` y `withdraw_bill` operan sobre el proyecto; las concesiones
+ * compran apoyo limpio y los sobornos compran más apoyo a cambio de riesgo de
+ * escándalo y un desembolso fiscal que el llamador debe registrar.
+ */
+export function applyLegislativeAction(
+  country: CountryRuntimeState,
+  parliament: ParliamentState,
+  activeBill: ActiveBill | undefined,
+  action: LegislativeAction,
+  options: LegislativeActionOptions = {},
+): LegislativeActionResult {
+  const config = options.config ?? ENGINE_CONFIG;
+  const catalog = options.catalog ?? DEFAULT_REFORM_CATALOG;
+  const nextCountry = copyCountry(country);
+  const nextParliament = copyParliament(parliament);
+
+  switch (action.type) {
+    case "propose_law": {
+      if (activeBill !== undefined) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "active_bill_exists");
+      }
+      const law = catalog[action.lawId];
+      if (law === undefined) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "unknown_law");
+      }
+      if (nextParliament.activeLaws[law.category] === law.id) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "law_already_active");
+      }
+      return {
+        country: nextCountry,
+        parliament: nextParliament,
+        activeBill: {
+          lawId: law.id,
+          category: law.category,
+          stage: "study",
+          weeksInStage: 0,
+          supportBonus: 0,
+          concessionsApplied: [],
+          bribeCount: 0,
+          scandalRisk: 0,
+        },
+        action,
+        applied: true,
+      };
+    }
+
+    case "withdraw_bill": {
+      if (activeBill === undefined) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "no_active_bill");
+      }
+      const penalty = assertFinite(
+        config.legislation.withdrawApprovalPenalty,
+        "legislation.withdrawApprovalPenalty",
+      );
+      const approval = assertFinite(
+        nextCountry.politics.governmentApproval,
+        `country(${nextCountry.id}).politics.governmentApproval`,
+      );
+      const approvalMetric = createTrackedMetric(
+        approval,
+        [{ id: "bill_withdrawn", label: "Retirada voluntaria del proyecto", delta: -penalty }],
+        [config.politics.minIndex, config.politics.maxIndex] as const,
+      );
+      return {
+        country: {
+          ...nextCountry,
+          politics: { ...nextCountry.politics, governmentApproval: approvalMetric.value },
+        },
+        parliament: nextParliament,
+        action,
+        applied: true,
+        approvalMetric,
+      };
+    }
+
+    case "offer_concession": {
+      if (activeBill === undefined) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "no_active_bill");
+      }
+      if (!nextParliament.factions.some((faction) => faction.id === action.factionId)) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "unknown_faction");
+      }
+      if (activeBill.concessionsApplied.includes(action.factionId)) {
+        return noOpAction(
+          nextCountry,
+          nextParliament,
+          activeBill,
+          action,
+          "concession_already_applied",
+        );
+      }
+      const supportBonus = assertFinite(
+        config.legislation.concessionSupportBonus,
+        "legislation.concessionSupportBonus",
+      );
+      const durationWeeks = assertFinite(
+        config.legislation.concessionDurationWeeks,
+        "legislation.concessionDurationWeeks",
+      );
+      const stabilityEffect = assertFinite(
+        config.legislation.concessionStabilityEffect,
+        "legislation.concessionStabilityEffect",
+      );
+      const bill = copyBill(activeBill);
+      bill.supportBonus = assertFinite(
+        bill.supportBonus + supportBonus,
+        `activeBill(${bill.lawId}).supportBonus`,
+      );
+      bill.concessionsApplied.push(action.factionId);
+      return {
+        country: nextCountry,
+        parliament: nextParliament,
+        activeBill: bill,
+        action,
+        applied: true,
+        concession: {
+          factionId: action.factionId,
+          durationWeeks,
+          modifier: {
+            id: `concession:${action.factionId}`,
+            name: "Concesión parlamentaria",
+            description: "Compromiso temporal de gasto social a cambio de apoyo legislativo.",
+            severity: 1,
+            effects: { stability: stabilityEffect },
+            isRemovable: true,
+          },
+        },
+      };
+    }
+
+    case "bribe_faction": {
+      if (activeBill === undefined) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "no_active_bill");
+      }
+      if (!nextParliament.factions.some((faction) => faction.id === action.factionId)) {
+        return noOpAction(nextCountry, nextParliament, activeBill, action, "unknown_faction");
+      }
+      const supportBonus = assertFinite(
+        config.legislation.bribeSupportBonus,
+        "legislation.bribeSupportBonus",
+      );
+      const cost = assertFinite(
+        config.legislation.bribeCostBillionsUsd,
+        "legislation.bribeCostBillionsUsd",
+      );
+      const riskIncrement = assertFinite(
+        config.legislation.bribeScandalRiskIncrement,
+        "legislation.bribeScandalRiskIncrement",
+      );
+      const neutralIntegrity = assertFinite(
+        config.legislation.bribeCabinetIntegrityNeutral,
+        "legislation.bribeCabinetIntegrityNeutral",
+      );
+      const lowIntegrityMultiplier = assertFinite(
+        config.legislation.bribeLowIntegrityRiskMultiplier,
+        "legislation.bribeLowIntegrityRiskMultiplier",
+      );
+      const cabinetIntegrity = clamp(
+        assertFinite(
+          options.cabinetIntegrity ?? neutralIntegrity,
+          "legislation.cabinetIntegrity",
+        ),
+        config.politics.minIndex,
+        config.politics.maxIndex,
+      );
+      const integrityFactor =
+        cabinetIntegrity < neutralIntegrity
+          ? 1 + ((neutralIntegrity - cabinetIntegrity) / neutralIntegrity) * lowIntegrityMultiplier
+          : 1;
+      const bill = copyBill(activeBill);
+      bill.supportBonus = assertFinite(
+        bill.supportBonus + supportBonus,
+        `activeBill(${bill.lawId}).supportBonus`,
+      );
+      bill.bribeCount = assertFinite(
+        bill.bribeCount + 1,
+        `activeBill(${bill.lawId}).bribeCount`,
+      );
+      bill.scandalRisk = clamp(
+        assertFinite(activeBill.scandalRisk, `activeBill(${bill.lawId}).scandalRisk`) +
+          riskIncrement * integrityFactor,
+        0,
+        1,
+      );
+      return {
+        country: nextCountry,
+        parliament: nextParliament,
+        activeBill: bill,
+        action,
+        applied: true,
+        bribeCostBillionsUsd: cost,
+      };
+    }
+
+    default: {
+      const exhaustive: never = action;
+      throw new RangeError(`Acción legislativa desconocida: ${JSON.stringify(exhaustive)}`);
+    }
+  }
+}
+
+function evaluateLegislativeScandal(
+  country: CountryRuntimeState,
+  bill: ActiveBill,
+  config: EngineConfig,
+  rng: Rng | undefined,
+  context: LegislativeScandalContext | undefined,
+): { country: CountryRuntimeState; bill: ActiveBill; scandal?: LegislativeScandal } {
+  const eligibleStage =
+    bill.stage === "debate" || bill.stage === "lower_chamber" || bill.stage === "upper_chamber";
+  if (rng === undefined || !eligibleStage) {
+    return { country, bill };
+  }
+  const risk = assertFinite(bill.scandalRisk, `activeBill(${bill.lawId}).scandalRisk`);
+  if (risk <= 0) {
+    return { country, bill };
+  }
+  const scale = assertFinite(
+    config.legislation.scandalWeeklyProbabilityScale,
+    "legislation.scandalWeeklyProbabilityScale",
+  );
+  const probability = clamp(risk * scale, 0, 1);
+  const roll = assertFinite(rng.next(), "stepLegislation.rng.next()");
+  if (roll >= probability) {
+    return { country, bill };
+  }
+
+  const approvalPenalty = assertFinite(
+    config.legislation.scandalApprovalPenalty,
+    "legislation.scandalApprovalPenalty",
+  );
+  const stabilityPenalty = assertFinite(
+    config.legislation.scandalStabilityPenalty,
+    "legislation.scandalStabilityPenalty",
+  );
+  const approvalMetric = createTrackedMetric(
+    assertFinite(
+      country.politics.governmentApproval,
+      `country(${country.id}).politics.governmentApproval`,
+    ),
+    [
+      {
+        id: LEGISLATIVE_CORRUPTION_FLAG,
+        label: "Escándalo de corrupción legislativa",
+        delta: -approvalPenalty,
+      },
+    ],
+    [config.politics.minIndex, config.politics.maxIndex] as const,
+  );
+  const stabilityMetric = createTrackedMetric(
+    assertFinite(
+      country.politics.socialStability,
+      `country(${country.id}).politics.socialStability`,
+    ),
+    [
+      {
+        id: `${LEGISLATIVE_CORRUPTION_FLAG}_stability`,
+        label: "Escándalo de corrupción legislativa",
+        delta: -stabilityPenalty,
+      },
+    ],
+    [config.politics.minIndex, config.politics.maxIndex] as const,
+  );
+  const tick = context?.tick ?? 0;
+  if (!Number.isInteger(tick) || tick < 0) {
+    throw new RangeError("legislation.scandal.tick debe ser un entero no negativo");
+  }
+  const message: InboxMessage = {
+    id: `${LEGISLATIVE_SCANDAL_EVENT_ID}:${bill.lawId}:${tick}`,
+    tick,
+    date: context?.date ?? "Sesión parlamentaria",
+    category: "crisis",
+    sender: "interior_seguridad",
+    title: "Escándalo de corrupción legislativa",
+    body: `Una investigación revela pagos para asegurar apoyo al proyecto "${bill.lawId}". El gobierno pierde ${approvalPenalty} puntos de aprobación y la calle eleva la tensión.`,
+    severity: "critical",
+    read: false,
+    linkedEventId: LEGISLATIVE_SCANDAL_EVENT_ID,
+  };
+  const nextBill = copyBill(bill);
+  nextBill.scandalRisk = clamp(
+    assertFinite(
+      config.legislation.scandalRiskAfterEruption,
+      "legislation.scandalRiskAfterEruption",
+    ),
+    0,
+    1,
+  );
+  return {
+    country: {
+      ...country,
+      politics: {
+        ...country.politics,
+        governmentApproval: approvalMetric.value,
+        socialStability: stabilityMetric.value,
+      },
+    },
+    bill: nextBill,
+    scandal: {
+      flag: LEGISLATIVE_CORRUPTION_FLAG,
+      message,
+      approvalMetric,
+      stabilityMetric,
+    },
+  };
+}
+
+function attachScandal(
+  result: LegislationStepResult,
+  scandal: LegislativeScandal | undefined,
+): LegislationStepResult {
+  return scandal === undefined ? result : { ...result, scandal };
+}
+
 /**
  * Avanza un tick semanal la tramitación legislativa de un país.
  *
@@ -454,8 +842,10 @@ export function stepLegislation(
   catalog: ReformCatalog = DEFAULT_REFORM_CATALOG,
   config: EngineConfig = ENGINE_CONFIG,
   cabinet?: CabinetState,
+  rng?: Rng,
+  scandalContext?: LegislativeScandalContext,
 ): LegislationStepResult {
-  const nextCountry = copyCountry(country);
+  let nextCountry = copyCountry(country);
   const nextParliament = copyParliament(parliament);
 
   if (activeBill === undefined) {
@@ -466,7 +856,7 @@ export function stepLegislation(
     };
   }
 
-  const bill = copyBill(activeBill);
+  let bill = copyBill(activeBill);
   const law = catalog[bill.lawId];
   if (law === undefined) {
     throw new RangeError(`Ley desconocida en activeBill: ${bill.lawId}`);
@@ -494,59 +884,97 @@ export function stepLegislation(
     throw new RangeError(`law(${law.id}).baseWeeksPerStage debe ser un entero positivo`);
   }
 
-  const support = estimateBillSupport(country, parliament, bill, law, config, cabinet);
+  const scandalEvaluation = evaluateLegislativeScandal(
+    nextCountry,
+    bill,
+    config,
+    rng,
+    scandalContext,
+  );
+  nextCountry = scandalEvaluation.country;
+  bill = scandalEvaluation.bill;
+  const scandal = scandalEvaluation.scandal;
+
+  const support = estimateBillSupport(nextCountry, nextParliament, bill, law, config, cabinet);
 
   const weeksAfterTick = weeksInStage + 1;
   if (weeksAfterTick < weeksPerStage) {
-    return {
-      country: nextCountry,
-      parliament: nextParliament,
-      activeBill: { ...bill, weeksInStage: weeksAfterTick },
-      status: "in_progress",
-      support,
-    };
+    return attachScandal(
+      {
+        country: nextCountry,
+        parliament: nextParliament,
+        activeBill: { ...bill, weeksInStage: weeksAfterTick },
+        status: "in_progress",
+        support,
+      },
+      scandal,
+    );
   }
 
   switch (bill.stage) {
     case "study":
-      return {
-        country: nextCountry,
-        parliament: nextParliament,
-        activeBill: { ...bill, stage: "debate", weeksInStage: 0 },
-        status: "in_progress",
-        support,
-      };
-    case "debate":
-      return {
-        country: nextCountry,
-        parliament: nextParliament,
-        activeBill: { ...bill, stage: "lower_chamber", weeksInStage: 0 },
-        status: "in_progress",
-        support,
-      };
-    case "lower_chamber": {
-      if (!support.lowerChamber.passes) {
-        return rejectBill(nextCountry, nextParliament, support, config);
-      }
-      if (parliament.hasUpperChamber) {
-        return {
+      return attachScandal(
+        {
           country: nextCountry,
           parliament: nextParliament,
-          activeBill: { ...bill, stage: "upper_chamber", weeksInStage: 0 },
+          activeBill: { ...bill, stage: "debate", weeksInStage: 0 },
           status: "in_progress",
           support,
-        };
+        },
+        scandal,
+      );
+    case "debate":
+      return attachScandal(
+        {
+          country: nextCountry,
+          parliament: nextParliament,
+          activeBill: { ...bill, stage: "lower_chamber", weeksInStage: 0 },
+          status: "in_progress",
+          support,
+        },
+        scandal,
+      );
+    case "lower_chamber": {
+      if (!support.lowerChamber.passes) {
+        return attachScandal(
+          rejectBill(nextCountry, nextParliament, support, config),
+          scandal,
+        );
       }
-      return promulgateLaw(nextCountry, nextParliament, law, support);
+      if (parliament.hasUpperChamber) {
+        return attachScandal(
+          {
+            country: nextCountry,
+            parliament: nextParliament,
+            activeBill: { ...bill, stage: "upper_chamber", weeksInStage: 0 },
+            status: "in_progress",
+            support,
+          },
+          scandal,
+        );
+      }
+      return attachScandal(
+        promulgateLaw(nextCountry, nextParliament, law, support),
+        scandal,
+      );
     }
     case "upper_chamber": {
       if (!parliament.hasUpperChamber) {
-        return promulgateLaw(nextCountry, nextParliament, law, support);
+        return attachScandal(
+          promulgateLaw(nextCountry, nextParliament, law, support),
+          scandal,
+        );
       }
       if (support.upperChamber === undefined || !support.upperChamber.passes) {
-        return rejectBill(nextCountry, nextParliament, support, config);
+        return attachScandal(
+          rejectBill(nextCountry, nextParliament, support, config),
+          scandal,
+        );
       }
-      return promulgateLaw(nextCountry, nextParliament, law, support);
+      return attachScandal(
+        promulgateLaw(nextCountry, nextParliament, law, support),
+        scandal,
+      );
     }
   }
 }

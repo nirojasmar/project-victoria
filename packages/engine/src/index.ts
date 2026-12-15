@@ -33,6 +33,7 @@ export * from "./systems/globalMarkets";
 export * from "./systems/inflation";
 export * from "./systems/inbox";
 export * from "./systems/infrastructure";
+export * from "./systems/elections";
 export * from "./systems/interactiveEvents";
 export * from "./systems/investment";
 export * from "./systems/journal";

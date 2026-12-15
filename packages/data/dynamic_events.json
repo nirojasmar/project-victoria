@@ -2271,6 +2271,172 @@
           ]
         }
       ]
+    },
+    {
+      "id": "legislative_corruption_scandal",
+      "title": "Escándalo de corrupción legislativa",
+      "description": "La prensa revela pagos y concesiones irregulares para asegurar votos en el Congreso.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "governmentApproval",
+          "operator": "<=",
+          "threshold": 45,
+          "label": "El gobierno llega debilitado al escándalo"
+        },
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 65,
+          "label": "La tensión social amplifica la crisis"
+        }
+      ],
+      "weeklyProbability": 0.02,
+      "cooldownWeeks": 20,
+      "forbidsFlags": [
+        "legislative_corruption_active",
+        "legislative_corruption_resolved"
+      ],
+      "chainId": "legislative_corruption",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "open_investigation",
+          "label": "Abrir una investigación independiente",
+          "description": "Se aparta a los implicados y se entrega el caso a una comisión externa.",
+          "tradeoffSummary": "Restaura credibilidad con coste político y meses de incertidumbre.",
+          "effects": {
+            "governmentApprovalDelta": -2,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "legislative_corruption_active"
+          ],
+          "nextEventId": "legislative_corruption_investigation",
+          "chainDelayWeeks": 4
+        },
+        {
+          "id": "contain_scandal",
+          "label": "Contener el escándalo en el gabinete",
+          "description": "El Ejecutivo reasigna ministros y niega la trama ante la opinión pública.",
+          "tradeoffSummary": "Evita la investigación externa a cambio de más sospecha social.",
+          "effects": {
+            "governmentApprovalDelta": -1,
+            "socialStabilityDelta": -2
+          },
+          "setsFlags": [
+            "legislative_corruption_active"
+          ],
+          "nextEventId": "legislative_corruption_containment",
+          "chainDelayWeeks": 4
+        }
+      ]
+    },
+    {
+      "id": "legislative_corruption_investigation",
+      "title": "Conclusión de la investigación legislativa",
+      "description": "La comisión presenta pruebas sobre la red de sobornos y define responsabilidades.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "legislative_corruption_active"
+      ],
+      "forbidsFlags": [
+        "legislative_corruption_resolved"
+      ],
+      "chainId": "legislative_corruption",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "publish_findings",
+          "label": "Publicar todas las conclusiones",
+          "description": "Se difunden los nombres de los implicados y se abre un proceso penal.",
+          "tradeoffSummary": "Limpia las instituciones con un golpe inmediato a la estabilidad.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": -1,
+            "securityIndexDelta": 1
+          },
+          "setsFlags": [
+            "legislative_corruption_resolved"
+          ],
+          "clearsFlags": [
+            "legislative_corruption_active"
+          ]
+        },
+        {
+          "id": "prosecute_network",
+          "label": "Procesar a toda la red",
+          "description": "La justicia actúa contra intermediarios, empresarios y funcionarios implicados.",
+          "tradeoffSummary": "Refuerza el Estado de derecho con coste fiscal y político.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "legislative_corruption_resolved"
+          ],
+          "clearsFlags": [
+            "legislative_corruption_active"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "legislative_corruption_containment",
+      "title": "Supervivencia política tras el escándalo",
+      "description": "El Gobierno mide si logró contener la trama o si la presión social desborda el gabinete.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "legislative_corruption_active"
+      ],
+      "forbidsFlags": [
+        "legislative_corruption_resolved"
+      ],
+      "chainId": "legislative_corruption",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "reshuffle_cabinet",
+          "label": "Recomponer el gabinete",
+          "description": "Se sustituyen los ministros señalados y se anuncia un pacto de transparencia.",
+          "tradeoffSummary": "Recupera algo de estabilidad con pérdida de capital político.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "legislative_corruption_resolved"
+          ],
+          "clearsFlags": [
+            "legislative_corruption_active"
+          ]
+        },
+        {
+          "id": "protect_ministers",
+          "label": "Proteger a los ministros señalados",
+          "description": "El Ejecutivo cierra filas y acusa a la prensa de una campaña coordinada.",
+          "tradeoffSummary": "Mantiene la lealtad interna con un fuerte desgaste público.",
+          "effects": {
+            "governmentApprovalDelta": -3,
+            "socialStabilityDelta": -2
+          },
+          "setsFlags": [
+            "legislative_corruption_resolved"
+          ],
+          "clearsFlags": [
+            "legislative_corruption_active"
+          ]
+        }
+      ]
     }
   ]
 }
