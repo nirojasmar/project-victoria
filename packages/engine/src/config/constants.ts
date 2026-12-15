@@ -206,8 +206,8 @@ export const ENGINE_CONFIG = {
     production: {
       /** Utilización objetivo de la capacidad instalada. */
       utilization: 0.85,
-      /** Penalización de eficiencia por fracción de insumos no cubierta. */
-      shortagePenaltyStrength: 1,
+      /** Penalización de eficiencia por fracción de insumos no cubierta (calibrada a 480 semanas). */
+      shortagePenaltyStrength: 0.2,
       minEfficiency: 0.2,
     },
     demand: {
@@ -899,7 +899,8 @@ export const ENGINE_CONFIG = {
       resourceSubsidyStep: 0.002,
       resourceSubsidyCutStep: 0.003,
       maxResourceTariff: 0.3,
-      maxResourceSubsidy: 0.02,
+      /** Techo de subsidio por recurso; evita espiral fiscal del gabinete a 480 semanas. */
+      maxResourceSubsidy: 0.005,
       industrialResources: ["minerals", "materials", "machinery", "electronics"],
       strategicResources: ["food", "energy", "pharma", "armaments"],
     },
@@ -927,7 +928,8 @@ export const ENGINE_CONFIG = {
       adminJusticeStep: 0.002,
       deterrenceStep: 0.004,
       civicOrderStep: 0.003,
-      maxBudgetTotalShare: 0.85,
+      /** Cap total de gasto público bajo mandato de seguridad; contiene defensa en países en crisis. */
+      maxBudgetTotalShare: 0.3,
     },
     passives: {
       neutralIntegrity: 50,

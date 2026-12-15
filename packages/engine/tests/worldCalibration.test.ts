@@ -18,6 +18,7 @@ import { createRng } from "../src/core/rng";
 import { createInitialWorldState } from "../src/core/initWorldState";
 import { stepWorld } from "../src/core/stepWorld";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
+import { RESOURCE_IDS } from "../src/schema/resources";
 import {
   WorldEventCatalogSchema,
   type WorldEventCatalog,
@@ -207,6 +208,17 @@ describe.each(["sandbox", "historical_2022"] as const)(
       expect(cagr).toBeGreaterThan(0.015);
       expect(cagr).toBeLessThan(0.035);
       expect(final.fiscal.reservesBillionsUsd).toBeGreaterThan(0);
+    });
+
+    it("mantiene los precios de recursos diferenciados sin saturar las cotas", () => {
+      const prices = RESOURCE_IDS.map((id) => scenario.final.global.resourcePrices?.[id] ?? NaN);
+      for (const [index, id] of RESOURCE_IDS.entries()) {
+        const price = prices[index] ?? NaN;
+        expect(Number.isFinite(price), `${id} finito`).toBe(true);
+        expect(price, `${id} sobre piso`).toBeGreaterThan(40);
+        expect(price, `${id} bajo techo`).toBeLessThan(250);
+      }
+      expect(Math.max(...prices) - Math.min(...prices)).toBeGreaterThanOrEqual(25);
     });
 
     it("es determinista y numéricamente segura", () => {
