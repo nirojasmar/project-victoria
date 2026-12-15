@@ -726,6 +726,8 @@ export function stepWorld(
     const existingFlags = events.world.eventFlags[id] ?? [];
     let flags: readonly string[] = existingFlags;
     let scandalThisTick = false;
+    const legislativeApprovalMetrics: TrackedMetric[] = [];
+    const legislativeStabilityMetrics: TrackedMetric[] = [];
 
     if (baseParliament !== undefined) {
       let workingParliament: ParliamentState = baseParliament;
@@ -744,6 +746,9 @@ export function stepWorld(
         legislationCountry = actionResult.country;
         workingParliament = actionResult.parliament;
         activeBill = actionResult.activeBill;
+        if (actionResult.approvalMetric !== undefined) {
+          legislativeApprovalMetrics.push(actionResult.approvalMetric);
+        }
         if (actionResult.applied && actionResult.bribeCostBillionsUsd !== undefined) {
           bribeCostBillions += actionResult.bribeCostBillionsUsd;
         }
@@ -782,10 +787,15 @@ export function stepWorld(
         activeBill = legislation.activeBill;
         if (legislation.scandal !== undefined) {
           scandalThisTick = true;
+          legislativeApprovalMetrics.push(legislation.scandal.approvalMetric);
+          legislativeStabilityMetrics.push(legislation.scandal.stabilityMetric);
           if (isPlayer) extraInboxMessages.push(legislation.scandal.message);
           if (!flags.includes(legislation.scandal.flag)) {
             flags = [...flags, legislation.scandal.flag];
           }
+        }
+        if (legislation.approvalMetric !== undefined) {
+          legislativeApprovalMetrics.push(legislation.approvalMetric);
         }
       }
       parliamentAfterLegislation = workingParliament;
@@ -841,7 +851,7 @@ export function stepWorld(
       if (elections.held && elections.message !== undefined && isPlayer) {
         extraInboxMessages.push(elections.message);
       }
-      if (recentScandal && !scandalThisTick) {
+      if (elections.held && recentScandal && !scandalThisTick) {
         flags = flags.filter((flag) => flag !== LEGISLATIVE_CORRUPTION_FLAG);
       }
       finalParliaments[id] = parliamentAfterLegislation;
@@ -859,6 +869,15 @@ export function stepWorld(
     const journal = stepJournal(crises.country, config);
 
     finalCountries[id] = journal.country;
+    const politicsRange = [config.politics.minIndex, config.politics.maxIndex] as const;
+    const approvalAfterPolitics = [
+      ...legislativeApprovalMetrics,
+      politics.governmentApproval,
+    ].reduce((merged, metric) => mergeCrisisMetric(merged, metric, politicsRange));
+    const stabilityAfterPolitics = [
+      ...legislativeStabilityMetrics,
+      politics.socialStability,
+    ].reduce((merged, metric) => mergeCrisisMetric(merged, metric, politicsRange));
     countryReports[id] = {
       gdp: mergeCrisisMetric(stage.economy.gdpMetric, crises.metrics.gdp),
       inflationRate: inflation.inflationMetric,
@@ -871,14 +890,14 @@ export function stepWorld(
         [config.investmentClimate.minIndex, config.investmentClimate.maxIndex],
       ),
       governmentApproval: mergeCrisisMetric(
-        politics.governmentApproval,
+        approvalAfterPolitics,
         crises.metrics.governmentApproval,
-        [config.politics.minIndex, config.politics.maxIndex],
+        politicsRange,
       ),
       socialStability: mergeCrisisMetric(
-        politics.socialStability,
+        stabilityAfterPolitics,
         crises.metrics.socialStability,
-        [config.politics.minIndex, config.politics.maxIndex],
+        politicsRange,
       ),
       fiscalBalance: fiscal.fiscalBalanceMetric,
       infrastructure: averageInfrastructureMetric(stage.infrastructure.metrics, config),

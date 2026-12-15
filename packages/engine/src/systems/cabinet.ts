@@ -395,9 +395,9 @@ export interface CabinetPassives {
   ideology: CabinetIdeologyPassives;
 }
 
-function computeCabinetPassives(
+export function computeCabinetPassives(
   cabinet: CabinetState,
-  config: EngineConfig,
+  config: EngineConfig = ENGINE_CONFIG,
 ): CabinetPassives {
   const passives = config.cabinet.passives;
   const indexRange = [config.politics.minIndex, config.politics.maxIndex] as const;

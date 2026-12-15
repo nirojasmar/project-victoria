@@ -21,7 +21,7 @@ import {
   isDifficultyLevel,
   markInboxMessageRead,
   restoreRng,
-  stepCabinet,
+  computeCabinetPassives,
   stepWorld,
   type ActiveTemporaryModifier,
   type DynamicEventCatalog,
@@ -366,7 +366,8 @@ export class SimulationSession {
     if (countryId === undefined || country === undefined || parliament === undefined) {
       throw invalid("No hay país jugador con parlamento inicializado");
     }
-    const cabinetIntegrity = stepCabinet(active.world, countryId).cabinetPassives.averageIntegrity.value;
+    const cabinet = active.world.cabinet?.[countryId] ?? {};
+    const cabinetIntegrity = computeCabinetPassives(cabinet).averageIntegrity.value;
     const result = applyLegislativeAction(
       country,
       parliament,
