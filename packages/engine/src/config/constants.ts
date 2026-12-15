@@ -189,6 +189,87 @@ export const ENGINE_CONFIG = {
     },
   },
 
+  resources: {
+    /** Cotas de seguridad del precio global (índice base 100). */
+    priceMin: 40,
+    priceMax: 250,
+    /** Capacidad instalada inicial = PIB sectorial padre × dotación × esta constante. */
+    initialCapacityPerSectorGdp: 0.4,
+    profitability: {
+      /** Peso del costo de la receta de insumos sobre el precio de venta. */
+      inputCostWeight: 0.5,
+      /** Margen neutral del productor en puntos de índice. */
+      neutralMargin: 0,
+      marginSpan: 100,
+      signalBound: 2,
+    },
+    production: {
+      /** Utilización objetivo de la capacidad instalada. */
+      utilization: 0.85,
+      /** Penalización de eficiencia por fracción de insumos no cubierta. */
+      shortagePenaltyStrength: 1,
+      minEfficiency: 0.2,
+    },
+    demand: {
+      /** Crecimiento anual base de la demanda interna de cada recurso. */
+      baseGrowthAnnual: 0.02,
+    },
+    capacityGrowth: {
+      /** Crecimiento anual base de la capacidad instalada. */
+      baseGrowthAnnual: 0.01,
+      profitabilitySensitivity: 0.0005,
+      investmentClimateSensitivity: 0.0004,
+      infrastructureSensitivity: 0.0004,
+      /** Crecimiento semanal por punto de subsidio (fracción del PIB). */
+      subsidySensitivity: 0.02,
+      regulatoryWeekly: {
+        restrict: -0.001,
+        neutral: 0,
+        promote: 0.001,
+      },
+      neutralInvestmentClimate: 50,
+      investmentClimateSpan: 50,
+      neutralInfrastructure: 50,
+      infrastructureSpan: 50,
+      signalBound: 2,
+      /** Límites semanales de crecimiento/decrecimiento de la capacidad. */
+      minWeeklyGrowth: -0.006,
+      maxWeeklyGrowth: 0.006,
+    },
+    sectorProductivity: {
+      neutral: 1,
+      sensitivity: 0.5,
+      min: 0.5,
+      max: 1.5,
+      /** Pesos de salud de recursos por sector; cada fila suma 1. */
+      resourceWeights: {
+        agriculture: { food: 0.5, energy: 0.2, machinery: 0.15, materials: 0.1, pharma: 0.05 },
+        oilAndMining: { energy: 0.45, minerals: 0.4, machinery: 0.15 },
+        industry: {
+          materials: 0.3,
+          machinery: 0.25,
+          energy: 0.2,
+          minerals: 0.15,
+          electronics: 0.1,
+        },
+        services: {
+          energy: 0.35,
+          electronics: 0.25,
+          materials: 0.15,
+          machinery: 0.15,
+          food: 0.1,
+        },
+        technology: {
+          electronics: 0.35,
+          machinery: 0.2,
+          pharma: 0.2,
+          energy: 0.15,
+          materials: 0.1,
+        },
+      },
+    },
+  },
+
   labor: {
     okunCoefficient: 0.35,
     unemploymentMin: 0.015,
@@ -264,6 +345,40 @@ export const ENGINE_CONFIG = {
     structuralAnchorRate: 0.25,
     /** Annual speed at which level effects (exchange, oil, tariffs) converge. */
     levelEffectsRate: 1,
+  },
+
+  worldResourceTrade: {
+    /** Fracción de la oferta/demanda mundial que se intercambia bilateralmente. */
+    tradeOpennessShare: 0.25,
+    /** Peso de la afinidad comercial previa frente al reparto uniforme. */
+    affinityWeight: 0.75,
+    /** Penalizaciones multiplicativas por arancel promedio, arancel específico y fricción. */
+    avgTariffPenalty: 1.2,
+    resourceTariffPenalty: 1.5,
+    frictionPenalty: 1,
+    minTradeWeight: 0.05,
+    /** Dinámica semanal del precio global de cada recurso (índice base 100). */
+    priceBase: 100,
+    priceAdjustmentSensitivity: 0.02,
+    priceReversionWeekly: 0.01,
+    priceMin: 40,
+    priceMax: 250,
+    economyChannel: {
+      /** Sensibilidad semanal del crecimiento a la presión de costos importados. */
+      inputCostSensitivity: 0.0001,
+      /** Sensibilidad semanal del crecimiento a la contracción de insumos importados. */
+      inputContractionSensitivity: 0.001,
+      /**
+       * Sensibilidad semanal del crecimiento a la productividad de recursos.
+       * Se aplica de forma aditiva sobre `(multiplicador - 1)` para que el
+       * signo sea coherente aunque el crecimiento base sea negativo.
+       */
+      productivityGrowthSensitivity: 0.001,
+      /** Sensibilidad semanal del crecimiento a aranceles/fricciones sobre exportaciones. */
+      exportDemandSensitivity: 0.015,
+      /** Techo de exposición exportadora sectorial (valor exportado / PIB sectorial). */
+      maxSectorExportExposure: 2,
+    },
   },
 
   inflation: {

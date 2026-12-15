@@ -164,12 +164,47 @@ export function createResourceEndowmentMap(
   };
 }
 
+/** Estado semanal persistente de un recurso en unidades de producción. */
+export const ResourceStateSchema = z
+  .object({
+    /** Capacidad instalada en unidades de producción. */
+    capacity: finiteNumber.nonnegative(),
+    /** Producción efectiva del tick, ya penalizada por escasez de insumos. */
+    production: finiteNumber.nonnegative(),
+    /** Demanda interna en unidades de producción. */
+    demand: finiteNumber.nonnegative(),
+    /** Balanza neta del recurso: positivo = importaciones netas que suman disponibilidad. */
+    netTrade: finiteNumber,
+    /** Fracción de insumos no cubierta (0 = holgura, 1 = escasez total). */
+    inputShortage: share,
+  })
+  .strict();
+
+export type ResourceState = z.infer<typeof ResourceStateSchema>;
+
+/** Estado de los ocho recursos de un país; los huecos no se admiten en el mapa completo. */
+export const ResourceStateMapSchema = z
+  .object({
+    food: ResourceStateSchema,
+    energy: ResourceStateSchema,
+    minerals: ResourceStateSchema,
+    materials: ResourceStateSchema,
+    machinery: ResourceStateSchema,
+    pharma: ResourceStateSchema,
+    electronics: ResourceStateSchema,
+    armaments: ResourceStateSchema,
+  })
+  .strict();
+
+export type ResourceStateMap = z.infer<typeof ResourceStateMapSchema>;
+
 /** Bloque de recursos de un país dentro del estado del mundo. */
 export const CountryResourcesStateSchema = z
   .object({
     policies: ResourcePolicyMapSchema,
     // Default seguro para tests unitarios; los guardados 0.4.0 exigen el mapa completo.
     endowments: ResourceEndowmentMapSchema.default(() => createResourceEndowmentMap()),
+    states: ResourceStateMapSchema.default(() => createDefaultResourceStateMap()),
   })
   .strict();
 
@@ -189,6 +224,23 @@ export function createDefaultResourcePolicyMap(): ResourcePolicyMap {
     pharma: createDefaultResourcePolicy(),
     electronics: createDefaultResourcePolicy(),
     armaments: createDefaultResourcePolicy(),
+  };
+}
+
+export function createDefaultResourceState(): ResourceState {
+  return { capacity: 0, production: 0, demand: 0, netTrade: 0, inputShortage: 0 };
+}
+
+export function createDefaultResourceStateMap(): ResourceStateMap {
+  return {
+    food: createDefaultResourceState(),
+    energy: createDefaultResourceState(),
+    minerals: createDefaultResourceState(),
+    materials: createDefaultResourceState(),
+    machinery: createDefaultResourceState(),
+    pharma: createDefaultResourceState(),
+    electronics: createDefaultResourceState(),
+    armaments: createDefaultResourceState(),
   };
 }
 

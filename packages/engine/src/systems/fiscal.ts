@@ -10,6 +10,8 @@ import type {
 export interface FiscalTradeInput {
   /** Aranceles recaudados en el mes, en miles de millones USD. */
   tariffRevenueMonthly: number;
+  /** Subsidios productivos totales a recursos como fracción anual del PIB. */
+  resourceSubsidiesPctGdp?: number;
 }
 
 /** Resultado del paso mensual de finanzas públicas y deuda soberana. */
@@ -145,6 +147,15 @@ export function stepFiscal(
     ),
   );
 
+  const resourceSubsidiesShare = Math.max(
+    0,
+    assertFinite(
+      tradeResult.resourceSubsidiesPctGdp ?? 0,
+      `stepFiscal(${country.id}).resourceSubsidiesPctGdp`,
+    ),
+  );
+  const resourceSubsidiesMonthly = (safeGdp * resourceSubsidiesShare) / ticksPerYear;
+
   // Base imponible formal: la informalidad reduce la base, no las tasas.
   const formalBase =
     safeGdp * clamp(1 - fiscal.formalBaseInformalityDiscount * informalityRate, 0, 1);
@@ -209,7 +220,7 @@ export function stepFiscal(
   }
   const spendingMonthly = (safeGdp * budgetShare) / ticksPerYear;
   const interestMonthly = (previousDebt * previousYield) / ticksPerYear;
-  const expensesMonthly = spendingMonthly + interestMonthly;
+  const expensesMonthly = spendingMonthly + interestMonthly + resourceSubsidiesMonthly;
 
   // El saldo es un flujo mensual: se traza contra una base neutral de 0.
   const fiscalBalanceMetric = createTrackedMetric(0, [
@@ -236,6 +247,11 @@ export function stepFiscal(
     },
     { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
     ...structuralRevenue,
+    {
+      id: "resource_subsidies",
+      label: "Subsidios a recursos",
+      delta: -resourceSubsidiesMonthly,
+    },
     { id: "public_spending", label: "Gasto público", delta: -spendingMonthly },
     { id: "interest_service", label: "Servicio de la deuda", delta: -interestMonthly },
   ]);

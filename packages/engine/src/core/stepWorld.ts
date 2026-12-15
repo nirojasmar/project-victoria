@@ -16,6 +16,12 @@ import type {
 } from "../schema/interactiveEvents";
 import type { WorldEventCatalog } from "../schema/worldEvents";
 import {
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+  createDefaultResourceStateMap,
+  type CountryResourcesState,
+} from "../schema/resources";
+import {
   assertCountryId,
   type CountryId,
   type GameOverState,
@@ -39,8 +45,15 @@ import { stepJournal } from "../systems/journal";
 import { stepLabor, type LaborStepResult } from "../systems/labor";
 import { applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
+import {
+  createDefaultResourceCatalogMap,
+  stepResources,
+  type ResourceCatalogMap,
+  type ResourcesStepResult,
+} from "../systems/resources";
 import { stepSecurity } from "../systems/security";
 import { sampleGlobalStochastics } from "../systems/stochastic";
+import { stepWorldResourceTrade } from "../systems/worldResourceTrade";
 import { stepWorldTrade } from "../systems/worldTrade";
 import { historyDate } from "./history";
 import { annualToWeeklyRate, assertFinite } from "./math";
@@ -61,6 +74,8 @@ export interface WorldStepOptions {
   eventChoices?: Record<string, string>;
   /** Catálogo de plantillas del Buzón; sin él se usan textos fallback. */
   newsTemplates?: NewsTemplateCatalog;
+  /** Catálogo de recursos; sin él se usa el catálogo por defecto. */
+  resourceCatalog?: ResourceCatalogMap;
 }
 
 /** Resultado de un tick mundial. */
@@ -102,11 +117,39 @@ interface PreTradeStage {
   investmentClimate: TrackedMetric;
   economy: EconomyStepResult;
   labor: LaborStepResult;
+  resources: ResourcesStepResult;
+  taxChangeDelta: number;
+}
+
+interface PreTradeBase {
+  country: CountryRuntimeState;
+  infrastructure: InfrastructureStepResult;
+  investmentClimate: TrackedMetric;
+  resources: ResourcesStepResult;
   taxChangeDelta: number;
 }
 
 /** Crisis cuya actividad sostenida termina la partida del jugador. */
 const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
+
+const DEFAULT_RESOURCE_CATALOG = createDefaultResourceCatalogMap();
+
+function emptyCountryResources(): CountryResourcesState {
+  return {
+    policies: createDefaultResourcePolicyMap(),
+    endowments: {
+      food: 0,
+      energy: 0,
+      minerals: 0,
+      materials: 0,
+      machinery: 0,
+      pharma: 0,
+      electronics: 0,
+      armaments: 0,
+    },
+    states: createDefaultResourceStateMap(),
+  };
+}
 
 /**
  * Extiende una métrica del informe con los efectos de crisis del mismo tick.
@@ -141,7 +184,10 @@ function mergeCrisisMetric(
       delta: capDelta,
     });
   }
-  return createTrackedMetric(base.previous, [...merged.values()], clampRange);
+  const mergedMetric = createTrackedMetric(base.previous, [...merged.values()], clampRange);
+  // El recorte puede quedar por debajo de `DRIVER_EPSILON` y desaparecer del
+  // informe: conserva el valor exacto que ya aplicó `extra`.
+  return mergedMetric.value === extra.value ? mergedMetric : { ...mergedMetric, value: extra.value };
 }
 
 /** Añade el delta de un evento interactivo como driver de la métrica del informe. */
@@ -328,6 +374,7 @@ export function stepWorld(
   options: WorldStepOptions = {},
 ): WorldStepResult {
   const config = options.config ?? ENGINE_CONFIG;
+  const resourceCatalog = options.resourceCatalog ?? DEFAULT_RESOURCE_CATALOG;
   assertFinite(world.tick, "stepWorld.tick");
   assertFinite(world.year, "stepWorld.year");
   assertFinite(world.month, "stepWorld.month");
@@ -393,9 +440,13 @@ export function stepWorld(
     }
   }
 
-  // 3. Bloque interno por país antes del comercio.
-  const staged: Record<CountryId, CountryRuntimeState> = {};
-  const preTrade: Record<CountryId, PreTradeStage> = {};
+  // 3a. Bloque interno por país antes del comercio de recursos: políticas,
+  // demografía, infraestructura, inversión y evolución de recursos.
+  const preTradeBase: Record<CountryId, PreTradeBase> = {};
+  const baseCountries: Record<CountryId, CountryRuntimeState> = {};
+  const resourcesBeforeTrade: Record<CountryId, CountryResourcesState> = {};
+  const previousResourcePrices =
+    events.world.global.resourcePrices ?? createDefaultResourcePriceMap();
 
   for (const id of events.world.countryOrder) {
     const country = events.world.countries[id];
@@ -407,28 +458,87 @@ export function stepWorld(
     const demographics = stepDemographics(policy.country);
     const infrastructure = stepInfrastructure(demographics, config);
     const investment = stepInvestmentClimate(infrastructure.country, infrastructure, config);
-    const economy = stepEconomy(
+    const previousResources = events.world.resources?.[id] ?? emptyCountryResources();
+    const resourceStep = stepResources(
       investment.country,
-      events.world.global,
+      previousResources,
+      previousResourcePrices,
+      resourceCatalog,
+      config,
+    );
+
+    baseCountries[id] = investment.country;
+    resourcesBeforeTrade[id] = resourceStep.resources;
+    preTradeBase[id] = {
+      country: investment.country,
       infrastructure,
-      investment.metric,
+      investmentClimate: investment.metric,
+      resources: resourceStep,
+      taxChangeDelta: policy.taxChangeDelta,
+    };
+  }
+
+  // 3b. Comercio bilateral de recursos y precios globales, antes del PIB para
+  // que los costos de insumos y la demanda exportadora afecten al mismo tick.
+  const resourceTradeInputWorld: WorldState = {
+    ...events.world,
+    countries: baseCountries,
+    resources: resourcesBeforeTrade,
+    global: { ...events.world.global, resourcePrices: previousResourcePrices },
+  };
+  const resourceTrade = stepWorldResourceTrade(
+    resourceTradeInputWorld,
+    resourceCatalog,
+    config,
+  );
+
+  // 3c. PIB sectorial y trabajo con el canal de recursos y comercio ya acoplado.
+  const staged: Record<CountryId, CountryRuntimeState> = {};
+  const preTrade: Record<CountryId, PreTradeStage> = {};
+
+  for (const id of events.world.countryOrder) {
+    const base = preTradeBase[id];
+    if (!base) {
+      throw new RangeError(`stepWorld: faltan resultados base para "${id}"`);
+    }
+    const tradeMetrics = resourceTrade.metrics[id];
+    const economy = stepEconomy(
+      base.country,
+      events.world.global,
+      base.infrastructure,
+      base.investmentClimate,
       config,
       combineSectorShocks(stochastic.sectorGrowthDeltas, events.sectorGrowthShocks[id]),
+      {
+        sectorProductivityMultipliers: base.resources.sectorProductivityMultipliers,
+        importedInputCostIndex: tradeMetrics?.importedInputCostIndex,
+        importDependencyRatio: tradeMetrics?.importDependencyRatio,
+        importContraction: tradeMetrics?.importContraction,
+        exportBarrier: tradeMetrics?.exportBarrier,
+        sectorExportExposure: tradeMetrics?.sectorExportExposure,
+      },
     );
     const labor = stepLabor(economy.country, economy.monthlyGdpGrowth, config);
 
     staged[id] = labor.country;
     preTrade[id] = {
-      infrastructure,
-      investmentClimate: investment.metric,
+      infrastructure: base.infrastructure,
+      investmentClimate: base.investmentClimate,
       economy,
       labor,
-      taxChangeDelta: policy.taxChangeDelta,
+      resources: base.resources,
+      taxChangeDelta: base.taxChangeDelta,
     };
   }
 
   // 4. Mercados globales y comercio bilateral.
-  const preTradeWorld: WorldState = { ...events.world, countries: staged, aiMemory };
+  const preTradeWorld: WorldState = {
+    ...events.world,
+    countries: staged,
+    resources: resourceTrade.resources,
+    global: { ...events.world.global, resourcePrices: resourceTrade.resourcePrices },
+    aiMemory,
+  };
   const markets = stepGlobalMarkets(
     preTradeWorld,
     {
@@ -472,7 +582,10 @@ export function stepWorld(
     const fiscal = stepFiscal(
       inflation.country,
       markets.global,
-      { tariffRevenueMonthly: detail.tariffRevenueMonthly },
+      {
+        tariffRevenueMonthly: detail.tariffRevenueMonthly,
+        resourceSubsidiesPctGdp: stage.resources.totalSubsidyPctGdp,
+      },
       config,
       isPlayer ? { fiscalToleranceBonus: -difficultyPreset.riskPremiumDelta } : {},
     );

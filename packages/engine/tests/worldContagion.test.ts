@@ -161,24 +161,18 @@ describe("worldContagion", () => {
       }
     });
 
-    // Limitación conocida del motor: el PIB sectorial no consume exportaciones,
-    // así que un shock comercial no reduce el PIB de los socios. Se deja como
-    // fallo esperado para que la suite lo haga visible sin ocultarlo.
-    it.fails(
-      "aranceles extremos en USA reducen el PIB de MEX y DEU a 24 meses (limitación conocida)",
-      () => {
-        const base = runScenario(24);
-        const usaTariffs = runScenario(24, {
-          decisions: () => ({ USA: { avgTariffRate: 0.5 } }),
-        });
+    it("aranceles extremos en USA reducen el PIB de MEX y DEU a 24 meses", () => {
+      const base = runScenario(24);
+      const usaTariffs = runScenario(24, {
+        decisions: () => ({ USA: { avgTariffRate: 0.5 } }),
+      });
 
-        for (const partner of ["MEX", "DEU"]) {
-          expect(
-            country(usaTariffs.finalState, partner).economy.gdpBillionsUsd,
-          ).toBeLessThan(country(base.finalState, partner).economy.gdpBillionsUsd);
-        }
-      },
-    );
+      for (const partner of ["MEX", "DEU"]) {
+        expect(
+          country(usaTariffs.finalState, partner).economy.gdpBillionsUsd,
+        ).toBeLessThan(country(base.finalState, partner).economy.gdpBillionsUsd);
+      }
+    });
 
     // La contracción fiscal severa en USA no reduce las exportaciones totales de
     // sus socios en este motor: el canal comercial sólo responde a los aranceles
