@@ -430,6 +430,46 @@ describe("canal recursos y comercio → PIB sectorial", () => {
     );
   });
 
+  it("la productividad de recursos conserva su signo económico en contracción", () => {
+    const sectorIds: SectorId[] = [
+      "agriculture",
+      "oilAndMining",
+      "industry",
+      "services",
+      "technology",
+    ];
+    const multipliers = (value: number): Partial<Record<SectorId, number>> =>
+      Object.fromEntries(sectorIds.map((sectorId) => [sectorId, value])) as Partial<
+        Record<SectorId, number>
+      >;
+    const shocks: Partial<Record<SectorId, number>> = multipliers(-0.01);
+    const step = (channel?: EconomyResourceTradeChannel) => {
+      const { initial, infrastructure, investment } = economyBase();
+      return stepEconomy(
+        investment.country,
+        initial.global,
+        infrastructure,
+        investment.metric,
+        ENGINE_CONFIG,
+        shocks,
+        channel,
+      );
+    };
+    const productivityDriver = (result: ReturnType<typeof step>) =>
+      result.gdpMetric.drivers.find((driver) => driver.id === "resource_productivity");
+
+    const base = step();
+    expect(base.monthlyGdpGrowth).toBeLessThan(0);
+
+    const productive = step({ sectorProductivityMultipliers: multipliers(1.5) });
+    expect(productive.monthlyGdpGrowth).toBeGreaterThan(base.monthlyGdpGrowth);
+    expect(productivityDriver(productive)?.delta ?? 0).toBeGreaterThan(0);
+
+    const constrained = step({ sectorProductivityMultipliers: multipliers(0.5) });
+    expect(constrained.monthlyGdpGrowth).toBeLessThan(base.monthlyGdpGrowth);
+    expect(productivityDriver(constrained)?.delta ?? 0).toBeLessThan(0);
+  });
+
   it("el valor de comercio de recursos es trazable con sus drivers por recurso", () => {
     const result = runResourceTrade();
     expect(metricDriversSum(result.worldTradeValueMetric)).toBeCloseTo(

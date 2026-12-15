@@ -358,12 +358,13 @@ export function stepEconomy(
       config.resources.sectorProductivity.max,
     );
     if (sectorProductivity !== 1) {
-      const productivityDelta = growth * (sectorProductivity - 1);
-      growth *= sectorProductivity;
+      const productivityGrowth =
+        channelConfig.productivityGrowthSensitivity * (sectorProductivity - 1);
+      growth += productivityGrowth;
       sectorDeltas.push({
         id: "resource_productivity",
         label: "Productividad de recursos",
-        delta: previous * productivityDelta,
+        delta: previous * productivityGrowth,
       });
     }
 

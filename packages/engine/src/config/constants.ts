@@ -368,6 +368,12 @@ export const ENGINE_CONFIG = {
       inputCostSensitivity: 0.0001,
       /** Sensibilidad semanal del crecimiento a la contracción de insumos importados. */
       inputContractionSensitivity: 0.001,
+      /**
+       * Sensibilidad semanal del crecimiento a la productividad de recursos.
+       * Se aplica de forma aditiva sobre `(multiplicador - 1)` para que el
+       * signo sea coherente aunque el crecimiento base sea negativo.
+       */
+      productivityGrowthSensitivity: 0.001,
       /** Sensibilidad semanal del crecimiento a aranceles/fricciones sobre exportaciones. */
       exportDemandSensitivity: 0.015,
       /** Techo de exposición exportadora sectorial (valor exportado / PIB sectorial). */

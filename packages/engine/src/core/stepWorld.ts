@@ -48,6 +48,7 @@ import { stepPolitics } from "../systems/politics";
 import {
   createDefaultResourceCatalogMap,
   stepResources,
+  type ResourceCatalogMap,
   type ResourcesStepResult,
 } from "../systems/resources";
 import { stepSecurity } from "../systems/security";
@@ -73,6 +74,8 @@ export interface WorldStepOptions {
   eventChoices?: Record<string, string>;
   /** Catálogo de plantillas del Buzón; sin él se usan textos fallback. */
   newsTemplates?: NewsTemplateCatalog;
+  /** Catálogo de recursos; sin él se usa el catálogo por defecto. */
+  resourceCatalog?: ResourceCatalogMap;
 }
 
 /** Resultado de un tick mundial. */
@@ -181,7 +184,10 @@ function mergeCrisisMetric(
       delta: capDelta,
     });
   }
-  return createTrackedMetric(base.previous, [...merged.values()], clampRange);
+  const mergedMetric = createTrackedMetric(base.previous, [...merged.values()], clampRange);
+  // El recorte puede quedar por debajo de `DRIVER_EPSILON` y desaparecer del
+  // informe: conserva el valor exacto que ya aplicó `extra`.
+  return mergedMetric.value === extra.value ? mergedMetric : { ...mergedMetric, value: extra.value };
 }
 
 /** Añade el delta de un evento interactivo como driver de la métrica del informe. */
@@ -368,6 +374,7 @@ export function stepWorld(
   options: WorldStepOptions = {},
 ): WorldStepResult {
   const config = options.config ?? ENGINE_CONFIG;
+  const resourceCatalog = options.resourceCatalog ?? DEFAULT_RESOURCE_CATALOG;
   assertFinite(world.tick, "stepWorld.tick");
   assertFinite(world.year, "stepWorld.year");
   assertFinite(world.month, "stepWorld.month");
@@ -456,7 +463,7 @@ export function stepWorld(
       investment.country,
       previousResources,
       previousResourcePrices,
-      DEFAULT_RESOURCE_CATALOG,
+      resourceCatalog,
       config,
     );
 
@@ -481,7 +488,7 @@ export function stepWorld(
   };
   const resourceTrade = stepWorldResourceTrade(
     resourceTradeInputWorld,
-    DEFAULT_RESOURCE_CATALOG,
+    resourceCatalog,
     config,
   );
 

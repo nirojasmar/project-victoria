@@ -5,6 +5,7 @@ import { createInitialState } from "../src/core/initState";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import {
   RESOURCE_IDS,
+  ResourceCatalogSchema,
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
   createDefaultResourceStateMap,
@@ -397,6 +398,48 @@ describe("stepResources — pureza, determinismo y seguridad numérica", () => {
       ENGINE_CONFIG,
     );
     expect(Number.isFinite(fiscal.fiscalBalanceMetric.value)).toBe(true);
+  });
+});
+
+describe("stepResources — orden de resolución de insumos", () => {
+  it("un insumo posterior en RESOURCE_IDS usa su estado previo, no ceros", () => {
+    const laterInputCatalog = {
+      ...catalog,
+      food: ResourceCatalogSchema.parse({
+        type: "advanced",
+        parentSector: "agriculture",
+        inputs: { machinery: 0.0001 },
+      }),
+    };
+    const initial = createBaseResources();
+    const resources: CountryResourcesState = {
+      ...initial,
+      states: {
+        ...initial.states,
+        machinery: {
+          capacity: 100,
+          production: 100,
+          demand: 100,
+          netTrade: 0,
+          inputShortage: 0,
+        },
+      },
+    };
+    const run = (input: CountryResourcesState) =>
+      stepResources(
+        baseCountry,
+        input,
+        createDefaultResourcePriceMap(),
+        laterInputCatalog,
+        ENGINE_CONFIG,
+      );
+
+    const supplied = run(resources);
+    expect(supplied.resources.states.food.inputShortage).toBe(0);
+    expect(supplied.resources.states.food.production).toBeGreaterThan(0);
+
+    const starved = withZeroCapacity(resources, "machinery");
+    expect(run(starved).resources.states.food.inputShortage).toBe(1);
   });
 });
 

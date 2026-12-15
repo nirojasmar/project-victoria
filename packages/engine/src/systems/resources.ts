@@ -312,7 +312,9 @@ export function stepResources(
     capacityMetrics[id] = capacityMetric;
   }
 
-  const nextStates = createDefaultResourceStateMap();
+  // Estados calculados en esta pasada; el fallback a `resources.states` solo
+  // aplica cuando el insumo aún no se ha procesado (orden del catálogo).
+  const computedStates: Partial<Record<ResourceId, ResourceState>> = {};
   const productionMetrics = {} as Record<ResourceId, TrackedMetric>;
   const demandMetrics = {} as Record<ResourceId, TrackedMetric>;
   const demandWeeklyGrowth = annualToWeeklyRate(resourceConfig.demand.baseGrowthAnnual);
@@ -360,7 +362,7 @@ export function stepResources(
         if (quantity === 0) {
           continue;
         }
-        const inputState = nextStates[inputId] ?? resources.states[inputId];
+        const inputState = computedStates[inputId] ?? resources.states[inputId];
         const inputProduction = Math.max(
           0,
           assertFinite(inputState.production, `resources(${country.id}).${inputId}.production`),
@@ -412,13 +414,21 @@ export function stepResources(
     ]);
     demandMetrics[id] = demandMetric;
 
-    nextStates[id] = {
+    computedStates[id] = {
       capacity,
       production,
       demand: Math.max(0, demandMetric.value),
       netTrade: previousNetTrade,
       inputShortage,
     };
+  }
+
+  const nextStates = createDefaultResourceStateMap();
+  for (const id of RESOURCE_IDS) {
+    const state = computedStates[id];
+    if (state !== undefined) {
+      nextStates[id] = state;
+    }
   }
 
   // Costo fiscal total de subsidios y su trazabilidad por recurso.
