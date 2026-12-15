@@ -23,6 +23,7 @@ import { TutorialMissionBanner } from "../onboarding/TutorialMissionBanner";
 import { OverviewTab } from "../overview/OverviewTab";
 import { EconomyTab } from "../economy/EconomyTab";
 import { BudgetTab } from "../budget/BudgetTab";
+import { ResourcesTab } from "../resources/ResourcesTab";
 import { TradeAndWorldTab } from "../trade/TradeAndWorldTab";
 import { JournalTab } from "../journal/JournalTab";
 import { ChartsTab } from "../charts/ChartsTab";
@@ -44,6 +45,7 @@ const TABS: readonly TabDefinition[] = [
   { id: "overview", label: "Resumen" },
   { id: "economy", label: "Economía" },
   { id: "budget", label: "Presupuesto e Infraestructura" },
+  { id: "resources", label: "Recursos" },
   { id: "trade", label: "Comercio y Mundo" },
   { id: "journal", label: "Journal" },
   { id: "charts", label: "Gráficas" },
@@ -243,6 +245,8 @@ export function DashboardShell({ onOpenSaveModal }: DashboardShellProps = {}) {
             <EconomyTab />
           ) : activeTab === "budget" ? (
             <BudgetTab />
+          ) : activeTab === "resources" ? (
+            <ResourcesTab />
           ) : activeTab === "trade" ? (
             <TradeAndWorldTab />
           ) : activeTab === "journal" ? (

@@ -9,6 +9,7 @@ export type TabIconId =
   | "inbox"
   | "economy"
   | "budget"
+  | "resources"
   | "trade"
   | "journal"
   | "charts";
@@ -28,6 +29,7 @@ export const TAB_ICONS: Record<TabIconId, string> = {
   inbox: "📥",
   economy: "📈",
   budget: "🏗️",
+  resources: "⛏️",
   trade: "🌐",
   journal: "📓",
   charts: "📉",

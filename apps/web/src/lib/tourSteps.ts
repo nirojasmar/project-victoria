@@ -98,6 +98,29 @@ export const TAB_TOUR_STEPS: Record<DashboardTab, readonly TabTourStep[]> = {
       placement: "top",
     },
   ],
+  resources: [
+    {
+      id: "overview",
+      targetId: "resources-overview",
+      title: "Recursos y estímulos indirectos",
+      body: "Los ocho recursos se agrupan en primarios y avanzados. Revisa su estado antes de ajustar estímulos o aranceles.",
+      placement: "bottom",
+    },
+    {
+      id: "cards",
+      targetId: "resources-cards",
+      title: "Producción, demanda y comercio",
+      body: "Cada recurso muestra producción local, demanda interna, balance con comercio neto, precio global base 100 y alertas de escasez de insumos.",
+      placement: "top",
+    },
+    {
+      id: "preview",
+      targetId: "resources-preview",
+      title: "Previsión de impacto",
+      body: "Mueve subsidios, postura regulatoria o aranceles específicos. Con cambios en borrador verás aquí el efecto estimado antes de aplicarlo.",
+      placement: "top",
+    },
+  ],
   trade: [
     {
       id: "panel",
@@ -168,6 +191,7 @@ const TOUR_TABS: readonly DashboardTab[] = [
   "inbox",
   "economy",
   "budget",
+  "resources",
   "trade",
   "journal",
   "charts",

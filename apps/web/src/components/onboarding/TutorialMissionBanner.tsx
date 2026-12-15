@@ -9,6 +9,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   overview: "Resumen",
   economy: "Economía",
   budget: "Presupuesto",
+  resources: "Recursos",
   trade: "Comercio y Mundo",
   journal: "Journal",
   charts: "Gráficas",
