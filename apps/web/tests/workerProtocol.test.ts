@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { createDefaultMinistersPool, createDefaultReformCatalog } from "@victoria/engine";
 import {
   SimulationClientError,
   createSimulationClient,
@@ -347,5 +348,36 @@ describe("protocolo de simulación y cliente", () => {
 
     await expect(second).rejects.toMatchObject({ code: "INTERNAL" });
     expect(worker.attempts).toBe(2);
+  });
+
+  it("aplica acciones de gabinete y legislativas mediante comandos dedicados", async () => {
+    const client = makeClient();
+    const initial = await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const pool = createDefaultMinistersPool();
+    const minister = pool.find((candidate) => candidate.ministry === "central_bank");
+    if (!minister) throw new Error("Ministro de banco central ausente");
+    if (!client.applyCabinetAction || !client.applyLegislativeAction) {
+      throw new Error("El cliente debe soportar acciones de Fase 4");
+    }
+
+    const appointed = await client.applyCabinetAction({
+      action: { type: "appoint_minister", ministry: "central_bank", ministerId: minister.id },
+    });
+    expect(appointed.world.cabinet?.[PLAYER]?.central_bank?.minister.id).toBe(minister.id);
+    const delegated = await client.applyCabinetAction({
+      action: { type: "set_delegated", ministry: "central_bank", delegated: true },
+    });
+    expect(delegated.world.cabinet?.[PLAYER]?.central_bank?.delegated).toBe(true);
+
+    const parliament = initial.world.parliament?.[PLAYER];
+    if (!parliament) throw new Error("Parlamento inicial ausente");
+    const law = Object.values(createDefaultReformCatalog()).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("Ley alternativa ausente");
+    const withBill = await client.applyLegislativeAction({
+      action: { type: "propose_law", lawId: law.id },
+    });
+    expect(withBill.world.activeBill?.[PLAYER]?.lawId).toBe(law.id);
   });
 });

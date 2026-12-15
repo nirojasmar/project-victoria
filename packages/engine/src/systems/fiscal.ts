@@ -12,6 +12,8 @@ export interface FiscalTradeInput {
   tariffRevenueMonthly: number;
   /** Subsidios productivos totales a recursos como fracción anual del PIB. */
   resourceSubsidiesPctGdp?: number;
+  /** Gasto directo del mes por sobornos legislativos, en miles de millones USD. */
+  legislativeBribeCostBillionsUsd?: number;
 }
 
 /** Resultado del paso mensual de finanzas públicas y deuda soberana. */
@@ -155,6 +157,13 @@ export function stepFiscal(
     ),
   );
   const resourceSubsidiesMonthly = (safeGdp * resourceSubsidiesShare) / ticksPerYear;
+  const legislativeBribeCostMonthly = Math.max(
+    0,
+    assertFinite(
+      tradeResult.legislativeBribeCostBillionsUsd ?? 0,
+      `stepFiscal(${country.id}).legislativeBribeCostBillionsUsd`,
+    ),
+  );
 
   // Base imponible formal: la informalidad reduce la base, no las tasas.
   const formalBase =
@@ -220,7 +229,8 @@ export function stepFiscal(
   }
   const spendingMonthly = (safeGdp * budgetShare) / ticksPerYear;
   const interestMonthly = (previousDebt * previousYield) / ticksPerYear;
-  const expensesMonthly = spendingMonthly + interestMonthly + resourceSubsidiesMonthly;
+  const expensesMonthly =
+    spendingMonthly + interestMonthly + resourceSubsidiesMonthly + legislativeBribeCostMonthly;
 
   // El saldo es un flujo mensual: se traza contra una base neutral de 0.
   const fiscalBalanceMetric = createTrackedMetric(0, [
@@ -252,6 +262,15 @@ export function stepFiscal(
       label: "Subsidios a recursos",
       delta: -resourceSubsidiesMonthly,
     },
+    ...(legislativeBribeCostMonthly > 0
+      ? [
+          {
+            id: "legislative_bribe_cost",
+            label: "Sobornos legislativos",
+            delta: -legislativeBribeCostMonthly,
+          },
+        ]
+      : []),
     { id: "public_spending", label: "Gasto público", delta: -spendingMonthly },
     { id: "interest_service", label: "Servicio de la deuda", delta: -interestMonthly },
   ]);

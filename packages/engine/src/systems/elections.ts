@@ -36,7 +36,7 @@ function cloneFaction(faction: PoliticalFaction): PoliticalFaction {
 function cloneParliament(parliament: ParliamentState): ParliamentState {
   return {
     ...parliament,
-    factions: parliament.factions.map(cloneFaction),
+    factions: parliament.factions,
     activeLaws: { ...parliament.activeLaws },
   };
 }
@@ -128,7 +128,8 @@ export function stepElections(
   }
 
   nextParliament.weeksUntilElection = interval;
-  const factions = nextParliament.factions;
+  const factions = parliament.factions.map(cloneFaction);
+  nextParliament.factions = factions;
   if (factions.length === 0) {
     return {
       country,

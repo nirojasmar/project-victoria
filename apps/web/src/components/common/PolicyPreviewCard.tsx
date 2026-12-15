@@ -28,6 +28,8 @@ const METRIC_LABELS: Record<PreviewMetric, string> = {
   infrastructure: "Infraestructura",
   securityIndex: "Seguridad interior",
   tradeBalance: "Balanza comercial",
+  resourceProduction: "Producción de recursos",
+  resourceTrade: "Comercio de recursos",
 };
 
 const MAGNITUDE_LABELS: Record<PreviewMagnitude, string> = {

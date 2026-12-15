@@ -93,6 +93,29 @@ function averageInfrastructure(country: CountryRuntimeState): number {
 }
 
 describe("previewPolicyImpact", () => {
+  it("incluye costo fiscal y efecto direccional de políticas de recursos", () => {
+    const world = makeWorld();
+    const staged: PolicyDecisions = {
+      resourcePolicies: {
+        electronics: {
+          subsidyPctGdp: 0.02,
+          regulatoryStance: "promote",
+          tariffRate: 0.15,
+        },
+      },
+    };
+    const worldSnapshot = structuredClone(world);
+    const stagedSnapshot = structuredClone(staged);
+    const preview = previewPolicyImpact(world, "COL", staged);
+
+    expect(preview.fiscalDeltaAnnualBillions.spending).toBeGreaterThan(0);
+    expect(preview.fiscalDeltaAnnualBillions.balance).toBeLessThan(0);
+    expect(effectOf(preview, "resourceProduction").direction).toBe("up");
+    expect(effectOf(preview, "resourceTrade").direction).toBe("down");
+    expect(world).toEqual(worldSnapshot);
+    expect(staged).toEqual(stagedSnapshot);
+  });
+
   it("no muta el mundo ni el paquete de políticas", () => {
     const world = makeWorld();
     const staged: PolicyDecisions = { taxRates: { corporate: 0.45 }, centralBankRate: 0.06 };

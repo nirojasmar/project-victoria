@@ -122,6 +122,18 @@ function copyResourcePolicies(policies: ResourcePolicyMap): ResourcePolicyMap {
   return copy;
 }
 
+/** Fusiona un parche parcial por recurso sobre un mapa completo de políticas. */
+export function mergeResourcePolicyPatch(
+  base: ResourcePolicyMap,
+  patch?: Partial<Record<ResourceId, Partial<ResourcePolicy>>>,
+): ResourcePolicyMap {
+  const next = createDefaultResourcePolicyMap();
+  for (const id of RESOURCE_IDS) {
+    next[id] = patch?.[id] !== undefined ? { ...base[id], ...patch[id] } : { ...base[id] };
+  }
+  return next;
+}
+
 function copyResourceEndowments(endowments: ResourceEndowmentMap): ResourceEndowmentMap {
   return { ...endowments };
 }
