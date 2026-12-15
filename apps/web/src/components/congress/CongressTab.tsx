@@ -1,8 +1,10 @@
 import { useState } from "react";
 import {
   ENGINE_CONFIG,
+  computeCabinetPassives,
   createDefaultReformCatalog,
   estimateBillSupport,
+  estimateBribeScandalRiskIncrement,
   type ActiveBill,
   type ChamberSupportEstimate,
   type LegislativeAction,
@@ -14,6 +16,7 @@ import { selectors, useGameStore } from "../../store/useGameStore";
 import {
   formatBillionsUsd,
   formatDecimal,
+  formatIndex,
   formatPercent,
 } from "../../lib/formatters";
 import { CausalTooltip } from "../common/CausalTooltip";
@@ -138,11 +141,13 @@ function ChamberProjection({
 function BillActionCard({
   bill,
   factions,
+  cabinetIntegrity,
   pending,
   onAction,
 }: {
   bill: ActiveBill;
   factions: ParliamentState["factions"];
+  cabinetIntegrity: number;
   pending: boolean;
   onAction: (action: LegislativeAction) => void;
 }) {
@@ -160,6 +165,7 @@ function BillActionCard({
     : (factions[0]?.id ?? "");
 
   const legislation = ENGINE_CONFIG.legislation;
+  const bribeRiskIncrement = estimateBribeScandalRiskIncrement(cabinetIntegrity);
 
   return (
     <div data-testid="bill-actions" className="space-y-3">
@@ -249,8 +255,8 @@ function BillActionCard({
               data-testid="bribe-risk-increment"
               className="font-semibold tabular-nums text-rose-300"
             >
-              +{formatPercent(legislation.bribeScandalRiskIncrement)} base (según integridad del
-              gabinete)
+              +{formatPercent(bribeRiskIncrement)} (integridad del gabinete{" "}
+              {formatIndex(cabinetIntegrity)})
             </span>
           </li>
           <li className="flex flex-wrap items-baseline justify-between gap-2">
@@ -293,6 +299,7 @@ export function CongressTab(): ReactNode {
   const parliament = world.parliament?.[playerCountryId];
   const activeBill = world.activeBill?.[playerCountryId];
   const cabinet = world.cabinet?.[playerCountryId];
+  const cabinetIntegrity = computeCabinetPassives(cabinet ?? {}).averageIntegrity.value;
 
   if (!country || !parliament) {
     return (
@@ -477,6 +484,7 @@ export function CongressTab(): ReactNode {
             <BillActionCard
               bill={activeBill}
               factions={parliament.factions}
+              cabinetIntegrity={cabinetIntegrity}
               pending={pending}
               onAction={handleAction}
             />

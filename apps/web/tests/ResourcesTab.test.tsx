@@ -166,6 +166,36 @@ describe("ResourcesTab — recursos y estímulos indirectos", () => {
     );
   });
 
+  it("muestra el aviso de gestión por Ministro IA sin bloquear los controles", async () => {
+    await startGame();
+    expect(screen.queryByTestId("ai-managed-resources")).not.toBeInTheDocument();
+
+    await act(async () => {
+      await state().applyCabinetAction({
+        type: "appoint_minister",
+        ministry: "industry_trade",
+        ministerId: "min_trade_1",
+      });
+      await state().applyCabinetAction({
+        type: "set_delegated",
+        ministry: "industry_trade",
+        delegated: true,
+      });
+    });
+
+    const badge = await screen.findByTestId("ai-managed-resources");
+    expect(badge).toHaveTextContent("Gestionado por Ministro IA");
+
+    const subsidy = screen.getByTestId("resource-subsidy-food");
+    const stance = screen.getByTestId("resource-stance-food");
+    expect(subsidy).not.toBeDisabled();
+    expect(stance).not.toBeDisabled();
+    fireEvent.change(subsidy, { target: { value: "10" } });
+    expect(state().stagedPolicies.resourcePolicies?.food?.subsidyPctGdp).toBeCloseTo(0.1, 5);
+    fireEvent.change(stance, { target: { value: "promote" } });
+    expect(state().stagedPolicies.resourcePolicies?.food?.regulatoryStance).toBe("promote");
+  });
+
   it("integra PolicyPreviewCard con cambios de recursos y descarta sólo el borrador de recursos", async () => {
     await startGame();
     expect(screen.queryByTestId("policy-preview-card")).not.toBeInTheDocument();

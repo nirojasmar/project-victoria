@@ -78,6 +78,7 @@ export function ResourcesTab() {
   const prices = world.global.resourcePrices ?? createDefaultResourcePriceMap();
   const stagedResourcePolicies = stagedPolicies.resourcePolicies ?? {};
   const hasDraft = Object.keys(stagedResourcePolicies).length > 0;
+  const aiManaged = world.cabinet?.[playerCountryId]?.industry_trade?.delegated === true;
 
   return (
     <section data-testid="resources-tab" data-tour-id="resources-tab" className="space-y-4">
@@ -95,6 +96,14 @@ export function ResourcesTab() {
               subsidios, postura regulatoria y aranceles por recurso; los cambios quedan en
               borrador hasta avanzar la semana.
             </p>
+            {aiManaged ? (
+              <p
+                data-testid="ai-managed-resources"
+                className="mt-1 text-[11px] font-medium text-sky-300"
+              >
+                Gestionado por Ministro IA
+              </p>
+            ) : null}
           </div>
           <button
             type="button"

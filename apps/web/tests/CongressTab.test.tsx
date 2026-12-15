@@ -1,9 +1,11 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   ENGINE_CONFIG,
+  computeCabinetPassives,
   createDefaultReformCatalog,
   estimateBillSupport,
+  estimateBribeScandalRiskIncrement,
 } from "@victoria/engine";
 import App from "../src/App";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
@@ -197,6 +199,46 @@ describe("CongressTab — institución, proyecto de ley y catálogo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Retirar Proyecto" }));
     await waitFor(() => expect(state().world?.activeBill?.COL).toBeUndefined());
     await waitFor(() => expect(screen.getByTestId("no-active-bill")).toBeInTheDocument());
+  });
+
+  it("ajusta el incremento de riesgo de soborno según la integridad del gabinete", async () => {
+    await startGame("COL");
+    fireEvent.click(screen.getByTestId("propose-law-edu_public_universal"));
+    await waitFor(() =>
+      expect(state().world?.activeBill?.COL?.lawId).toBe("edu_public_universal"),
+    );
+
+    const expectedIncrement = (ministerId: string) => {
+      const cabinet = state().world!.cabinet!.COL!;
+      expect(cabinet.finance?.minister.id).toBe(ministerId);
+      const integrity = computeCabinetPassives(cabinet).averageIntegrity.value;
+      return {
+        integrity,
+        text: `+${txt(formatPercent(estimateBribeScandalRiskIncrement(integrity)))} (integridad del gabinete ${txt(formatIndex(integrity))})`,
+      };
+    };
+
+    await act(async () => {
+      await state().applyCabinetAction({
+        type: "appoint_minister",
+        ministry: "finance",
+        ministerId: "min_fin_3",
+      });
+    });
+    const high = expectedIncrement("min_fin_3");
+    expect(screen.getByTestId("bribe-risk-increment")).toHaveTextContent(high.text);
+
+    await act(async () => {
+      await state().applyCabinetAction({
+        type: "appoint_minister",
+        ministry: "finance",
+        ministerId: "min_fin_2",
+      });
+    });
+    const low = expectedIncrement("min_fin_2");
+    expect(screen.getByTestId("bribe-risk-increment")).toHaveTextContent(low.text);
+    expect(low.integrity).toBeLessThan(high.integrity);
+    expect(low.text).not.toBe(high.text);
   });
 
   it("avanza semanas, progresa de etapa y promulga la ley actualizando la ley vigente", async () => {
