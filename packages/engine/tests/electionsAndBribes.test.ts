@@ -276,7 +276,7 @@ describe("escándalo de corrupción legislativa", () => {
     );
     expect(result.activeBill!.scandalRisk).toBe(0);
     expect(InboxMessageSchema.safeParse(result.scandal!.message).success).toBe(true);
-    expect(result.scandal!.message.linkedEventId).toBe("legislative_corruption_scandal");
+    expect(result.scandal!.message.linkedEventId).toBeUndefined();
   });
 
   it("con la misma semilla sin erupción no altera el estado y sin rng es compatible", () => {
@@ -394,6 +394,25 @@ describe("ciclos electorales", () => {
     expect(result.held).toBe(false);
     expect(result.weeksUntilElection).toBe(1);
     expect(result.parliament.factions).toEqual(parliament.factions);
+  });
+
+  it("sin facciones deshabilita el calendario electoral sin reiniciar ni descontar semanas", () => {
+    const parliament: ParliamentState = {
+      ...colParliament,
+      regimeType: "democracy",
+      electionIntervalWeeks: 192,
+      weeksUntilElection: 1,
+      factions: [],
+    };
+    const snapshot = JSON.stringify(parliament);
+    const result = stepElections(colCountry, parliament, createRng(7), ENGINE_CONFIG, {
+      tick: 10,
+    });
+    expect(result.held).toBe(false);
+    expect(result.weeksUntilElection).toBe(0);
+    expect(result.parliament.weeksUntilElection).toBe(0);
+    expect(result.message).toBeUndefined();
+    expect(JSON.stringify(parliament)).toBe(snapshot);
   });
 
   it("mala macro y escándalo penalizan a la coalición gobernante", () => {

@@ -25,6 +25,7 @@ import {
   createInitialResourceStates,
   type ResourceCatalogMap,
 } from "../systems/resources";
+import { applyActiveLawModifiers } from "../systems/legislation";
 import { buildInitialBilateralTradeMatrix } from "../systems/worldTradeInit";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "./initState";
 import { assertFinite } from "./math";
@@ -250,6 +251,7 @@ export function createInitialWorldState(
       ),
     };
     const electionIntervalWeeks = profile.electionIntervalWeeks ?? 192;
+    const activeLaws = { ...(profile.initialLaws ?? {}) };
     parliament[id] = {
       regimeType: profile.regimeType ?? "democracy",
       hasUpperChamber: profile.hasUpperChamber ?? false,
@@ -259,8 +261,11 @@ export function createInitialWorldState(
         ...faction,
         ideology: { ...faction.ideology },
       })),
-      activeLaws: { ...(profile.initialLaws ?? {}) },
+      activeLaws,
     };
+    if (runtimeCountry !== undefined) {
+      countries[id] = applyActiveLawModifiers(runtimeCountry, activeLaws);
+    }
     cabinet[id] = {};
   });
 

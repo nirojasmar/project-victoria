@@ -13,6 +13,7 @@ import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 import { createInitialWorldState } from "../src/core/initWorldState";
+import { lawModifierId } from "../src/systems/legislation";
 import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { appendWorldHistoryPoint, createWorldHistorySeries } from "../src/core/worldHistory";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
@@ -323,5 +324,21 @@ describe("WorldHistorySeries", () => {
 
     expect(() => appendWorldHistoryPoint(history, broken)).toThrowError(RangeError);
     expect(history).toEqual(snapshot);
+  });
+
+  it("instala los modificadores estructurales de las leyes iniciales desde el tick 0", () => {
+    for (const id of ["SAU", "COL"]) {
+      const country = world.countries[id];
+      const parliament = world.parliament?.[id];
+      if (!country || !parliament) throw new Error(`Falta ${id}`);
+      const modifiers = country.structuralModifiers.filter(
+        (modifier) => modifier.id === lawModifierId("security_justice"),
+      );
+      expect(modifiers).toHaveLength(1);
+      expect(parliament.activeLaws.security_justice).toBe(
+        id === "SAU" ? "justice_iron_fist" : "justice_standard",
+      );
+      expect(modifiers[0]?.isRemovable).toBe(false);
+    }
   });
 });

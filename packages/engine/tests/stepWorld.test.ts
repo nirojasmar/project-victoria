@@ -854,7 +854,8 @@ describe("stepWorld: orquestación Fase 4 (gabinete, recursos y legislativo)", (
         current.inbox.some(
           (message) =>
             message.category === "crisis" &&
-            message.linkedEventId === "legislative_corruption_scandal",
+            message.id.startsWith("legislative_corruption_scandal:") &&
+            message.linkedEventId === undefined,
         )
       ) {
         sawMessage = true;

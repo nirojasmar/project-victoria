@@ -10,8 +10,10 @@ import type {
   ReformCategoryId,
 } from "../src/schema/politicsLaws";
 import {
+  applyActiveLawModifiers,
   createDefaultReformCatalog,
   estimateBillSupport,
+  indexReformCatalog,
   lawModifierId,
   stepLegislation,
   type LegislationStepResult,
@@ -418,8 +420,9 @@ describe("estimateBillSupport — trazabilidad por facción y cámara", () => {
       (sum, faction) => sum + faction.weightedContribution,
       0,
     );
+    expect(lower.supportProbability.value).toBe(weightedSum);
+    expect(lower.supportProbability.value).toBe(50);
     expect(Math.abs(lower.supportProbability.value - weightedSum)).toBeLessThan(1e-9);
-    expect(lower.supportProbability.value).toBeCloseTo(50, 10);
     expect(lower.passes).toBe(false);
   });
 });
@@ -549,5 +552,69 @@ describe("stepLegislation — casos borde, pureza y determinismo", () => {
         ENGINE_CONFIG,
       ),
     ).toThrow(RangeError);
+  });
+
+  it("rechaza upper_chamber cuando el parlamento no tiene cámara alta", () => {
+    const bill = makeBill("edu_market_vouchers", "education", {
+      stage: "upper_chamber",
+    });
+    expect(() =>
+      stepLegislation(rdmCountry, rdmParliament, bill, catalog, ENGINE_CONFIG),
+    ).toThrow(RangeError);
+  });
+
+  it("indexa y busca leyes sin colisionar con claves heredadas de Object.prototype", () => {
+    const base = catalog.health_mixed;
+    if (!base) throw new Error("Falta health_mixed en el catálogo");
+    const customCatalog = indexReformCatalog([
+      base,
+      { ...base, id: "toString" },
+      { ...base, id: "constructor" },
+    ]);
+    expect(customCatalog["toString"]?.id).toBe("toString");
+    expect(customCatalog["constructor"]?.id).toBe("constructor");
+    expect(() =>
+      stepLegislation(
+        colCountry,
+        colParliament,
+        makeBill("hasOwnProperty", "health"),
+        customCatalog,
+        ENGINE_CONFIG,
+      ),
+    ).toThrow(RangeError);
+  });
+});
+
+describe("applyActiveLawModifiers", () => {
+  it("instala los modificadores de las leyes activas sin duplicar ni mutar el país", () => {
+    const snapshot = JSON.stringify(colCountry);
+    const applied = applyActiveLawModifiers(colCountry, colParliament.activeLaws);
+    expect(JSON.stringify(colCountry)).toBe(snapshot);
+
+    for (const [category, lawId] of Object.entries(colParliament.activeLaws)) {
+      const law = catalog[lawId];
+      if (!law) throw new Error(`Falta la ley ${lawId}`);
+      const modifiers = applied.structuralModifiers.filter(
+        (modifier) => modifier.id === lawModifierId(category as ReformCategoryId),
+      );
+      expect(modifiers).toHaveLength(1);
+      expect(modifiers[0]?.effects).toEqual(law.effects);
+    }
+    expect(
+      applied.structuralModifiers.some((modifier) => modifier.id === "col_internal_conflict"),
+    ).toBe(true);
+
+    const idempotent = applyActiveLawModifiers(applied, colParliament.activeLaws);
+    expect(idempotent).toEqual(applied);
+
+    const replaced = applyActiveLawModifiers(applied, {
+      ...colParliament.activeLaws,
+      education: "edu_public_universal",
+    });
+    const educationModifiers = replaced.structuralModifiers.filter(
+      (modifier) => modifier.id === lawModifierId("education"),
+    );
+    expect(educationModifiers).toHaveLength(1);
+    expect(educationModifiers[0]?.effects).toEqual(catalog.edu_public_universal?.effects);
   });
 });
