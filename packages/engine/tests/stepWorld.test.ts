@@ -837,9 +837,93 @@ describe("stepWorld: orquestación Fase 4 (gabinete, recursos y legislativo)", (
     const ministerMemos = next.inbox.filter(
       (message) => message.category === "minister" && message.id.startsWith("cabinet:USA:"),
     );
-    expect(ministerMemos.some((message) => message.id.endsWith(":central_bank"))).toBe(true);
+    expect(ministerMemos.some((message) => message.id.endsWith(":central_bank"))).toBe(false);
     expect(ministerMemos.some((message) => message.id.endsWith(":infra_social"))).toBe(true);
     expect(next.cabinet?.USA?.central_bank?.delegated).toBe(true);
+    expect(next.cabinet?.USA?.central_bank?.lastActionTick).toBe(-1);
+    expect(next.cabinet?.USA?.infra_social?.lastActionTick).toBe(0);
+  });
+
+  it("reserva el presupuesto del jugador antes de los incrementos de los ministros", () => {
+    const world = smallWorld("USA");
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.fiscal.budgetPctGdp.infrastructure = 0;
+    usa.fiscal.budgetPctGdp.education = 0.2;
+    usa.fiscal.budgetPctGdp.healthAndSocial = 0;
+    usa.fiscal.budgetPctGdp.researchAndDev = 0;
+    usa.fiscal.budgetPctGdp.defense = 0;
+    usa.fiscal.budgetPctGdp.adminAndJustice = 0;
+    const pool = createDefaultMinistersPool();
+    const socialMinister = pool.find((minister) => minister.ministry === "infra_social");
+    if (!socialMinister) throw new Error("Ministro social ausente");
+
+    const { world: next } = stepWorld(
+      world,
+      {
+        USA: {
+          budgetPctGdp: { education: 0.85 },
+          cabinetActions: [
+            {
+              type: "appoint_minister",
+              ministry: "infra_social",
+              ministerId: socialMinister.id,
+            },
+            { type: "set_mandate", ministry: "infra_social", mandate: "infrastructure_push" },
+            { type: "set_delegated", ministry: "infra_social", delegated: true },
+          ],
+        },
+      },
+      createRng("cabinet-player-budget-headroom"),
+      { config: deterministicConfig() },
+    );
+    const nextUsa = next.countries.USA;
+    if (!nextUsa) throw new Error("USA ausente tras el tick");
+    expect(nextUsa.fiscal.budgetPctGdp.education).toBe(0.85);
+    expect(nextUsa.fiscal.budgetPctGdp.infrastructure).toBe(0);
+  });
+
+  it("incluye en el informe las políticas de recursos aplicadas por el gabinete", () => {
+    const world = smallWorld("USA");
+    const usa = world.countries.USA;
+    if (!usa) throw new Error("USA ausente");
+    usa.trade.avgTariffRate = 0.6;
+    const pool = createDefaultMinistersPool();
+    const tradeMinister = pool.find((minister) => minister.ministry === "industry_trade");
+    if (!tradeMinister) throw new Error("Ministro de comercio ausente");
+
+    const { report } = stepWorld(
+      world,
+      {
+        USA: {
+          resourcePolicies: {
+            minerals: { subsidyPctGdp: 0.004 },
+          },
+          cabinetActions: [
+            {
+              type: "appoint_minister",
+              ministry: "industry_trade",
+              ministerId: tradeMinister.id,
+            },
+            {
+              type: "set_mandate",
+              ministry: "industry_trade",
+              mandate: "industrial_promotion",
+            },
+            { type: "set_delegated", ministry: "industry_trade", delegated: true },
+          ],
+        },
+      },
+      createRng("cabinet-resource-report"),
+      { config: deterministicConfig() },
+    );
+    const decisions = report.aiActions.USA?.decisions;
+    expect(decisions?.resourcePolicies?.minerals).toEqual({
+      subsidyPctGdp: 0.004,
+      regulatoryStance: "promote",
+    });
+    expect(decisions?.resourcePolicies?.materials?.subsidyPctGdp).toBeGreaterThan(0);
+    expect(decisions?.resourcePolicies?.materials?.regulatoryStance).toBe("promote");
   });
 
   it("tramita una ley con legislativeActions hasta promulgarla en stepWorld", () => {
