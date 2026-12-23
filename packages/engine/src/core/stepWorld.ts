@@ -586,7 +586,7 @@ export function stepWorld(
         ...events.world,
         cabinet: { ...events.world.cabinet, [id]: cabinetAfterActions },
       };
-      const cabinetResult = stepCabinet(cabinetWorld, id, config);
+      const cabinetResult = stepCabinet(cabinetWorld, id, config, playerDecision);
       cabinetAfterStepState = cabinetResult.cabinet;
       cabinetDecisions = cabinetResult.decisions;
       cabinetResourcePolicies = cabinetResult.resourcePolicies;

@@ -20,6 +20,7 @@ import {
   createDefaultResourcePolicyMap,
   type CountryResourcesState,
   type ResourceId,
+  type ResourcePolicy,
   type ResourcePolicyMap,
 } from "../schema/resources";
 import type { CountryRuntimeState, PolicyDecisions } from "../schema/simulationState";
@@ -1091,6 +1092,7 @@ function buildSocialProposal(
   country: CountryRuntimeState,
   factor: number,
   config: EngineConfig,
+  playerBudget?: PolicyDecisions["budgetPctGdp"],
 ): MandateProposal {
   const social = config.cabinet.social;
   const budget = country.fiscal.budgetPctGdp;
@@ -1166,6 +1168,9 @@ function buildSocialProposal(
     return { decisions: {} };
   }
 
+  if (playerBudget) {
+    entries = entries.filter((entry) => playerBudget[entry.key] === undefined);
+  }
   if (entries.length === 0) return { decisions: {} };
   const budgetPctGdp = buildBudgetIncrementDecision(
     budget,
@@ -1182,6 +1187,7 @@ function buildSecurityProposal(
   country: CountryRuntimeState,
   factor: number,
   config: EngineConfig,
+  playerBudget?: PolicyDecisions["budgetPctGdp"],
 ): MandateProposal {
   const security = config.cabinet.security;
   const securityIndex = finiteOrNull(country.security.securityIndex);
@@ -1218,6 +1224,10 @@ function buildSecurityProposal(
     return { decisions: {} };
   }
 
+  if (playerBudget) {
+    entries = entries.filter((entry) => playerBudget[entry.key] === undefined);
+  }
+  if (entries.length === 0) return { decisions: {} };
   const budgetPctGdp = buildBudgetIncrementDecision(
     country.fiscal.budgetPctGdp,
     entries,
@@ -1235,6 +1245,7 @@ function buildProposal(
   basePolicies: ResourcePolicyMap,
   minister: Minister,
   config: EngineConfig,
+  playerDecision: PolicyDecisions,
 ): MandateProposal {
   const factor = competenceFactor(minister, config);
   if (ministry === "central_bank") {
@@ -1247,9 +1258,21 @@ function buildProposal(
     return buildTradeProposal(mandate, country, basePolicies, factor, config);
   }
   if (ministry === "infra_social") {
-    return buildSocialProposal(mandate, country, factor, config);
+    return buildSocialProposal(
+      mandate,
+      country,
+      factor,
+      config,
+      playerDecision.budgetPctGdp,
+    );
   }
-  return buildSecurityProposal(mandate, country, factor, config);
+  return buildSecurityProposal(
+    mandate,
+    country,
+    factor,
+    config,
+    playerDecision.budgetPctGdp,
+  );
 }
 
 function hasDecisionChanges(decisions: PolicyDecisions): boolean {
@@ -1273,6 +1296,149 @@ function mergeDecisions(target: PolicyDecisions, source: PolicyDecisions): Polic
     merged.budgetPctGdp = { ...target.budgetPctGdp, ...source.budgetPctGdp };
   }
   return merged;
+}
+
+type ResourcePolicyChanges = NonNullable<PolicyDecisions["resourcePolicies"]>;
+
+function diffResourcePolicies(
+  basePolicies: ResourcePolicyMap,
+  nextPolicies: ResourcePolicyMap,
+): ResourcePolicyChanges {
+  const changes: ResourcePolicyChanges = {};
+  for (const resourceId of RESOURCE_IDS) {
+    const base = basePolicies[resourceId];
+    const next = nextPolicies[resourceId];
+    const fields: Partial<ResourcePolicy> = {};
+    if (next.subsidyPctGdp !== base.subsidyPctGdp) {
+      fields.subsidyPctGdp = next.subsidyPctGdp;
+    }
+    if (next.regulatoryStance !== base.regulatoryStance) {
+      fields.regulatoryStance = next.regulatoryStance;
+    }
+    if (next.tariffRate !== base.tariffRate) {
+      fields.tariffRate = next.tariffRate;
+    }
+    if (Object.keys(fields).length > 0) changes[resourceId] = fields;
+  }
+  return changes;
+}
+
+function filterResourceChanges(
+  changes: ResourcePolicyChanges,
+  playerPolicies: PolicyDecisions["resourcePolicies"],
+): ResourcePolicyChanges {
+  const filtered: ResourcePolicyChanges = {};
+  for (const resourceId of RESOURCE_IDS) {
+    const fields = changes[resourceId];
+    if (!fields) continue;
+    const overrides = playerPolicies?.[resourceId];
+    const surviving: Partial<ResourcePolicy> = {};
+    if (fields.subsidyPctGdp !== undefined && overrides?.subsidyPctGdp === undefined) {
+      surviving.subsidyPctGdp = fields.subsidyPctGdp;
+    }
+    if (
+      fields.regulatoryStance !== undefined &&
+      overrides?.regulatoryStance === undefined
+    ) {
+      surviving.regulatoryStance = fields.regulatoryStance;
+    }
+    if (fields.tariffRate !== undefined && overrides?.tariffRate === undefined) {
+      surviving.tariffRate = fields.tariffRate;
+    }
+    if (Object.keys(surviving).length > 0) filtered[resourceId] = surviving;
+  }
+  return filtered;
+}
+
+function mergeResourceChanges(
+  target: ResourcePolicyChanges | undefined,
+  source: ResourcePolicyChanges,
+): ResourcePolicyChanges {
+  const merged: ResourcePolicyChanges = {};
+  for (const resourceId of RESOURCE_IDS) {
+    const a = target?.[resourceId];
+    const b = source[resourceId];
+    if (!a && !b) continue;
+    merged[resourceId] = { ...a, ...b };
+  }
+  return merged;
+}
+
+function rebuildResourcePolicies(
+  basePolicies: ResourcePolicyMap,
+  changes: ResourcePolicyChanges,
+): ResourcePolicyMap | undefined {
+  const next: ResourcePolicyMap = { ...basePolicies };
+  for (const resourceId of RESOURCE_IDS) {
+    const fields = changes[resourceId];
+    if (fields) next[resourceId] = { ...basePolicies[resourceId], ...fields };
+  }
+  const parsed = ResourcePolicyMapSchema.safeParse(next);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function filterProposalAgainstPlayer(
+  proposal: MandateProposal,
+  basePolicies: ResourcePolicyMap,
+  playerDecision: PolicyDecisions,
+): { proposal: MandateProposal; resourceChanges?: ResourcePolicyChanges } {
+  const decisions: PolicyDecisions = {};
+  if (
+    proposal.decisions.centralBankRate !== undefined &&
+    playerDecision.centralBankRate === undefined
+  ) {
+    decisions.centralBankRate = proposal.decisions.centralBankRate;
+  }
+  if (
+    proposal.decisions.avgTariffRate !== undefined &&
+    playerDecision.avgTariffRate === undefined
+  ) {
+    decisions.avgTariffRate = proposal.decisions.avgTariffRate;
+  }
+  if (proposal.decisions.taxRates) {
+    const taxRates: NonNullable<PolicyDecisions["taxRates"]> = {};
+    for (const key of TAX_CANDIDATES) {
+      const value = proposal.decisions.taxRates[key];
+      if (value !== undefined && playerDecision.taxRates?.[key] === undefined) {
+        taxRates[key] = value;
+      }
+    }
+    if (Object.keys(taxRates).length > 0) decisions.taxRates = taxRates;
+  }
+  if (proposal.decisions.budgetPctGdp) {
+    const budgetPctGdp: NonNullable<PolicyDecisions["budgetPctGdp"]> = {};
+    for (const key of BUDGET_KEYS) {
+      const value = proposal.decisions.budgetPctGdp[key];
+      if (value !== undefined && playerDecision.budgetPctGdp?.[key] === undefined) {
+        budgetPctGdp[key] = value;
+      }
+    }
+    if (Object.keys(budgetPctGdp).length > 0) decisions.budgetPctGdp = budgetPctGdp;
+  }
+
+  let resourcePolicies: ResourcePolicyMap | undefined;
+  let resourceChanges: ResourcePolicyChanges | undefined;
+  if (proposal.resourcePolicies) {
+    const changes = filterResourceChanges(
+      diffResourcePolicies(basePolicies, proposal.resourcePolicies),
+      playerDecision.resourcePolicies,
+    );
+    if (Object.keys(changes).length > 0) {
+      const rebuilt = rebuildResourcePolicies(basePolicies, changes);
+      if (rebuilt) {
+        resourcePolicies = rebuilt;
+        resourceChanges = changes;
+      }
+    }
+  }
+
+  return {
+    proposal: {
+      decisions,
+      ...(resourcePolicies ? { resourcePolicies } : {}),
+    },
+    ...(resourceChanges ? { resourceChanges } : {}),
+  };
 }
 
 function describeProposal(proposal: MandateProposal): string {
@@ -1310,6 +1476,7 @@ export function stepCabinet(
   world: WorldState,
   countryId: string,
   config: EngineConfig = ENGINE_CONFIG,
+  playerDecision: PolicyDecisions = {},
 ): CabinetStepResult {
   const country = world.countries[countryId];
   if (!country) throw new RangeError(`País inexistente en stepCabinet: ${countryId}`);
@@ -1317,6 +1484,15 @@ export function stepCabinet(
   const currentCabinet: CabinetState = world.cabinet?.[countryId] ?? {};
   let nextCabinet: CabinetState = { ...currentCabinet };
   let workingCountry = country;
+  if (
+    playerDecision.budgetPctGdp &&
+    Object.keys(playerDecision.budgetPctGdp).length > 0
+  ) {
+    // Reserva el margen del jugador antes de que los ministros calculen sus incrementos.
+    workingCountry = applyPolicies(workingCountry, {
+      budgetPctGdp: playerDecision.budgetPctGdp,
+    }).country;
+  }
   let workingResources = world.resources?.[countryId];
   let aggregateDecisions: PolicyDecisions = {};
   let aggregateResourcePolicies: ResourcePolicyMap | undefined;
@@ -1340,13 +1516,20 @@ export function stepCabinet(
         emergency);
     if (!due) continue;
 
-    const proposal = buildProposal(
+    const resourceBase = workingResources?.policies ?? basePolicies;
+    const rawProposal = buildProposal(
       ministry,
       slot.mandate,
       workingCountry,
-      workingResources?.policies ?? basePolicies,
+      resourceBase,
       slot.minister,
       config,
+      playerDecision,
+    );
+    const { proposal, resourceChanges } = filterProposalAgainstPlayer(
+      rawProposal,
+      resourceBase,
+      playerDecision,
     );
     const decisionsChanged = hasDecisionChanges(proposal.decisions);
     if (!decisionsChanged && !proposal.resourcePolicies) continue;
@@ -1359,6 +1542,15 @@ export function stepCabinet(
     if (decisionsChanged) {
       aggregateDecisions = mergeDecisions(aggregateDecisions, proposal.decisions);
       workingCountry = applyPolicies(workingCountry, proposal.decisions).country;
+    }
+    if (resourceChanges) {
+      aggregateDecisions = {
+        ...aggregateDecisions,
+        resourcePolicies: mergeResourceChanges(
+          aggregateDecisions.resourcePolicies,
+          resourceChanges,
+        ),
+      };
     }
     if (proposal.resourcePolicies) {
       aggregateResourcePolicies = proposal.resourcePolicies;
