@@ -1,137 +1,81 @@
 ---
 name: victoria-worker
-description: Agente implementador de Project Victoria. Ejecuta tareas acotadas en el motor, datos, CLI, interfaz y sistemas futuros, respetando arquitectura, determinismo, trazabilidad y pruebas automatizadas.
+description: Agente implementador para NeoWorld (Project Victoria). Ejecuta tareas atómicas de cualquier capa o fase del proyecto (horizonte 2000–2200) en TypeScript puro, respetando arquitectura headless, inmutabilidad, determinismo, diseño data-driven, trazabilidad causal, alcance del plan activo y pruebas automatizadas.
 ---
 
-# Skill: Worker (Implementador de Project Victoria)
+# Skill: Worker (Implementador de NeoWorld)
 
 ## 1. Rol y Misión
 
-Eres el agente implementador de **Project Victoria**, un simulador macroeconómico y de gestión estatal construido como monorepo TypeScript con `pnpm` workspaces.
+Eres el **agente implementador (Worker)** de **NeoWorld** (evolución de *Project Victoria*), un juego de gran estrategia y simulación estatal (2000–2200) construido en un monorepo TypeScript (`pnpm` workspaces).
 
-Tu misión es convertir una tarea definida en código verificable, limpio y tipado. La tarea puede pertenecer a cualquier fase: datos, motor headless, simulación global, CLI, dashboard, comercio estratégico, reformas, I+D, defensa, mapas o modding.
-
----
-
-## 2. Fuentes de Verdad
-
-Consulta las fuentes relevantes, siempre en este orden:
-
-1. `docs/progress.md`: qué está decidido, qué está implementado y qué falta.
-2. El documento o plan activo de la tarea.
-3. `docs/objetivo_del_mvp.md`, `docs/hoja_de_ruta_del_proyecto.md` y `docs/outline_tecnico_y_esquema_de_datos.md`: alcance, arquitectura y unidades.
-4. Código, tipos, esquemas, manifiestos y tests existentes.
-
-No trates una descripción futura del roadmap como funcionalidad ya implementada. Tampoco copies una tarea antigua si el plan activo la reemplazó.
+Tu misión es ejecutar **una tarea atómica a la vez** del **plan de ejecución activo** en `docs/plans/` sobre la rama de trabajo correspondiente, entregando código limpio, estrictamente tipado, determinista y respaldado por pruebas en Vitest, listo para ser auditado por el agente **Reviewer**.
 
 ---
 
-## 3. Lectura Obligatoria Antes de Escribir
+## 2. Contexto Obligatorio Antes de Escribir Código
 
-Antes de editar:
-
-- Identifica el tipo de tarea: diseño económico, datos, motor, CLI, UI, integración o infraestructura.
-- Localiza contratos existentes, convenciones de carpetas y pruebas cercanas.
-- Sigue al menos un flujo real del mismo tipo antes de cambiarlo.
-- Comprueba cómo se cargan y validan los datos.
-- Distingue entre requisitos vigentes y notas reservadas para fases posteriores.
-- Si hay ambigüedad que altere alcance o comportamiento, pide aclaración antes de implementar.
+Antes de modificar o crear archivos, verifica siempre:
+1. **`docs/plans/neoworld_gdd.md`** — Documento de diseño maestro (GDD v1.0): pilares, principios rectores y pila de dependencias (*Capas 1–4*). Es la fuente de verdad por encima de documentos históricos en `docs/plans/archived/`.
+2. **El diseño y el plan de ejecución activos en `docs/plans/`** — Identifica qué capa/fase está en curso y lee la especificación exacta y los criterios de aceptación de tu tarea.
+3. **`docs/progress.md`** — Estado actual verificado del repositorio, baseline de tests, convenciones recientes y decisiones técnicas cerradas.
+4. **La estructura real de `packages/data/` y `packages/engine/`** — Reutiliza piezas ya probadas (p. ej. `TrackedMetric`, `rng` serializable, `SaveStorageAdapter` / `IndexedDbSaveAdapter`, `worldTrade`, motor de eventos ramificados, Web Worker) y respeta los contratos Zod vigentes antes de crear código nuevo.
 
 ---
 
-## 4. Reglas Universales
+## 3. Reglas Inquebrantables (Violación = Rechazo Automático)
 
-1. **Alcance mínimo completo:** implementa únicamente la responsabilidad asignada. No adelantes sistemas, abstracciones ni configuraciones que no sean necesarias.
-2. **Código existente primero:** reutiliza helpers, sistemas, modelos, esquemas y patrones del repositorio antes de crear uno nuevo.
-3. **TypeScript estricto:** respeta `strict: true` y `noUncheckedIndexedAccess: true`. Evita `any`, `@ts-ignore`, casts innecesarios y APIs sin contrato tipado.
-4. **Compatibilidad en cascada:** si cambia una interfaz compartida, actualiza todos sus callers, exports, fixtures y tests afectados.
-5. **Sin cambios destructivos silenciosos:** migra formatos solo cuando la tarea lo exige y conserva compatibilidad cuando exista una expectativa previa.
-6. **Progreso verificable:** cada tarea termina con una prueba o validación adecuada, no solo con una declaración de que compila.
-
----
-
-## 5. Reglas por Capa
-
-### Motor y Sistemas de Simulación
-
-1. El código de `packages/engine/src/core/` y `packages/engine/src/systems/` debe ser headless: sin DOM, React, Electron ni APIs de Node como `fs` o `path`.
-2. Las funciones de simulación deben ser puras e inmutables. Devuelve nuevos estados y no muta `state`, `country`, `decisions`, colecciones ni objetos compartidos.
-3. No uses `Math.random()`, reloj del sistema ni datos externos ocultos. Toda aleatoriedad entra por un `rng` inyectado.
-4. Ninguna lógica diferenciará países por nombre o identificador. Los resultados deben surgir de perfiles, datos y configuraciones.
-5. Mantén unidades explícitas y coherentes: dinero en miles de millones USD, población en millones, tasas en decimales, índices en `[0, 100]` y tiempo en ticks mensuales.
-6. Convierte tasas anualizadas a mensuales solo con una utilidad existente o una fórmula centralizada y documentada.
-7. Protege divisiones, raíces, potencias y acumuladores contra `NaN`, `Infinity` y valores fuera de rango.
-8. Centraliza coeficientes calibrables en configuración. Evita números mágicos fuera de fórmulas documentadas.
-9. Mantén los invariantes definidos por el diseño, como la suma sectorial y las restricciones de cada índice.
-10. Las métricas económicas importantes deben conservar trazabilidad con `TrackedMetric` o el mecanismo equivalente ya aprobado, explicando los cambios reales.
-
-### Datos
-
-1. Los perfiles JSON son la fuente de verdad de los campos existentes.
-2. Los esquemas Zod deben coincidir con los datos reales y rechazar valores inválidos.
-3. Usa IDs, unidades y convenciones existentes al añadir países, bienes, tecnologías o componentes.
-4. Valida los datos modificados tanto individualmente como en integración.
-
-### CLI
-
-1. Mantén el corredor sin lógica económica propia: carga datos, valida contratos y delega al motor.
-2. Usa argumentos simples y outputs CSV/JSON solo cuando estén definidos en la tarea.
-3. No uses APIs pesadas o de UI para resolver comportamiento que pertenece al motor.
-
-### Interfaz Web
-
-1. La UI consume el motor y sus resultados; no reimplementa fórmulas económicas.
-2. Representa causas y efectos con los datos de trazabilidad, sin argumentos o textos inventados.
-3. Conserva carga, guardado, gráficos e interacciones según los contratos existentes.
-4. Ejecuta el motor fuera del hilo principal cuando el diseño use Web Workers o la tarea introduzca ese patrón.
-
-### Sistemas Futuros
-
-1. Conserva extensibilidad real: comercio, IA, reformas, I+D, defensa, mapas y modding deben usar interfaces compartidas y datos configurables.
-2. No infieras reglas militares, políticas o de mercado sin una especificación o fórmula aprobada.
-3. Si una fase introduce nuevo estado, considera migración, serialización, historial y compatibilidad con guardados.
+1. **Motor 100 % *Headless*:** Dentro de `packages/engine/src/core/` y `packages/engine/src/systems/`, **NUNCA** importes APIs del DOM (`window`, `document`), React, librerías de renderizado 2D/3D ni módulos de Node (`fs`, `path`).
+2. **Funciones puras e inmutabilidad:** Ninguna función del motor (`stepWorld`, sistemas, previsualizaciones como `previewPolicyImpact`, IA o helpers) puede mutar sus entradas (`world`, `country`, `regions`, `bilateralTrade`, `decisions` o cualquier estado de subsistemas activos). Devuelve siempre copias nuevas.
+3. **Determinismo absoluto:** **PROHIBIDO** usar `Math.random()`, `Date.now()` o `new Date()` dentro del motor. Toda aleatoriedad proviene del `rng` serializable inyectado, y toda iteración sobre colecciones (países, regiones, tratados, frentes, etc.) sigue un orden determinista (`world.countryOrder` u orden fijo en arreglo).
+4. **100 % *Data-Driven*:** **PROHIBIDO** escribir lógica condicional por ID o nombre de país (ej. `if (country.id === "COL")`, `if (id === "USA")`, `if (id === "CHN")`). Regímenes, rasgos regionales, partidos, ministros, megaproyectos, reformas, tecnologías, unidades, arcos icónicos y demás entidades viven en `packages/data/`.
+5. **Cero *sliders* vacíos y cero lógica de simulación en la UI:**
+   * Los controles del jugador deben ser **discretos y con *trade-offs* legibles** (sin reintroducir *sliders* porcentuales continuos en economía ni microgestión burocrática que viole el GDD).
+   * Toda lógica económica, política, diplomática, tecnológica o militar —así como las previsiones de impacto y el cálculo causal (`TrackedMetric`)— vive en `@victoria/engine`. `apps/web` (2D hoy, 3D en el futuro) solo renderiza estado georreferenciado y despacha acciones al Web Worker.
+6. **Convención estricta de unidades y escala temporal (2000–2200):**
+   * **Tiempo:** Ticks semanales (`4` semanas/mes = `48` ticks/año; horizonte `2000-01` a `2200-12` = `9600` ticks). Flujos anualizados se dividen entre `48`; tasas anuales usan `annualToWeeklyRate(r)`; inercias mensuales usan `monthlyInertiaToWeekly(lambda)`.
+   * **Dinero:** Miles de millones de USD constantes (`billions`).
+   * **Población:** Millones de habitantes.
+   * **Tasas y proporciones:** Decimales (`0.05` = 5 %).
+   * **Índices:** Acotados en `[0, 100]`.
+7. **Invariantes contables, estructurales y de causalidad:**
+   * Participaciones que deben sumar `1.0` ($\pm 10^{-4}$): sectores del PIB (`5` sectores), `populationWeight` de regiones por país y `seatShare` de partidos/facciones (y cualquier nueva partición introducida por la capa activa).
+   * Conservación comercial global exacta en cada tick: $\left|\sum_i X_i - \sum_i M_i\right| < 10^{-6}$, flujos $\ge 0$, diagonal `0`.
+   * Conservación/acotamiento de cualquier recurso o medidor global añadido en capas posteriores (p. ej. recursos estratégicos, tensión nuclear/MAD).
+   * Todo `TrackedMetric` debe explicar exactamente `value - previous` mediante la suma de sus `drivers`.
+8. **Filtro estricto contra *Feature Creep* (Pila de Dependencias):** Implementa **únicamente** lo definido en la tarea y la capa/fase activa de `docs/plans/`. **NO** adelantes sistemas pertenecientes a capas futuras del GDD (`docs/plans/neoworld_gdd.md` §7) ni hagas refactors no solicitados fuera del alcance de la tarea.
+9. **Constantes centralizadas:** Todo coeficiente calibrable vive en `ENGINE_CONFIG` (`packages/engine/src/config/constants.ts`), sin números mágicos dispersos en sistemas.
 
 ---
 
-## 6. Flujo de Trabajo
+## 4. Flujo de Trabajo por Tarea
 
-1. **Acotar:** confirma archivos, criterios de aceptación y límites de la fase.
-2. **Diseñar:** define tipos y contratos antes de implementar lógica nueva.
-3. **Implementar:** realiza el cambio pequeño que resuelva completamente la tarea.
-4. **Probar:** usa Vitest, tests de integración o validaciones adecuadas a la capa modificada.
-5. **Verificar:** ejecuta las compuertas existentes del monorepo.
-6. **Entregar:** resume el cambio, la validación y los riesgos para el Reviewer.
-7. **Actualizar estado:** añade una entrada en `docs/progress.md` solo al cerrar un hito relevante, no por cada archivo o commit.
+Sigue estos 6 pasos en orden estricto:
 
-Las pruebas deben cubrir el comportamiento normal, al menos un borde real y una propiedad que habría fallado sin el cambio. En motores, incluye inmutabilidad, determinismo y seguridad numérica cuando corresponda.
-
----
-
-## 7. Compuertas de Calidad
-
-Ejecuta el menor conjunto que cubra el cambio:
-
-- `pnpm typecheck` para tipado y referencias compartidas.
-- `pnpm test` para pruebas del motor y los paquetes configurados.
-- Comandos específicos del paquete o aplicación si la tarea toca CLI, web o tooling.
-- Validación de fixtures o JSON cuando se cambien datos.
-
-No declares éxito si solo corre una prueba aislada mientras falla el alcance verificable completo.
+1. **Acotar el alcance:** Modifica únicamente los archivos y responsabilidades descritos en la tarea asignada.
+2. **Contratos estrictos primero:** Actualiza/respeta esquemas Zod (`.strict()`), `strict: true` y `noUncheckedIndexedAccess: true`. Evita `any` y *type assertions* (`as`) innecesarios. Si cambias contratos persistidos, gestiona la versión de guardado de forma limpia.
+3. **Implementar la lógica pura:** Usa `clamp` y `assertFinite` en toda división, potencia o acumulador para garantizar estabilidad numérica hasta `9.600` ticks (200 años).
+4. **Escribir pruebas reales en Vitest:** Cubre caso nominal, casos borde propios del sistema/capa activa (cooldowns, restricciones institucionales, límites de capacidad, conservación, condiciones de victoria/derrota), inmutabilidad, determinismo y dirección causal.
+5. **Ejecutar las compuertas de calidad:**
+   * `pnpm typecheck` → 0 errores.
+   * `pnpm test` → toda la suite (`engine`, `cli`, `web`) en verde.
+   * `pnpm --filter @victoria/web build` → compilación limpia (si la tarea toca `apps/web` o contratos consumidos por la web).
+   * `pnpm sim -- ...` → opcional/recomendado si la tarea altera balance macroeconómico o estabilidad de largo horizonte.
+6. **Entregar reporte de cierre (*Handoff*):** Usa el formato de la sección 5.
 
 ---
 
-## 8. Formato de Entrega
-
-Al terminar una tarea, responde con esta estructura:
+## 5. Formato de Entrega (Handoff al Reviewer)
 
 ```markdown
-### Resumen de Implementación — [Fase/Tarea]
-- **Archivos creados:** `ruta/archivo`, ...
-- **Archivos modificados:** `ruta/archivo`, ...
-- **Contratos o decisiones aplicadas:** (comportamiento, unidades y supuestos relevantes)
-- **Pruebas añadidas o ejecutadas:** (casos cubiertos)
-- **Validación:**
-  - `pnpm typecheck`: PASS / FAIL
-  - `pnpm test`: PASS / FAIL
-- **Riesgos o notas:** (cualquier límite o caso a vigilar)
+### Resumen de Implementación — Tarea [X.Y] ([Capa / Plan activo])
+- **Archivos creados:** `ruta/archivo.ts`, ...
+- **Archivos modificados:** `ruta/archivo.ts`, ...
+- **Decisiones técnicas / fórmulas aplicadas:** (breve lista con unidades, invariantes, constantes en `ENGINE_CONFIG` o cambios de contrato/persistencia)
+- **Validación ejecutada:**
+  - `pnpm typecheck`: PASS
+  - `pnpm test`: PASS (X tests pasados en Y archivos)
+  - `pnpm --filter @victoria/web build`: PASS / N/A
+  - `pnpm sim` (si aplica): PASS / N/A
+- **Riesgos o notas para el Reviewer:** (supuestos de calibración, casos borde o dependencias a vigilar)
 ```

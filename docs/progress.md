@@ -21,9 +21,9 @@ El proyecto prioriza una simulación coherente y explicable antes que los gráfi
 
 Documentos de diseño:
 
--   [`docs\objetivo_del_mvp.md`](docs/objetivo_del_mvp.md)
--   [`docs\outline_tecnico_y_esquema_de_datos.md`](docs/outline_tecnico_y_esquema_de_datos.md)
--   [`docs\hoja_de_ruta_del_proyecto.md`](docs/hoja_de_ruta_del_proyecto.md)
+-   [`docs\plans\diseno_capa_1_neoworld.md`](docs/plans/diseno_capa_1_neoworld.md)
+-   [`docs\plans\neoworld_gdd.md`](docs/plans/neoworld_gdd.md)
+-   [`docs\plans\plan_de_ejecucion_capa_1.md`](docs/plans/plan_de_ejecucion_capa_1.md)
 
 ## 2. Estado por fase del roadmap
 
