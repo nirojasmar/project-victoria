@@ -266,13 +266,14 @@ describe("stagePolicyChange", () => {
     });
   });
 
-  it("resetStagedSection('trade') sólo elimina el arancel medio", () => {
+  it("resetStagedSection('trade') sólo elimina el arancel medio sin tocar Recursos", () => {
     state().stagePolicyChange({
       centralBankRate: 0.08,
       taxRates: { income: 0.31 },
       budgetPctGdp: { healthAndSocial: 0.09 },
       avgTariffRate: 0.2,
     });
+    state().stageResourcePolicy("energy", { subsidyPctGdp: 0.05 });
 
     state().resetStagedSection("trade");
 
@@ -280,7 +281,17 @@ describe("stagePolicyChange", () => {
       centralBankRate: 0.08,
       taxRates: { income: 0.31 },
       budgetPctGdp: { healthAndSocial: 0.09 },
+      resourcePolicies: { energy: { subsidyPctGdp: 0.05 } },
     });
+  });
+
+  it("resetStagedSection('resources') sólo elimina resourcePolicies", () => {
+    state().stagePolicyChange({ avgTariffRate: 0.2 });
+    state().stageResourcePolicy("energy", { subsidyPctGdp: 0.05 });
+
+    state().resetStagedSection("resources");
+
+    expect(state().stagedPolicies).toEqual({ avgTariffRate: 0.2 });
   });
 
   it("resetStagedSection deja {} exacto cuando no queda ningún campo", () => {
@@ -291,6 +302,30 @@ describe("stagePolicyChange", () => {
     state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.2 } });
     state().resetStagedSection("budget");
     expect(state().stagedPolicies).toEqual({});
+  });
+});
+
+describe("acciones de Congreso y Gabinete", () => {
+  it("limpian el error previo al completar con éxito una acción legislativa o de gabinete", async () => {
+    setSimulationClient(createSimulationClient({ inMemory: true }));
+    await state().startNewGame(NEW_GAME);
+
+    useGameStore.setState({ error: "fallo previo" });
+    await state().applyLegislativeAction({
+      type: "propose_law",
+      lawId: "edu_public_universal",
+    });
+    expect(state().error).toBeNull();
+    expect(state().world?.activeBill?.COL?.lawId).toBe("edu_public_universal");
+
+    useGameStore.setState({ error: "fallo previo" });
+    await state().applyCabinetAction({
+      type: "appoint_minister",
+      ministry: "finance",
+      ministerId: "min_fin_3",
+    });
+    expect(state().error).toBeNull();
+    expect(state().world?.cabinet?.COL?.finance?.minister.id).toBe("min_fin_3");
   });
 });
 

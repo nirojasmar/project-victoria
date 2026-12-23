@@ -433,7 +433,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     try {
       const payload = await client.applyLegislativeAction({ action });
       if (epoch !== sessionEpoch) return;
-      set(stateData(payload));
+      set({ ...stateData(payload), error: null });
     } catch (error) {
       if (epoch !== sessionEpoch) return;
       releaseOwnedClientAfterFatal(error);
@@ -453,7 +453,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     try {
       const payload = await client.applyCabinetAction({ action });
       if (epoch !== sessionEpoch) return;
-      set(stateData(payload));
+      set({ ...stateData(payload), error: null });
     } catch (error) {
       if (epoch !== sessionEpoch) return;
       releaseOwnedClientAfterFatal(error);
@@ -477,7 +477,6 @@ export const useGameStore = create<GameState>()((set, get) => ({
         delete next.resourcePolicies;
       } else {
         delete next.avgTariffRate;
-        delete next.resourcePolicies;
       }
       return { stagedPolicies: next };
     });

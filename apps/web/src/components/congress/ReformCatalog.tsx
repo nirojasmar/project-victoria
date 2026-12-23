@@ -3,9 +3,8 @@ import type {
   ParliamentState,
   ReformCategoryId,
   ReformLaw,
-  StructuralModifierEffects,
 } from "@victoria/engine";
-import { formatSignedMetricDelta, formatSignedPp } from "../../lib/formatters";
+import { structuralEffectLines } from "../../lib/structuralEffects";
 
 export const REFORM_CATEGORY_ORDER: readonly ReformCategoryId[] = [
   "education",
@@ -24,42 +23,6 @@ export const REFORM_CATEGORY_LABELS: Record<ReformCategoryId, string> = {
   trade_regime: "Régimen Comercial",
   security_justice: "Seguridad y Justicia",
 };
-
-const EFFECT_META: Record<
-  keyof StructuralModifierEffects,
-  { label: string; format: (delta: number) => string }
-> = {
-  investmentClimate: {
-    label: "Clima de inversión",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-  gdpGrowthAnnual: { label: "Crecimiento anual", format: formatSignedPp },
-  inflationAnnual: { label: "Inflación anual", format: formatSignedPp },
-  securityIndex: {
-    label: "Índice de seguridad",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-  taxCollection: { label: "Recaudación", format: formatSignedPp },
-  stability: {
-    label: "Estabilidad",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-  transport: {
-    label: "Transporte",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-};
-
-function effectLines(
-  effects: StructuralModifierEffects,
-): Array<{ key: keyof StructuralModifierEffects; label: string; value: string }> {
-  return (Object.keys(effects) as Array<keyof StructuralModifierEffects>).flatMap((key) => {
-    const delta = effects[key];
-    if (delta === undefined) return [];
-    const meta = EFFECT_META[key];
-    return [{ key, label: meta.label, value: meta.format(delta) }];
-  });
-}
 
 function ideologyLabel(value: number): string {
   const sign = value > 0 ? "+" : "";
@@ -158,7 +121,7 @@ export function ReformCatalog({
                       </div>
 
                       <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-                        {effectLines(law.effects).map((line) => (
+                        {structuralEffectLines(law.effects).map((line) => (
                           <li
                             key={line.key}
                             className="flex items-baseline justify-between gap-2 text-xs"
