@@ -10,6 +10,7 @@ import {
   MINISTRY_IDS,
   MinisterSchema,
   CabinetStateSchema,
+  CountryProfileSchema,
   POLICY_LIMITS,
   RESOURCE_IDS,
   applyCabinetAction,
@@ -29,12 +30,8 @@ import {
   type WorldState,
 } from "../src/index";
 
-const colProfile: CountryProfile = {
-  ...(JSON.parse(JSON.stringify(COL)) as CountryProfile),
-};
-const rdmProfile: CountryProfile = {
-  ...(JSON.parse(JSON.stringify(RDM)) as CountryProfile),
-};
+const colProfile: CountryProfile = CountryProfileSchema.parse(COL);
+const rdmProfile: CountryProfile = CountryProfileSchema.parse(RDM);
 const config = ENGINE_CONFIG;
 const pool = createDefaultMinistersPool();
 
@@ -907,5 +904,40 @@ describe("Fase 4 — gabinete y ministros IA", () => {
     const nonFiniteResult = stepCabinet(nonFinite, "COL", config);
     expect(nonFiniteResult.decisions).toEqual({});
     expect(nonFiniteResult.actions).toEqual([]);
+  });
+
+  it("los mandatos de aumento no recortan aranceles ni subsidios que ya superan el tope", () => {
+    for (const mandate of ["industrial_promotion", "strategic_protection"]) {
+      const baseWorld = makeScenarioWorld();
+      const col = baseWorld.countries.COL;
+      const resources = baseWorld.resources?.COL;
+      if (!col || !resources) throw new Error("Falta COL");
+      col.trade.avgTariffRate = 0.4;
+      for (const resourceId of RESOURCE_IDS) {
+        resources.policies[resourceId].subsidyPctGdp = 0.02;
+        resources.policies[resourceId].tariffRate = 0.4;
+        resources.policies[resourceId].regulatoryStance = "promote";
+      }
+      const world = withCabinet(
+        baseWorld,
+        cabinetFor("industry_trade", "min_trade_1", mandate, true),
+      );
+      const result = stepCabinet(world, "COL", config);
+      expect(result.country.trade.avgTariffRate).toBe(0.4);
+      expect(result.decisions.avgTariffRate).toBeUndefined();
+      expect(result.resources).toBeUndefined();
+      assertAllDecisionNumbersFinite(result);
+    }
+  });
+
+  it("el esquema rechaza un mandato que no pertenece a la cartera del ministro", () => {
+    expect(
+      CabinetStateSchema.safeParse({
+        finance: {
+          minister: ministerById("min_fin_1"),
+          mandate: "anti_inflation",
+        },
+      }).success,
+    ).toBe(false);
   });
 });

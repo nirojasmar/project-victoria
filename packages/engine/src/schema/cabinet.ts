@@ -16,6 +16,15 @@ export const MinistryIdSchema = z.enum(MINISTRY_IDS);
 
 export type MinistryId = z.infer<typeof MinistryIdSchema>;
 
+/** Mandatos válidos por cartera; el sistemas de gabinete debe mantenerlos alineados. */
+export const VALID_MANDATES_BY_MINISTRY = {
+  finance: ["austerity", "balanced_budget", "growth_stimulus"],
+  central_bank: ["anti_inflation", "balanced_monetary", "pro_growth"],
+  industry_trade: ["free_trade", "industrial_promotion", "strategic_protection"],
+  infra_social: ["infrastructure_push", "social_welfare", "balanced_social"],
+  security_defense: ["security_priority", "defense_deterrence", "civic_order"],
+} as const satisfies Record<MinistryId, readonly string[]>;
+
 export const MinisterSchema = z
   .object({
     id: z.string().min(1),
@@ -38,7 +47,17 @@ export const MinisterMandateSchema = z
     /** Tick de la última acción del ministro; -1 si aún no ha actuado. */
     lastActionTick: z.number().int().min(-1).default(-1),
   })
-  .strict();
+  .strict()
+  .superRefine((slot, ctx) => {
+    const validMandates: readonly string[] = VALID_MANDATES_BY_MINISTRY[slot.minister.ministry];
+    if (!validMandates.includes(slot.mandate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `El mandato "${slot.mandate}" no es válido para la cartera "${slot.minister.ministry}"`,
+        path: ["mandate"],
+      });
+    }
+  });
 
 export type MinisterMandate = z.infer<typeof MinisterMandateSchema>;
 

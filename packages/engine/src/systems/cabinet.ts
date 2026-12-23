@@ -858,8 +858,6 @@ function buildTradeProposal(
             : currentTariff;
       } else if (currentTariff < boundedTarget) {
         nextTariff = Math.min(boundedTarget, currentTariff + step);
-      } else if (currentTariff > boundedTarget) {
-        nextTariff = Math.max(boundedTarget, currentTariff - step);
       }
       nextTariff = clamp(
         roundTo(nextTariff, config.cabinet.roundingDecimals),
@@ -943,7 +941,10 @@ function buildTradeProposal(
       applyResourceChange(resourceId, (current) => {
         const nextSubsidy = clamp(
           roundTo(
-            Math.min(trade.maxResourceSubsidy, current.subsidyPctGdp + subsidyStep),
+            Math.max(
+              current.subsidyPctGdp,
+              Math.min(trade.maxResourceSubsidy, current.subsidyPctGdp + subsidyStep),
+            ),
             decimals,
           ),
           0,
@@ -970,7 +971,10 @@ function buildTradeProposal(
       applyResourceChange(resourceId, (current) => {
         const nextTariffRate = clamp(
           roundTo(
-            Math.min(trade.maxResourceTariff, current.tariffRate + tariffStep),
+            Math.max(
+              current.tariffRate,
+              Math.min(trade.maxResourceTariff, current.tariffRate + tariffStep),
+            ),
             decimals,
           ),
           0,
@@ -978,7 +982,10 @@ function buildTradeProposal(
         );
         const nextSubsidy = clamp(
           roundTo(
-            Math.min(trade.maxResourceSubsidy, current.subsidyPctGdp + subsidyStep),
+            Math.max(
+              current.subsidyPctGdp,
+              Math.min(trade.maxResourceSubsidy, current.subsidyPctGdp + subsidyStep),
+            ),
             decimals,
           ),
           0,

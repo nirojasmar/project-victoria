@@ -280,14 +280,26 @@ describe("Fase 4 — esquemas de gabinete", () => {
   });
 
   it("valida MinisterMandate con defaults y rechaza campos extra", () => {
-    const mandate = MinisterMandateSchema.parse({ minister: validMinister, mandate: "stability" });
+    const mandate = MinisterMandateSchema.parse({ minister: validMinister, mandate: "austerity" });
     expect(mandate.delegated).toBe(false);
     expect(mandate.lastActionTick).toBe(-1);
     expect(
       MinisterMandateSchema.safeParse({
         minister: validMinister,
-        mandate: "stability",
+        mandate: "austerity",
         unknown: 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      MinisterMandateSchema.safeParse({
+        minister: validMinister,
+        mandate: "anti_inflation",
+      }).success,
+    ).toBe(false);
+    expect(
+      MinisterMandateSchema.safeParse({
+        minister: { ...validMinister, ministry: "central_bank" },
+        mandate: "austerity",
       }).success,
     ).toBe(false);
   });

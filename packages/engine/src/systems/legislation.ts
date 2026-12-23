@@ -120,15 +120,19 @@ export function lawModifierId(category: ReformCategoryId): string {
 
 /** Valida e indexa un catálogo de leyes por ID; rechaza IDs duplicados. */
 export function indexReformCatalog(laws: readonly unknown[]): ReformCatalog {
-  const catalog: Record<string, ReformLaw> = {};
+  const catalog: Record<string, ReformLaw> = Object.create(null);
   for (const raw of laws) {
     const law = ReformLawSchema.parse(raw);
-    if (catalog[law.id] !== undefined) {
+    if (Object.hasOwn(catalog, law.id)) {
       throw new RangeError(`Catálogo de reformas con ID duplicado: ${law.id}`);
     }
     catalog[law.id] = law;
   }
   return Object.freeze(catalog);
+}
+
+function lookupLaw(catalog: ReformCatalog, lawId: string): ReformLaw | undefined {
+  return Object.hasOwn(catalog, lawId) ? catalog[lawId] : undefined;
 }
 
 /** Catálogo por defecto a partir de `RAW_REFORM_LAWS` validado con Zod. */
@@ -369,11 +373,22 @@ function estimateChamberSupport(
     });
   }
 
-  const supportProbability = createTrackedMetric(
+  const minSupportPct = config.legislation.minSupportPct;
+  const maxSupportPct = config.legislation.maxSupportPct;
+  const weightedTotal = clamp(
+    factions.reduce((sum, faction) => sum + faction.weightedContribution, 0),
+    minSupportPct,
+    maxSupportPct,
+  );
+  const rawSupportProbability = createTrackedMetric(
     0,
     [...aggregatedDrivers.values()],
-    [config.legislation.minSupportPct, config.legislation.maxSupportPct] as const,
+    [minSupportPct, maxSupportPct] as const,
   );
+  const supportProbability =
+    rawSupportProbability.value === weightedTotal
+      ? rawSupportProbability
+      : { ...rawSupportProbability, value: weightedTotal };
   const thresholdPct =
     assertFinite(
       config.legislation.majorityThresholdShare,
@@ -382,7 +397,7 @@ function estimateChamberSupport(
 
   return {
     supportProbability,
-    passes: supportProbability.value > thresholdPct,
+    passes: weightedTotal > thresholdPct,
     thresholdPct,
     factions,
   };
@@ -466,28 +481,64 @@ function rejectBill(
   };
 }
 
-function promulgateLaw(
-  country: CountryRuntimeState,
-  parliament: ParliamentState,
+function replaceLawModifier(
+  modifiers: readonly StructuralModifier[],
   law: ReformLaw,
-  support: BillSupportEstimate,
-): LegislationStepResult {
+): StructuralModifier[] {
   const modifierId = lawModifierId(law.category);
   const modifierPrefix = `${modifierId}:`;
-  const nextModifiers = country.structuralModifiers
+  const nextModifiers = modifiers
     .filter(
       (modifier) => modifier.id !== modifierId && !modifier.id.startsWith(modifierPrefix),
     )
     .map(copyStructuralModifier);
-  const lawModifier: StructuralModifier = {
+  nextModifiers.push({
     id: modifierId,
     name: law.name,
     description: law.description,
     severity: 1,
     effects: { ...law.effects },
     isRemovable: false,
-  };
-  nextModifiers.push(lawModifier);
+  });
+  return nextModifiers;
+}
+
+/**
+ * Instala en un país los modificadores estructurales de sus leyes vigentes,
+ * reemplazando los de la misma categoría sin duplicarlos y preservando el resto.
+ * Función pura: no muta `country` ni `activeLaws`.
+ */
+export function applyActiveLawModifiers(
+  country: CountryRuntimeState,
+  activeLaws: ParliamentState["activeLaws"],
+  catalog: ReformCatalog = DEFAULT_REFORM_CATALOG,
+): CountryRuntimeState {
+  let structuralModifiers = country.structuralModifiers.map(copyStructuralModifier);
+  const entries = Object.entries(activeLaws)
+    .filter((entry): entry is [string, string] => entry[1] !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [category, lawId] of entries) {
+    const law = lookupLaw(catalog, lawId);
+    if (law === undefined) {
+      throw new RangeError(`Ley desconocida en activeLaws: ${lawId}`);
+    }
+    if (law.category !== category) {
+      throw new RangeError(
+        `La categoría "${category}" no coincide con la ley "${law.id}" de categoría "${law.category}"`,
+      );
+    }
+    structuralModifiers = replaceLawModifier(structuralModifiers, law);
+  }
+  return { ...country, structuralModifiers };
+}
+
+function promulgateLaw(
+  country: CountryRuntimeState,
+  parliament: ParliamentState,
+  law: ReformLaw,
+  support: BillSupportEstimate,
+): LegislationStepResult {
+  const nextModifiers = replaceLawModifier(country.structuralModifiers, law);
 
   return {
     country: {
@@ -596,7 +647,7 @@ export function applyLegislativeAction(
       if (activeBill !== undefined) {
         return noOpAction(nextCountry, nextParliament, activeBill, action, "active_bill_exists");
       }
-      const law = catalog[action.lawId];
+      const law = lookupLaw(catalog, action.lawId);
       if (law === undefined) {
         return noOpAction(nextCountry, nextParliament, activeBill, action, "unknown_law");
       }
@@ -832,7 +883,6 @@ function evaluateLegislativeScandal(
     body: `Una investigación revela pagos para asegurar apoyo al proyecto "${bill.lawId}". El gobierno pierde ${approvalPenalty} puntos de aprobación y la calle eleva la tensión.`,
     severity: "critical",
     read: false,
-    linkedEventId: LEGISLATIVE_SCANDAL_EVENT_ID,
   };
   const nextBill = copyBill(bill);
   nextBill.scandalRisk = clamp(
@@ -903,13 +953,18 @@ export function stepLegislation(
   }
 
   let bill = copyBill(activeBill);
-  const law = catalog[bill.lawId];
+  const law = lookupLaw(catalog, bill.lawId);
   if (law === undefined) {
     throw new RangeError(`Ley desconocida en activeBill: ${bill.lawId}`);
   }
   if (bill.category !== law.category) {
     throw new RangeError(
       `La categoría del proyecto "${bill.category}" no coincide con la ley "${law.category}"`,
+    );
+  }
+  if (bill.stage === "upper_chamber" && !parliament.hasUpperChamber) {
+    throw new RangeError(
+      `El parlamento unicameral no tiene Cámara Alta para el proyecto "${bill.lawId}"`,
     );
   }
 
@@ -1005,12 +1060,6 @@ export function stepLegislation(
       );
     }
     case "upper_chamber": {
-      if (!parliament.hasUpperChamber) {
-        return attachScandal(
-          promulgateLaw(nextCountry, nextParliament, law, support),
-          scandal,
-        );
-      }
       if (support.upperChamber === undefined || !support.upperChamber.passes) {
         return attachScandal(
           rejectBill(nextCountry, nextParliament, support, config),

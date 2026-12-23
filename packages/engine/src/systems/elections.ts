@@ -101,6 +101,16 @@ export function stepElections(
     };
   }
 
+  if (parliament.factions.length === 0) {
+    nextParliament.weeksUntilElection = 0;
+    return {
+      country,
+      parliament: nextParliament,
+      held: false,
+      weeksUntilElection: 0,
+    };
+  }
+
   const interval = assertFinite(
     parliament.electionIntervalWeeks,
     `parliament.electionIntervalWeeks`,
@@ -130,14 +140,6 @@ export function stepElections(
   nextParliament.weeksUntilElection = interval;
   const factions = parliament.factions.map(cloneFaction);
   nextParliament.factions = factions;
-  if (factions.length === 0) {
-    return {
-      country,
-      parliament: nextParliament,
-      held: false,
-      weeksUntilElection: interval,
-    };
-  }
 
   const approval = assertFinite(
     country.politics.governmentApproval,
