@@ -262,6 +262,23 @@ export type CabinetAction =
   | { type: "set_mandate"; ministry: MinistryId; mandate: string }
   | { type: "set_delegated"; ministry: MinistryId; delegated: boolean };
 
+/** Valida la forma externa de una acción de gabinete antes de avanzar el tick. */
+export function isCabinetAction(value: unknown): value is CabinetAction {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  if (!isMinistryId(candidate.ministry)) return false;
+  switch (candidate.type) {
+    case "appoint_minister":
+      return typeof candidate.ministerId === "string" && candidate.ministerId.length > 0;
+    case "set_mandate":
+      return typeof candidate.mandate === "string" && candidate.mandate.length > 0;
+    case "set_delegated":
+      return typeof candidate.delegated === "boolean";
+    default:
+      return false;
+  }
+}
+
 export interface CabinetActionOptions {
   pool?: readonly Minister[];
 }

@@ -109,9 +109,29 @@ export interface LegislativeScandalContext {
   date?: string;
 }
 
-/** Bandera narrativa que habilita la cadena de escándalo en `dynamic_events`. */
+/** Bandera que habilita la cadena interactiva de escándalo en `dynamic_events`. */
 export const LEGISLATIVE_CORRUPTION_FLAG = "legislative_corruption_scandal";
-const LEGISLATIVE_SCANDAL_EVENT_ID = "legislative_corruption_scandal";
+/** Marca pendiente que penaliza la próxima elección y se consume al celebrarse. */
+export const LEGISLATIVE_CORRUPTION_ELECTION_FLAG =
+  "legislative_corruption_election_penalty";
+export const LEGISLATIVE_SCANDAL_EVENT_ID = "legislative_corruption_scandal";
+
+/** Valida la forma externa de una acción legislativa antes de consumir RNG. */
+export function isLegislativeAction(value: unknown): value is LegislativeAction {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  switch (candidate.type) {
+    case "propose_law":
+      return typeof candidate.lawId === "string" && candidate.lawId.length > 0;
+    case "withdraw_bill":
+      return true;
+    case "offer_concession":
+    case "bribe_faction":
+      return typeof candidate.factionId === "string" && candidate.factionId.length > 0;
+    default:
+      return false;
+  }
+}
 
 /** Prefijo estable del modificador estructural de una ley vigente. */
 export function lawModifierId(category: ReformCategoryId): string {

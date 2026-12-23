@@ -41,6 +41,7 @@ import { decideAiPolicies } from "../systems/ai";
 import {
   applyCabinetAction,
   createDefaultMinistersPool,
+  isCabinetAction,
   stepCabinet,
 } from "../systems/cabinet";
 import { getCrisisDefeatWindow, stepCrises } from "../systems/crises";
@@ -52,15 +53,20 @@ import { stepFiscal } from "../systems/fiscal";
 import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/globalMarkets";
 import { stepInflation } from "../systems/inflation";
 import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
-import { stepInteractiveEvents, type InteractiveMetricEffect } from "../systems/interactiveEvents";
-import { stepInbox } from "../systems/inbox";
+import {
+  mergeActiveTemporaryModifiers,
+  stepInteractiveEvents,
+  type InteractiveMetricEffect,
+} from "../systems/interactiveEvents";
+import { stepInbox, trimInboxPreservingPending } from "../systems/inbox";
 import { stepInvestmentClimate } from "../systems/investment";
 import { stepJournal } from "../systems/journal";
 import { stepLabor, type LaborStepResult } from "../systems/labor";
 import {
   applyLegislativeAction,
   createDefaultReformCatalog,
-  LEGISLATIVE_CORRUPTION_FLAG,
+  isLegislativeAction,
+  LEGISLATIVE_CORRUPTION_ELECTION_FLAG,
   stepLegislation,
   type ReformCatalog,
 } from "../systems/legislation";
@@ -419,6 +425,75 @@ function resolveGameStatus(
   return previous;
 }
 
+/** Quita del país y de sus temporizadores los modificadores ya vencidos al iniciar el tick. */
+function expireTemporaryModifiers(world: WorldState): WorldState {
+  const expired = world.activeTemporaryModifiers.filter(
+    (modifier) => modifier.expiresTick <= world.tick,
+  );
+  if (expired.length === 0) {
+    return world;
+  }
+  const expiredByCountry = new Map<CountryId, Set<string>>();
+  for (const active of expired) {
+    const ids = expiredByCountry.get(active.countryId) ?? new Set<string>();
+    ids.add(active.modifier.id);
+    expiredByCountry.set(active.countryId, ids);
+  }
+  const countries: Record<CountryId, CountryRuntimeState> = { ...world.countries };
+  for (const [countryId, modifierIds] of expiredByCountry) {
+    const country = countries[countryId];
+    if (country === undefined) continue;
+    countries[countryId] = {
+      ...country,
+      structuralModifiers: country.structuralModifiers.filter(
+        (modifier) => !modifierIds.has(modifier.id),
+      ),
+    };
+  }
+  return {
+    ...world,
+    countries,
+    activeTemporaryModifiers: world.activeTemporaryModifiers.filter(
+      (modifier) => modifier.expiresTick > world.tick,
+    ),
+  };
+}
+
+/** Valida decisiones discretas antes de consumir el RNG del tick. */
+function assertValidDecisions(decisions: WorldDecisions): void {
+  if (typeof decisions !== "object" || decisions === null || Array.isArray(decisions)) {
+    throw new RangeError("stepWorld: las decisiones deben ser un objeto");
+  }
+  const checkActions = (
+    value: unknown,
+    label: string,
+    isValid: (candidate: unknown) => boolean,
+  ): void => {
+    if (value === undefined) return;
+    if (!Array.isArray(value)) {
+      throw new RangeError(`${label} debe ser un arreglo`);
+    }
+    value.forEach((action, index) => {
+      if (!isValid(action)) {
+        throw new RangeError(`${label}[${index}] no es una acción válida`);
+      }
+    });
+  };
+  for (const [id, decision] of Object.entries(decisions)) {
+    if (decision === undefined) continue;
+    if (typeof decision !== "object" || decision === null || Array.isArray(decision)) {
+      throw new RangeError(`stepWorld.decisions(${id}) debe ser un objeto`);
+    }
+    const { cabinetActions, legislativeActions } = decision as unknown as Record<string, unknown>;
+    checkActions(cabinetActions, `stepWorld.decisions(${id}).cabinetActions`, isCabinetAction);
+    checkActions(
+      legislativeActions,
+      `stepWorld.decisions(${id}).legislativeActions`,
+      isLegislativeAction,
+    );
+  }
+}
+
 /**
  * Avanza el mundo un tick semanal completo con el orden estricto del plan de Fase 2:
  * eventos y estocasticidad, decisiones, bloques internos por país, mercados
@@ -432,11 +507,12 @@ function resolveGameStatus(
  * Sin jugador definido, todos los países usan `"standard"`.
  */
 export function stepWorld(
-  world: WorldState,
+  inputWorld: WorldState,
   playerDecisions: WorldDecisions = {},
   rng: Rng,
   options: WorldStepOptions = {},
 ): WorldStepResult {
+  const world = expireTemporaryModifiers(inputWorld);
   const config = options.config ?? ENGINE_CONFIG;
   const resourceCatalog = options.resourceCatalog ?? DEFAULT_RESOURCE_CATALOG;
   const reformCatalog = options.reformCatalog ?? DEFAULT_REFORM_CATALOG;
@@ -463,6 +539,8 @@ export function stepWorld(
       throw new RangeError(`stepWorld: país del jugador desconocido "${playerCountryId}"`);
     }
   }
+
+  assertValidDecisions(playerDecisions);
 
   // 1. Eventos históricos y estocasticidad global.
   const events = options.eventCatalog
@@ -725,7 +803,6 @@ export function stepWorld(
     let bribeCostBillions = 0;
     const existingFlags = events.world.eventFlags[id] ?? [];
     let flags: readonly string[] = existingFlags;
-    let scandalThisTick = false;
     const legislativeApprovalMetrics: TrackedMetric[] = [];
     const legislativeStabilityMetrics: TrackedMetric[] = [];
 
@@ -786,12 +863,14 @@ export function stepWorld(
         workingParliament = legislation.parliament;
         activeBill = legislation.activeBill;
         if (legislation.scandal !== undefined) {
-          scandalThisTick = true;
           legislativeApprovalMetrics.push(legislation.scandal.approvalMetric);
           legislativeStabilityMetrics.push(legislation.scandal.stabilityMetric);
           if (isPlayer) extraInboxMessages.push(legislation.scandal.message);
           if (!flags.includes(legislation.scandal.flag)) {
             flags = [...flags, legislation.scandal.flag];
+          }
+          if (!flags.includes(LEGISLATIVE_CORRUPTION_ELECTION_FLAG)) {
+            flags = [...flags, LEGISLATIVE_CORRUPTION_ELECTION_FLAG];
           }
         }
         if (legislation.approvalMetric !== undefined) {
@@ -838,7 +917,7 @@ export function stepWorld(
 
     let countryAfterElections = politics.country;
     if (baseParliament !== undefined && parliamentAfterLegislation !== undefined) {
-      const recentScandal = flags.includes(LEGISLATIVE_CORRUPTION_FLAG);
+      const recentScandal = flags.includes(LEGISLATIVE_CORRUPTION_ELECTION_FLAG);
       const elections = stepElections(
         politics.country,
         parliamentAfterLegislation,
@@ -851,8 +930,8 @@ export function stepWorld(
       if (elections.held && elections.message !== undefined && isPlayer) {
         extraInboxMessages.push(elections.message);
       }
-      if (elections.held && recentScandal && !scandalThisTick) {
-        flags = flags.filter((flag) => flag !== LEGISLATIVE_CORRUPTION_FLAG);
+      if (elections.held) {
+        flags = flags.filter((flag) => flag !== LEGISLATIVE_CORRUPTION_ELECTION_FLAG);
       }
       finalParliaments[id] = parliamentAfterLegislation;
       if (activeBill !== undefined) finalActiveBills[id] = activeBill;
@@ -1065,6 +1144,9 @@ export function stepWorld(
           ];
   }
 
+  const existingActiveModifiers =
+    interactiveWorld.activeTemporaryModifiers ?? events.world.activeTemporaryModifiers;
+
   const finalWorld: WorldState = {
     ...interactiveWorld,
     global,
@@ -1074,10 +1156,10 @@ export function stepWorld(
     activeBill: finalActiveBills,
     cabinet: cabinetAfterStep,
     eventFlags: mergedEventFlags,
-    activeTemporaryModifiers: [
-      ...(interactiveWorld.activeTemporaryModifiers ?? events.world.activeTemporaryModifiers),
-      ...newTemporaryModifiers,
-    ],
+    activeTemporaryModifiers: mergeActiveTemporaryModifiers(
+      existingActiveModifiers,
+      newTemporaryModifiers,
+    ),
     tick: nextTick,
     year,
     month,
@@ -1102,10 +1184,11 @@ export function stepWorld(
   });
 
   const combinedInbox = [...inbox.inbox, ...cabinetMemos, ...extraInboxMessages];
-  const boundedInbox =
-    combinedInbox.length > config.inbox.maxMessages
-      ? combinedInbox.slice(-config.inbox.maxMessages)
-      : combinedInbox;
+  const boundedInbox = trimInboxPreservingPending(
+    combinedInbox,
+    finalWorld.pendingEvents,
+    config.inbox.maxMessages,
+  );
 
   return {
     world: {
