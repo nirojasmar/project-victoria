@@ -380,4 +380,77 @@ describe("protocolo de simulación y cliente", () => {
     });
     expect(withBill.world.activeBill?.[PLAYER]?.lawId).toBe(law.id);
   });
+
+  it("rechaza acciones malformadas sin mutar el mundo ni el estado del RNG", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    await client.stepMonths({ count: 1 });
+    const before = await client.getSaveSnapshot();
+
+    await expectError(
+      client.stepMonths({
+        count: 1,
+        playerDecisions: { [PLAYER]: { cabinetActions: [null] } } as never,
+      }),
+      "INVALID_REQUEST",
+    );
+    await expectError(
+      client.stepMonths({
+        count: 1,
+        playerDecisions: {
+          [PLAYER]: { legislativeActions: [{ type: "offer_concession" }] },
+        } as never,
+      }),
+      "INVALID_REQUEST",
+    );
+
+    const after = await client.getSaveSnapshot();
+    expect(after.world).toEqual(before.world);
+    expect(after.rngState).toEqual(before.rngState);
+    const recovered = await client.stepMonths({ count: 1 });
+    expect(recovered.world.tick).toBe(2);
+  });
+
+  it("reemplaza el temporizador al renovar una concesión", async () => {
+    const client = makeClient();
+    const initial = await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const parliament = initial.world.parliament?.[PLAYER];
+    if (!parliament || parliament.factions.length === 0) {
+      throw new Error("Parlamento inicial ausente");
+    }
+    const law = Object.values(createDefaultReformCatalog()).find(
+      (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+    );
+    if (!law) throw new Error("Ley alternativa ausente");
+    const factionId = parliament.factions[0]!.id;
+    const modifierId = `concession:${factionId}`;
+    if (!client.applyLegislativeAction) {
+      throw new Error("El cliente debe soportar acciones de Fase 4");
+    }
+    await client.applyLegislativeAction({ action: { type: "propose_law", lawId: law.id } });
+    const granted = await client.applyLegislativeAction({
+      action: { type: "offer_concession", factionId },
+    });
+    const firstTimers = granted.world.activeTemporaryModifiers.filter(
+      (modifier) => modifier.countryId === PLAYER && modifier.modifierId === modifierId,
+    );
+    expect(firstTimers).toHaveLength(1);
+    expect(firstTimers[0]?.expiresTick).toBe(24);
+
+    await client.stepMonths({ count: 1 });
+    const snapshot = structuredClone(await client.getSaveSnapshot());
+    const bill = snapshot.world.activeBill?.[PLAYER];
+    if (!bill) throw new Error("Proyecto ausente tras avanzar un mes");
+    bill.concessionsApplied = [];
+    await client.loadSave(snapshot);
+
+    const renewed = await client.applyLegislativeAction({
+      action: { type: "offer_concession", factionId },
+    });
+    const timers = renewed.world.activeTemporaryModifiers.filter(
+      (modifier) => modifier.countryId === PLAYER && modifier.modifierId === modifierId,
+    );
+    expect(timers).toHaveLength(1);
+    expect(timers[0]?.expiresTick).toBe(25);
+  });
 });

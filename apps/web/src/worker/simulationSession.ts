@@ -18,8 +18,11 @@ import {
   createRng,
   createWorldHistorySeries,
   DEFAULT_DIFFICULTY,
+  isCabinetAction,
   isDifficultyLevel,
+  isLegislativeAction,
   markInboxMessageRead,
+  mergeActiveTemporaryModifiers,
   restoreRng,
   computeCabinetPassives,
   stepWorld,
@@ -90,6 +93,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function invalid(message: string): SimulationSessionError {
   return new SimulationSessionError("INVALID_REQUEST", message);
+}
+
+function assertValidActionArray(
+  value: unknown,
+  label: string,
+  isValid: (candidate: unknown) => boolean,
+): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    throw invalid(`${label} debe ser un arreglo`);
+  }
+  value.forEach((action, index) => {
+    if (!isValid(action)) {
+      throw invalid(`${label}[${index}] no es una acción válida`);
+    }
+  });
 }
 
 function loadFailed(message: string): SimulationSessionError {
@@ -286,6 +305,21 @@ export class SimulationSession {
     }
 
     const playerDecisions = payload.playerDecisions ?? {};
+    for (const [countryId, decision] of Object.entries(playerDecisions)) {
+      if (!isRecord(decision)) {
+        throw invalid(`STEP_MONTHS.playerDecisions.${countryId} debe ser un objeto`);
+      }
+      assertValidActionArray(
+        decision.cabinetActions,
+        `STEP_MONTHS.playerDecisions.${countryId}.cabinetActions`,
+        isCabinetAction,
+      );
+      assertValidActionArray(
+        decision.legislativeActions,
+        `STEP_MONTHS.playerDecisions.${countryId}.legislativeActions`,
+        isLegislativeAction,
+      );
+    }
     // El parche de política solo se aplica en el primer mes: en los meses
     // siguientes el jugador conserva el control (la IA no actúa) sin repetir
     // decisiones que `applyPolicies` volvería a reescalar mes tras mes.
@@ -420,7 +454,10 @@ export class SimulationSession {
       countries: { ...active.world.countries, [countryId]: nextCountry },
       parliament: { ...(active.world.parliament ?? {}), [countryId]: result.parliament },
       activeBill: nextActiveBill,
-      activeTemporaryModifiers: [...active.world.activeTemporaryModifiers, ...temporaryModifiers],
+      activeTemporaryModifiers: mergeActiveTemporaryModifiers(
+        active.world.activeTemporaryModifiers,
+        temporaryModifiers,
+      ),
     };
     return toStatePayload(active);
   }
