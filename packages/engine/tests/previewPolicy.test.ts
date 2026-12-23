@@ -116,6 +116,55 @@ describe("previewPolicyImpact", () => {
     expect(staged).toEqual(stagedSnapshot);
   });
 
+  it("refleja subsidios minúsculos en gasto y saldo aunque el driver quede bajo el umbral", () => {
+    const preview = previewPolicyImpact(makeWorld(), "COL", {
+      resourcePolicies: { electronics: { subsidyPctGdp: 1e-9 } },
+    });
+
+    expect(preview.fiscalDeltaAnnualBillions.spending).toBeGreaterThan(0);
+    expect(preview.fiscalDeltaAnnualBillions.spending).toBeLessThan(1e-6);
+    expect(preview.fiscalDeltaAnnualBillions.balance).toBeLessThan(0);
+    expect(
+      preview.fiscalDeltaAnnualBillions.spending + preview.fiscalDeltaAnnualBillions.balance,
+    ).toBeCloseTo(0, 12);
+  });
+
+  it("traslada los multiplicadores de productividad sectorial al cálculo económico", () => {
+    const { preview, base, scenario } = compare({
+      resourcePolicies: { electronics: { regulatoryStance: "restrict" } },
+    });
+
+    expect(effectOf(preview, "resourceProduction").direction).toBe("down");
+    expect(effectOf(preview, "informalityRate").direction).toBe("up");
+    expect(effectOf(preview, "inflationRate").direction).toBe("down");
+    expectSignMatches(
+      effectOf(preview, "informalityRate"),
+      scenario.economy.informalityRate - base.economy.informalityRate,
+      "informalidad",
+    );
+    expectSignMatches(
+      effectOf(preview, "inflationRate"),
+      scenario.economy.inflationRate - base.economy.inflationRate,
+      "inflación",
+    );
+  });
+
+  it("no reporta baja de comercio para un arancel sobre un recurso sin demanda", () => {
+    const world = makeWorld();
+    const states = world.resources?.COL?.states;
+    if (!states) throw new Error("Faltan recursos de COL");
+    states.armaments = { capacity: 0, production: 0, demand: 0, netTrade: 0, inputShortage: 0 };
+
+    const preview = previewPolicyImpact(world, "COL", {
+      resourcePolicies: { armaments: { tariffRate: 0.15 } },
+    });
+    const resourceTrade = effectOf(preview, "resourceTrade");
+
+    expect(resourceTrade.direction).toBe("neutral");
+    expect(resourceTrade.summary).toContain("Comercio de recursos");
+    expect(resourceTrade.summary).toContain("se mantiene estable");
+  });
+
   it("no muta el mundo ni el paquete de políticas", () => {
     const world = makeWorld();
     const staged: PolicyDecisions = { taxRates: { corporate: 0.45 }, centralBankRate: 0.06 };

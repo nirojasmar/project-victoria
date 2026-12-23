@@ -25,6 +25,10 @@ export interface FiscalStepResult {
   bondYield10yMetric: TrackedMetric;
   /** Interés mensual efectivamente cargado sobre la deuda previa, en miles de millones USD. */
   interestServiceBillions: number;
+  /** Ingresos mensuales sin filtrar (incluye componentes por debajo del umbral de drivers). */
+  revenueMonthly: number;
+  /** Gastos mensuales sin filtrar (incluye componentes por debajo del umbral de drivers). */
+  expensesMonthly: number;
 }
 
 /**
@@ -374,5 +378,7 @@ export function stepFiscal(
     debtToGdpRatioMetric,
     bondYield10yMetric,
     interestServiceBillions: interestMonthly,
+    revenueMonthly,
+    expensesMonthly,
   };
 }

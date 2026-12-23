@@ -174,12 +174,18 @@ function averageResourceTariff(
   resources: CountryResourcesState,
   patch?: Partial<Record<ResourceId, Partial<{ tariffRate: number }>>>,
 ): number {
-  let total = 0;
+  // Ponderado por demanda real: un recurso sin demanda no experimenta comercio
+  // y su arancel no debe inclinar el pronóstico (los destinos con demanda 0 se saltan).
+  let weighted = 0;
+  let totalDemand = 0;
   for (const id of RESOURCE_IDS) {
+    const demand = resources.states[id].demand;
+    if (!(demand > 0)) continue;
     const rate = patch?.[id]?.tariffRate ?? resources.policies[id].tariffRate;
-    total += assertFinite(rate, `previewPolicyImpact.resourceTariff.${id}`);
+    weighted += assertFinite(rate, `previewPolicyImpact.resourceTariff.${id}`) * demand;
+    totalDemand += demand;
   }
-  return total / RESOURCE_IDS.length;
+  return totalDemand > 0 ? weighted / totalDemand : 0;
 }
 
 /** Por debajo de este delta el efecto se considera nulo (ruido numérico). */
@@ -293,23 +299,11 @@ function fiscalSnapshot(
     config,
     difficultyOptions,
   );
-  let revenue = 0;
-  let spending = 0;
-
-  for (const driver of result.fiscalBalanceMetric.drivers) {
-    if (
-      driver.id === "public_spending" ||
-      driver.id === "interest_service" ||
-      driver.id === "resource_subsidies" ||
-      driver.id === "legislative_bribe_cost"
-    ) {
-      spending += -driver.delta;
-    } else {
-      revenue += driver.delta;
-    }
-  }
-
-  return { revenue, spending, balance: result.fiscalBalanceMetric.value };
+  return {
+    revenue: result.revenueMonthly,
+    spending: result.expensesMonthly,
+    balance: result.fiscalBalanceMetric.value,
+  };
 }
 
 function tariffRevenue(country: CountryRuntimeState, rate: number, config: EngineConfig): number {
@@ -522,6 +516,8 @@ export function previewPolicyImpact(
     currentInfrastructureStep,
     currentInvestment.metric,
     config,
+    {},
+    { sectorProductivityMultipliers: currentResourceStep.sectorProductivityMultipliers },
   );
   const currentLabor = stepLabor(
     currentEconomy.country,
@@ -542,6 +538,8 @@ export function previewPolicyImpact(
     projectedInfrastructureStep,
     projectedInvestment.metric,
     config,
+    {},
+    { sectorProductivityMultipliers: projectedResourceStep.sectorProductivityMultipliers },
   );
   const projectedLabor = stepLabor(
     projectedEconomy.country,
