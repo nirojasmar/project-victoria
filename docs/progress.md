@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-12-11
+**Última actualización:** 2026-12-14
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -35,7 +35,8 @@ Documentos de diseño:
 | 3. Dashboard jugable — MVP v0.1 | Terminada | `@victoria/web` con motor en Web Worker, selección de país, KPIs con desglose causal, paneles de gestión, gráficas, comercio, guardado/carga y flujo completo de 120 meses. Verificado con 578 tests en total. |
 | 3.5. Jugabilidad, ritmo semanal, crisis y *Buzón* — v0.2 Jugable | Terminada | Calendario semanal de 480 ticks (10 años), dificultad, seguridad, modificadores estructurales, *Journal*, crisis/derrota, eventos interactivos, *Buzón*, precisión numérica y guardado `v0.2.0`. Verificado con 801 tests. Cierre formal el 2026-12-07. |
 | 3.6. Pulido, persistencia, balance y onboarding — v0.2.2 | Terminada | Persistencia escalable en IndexedDB (`v0.3.0` compacto y migrador `0.2.0 → 0.3.0`), eventos históricos 2022–2026, derrota recalibrada, rebalanceo de seguridad y dificultad, previsión *What-If*, cadenas de eventos ramificadas, *Spotlight* y *Partida Tutorial*. Verificado con 889 tests. Cierre formal el 2026-12-11. |
-| 4--6 | No iniciadas | Profundidad socioeconómica, I+D/defensa y expansión global. |
+| 4. Profundidad socioeconómica y política — v0.3 | Terminada | 8 recursos con control indirecto, Congreso de reformas macro y elecciones, Gabinete de 5 ministros IA, guardado `v0.4.0` con migración desde `0.2.0`/`0.3.0` y calibración global a 480 semanas. Verificado con 1024 tests (680 engine + 27 CLI + 317 web). Cierre formal el 2026-12-14. |
+| 5--6 | No iniciadas | I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
 
@@ -380,7 +381,8 @@ las cuatro olas del plan `plan_de_ejecuci_n_fase_3_6_v0_2_2.md`:
    seguridad (pacificación de `COL` completable), dificultad diferenciada aplicada al jugador
    (`easy`/`standard`/`hard`) con tooltip explicativo en la barra superior, y previsión *What-If*
    en vivo (`previewPolicyImpact` en el motor y `<PolicyPreviewCard>` en Economía, Presupuesto y
-   Comercio).
+   Comercio). La previsión evalúa las políticas en borrador, incluidas `resourcePolicies`, y no
+   ejecuta decisiones futuras de ministros IA delegados.
 3. **Ola 3 — Cadenas de eventos:** cuatro cadenas ramificadas con pasos diferidos, flags y
    modificadores estructurales, y su seguimiento visual en el *Buzón*.
 4. **Ola 4 — Onboarding y cierre:** `SpotlightTour` por pestaña, **Partida Tutorial** guiada de
@@ -420,6 +422,27 @@ Puntos de entrada nuevos o ampliados:
   en IndexedDB y arranque de la *Partida Tutorial* con misiones y *Spotlight* sin conflictos.
 
 Con esto queda cerrada formalmente la **Fase 3.6 (v0.2.2)**.
+
+### 2.16. Fase 4 — v0.3 (Profundidad socioeconómica y política) (2026-12-14)
+
+La Fase 4 siguió el plan de `docs/plans/plan_de_ejecucion_fase_4_v0_3.md` en seis olas, todas cerradas:
+
+0. **Contratos, esquemas Zod y datos v0.3:** esquemas para recursos, reformas/Congreso y Gabinete; catálogos *data-driven* (8 recursos, 6 categorías de reformas con 3 leyes cada una, 15 ministros) y extensión de los 13 perfiles de país; migrador de persistencia `0.3.0 → 0.4.0` (lectura compatible desde `0.2.0` y `0.3.0`).
+1. **Motor de recursos y comercio por bien:** `stepResources` con capacidad, producción, demanda, insumos encadenados y estímulos indirectos (subsidios, aranceles, regulación, clima de inversión e infraestructura); comercio bilateral por recurso, precios globales de los 8 recursos y cierre del canal aranceles → PIB.
+2. **Sistema político:** `stepLegislation` con tramitación en dos cámaras, concesiones, sobornos con riesgo de escándalo y ciclos electorales; leyes macro con efectos sobre crecimiento, estabilidad, recaudación, clima de inversión e inflación.
+3. **Gabinete de ministros IA:** `stepCabinet` con 5 ministros (monetario, fiscal, comercio/industria, infraestructura/social y seguridad/defensa), delegación por cartera, mandatos, competencia/integridad e integración en `stepWorld` y el Web Worker. La previsión *What-If* (`previewPolicyImpact`) evalúa las políticas en borrador, incluidas `resourcePolicies`, y no ejecuta decisiones futuras de ministros IA delegados.
+4. **Interfaz web v0.3:** pestañas de Recursos y estímulos indirectos, Congreso y reformas macro, y Gabinete de ministros IA; persistencia `v0.4.0` con migración desde `0.2.0`/`0.3.0`.
+5. **Calibración global v0.3, invariantes y cierre:** invariantes y pruebas de integración a 480 semanas; calibración global sobre 12 países + `RDM` en modo `sandbox` e `historical_2022` con semilla fija `calibracion-fase4`.
+
+**Evidencia de cierre:**
+
+- `pnpm typecheck`: correcto en engine, CLI y web, 0 errores.
+- `pnpm test`: **1024 tests pasados** (680 engine en 44 archivos + 27 CLI en 1 archivo + 317 web en 27 archivos), sin `it.fails` vigentes.
+- `pnpm --filter @victoria/web build`: build de producción correcto (Vite, 971 módulos), con advertencias no bloqueantes preexistentes (comentarios `PURE` de Zod y tamaño de chunk).
+- Calibración de Tarea 5.2: los precios de los 8 recursos evolucionan de forma diferenciada y estrictamente dentro de `(40, 250)` a 480 semanas en ambos modos; se ajustaron `resources.production.shortagePenaltyStrength` (`1 → 0.2`), `cabinet.trade.maxResourceSubsidy` (`0.02 → 0.005`) y `cabinet.security.maxBudgetTotalShare` (`0.85 → 0.3`). Se añadió una prueba determinista de bandas de precios en `packages/engine/tests/worldCalibration.test.ts`.
+- Escenarios de estrés documentados (subsidios productivos, reformas/elecciones y delegación del Gabinete IA) y limitaciones conocidas en [`docs/calibracion_fase4.md`](calibracion_fase4.md).
+
+Con esto queda cerrada formalmente la **Fase 4 (v0.3)**.
 
 ## 3. Bitácora
 
@@ -541,3 +564,12 @@ Con esto queda cerrada formalmente la **Fase 3.6 (v0.2.2)**.
     Fase 3.5.
 -   Compuertas en verde: `pnpm typecheck`, `pnpm test` y `pnpm --filter @victoria/web build`.
     La **Fase 3.6 (v0.2.2)** queda cerrada formalmente.
+
+### 2026-12-14 --- Fase 4 completada (v0.3)
+
+-   Se cerraron las seis olas de la Fase 4: contratos/datos v0.3 y migrador de guardado `0.3.0 → 0.4.0`; motor de 8 recursos con control indirecto y comercio por bien; sistema político con Congreso de reformas macro, concesiones, sobornos y elecciones; Gabinete de 5 ministros IA delegables; pestañas web de Recursos, Congreso y Gabinete; e invariantes/pruebas de integración a 480 semanas.
+-   Guardado `v0.4.0` en IndexedDB con migración de lectura desde `0.2.0` y `0.3.0`, manteniendo exportación/importación `.json` y autoguardado.
+-   Tarea 5.2 (calibración global y documentación): simulaciones de 480 semanas sobre 12 países + `RDM` en `sandbox` e `historical_2022` con semilla `calibracion-fase4`; se verificaron trayectorias macro, precios de los 8 recursos, subsidios productivos, reformas/elecciones y delegación del Gabinete IA. Ajustes finales: `resources.production.shortagePenaltyStrength` `1 → 0.2`, `cabinet.trade.maxResourceSubsidy` `0.02 → 0.005` y `cabinet.security.maxBudgetTotalShare` `0.85 → 0.3`; nueva prueba de bandas de precios en `worldCalibration.test.ts`; resultados y limitaciones en `docs/calibracion_fase4.md`.
+-   Conteo actualizado: **1024 tests pasados** (680 engine en 44 archivos + 27 CLI + 317 web en 27 archivos), sin `it.fails` vigentes. La Fase 4 añadió 116 tests respecto de los 908 de la Fase 3.6.
+-   Compuertas en verde: `pnpm typecheck` (0 errores), `pnpm test` y `pnpm --filter @victoria/web build` (Vite, 971 módulos).
+-   La **Fase 4 (v0.3)** queda cerrada formalmente.

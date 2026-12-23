@@ -9,10 +9,13 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   overview: "Resumen",
   economy: "Economía",
   budget: "Presupuesto",
+  resources: "Recursos",
+  congress: "Congreso",
   trade: "Comercio y Mundo",
   journal: "Journal",
   charts: "Gráficas",
   inbox: "Buzón",
+  cabinet: "Gabinete",
 };
 
 export function TutorialMissionBanner() {

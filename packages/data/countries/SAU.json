@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0662,
     "informalityRate": 0.18,
     "centralBankRate": 0.01,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 250.58,
@@ -36,7 +36,7 @@
     "otherRevenuePctGdp": 0.04,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.0,
+      "income": 0,
       "corporate": 0.2,
       "consumption": 0.15
     },
@@ -57,16 +57,75 @@
   },
   "infrastructure": {
     "energy": 89.9,
-    "transport": 68.0,
-    "telecom": 100.0
+    "transport": 68,
+    "telecom": 100
   },
   "politics": {
     "socialStability": 44.7,
-    "governmentApproval": 80.0,
+    "governmentApproval": 80,
     "startingSituation": "Fuerte dependencia petrolera (>78% de exportaciones), finanzas públicas saneadas y concentración de poder en MBS para impulsar la diversificación económica de Visión 2030."
   },
+  "regimeType": "autocracy",
+  "hasUpperChamber": false,
+  "electionIntervalWeeks": 0,
+  "factions": [
+    {
+      "id": "casa_real",
+      "name": "Casa Real y Corte",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": 0.45
+      },
+      "lowerSeatsShare": 0.65,
+      "upperSeatsShare": 0.65,
+      "loyalty": 88,
+      "inCoalition": true
+    },
+    {
+      "id": "tecnocratas_vision",
+      "name": "Tecnócratas de Visión 2030",
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.2,
+      "upperSeatsShare": 0.2,
+      "loyalty": 80,
+      "inCoalition": true
+    },
+    {
+      "id": "establecimiento_religioso",
+      "name": "Establecimiento Religioso",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.6
+      },
+      "lowerSeatsShare": 0.15,
+      "upperSeatsShare": 0.15,
+      "loyalty": 65,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_mixed",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_flat_low",
+    "trade_regime": "trade_open",
+    "security_justice": "justice_iron_fist"
+  },
+  "initialResourceEndowments": {
+    "food": 0.15,
+    "energy": 1,
+    "minerals": 0.5,
+    "materials": 0.45,
+    "machinery": 0.25,
+    "pharma": 0.25,
+    "electronics": 0.15,
+    "armaments": 0.4
+  },
   "security": {
-    "securityIndex": 70.0,
+    "securityIndex": 70,
     "internalConflictSeverity": 0.1
   },
   "structuralModifiers": [
@@ -76,9 +135,9 @@
       "description": "La concentración de ingresos y exportaciones en hidrocarburos expone la economía a la volatilidad del crudo.",
       "severity": 0.6,
       "effects": {
-        "investmentClimate": -3.0,
+        "investmentClimate": -3,
         "gdpGrowthAnnual": -0.004,
-        "stability": -2.0
+        "stability": -2
       },
       "isRemovable": true
     }
@@ -99,7 +158,7 @@
         {
           "metric": "investmentClimate",
           "operator": ">=",
-          "threshold": 65.0,
+          "threshold": 65,
           "label": "Clima de inversión ≥ 65"
         }
       ],
@@ -111,7 +170,7 @@
         "description": "Una base productiva diversificada estabiliza el crecimiento y el empleo.",
         "severity": 0.45,
         "effects": {
-          "investmentClimate": 4.0,
+          "investmentClimate": 4,
           "gdpGrowthAnnual": 0.004,
           "taxCollection": 0.005
         },
@@ -133,7 +192,7 @@
         {
           "metric": "reservesBillionsUsd",
           "operator": ">=",
-          "threshold": 520.0,
+          "threshold": 520,
           "label": "Reservas ≥ 520 mil millones USD"
         }
       ],
@@ -144,8 +203,8 @@
         "description": "Un colchón financiero sólido reduce la prima de riesgo y sostiene la inversión.",
         "severity": 0.35,
         "effects": {
-          "stability": 3.0,
-          "investmentClimate": 2.0
+          "stability": 3,
+          "investmentClimate": 2
         },
         "isRemovable": false
       }

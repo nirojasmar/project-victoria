@@ -9,12 +9,26 @@ import type {
   WeekOfMonth,
 } from "../schema/simulationState";
 import type {
+  ActiveTemporaryModifier,
   DynamicEventCatalog,
   NewsTemplateCatalog,
   PendingInteractiveEvent,
   ResolvedInteractiveEvent,
 } from "../schema/interactiveEvents";
+import type { InboxMessage } from "../schema/inbox";
+import type { ActiveBill, ParliamentState } from "../schema/politicsLaws";
+import type { CabinetState, Minister } from "../schema/cabinet";
 import type { WorldEventCatalog } from "../schema/worldEvents";
+import {
+  RESOURCE_IDS,
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+  createDefaultResourceStateMap,
+  type CountryResourcesState,
+  type ResourceId,
+  type ResourcePolicy,
+  type ResourcePolicyMap,
+} from "../schema/resources";
 import {
   assertCountryId,
   type CountryId,
@@ -24,23 +38,50 @@ import {
   type WorldState,
 } from "../schema/worldState";
 import { decideAiPolicies } from "../systems/ai";
+import {
+  applyCabinetAction,
+  createDefaultMinistersPool,
+  isCabinetAction,
+  stepCabinet,
+} from "../systems/cabinet";
 import { getCrisisDefeatWindow, stepCrises } from "../systems/crises";
 import { stepDemographics } from "../systems/demographics";
+import { stepElections } from "../systems/elections";
 import { stepEconomy, type EconomyStepResult } from "../systems/economy";
 import { stepEvents, type SectorGrowthShocks } from "../systems/events";
 import { stepFiscal } from "../systems/fiscal";
 import { stepGlobalMarkets, computeGlobalRiskFreeRateMetric } from "../systems/globalMarkets";
 import { stepInflation } from "../systems/inflation";
 import { stepInfrastructure, type InfrastructureStepResult } from "../systems/infrastructure";
-import { stepInteractiveEvents, type InteractiveMetricEffect } from "../systems/interactiveEvents";
-import { stepInbox } from "../systems/inbox";
+import {
+  mergeActiveTemporaryModifiers,
+  stepInteractiveEvents,
+  type InteractiveMetricEffect,
+} from "../systems/interactiveEvents";
+import { stepInbox, trimInboxPreservingPending } from "../systems/inbox";
 import { stepInvestmentClimate } from "../systems/investment";
 import { stepJournal } from "../systems/journal";
 import { stepLabor, type LaborStepResult } from "../systems/labor";
+import {
+  applyLegislativeAction,
+  createDefaultReformCatalog,
+  isLegislativeAction,
+  LEGISLATIVE_CORRUPTION_ELECTION_FLAG,
+  stepLegislation,
+  type ReformCatalog,
+} from "../systems/legislation";
 import { applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
+import {
+  createDefaultResourceCatalogMap,
+  mergeResourcePolicyPatch,
+  stepResources,
+  type ResourceCatalogMap,
+  type ResourcesStepResult,
+} from "../systems/resources";
 import { stepSecurity } from "../systems/security";
 import { sampleGlobalStochastics } from "../systems/stochastic";
+import { stepWorldResourceTrade } from "../systems/worldResourceTrade";
 import { stepWorldTrade } from "../systems/worldTrade";
 import { historyDate } from "./history";
 import { annualToWeeklyRate, assertFinite } from "./math";
@@ -61,6 +102,12 @@ export interface WorldStepOptions {
   eventChoices?: Record<string, string>;
   /** Catálogo de plantillas del Buzón; sin él se usan textos fallback. */
   newsTemplates?: NewsTemplateCatalog;
+  /** Catálogo de recursos; sin él se usa el catálogo por defecto. */
+  resourceCatalog?: ResourceCatalogMap;
+  /** Catálogo de reformas; sin él se usa el catálogo por defecto. */
+  reformCatalog?: ReformCatalog;
+  /** Pool de ministros para acciones de gabinete; sin él se usa el pool por defecto. */
+  ministersPool?: readonly Minister[];
 }
 
 /** Resultado de un tick mundial. */
@@ -102,11 +149,77 @@ interface PreTradeStage {
   investmentClimate: TrackedMetric;
   economy: EconomyStepResult;
   labor: LaborStepResult;
+  resources: ResourcesStepResult;
+  taxChangeDelta: number;
+}
+
+interface PreTradeBase {
+  country: CountryRuntimeState;
+  infrastructure: InfrastructureStepResult;
+  investmentClimate: TrackedMetric;
+  resources: ResourcesStepResult;
   taxChangeDelta: number;
 }
 
 /** Crisis cuya actividad sostenida termina la partida del jugador. */
 const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
+
+const DEFAULT_RESOURCE_CATALOG = createDefaultResourceCatalogMap();
+const DEFAULT_REFORM_CATALOG = createDefaultReformCatalog();
+const DEFAULT_MINISTERS_POOL = createDefaultMinistersPool();
+
+/** Fusiona decisiones base y override; el override gana por palanca y sub-clave. */
+function mergePolicyDecisions(
+  base: PolicyDecisions,
+  override: PolicyDecisions,
+): PolicyDecisions {
+  const merged: PolicyDecisions = {};
+  if (base.taxRates !== undefined || override.taxRates !== undefined) {
+    merged.taxRates = { ...(base.taxRates ?? {}), ...(override.taxRates ?? {}) };
+  }
+  if (base.centralBankRate !== undefined || override.centralBankRate !== undefined) {
+    merged.centralBankRate = override.centralBankRate ?? base.centralBankRate;
+  }
+  if (base.budgetPctGdp !== undefined || override.budgetPctGdp !== undefined) {
+    merged.budgetPctGdp = { ...(base.budgetPctGdp ?? {}), ...(override.budgetPctGdp ?? {}) };
+  }
+  if (base.avgTariffRate !== undefined || override.avgTariffRate !== undefined) {
+    merged.avgTariffRate = override.avgTariffRate ?? base.avgTariffRate;
+  }
+  if (base.resourcePolicies !== undefined || override.resourcePolicies !== undefined) {
+    const combined: Partial<Record<ResourceId, Partial<ResourcePolicy>>> = {};
+    for (const id of RESOURCE_IDS) {
+      const basePolicy = base.resourcePolicies?.[id];
+      const overridePolicy = override.resourcePolicies?.[id];
+      if (basePolicy !== undefined || overridePolicy !== undefined) {
+        combined[id] = { ...(basePolicy ?? {}), ...(overridePolicy ?? {}) };
+      }
+    }
+    merged.resourcePolicies = combined;
+  }
+  const legislativeActions = override.legislativeActions ?? base.legislativeActions;
+  if (legislativeActions !== undefined) merged.legislativeActions = legislativeActions;
+  const cabinetActions = override.cabinetActions ?? base.cabinetActions;
+  if (cabinetActions !== undefined) merged.cabinetActions = cabinetActions;
+  return merged;
+}
+
+function emptyCountryResources(): CountryResourcesState {
+  return {
+    policies: createDefaultResourcePolicyMap(),
+    endowments: {
+      food: 0,
+      energy: 0,
+      minerals: 0,
+      materials: 0,
+      machinery: 0,
+      pharma: 0,
+      electronics: 0,
+      armaments: 0,
+    },
+    states: createDefaultResourceStateMap(),
+  };
+}
 
 /**
  * Extiende una métrica del informe con los efectos de crisis del mismo tick.
@@ -141,7 +254,10 @@ function mergeCrisisMetric(
       delta: capDelta,
     });
   }
-  return createTrackedMetric(base.previous, [...merged.values()], clampRange);
+  const mergedMetric = createTrackedMetric(base.previous, [...merged.values()], clampRange);
+  // El recorte puede quedar por debajo de `DRIVER_EPSILON` y desaparecer del
+  // informe: conserva el valor exacto que ya aplicó `extra`.
+  return mergedMetric.value === extra.value ? mergedMetric : { ...mergedMetric, value: extra.value };
 }
 
 /** Añade el delta de un evento interactivo como driver de la métrica del informe. */
@@ -309,6 +425,75 @@ function resolveGameStatus(
   return previous;
 }
 
+/** Quita del país y de sus temporizadores los modificadores ya vencidos al iniciar el tick. */
+function expireTemporaryModifiers(world: WorldState): WorldState {
+  const expired = world.activeTemporaryModifiers.filter(
+    (modifier) => modifier.expiresTick <= world.tick,
+  );
+  if (expired.length === 0) {
+    return world;
+  }
+  const expiredByCountry = new Map<CountryId, Set<string>>();
+  for (const active of expired) {
+    const ids = expiredByCountry.get(active.countryId) ?? new Set<string>();
+    ids.add(active.modifier.id);
+    expiredByCountry.set(active.countryId, ids);
+  }
+  const countries: Record<CountryId, CountryRuntimeState> = { ...world.countries };
+  for (const [countryId, modifierIds] of expiredByCountry) {
+    const country = countries[countryId];
+    if (country === undefined) continue;
+    countries[countryId] = {
+      ...country,
+      structuralModifiers: country.structuralModifiers.filter(
+        (modifier) => !modifierIds.has(modifier.id),
+      ),
+    };
+  }
+  return {
+    ...world,
+    countries,
+    activeTemporaryModifiers: world.activeTemporaryModifiers.filter(
+      (modifier) => modifier.expiresTick > world.tick,
+    ),
+  };
+}
+
+/** Valida decisiones discretas antes de consumir el RNG del tick. */
+function assertValidDecisions(decisions: WorldDecisions): void {
+  if (typeof decisions !== "object" || decisions === null || Array.isArray(decisions)) {
+    throw new RangeError("stepWorld: las decisiones deben ser un objeto");
+  }
+  const checkActions = (
+    value: unknown,
+    label: string,
+    isValid: (candidate: unknown) => boolean,
+  ): void => {
+    if (value === undefined) return;
+    if (!Array.isArray(value)) {
+      throw new RangeError(`${label} debe ser un arreglo`);
+    }
+    value.forEach((action, index) => {
+      if (!isValid(action)) {
+        throw new RangeError(`${label}[${index}] no es una acción válida`);
+      }
+    });
+  };
+  for (const [id, decision] of Object.entries(decisions)) {
+    if (decision === undefined) continue;
+    if (typeof decision !== "object" || decision === null || Array.isArray(decision)) {
+      throw new RangeError(`stepWorld.decisions(${id}) debe ser un objeto`);
+    }
+    const { cabinetActions, legislativeActions } = decision as unknown as Record<string, unknown>;
+    checkActions(cabinetActions, `stepWorld.decisions(${id}).cabinetActions`, isCabinetAction);
+    checkActions(
+      legislativeActions,
+      `stepWorld.decisions(${id}).legislativeActions`,
+      isLegislativeAction,
+    );
+  }
+}
+
 /**
  * Avanza el mundo un tick semanal completo con el orden estricto del plan de Fase 2:
  * eventos y estocasticidad, decisiones, bloques internos por país, mercados
@@ -322,12 +507,16 @@ function resolveGameStatus(
  * Sin jugador definido, todos los países usan `"standard"`.
  */
 export function stepWorld(
-  world: WorldState,
+  inputWorld: WorldState,
   playerDecisions: WorldDecisions = {},
   rng: Rng,
   options: WorldStepOptions = {},
 ): WorldStepResult {
+  const world = expireTemporaryModifiers(inputWorld);
   const config = options.config ?? ENGINE_CONFIG;
+  const resourceCatalog = options.resourceCatalog ?? DEFAULT_RESOURCE_CATALOG;
+  const reformCatalog = options.reformCatalog ?? DEFAULT_REFORM_CATALOG;
+  const ministersPool = options.ministersPool ?? DEFAULT_MINISTERS_POOL;
   assertFinite(world.tick, "stepWorld.tick");
   assertFinite(world.year, "stepWorld.year");
   assertFinite(world.month, "stepWorld.month");
@@ -351,6 +540,8 @@ export function stepWorld(
     }
   }
 
+  assertValidDecisions(playerDecisions);
+
   // 1. Eventos históricos y estocasticidad global.
   const events = options.eventCatalog
     ? stepEvents(world, options.eventCatalog, config, playerCountryId)
@@ -362,18 +553,74 @@ export function stepWorld(
       };
   const stochastic = sampleGlobalStochastics(rng, config, 1);
 
-  // 2. Decisiones: jugador, IA o ninguna (país no jugable).
+  // 2. Decisiones: acciones de gabinete, ministros IA delegados y decisiones
+  // del jugador/IA nacional, con prioridad del jugador palanca por palanca.
   const decisions: Record<CountryId, PolicyDecisions> = {};
   const aiActions: WorldMonthlyReport["aiActions"] = {};
   const aiMemory = { ...world.aiMemory };
+  const resolvedResourcePolicies: Record<CountryId, ResourcePolicyMap> = {};
+  const cabinetAfterStep: Record<CountryId, CabinetState> = {};
+  const cabinetIntegrityByCountry: Record<CountryId, number> = {};
+  const cabinetMemos: InboxMessage[] = [];
 
   for (const id of events.world.countryOrder) {
     const playerDecision = playerDecisions[id];
+    const currentCabinet = events.world.cabinet?.[id] ?? {};
+    let cabinetAfterActions: CabinetState = currentCabinet;
+    for (const action of playerDecision?.cabinetActions ?? []) {
+      const result = applyCabinetAction(cabinetAfterActions, action, { pool: ministersPool });
+      if (result.applied) cabinetAfterActions = result.cabinet;
+    }
+    const hasCabinet =
+      cabinetAfterActions.finance !== undefined ||
+      cabinetAfterActions.central_bank !== undefined ||
+      cabinetAfterActions.industry_trade !== undefined ||
+      cabinetAfterActions.infra_social !== undefined ||
+      cabinetAfterActions.security_defense !== undefined;
+    let cabinetAfterStepState: CabinetState = cabinetAfterActions;
+    let cabinetDecisions: PolicyDecisions = {};
+    let cabinetResourcePolicies: ResourcePolicyMap | undefined;
+    let cabinetIntegrity: number = config.cabinet.passives.neutralIntegrity;
+    if (hasCabinet) {
+      const cabinetWorld: WorldState = {
+        ...events.world,
+        cabinet: { ...events.world.cabinet, [id]: cabinetAfterActions },
+      };
+      const cabinetResult = stepCabinet(cabinetWorld, id, config, playerDecision);
+      cabinetAfterStepState = cabinetResult.cabinet;
+      cabinetDecisions = cabinetResult.decisions;
+      cabinetResourcePolicies = cabinetResult.resourcePolicies;
+      cabinetIntegrity = cabinetResult.cabinetPassives.averageIntegrity.value;
+      if (id === playerCountryId) cabinetMemos.push(...cabinetResult.messages);
+    }
+    cabinetAfterStep[id] = cabinetAfterStepState;
+    cabinetIntegrityByCountry[id] = cabinetIntegrity;
+
+    const basePolicies =
+      events.world.resources?.[id]?.policies ?? createDefaultResourcePolicyMap();
+    let policies = basePolicies;
+    if (cabinetResourcePolicies !== undefined) {
+      policies = mergeResourcePolicyPatch(policies, cabinetResourcePolicies);
+    }
+    if (playerDecision?.resourcePolicies !== undefined) {
+      policies = mergeResourcePolicyPatch(policies, playerDecision.resourcePolicies);
+    }
+    resolvedResourcePolicies[id] = policies;
+
+    const cabinetHasDecisions =
+      cabinetDecisions.taxRates !== undefined ||
+      cabinetDecisions.centralBankRate !== undefined ||
+      cabinetDecisions.budgetPctGdp !== undefined ||
+      cabinetDecisions.avgTariffRate !== undefined ||
+      cabinetDecisions.resourcePolicies !== undefined;
     if (playerDecision !== undefined) {
-      decisions[id] = playerDecision;
+      const merged = cabinetHasDecisions
+        ? mergePolicyDecisions(cabinetDecisions, playerDecision)
+        : playerDecision;
+      decisions[id] = merged;
       aiActions[id] = {
         applied: false,
-        decisions: playerDecision,
+        decisions: merged,
         reasons: ["Decisión del jugador"],
       };
       continue;
@@ -382,20 +629,27 @@ export function stepWorld(
     const country = events.world.countries[id];
     if (country?.playable) {
       const ai = decideAiPolicies(events.world, id, config);
-      decisions[id] = ai.decisions;
-      aiActions[id] = ai;
+      const merged = cabinetHasDecisions
+        ? mergePolicyDecisions(ai.decisions, cabinetDecisions)
+        : ai.decisions;
+      decisions[id] = merged;
+      aiActions[id] = cabinetHasDecisions ? { ...ai, decisions: merged } : ai;
       if (ai.applied) {
         aiMemory[id] = { lastActionTick: events.world.tick, lastReasons: ai.reasons };
       }
     } else {
-      decisions[id] = {};
-      aiActions[id] = { applied: false, decisions: {}, reasons: [] };
+      decisions[id] = cabinetDecisions;
+      aiActions[id] = { applied: false, decisions: cabinetDecisions, reasons: [] };
     }
   }
 
-  // 3. Bloque interno por país antes del comercio.
-  const staged: Record<CountryId, CountryRuntimeState> = {};
-  const preTrade: Record<CountryId, PreTradeStage> = {};
+  // 3a. Bloque interno por país antes del comercio de recursos: políticas,
+  // demografía, infraestructura, inversión y evolución de recursos.
+  const preTradeBase: Record<CountryId, PreTradeBase> = {};
+  const baseCountries: Record<CountryId, CountryRuntimeState> = {};
+  const resourcesBeforeTrade: Record<CountryId, CountryResourcesState> = {};
+  const previousResourcePrices =
+    events.world.global.resourcePrices ?? createDefaultResourcePriceMap();
 
   for (const id of events.world.countryOrder) {
     const country = events.world.countries[id];
@@ -407,28 +661,92 @@ export function stepWorld(
     const demographics = stepDemographics(policy.country);
     const infrastructure = stepInfrastructure(demographics, config);
     const investment = stepInvestmentClimate(infrastructure.country, infrastructure, config);
-    const economy = stepEconomy(
+    const previousResources = events.world.resources?.[id] ?? emptyCountryResources();
+    const resolvedPolicies = resolvedResourcePolicies[id] ?? previousResources.policies;
+    const resourcesWithPolicies: CountryResourcesState =
+      resolvedPolicies === previousResources.policies
+        ? previousResources
+        : { ...previousResources, policies: resolvedPolicies };
+    const resourceStep = stepResources(
       investment.country,
-      events.world.global,
+      resourcesWithPolicies,
+      previousResourcePrices,
+      resourceCatalog,
+      config,
+    );
+
+    baseCountries[id] = investment.country;
+    resourcesBeforeTrade[id] = resourceStep.resources;
+    preTradeBase[id] = {
+      country: investment.country,
       infrastructure,
-      investment.metric,
+      investmentClimate: investment.metric,
+      resources: resourceStep,
+      taxChangeDelta: policy.taxChangeDelta,
+    };
+  }
+
+  // 3b. Comercio bilateral de recursos y precios globales, antes del PIB para
+  // que los costos de insumos y la demanda exportadora afecten al mismo tick.
+  const resourceTradeInputWorld: WorldState = {
+    ...events.world,
+    countries: baseCountries,
+    resources: resourcesBeforeTrade,
+    global: { ...events.world.global, resourcePrices: previousResourcePrices },
+  };
+  const resourceTrade = stepWorldResourceTrade(
+    resourceTradeInputWorld,
+    resourceCatalog,
+    config,
+  );
+
+  // 3c. PIB sectorial y trabajo con el canal de recursos y comercio ya acoplado.
+  const staged: Record<CountryId, CountryRuntimeState> = {};
+  const preTrade: Record<CountryId, PreTradeStage> = {};
+
+  for (const id of events.world.countryOrder) {
+    const base = preTradeBase[id];
+    if (!base) {
+      throw new RangeError(`stepWorld: faltan resultados base para "${id}"`);
+    }
+    const tradeMetrics = resourceTrade.metrics[id];
+    const economy = stepEconomy(
+      base.country,
+      events.world.global,
+      base.infrastructure,
+      base.investmentClimate,
       config,
       combineSectorShocks(stochastic.sectorGrowthDeltas, events.sectorGrowthShocks[id]),
+      {
+        sectorProductivityMultipliers: base.resources.sectorProductivityMultipliers,
+        importedInputCostIndex: tradeMetrics?.importedInputCostIndex,
+        importDependencyRatio: tradeMetrics?.importDependencyRatio,
+        importContraction: tradeMetrics?.importContraction,
+        exportBarrier: tradeMetrics?.exportBarrier,
+        sectorExportExposure: tradeMetrics?.sectorExportExposure,
+      },
     );
     const labor = stepLabor(economy.country, economy.monthlyGdpGrowth, config);
 
     staged[id] = labor.country;
     preTrade[id] = {
-      infrastructure,
-      investmentClimate: investment.metric,
+      infrastructure: base.infrastructure,
+      investmentClimate: base.investmentClimate,
       economy,
       labor,
-      taxChangeDelta: policy.taxChangeDelta,
+      resources: base.resources,
+      taxChangeDelta: base.taxChangeDelta,
     };
   }
 
   // 4. Mercados globales y comercio bilateral.
-  const preTradeWorld: WorldState = { ...events.world, countries: staged, aiMemory };
+  const preTradeWorld: WorldState = {
+    ...events.world,
+    countries: staged,
+    resources: resourceTrade.resources,
+    global: { ...events.world.global, resourcePrices: resourceTrade.resourcePrices },
+    aiMemory,
+  };
   const markets = stepGlobalMarkets(
     preTradeWorld,
     {
@@ -448,7 +766,13 @@ export function stepWorld(
 
   // 5. Bloque posterior al comercio y armado de informes por país.
   const finalCountries: Record<CountryId, CountryRuntimeState> = {};
+  const finalParliaments: Record<CountryId, ParliamentState> = {};
+  const finalActiveBills: Partial<Record<CountryId, ActiveBill>> = {};
+  const finalEventFlags: Record<CountryId, readonly string[]> = {};
+  const extraInboxMessages: InboxMessage[] = [];
+  const newTemporaryModifiers: ActiveTemporaryModifier[] = [];
   const countryReports: Record<CountryId, MonthlyReport> = {};
+  const tickDate = historyDate(world.year, world.month, world.week);
 
   for (const id of events.world.countryOrder) {
     const country = trade.countries[id];
@@ -469,10 +793,103 @@ export function stepWorld(
       },
       config,
     );
+
+    // 5a-pre. Acciones legislativas y tramitación semanal antes de finanzas y
+    // política, para que promulgaciones y concesiones afecten este mismo tick.
+    let legislationCountry = inflation.country;
+    const baseParliament = events.world.parliament?.[id];
+    let parliamentAfterLegislation = baseParliament;
+    let activeBill = events.world.activeBill?.[id];
+    let bribeCostBillions = 0;
+    const existingFlags = events.world.eventFlags[id] ?? [];
+    let flags: readonly string[] = existingFlags;
+    const legislativeApprovalMetrics: TrackedMetric[] = [];
+    const legislativeStabilityMetrics: TrackedMetric[] = [];
+
+    if (baseParliament !== undefined) {
+      let workingParliament: ParliamentState = baseParliament;
+      for (const action of decisions[id]?.legislativeActions ?? []) {
+        const actionResult = applyLegislativeAction(
+          legislationCountry,
+          workingParliament,
+          activeBill,
+          action,
+          {
+            catalog: reformCatalog,
+            config,
+            cabinetIntegrity: cabinetIntegrityByCountry[id],
+          },
+        );
+        legislationCountry = actionResult.country;
+        workingParliament = actionResult.parliament;
+        activeBill = actionResult.activeBill;
+        if (actionResult.approvalMetric !== undefined) {
+          legislativeApprovalMetrics.push(actionResult.approvalMetric);
+        }
+        if (actionResult.applied && actionResult.bribeCostBillionsUsd !== undefined) {
+          bribeCostBillions += actionResult.bribeCostBillionsUsd;
+        }
+        if (actionResult.applied && actionResult.concession !== undefined) {
+          const { concession } = actionResult;
+          const modifier = concession.modifier;
+          newTemporaryModifiers.push({
+            instanceId: `concession:${id}:${world.tick}:${concession.factionId}`,
+            countryId: id,
+            modifierId: modifier.id,
+            expiresTick: world.tick + concession.durationWeeks,
+            modifier,
+          });
+          const withoutModifier =
+            legislationCountry.structuralModifiers.filter((entry) => entry.id !== modifier.id);
+          legislationCountry = {
+            ...legislationCountry,
+            structuralModifiers: [...withoutModifier, modifier],
+          };
+        }
+      }
+
+      if (activeBill !== undefined) {
+        const legislation = stepLegislation(
+          legislationCountry,
+          workingParliament,
+          activeBill,
+          reformCatalog,
+          config,
+          cabinetAfterStep[id],
+          rng,
+          { tick: world.tick, date: tickDate },
+        );
+        legislationCountry = legislation.country;
+        workingParliament = legislation.parliament;
+        activeBill = legislation.activeBill;
+        if (legislation.scandal !== undefined) {
+          legislativeApprovalMetrics.push(legislation.scandal.approvalMetric);
+          legislativeStabilityMetrics.push(legislation.scandal.stabilityMetric);
+          if (isPlayer) extraInboxMessages.push(legislation.scandal.message);
+          if (!flags.includes(legislation.scandal.flag)) {
+            flags = [...flags, legislation.scandal.flag];
+          }
+          if (!flags.includes(LEGISLATIVE_CORRUPTION_ELECTION_FLAG)) {
+            flags = [...flags, LEGISLATIVE_CORRUPTION_ELECTION_FLAG];
+          }
+        }
+        if (legislation.approvalMetric !== undefined) {
+          legislativeApprovalMetrics.push(legislation.approvalMetric);
+        }
+      }
+      parliamentAfterLegislation = workingParliament;
+    }
+
     const fiscal = stepFiscal(
-      inflation.country,
+      legislationCountry,
       markets.global,
-      { tariffRevenueMonthly: detail.tariffRevenueMonthly },
+      {
+        tariffRevenueMonthly: detail.tariffRevenueMonthly,
+        resourceSubsidiesPctGdp: stage.resources.totalSubsidyPctGdp,
+        ...(bribeCostBillions > 0
+          ? { legislativeBribeCostBillionsUsd: bribeCostBillions }
+          : {}),
+      },
       config,
       isPlayer ? { fiscalToleranceBonus: -difficultyPreset.riskPremiumDelta } : {},
     );
@@ -497,7 +914,31 @@ export function stepWorld(
           }
         : {},
     );
-    const security = stepSecurity(politics.country, config);
+
+    let countryAfterElections = politics.country;
+    if (baseParliament !== undefined && parliamentAfterLegislation !== undefined) {
+      const recentScandal = flags.includes(LEGISLATIVE_CORRUPTION_ELECTION_FLAG);
+      const elections = stepElections(
+        politics.country,
+        parliamentAfterLegislation,
+        rng,
+        config,
+        { recentScandal, tick: world.tick, date: tickDate },
+      );
+      countryAfterElections = elections.country;
+      parliamentAfterLegislation = elections.parliament;
+      if (elections.held && elections.message !== undefined && isPlayer) {
+        extraInboxMessages.push(elections.message);
+      }
+      if (elections.held) {
+        flags = flags.filter((flag) => flag !== LEGISLATIVE_CORRUPTION_ELECTION_FLAG);
+      }
+      finalParliaments[id] = parliamentAfterLegislation;
+      if (activeBill !== undefined) finalActiveBills[id] = activeBill;
+    }
+    finalEventFlags[id] = flags;
+
+    const security = stepSecurity(countryAfterElections, config);
     const crises = stepCrises(
       security.country,
       config,
@@ -507,6 +948,15 @@ export function stepWorld(
     const journal = stepJournal(crises.country, config);
 
     finalCountries[id] = journal.country;
+    const politicsRange = [config.politics.minIndex, config.politics.maxIndex] as const;
+    const approvalAfterPolitics = [
+      ...legislativeApprovalMetrics,
+      politics.governmentApproval,
+    ].reduce((merged, metric) => mergeCrisisMetric(merged, metric, politicsRange));
+    const stabilityAfterPolitics = [
+      ...legislativeStabilityMetrics,
+      politics.socialStability,
+    ].reduce((merged, metric) => mergeCrisisMetric(merged, metric, politicsRange));
     countryReports[id] = {
       gdp: mergeCrisisMetric(stage.economy.gdpMetric, crises.metrics.gdp),
       inflationRate: inflation.inflationMetric,
@@ -519,14 +969,14 @@ export function stepWorld(
         [config.investmentClimate.minIndex, config.investmentClimate.maxIndex],
       ),
       governmentApproval: mergeCrisisMetric(
-        politics.governmentApproval,
+        approvalAfterPolitics,
         crises.metrics.governmentApproval,
-        [config.politics.minIndex, config.politics.maxIndex],
+        politicsRange,
       ),
       socialStability: mergeCrisisMetric(
-        politics.socialStability,
+        stabilityAfterPolitics,
         crises.metrics.socialStability,
-        [config.politics.minIndex, config.politics.maxIndex],
+        politicsRange,
       ),
       fiscalBalance: fiscal.fiscalBalanceMetric,
       infrastructure: averageInfrastructureMetric(stage.infrastructure.metrics, config),
@@ -674,11 +1124,42 @@ export function stepWorld(
     nextTick,
   );
 
+  const mergedEventFlags: Record<CountryId, readonly string[]> = {};
+  for (const id of world.countryOrder) {
+    const interactiveFlags = interactiveWorld.eventFlags[id] ?? [];
+    const previousFlags = events.world.eventFlags[id] ?? [];
+    const nextFlags = finalEventFlags[id] ?? interactiveFlags;
+    if (nextFlags === previousFlags && interactiveFlags === previousFlags) {
+      mergedEventFlags[id] = interactiveFlags;
+      continue;
+    }
+    const removed = previousFlags.filter((flag) => !nextFlags.includes(flag));
+    const added = nextFlags.filter((flag) => !previousFlags.includes(flag));
+    mergedEventFlags[id] =
+      removed.length === 0 && added.length === 0
+        ? interactiveFlags
+        : [
+            ...interactiveFlags.filter((flag) => !removed.includes(flag)),
+            ...added.filter((flag) => !interactiveFlags.includes(flag)),
+          ];
+  }
+
+  const existingActiveModifiers =
+    interactiveWorld.activeTemporaryModifiers ?? events.world.activeTemporaryModifiers;
+
   const finalWorld: WorldState = {
     ...interactiveWorld,
     global,
     countries: finalCountries,
     aiMemory,
+    parliament: { ...events.world.parliament, ...finalParliaments },
+    activeBill: finalActiveBills,
+    cabinet: cabinetAfterStep,
+    eventFlags: mergedEventFlags,
+    activeTemporaryModifiers: mergeActiveTemporaryModifiers(
+      existingActiveModifiers,
+      newTemporaryModifiers,
+    ),
     tick: nextTick,
     year,
     month,
@@ -702,10 +1183,17 @@ export function stepWorld(
     config,
   });
 
+  const combinedInbox = [...inbox.inbox, ...cabinetMemos, ...extraInboxMessages];
+  const boundedInbox = trimInboxPreservingPending(
+    combinedInbox,
+    finalWorld.pendingEvents,
+    config.inbox.maxMessages,
+  );
+
   return {
     world: {
       ...finalWorld,
-      inbox: inbox.inbox,
+      inbox: boundedInbox,
       inboxCooldowns: inbox.inboxCooldowns,
     },
     report,

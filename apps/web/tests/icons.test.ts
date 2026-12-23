@@ -35,20 +35,24 @@ describe("icons", () => {
     expect(getCountryFlag("XXX")).toBe("🌐");
   });
 
-  it("define iconos para todas las pestañas, incluidas Buzón y Journal", () => {
+  it("define iconos no vacíos y distintos para las 10 pestañas", () => {
     const tabs: TabIconId[] = [
       "overview",
       "inbox",
       "economy",
       "budget",
+      "resources",
+      "congress",
       "trade",
       "journal",
       "charts",
+      "cabinet",
     ];
 
     for (const tab of tabs) {
       expect(TAB_ICONS[tab].length).toBeGreaterThan(0);
     }
+    expect(new Set(tabs.map((tab) => TAB_ICONS[tab])).size).toBe(tabs.length);
   });
 
   it("define iconos para los ocho KPIs de la tira fija", () => {

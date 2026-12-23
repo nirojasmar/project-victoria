@@ -37,6 +37,9 @@ export function EconomyTab() {
   const investmentClimate =
     report?.investmentClimate?.value ?? country.investmentClimate;
   const countryName = getCountryProfile(playerCountryId)?.name ?? playerCountryId;
+  const cabinet = world.cabinet?.[playerCountryId];
+  const financeDelegated = cabinet?.finance?.delegated === true;
+  const centralBankDelegated = cabinet?.central_bank?.delegated === true;
 
   return (
     <section data-testid="economy-tab" data-tour-id="economy-tab" className="space-y-4">
@@ -62,6 +65,12 @@ export function EconomyTab() {
           stagedPolicies={stagedPolicies}
           onStage={stagePolicyChange}
           onReset={() => resetStagedSection("economy")}
+          aiManaged={{
+            centralBankRate: centralBankDelegated,
+            income: financeDelegated,
+            corporate: financeDelegated,
+            consumption: financeDelegated,
+          }}
         />
       </div>
 

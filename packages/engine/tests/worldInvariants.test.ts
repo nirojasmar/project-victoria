@@ -18,7 +18,10 @@ import { createRng } from "../src/core/rng";
 import { createInitialWorldState } from "../src/core/initWorldState";
 import { stepWorld } from "../src/core/stepWorld";
 import { runWorldSimulation } from "../src/core/worldRunner";
+import { MINISTRY_IDS } from "../src/schema/cabinet";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
+import { RESOURCE_IDS } from "../src/schema/resources";
+import type { PolicyDecisions } from "../src/schema/simulationState";
 import {
   WorldEventCatalogSchema,
   type WorldEventCatalog,
@@ -27,9 +30,15 @@ import {
   validateBilateralTradeMatrix,
   validateTradeFrictionMatrix,
   type BilateralTradeMatrix,
+  type WorldDecisions,
   type WorldMonthlyReport,
   type WorldState,
 } from "../src/schema/worldState";
+import {
+  createDefaultMinistersPool,
+  type CabinetAction,
+} from "../src/systems/cabinet";
+import { createDefaultReformCatalog } from "../src/systems/legislation";
 import { POLICY_LIMITS } from "../src/systems/policies";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
@@ -38,9 +47,14 @@ const PROFILES: CountryProfile[] = Object.values(REAL_PROFILES).map((raw) =>
   CountryProfileSchema.parse(raw),
 );
 const HISTORICAL_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(EVENTS);
+const MINISTERS_POOL = createDefaultMinistersPool();
+const REFORM_LAWS = Object.values(createDefaultReformCatalog());
 
 const SECTOR_SHARE_TOLERANCE = 1e-6;
 const TRADE_TOLERANCE = 1e-6;
+const SEAT_SHARE_TOLERANCE = 1e-6;
+const RESOURCE_PRICE_MIN = 40;
+const RESOURCE_PRICE_MAX = 250;
 const MAX_ERRORS = 25;
 
 function configWithStochastic(enabled: boolean): EngineConfig {
@@ -113,6 +127,24 @@ function collectTickErrors(
   const frictionErrors = validateTradeFrictionMatrix(world.tradeFrictions, order);
   for (const error of frictionErrors) check(errors, false, `${context}: fricciones inválidas: ${error}`);
 
+  const resourcePrices = world.global.resourcePrices;
+  check(errors, resourcePrices !== undefined, `${context}: faltan precios globales de recursos`);
+  if (resourcePrices !== undefined) {
+    for (const resourceId of RESOURCE_IDS) {
+      const price = resourcePrices[resourceId];
+      check(
+        errors,
+        Number.isFinite(price) &&
+          price >= RESOURCE_PRICE_MIN &&
+          price <= RESOURCE_PRICE_MAX,
+        `${context}: precio global de ${resourceId} fuera de [${RESOURCE_PRICE_MIN}, ${RESOURCE_PRICE_MAX}] (${price})`,
+      );
+    }
+  }
+
+  const netTradeByResource = new Map<string, number>();
+  for (const resourceId of RESOURCE_IDS) netTradeByResource.set(resourceId, 0);
+
   let totalExports = 0;
   let totalImports = 0;
 
@@ -162,6 +194,92 @@ function collectTickErrors(
       ) < TRADE_TOLERANCE,
       `${context} ${id}: importaciones no coinciden con la columna bilateral`,
     );
+
+    const resources = world.resources?.[id];
+    check(errors, resources !== undefined, `${context} ${id}: faltan recursos del país`);
+    if (resources !== undefined) {
+      for (const resourceId of RESOURCE_IDS) {
+        const state = resources.states[resourceId];
+        check(
+          errors,
+          state !== undefined,
+          `${context} ${id}: falta el estado del recurso ${resourceId}`,
+        );
+        if (state === undefined) continue;
+        check(
+          errors,
+          Number.isFinite(state.capacity) && state.capacity >= 0,
+          `${context} ${id}.${resourceId}: capacidad inválida (${state.capacity})`,
+        );
+        check(
+          errors,
+          Number.isFinite(state.production) && state.production >= 0,
+          `${context} ${id}.${resourceId}: producción inválida (${state.production})`,
+        );
+        check(
+          errors,
+          Number.isFinite(state.demand) && state.demand >= 0,
+          `${context} ${id}.${resourceId}: demanda inválida (${state.demand})`,
+        );
+        check(
+          errors,
+          Number.isFinite(state.netTrade),
+          `${context} ${id}.${resourceId}: netTrade inválido (${state.netTrade})`,
+        );
+        check(
+          errors,
+          Number.isFinite(state.inputShortage) &&
+            state.inputShortage >= 0 &&
+            state.inputShortage <= 1,
+          `${context} ${id}.${resourceId}: escasez de insumos fuera de [0, 1] (${state.inputShortage})`,
+        );
+        netTradeByResource.set(
+          resourceId,
+          (netTradeByResource.get(resourceId) ?? 0) + state.netTrade,
+        );
+      }
+    }
+
+    const parliament = world.parliament?.[id];
+    check(errors, parliament !== undefined, `${context} ${id}: falta el parlamento`);
+    if (parliament !== undefined && parliament.factions.length > 0) {
+      const lowerSum = parliament.factions.reduce(
+        (sum, faction) => sum + faction.lowerSeatsShare,
+        0,
+      );
+      const upperSum = parliament.factions.reduce(
+        (sum, faction) => sum + faction.upperSeatsShare,
+        0,
+      );
+      check(
+        errors,
+        Number.isFinite(lowerSum) && Math.abs(lowerSum - 1) < SEAT_SHARE_TOLERANCE,
+        `${context} ${id}: escaños de Cámara Baja no suman 1 (${lowerSum})`,
+      );
+      check(
+        errors,
+        Number.isFinite(upperSum) && Math.abs(upperSum - 1) < SEAT_SHARE_TOLERANCE,
+        `${context} ${id}: escaños de Cámara Alta no suman 1 (${upperSum})`,
+      );
+    }
+
+    check(errors, world.cabinet?.[id] !== undefined, `${context} ${id}: falta el gabinete`);
+    const activeBill = world.activeBill?.[id];
+    if (activeBill !== undefined) {
+      check(
+        errors,
+        Number.isInteger(activeBill.weeksInStage) && activeBill.weeksInStage >= 0,
+        `${context} ${id}: semanas de etapa del proyecto inválidas (${activeBill.weeksInStage})`,
+      );
+      check(
+        errors,
+        Number.isFinite(activeBill.supportBonus) &&
+          Number.isFinite(activeBill.scandalRisk) &&
+          activeBill.scandalRisk >= 0 &&
+          activeBill.scandalRisk <= 1,
+        `${context} ${id}: estado financiero del proyecto inválido`,
+      );
+    }
 
     const sectorValues = Object.values(country.economy.sectors);
     for (const [sector, share] of Object.entries(country.economy.sectors)) {
@@ -253,54 +371,178 @@ function collectTickErrors(
     Math.abs(totalExports - totalImports) < TRADE_TOLERANCE,
     `${context}: conservación comercial rota (${totalExports} vs ${totalImports})`,
   );
+
+  if (order.length === 13) {
+    for (const resourceId of RESOURCE_IDS) {
+      const netSum = netTradeByResource.get(resourceId) ?? 0;
+      check(
+        errors,
+        Math.abs(netSum) < TRADE_TOLERANCE,
+        `${context}: conservación comercial rota en ${resourceId} (${netSum})`,
+      );
+    }
+  }
 }
 
 interface SimulationOutcome {
   finalState: WorldState;
   errors: string[];
+  electionCounts: Record<string, number>;
+  promulgationCounts: Record<string, number>;
+}
+
+/**
+ * Decisiones de Fase 4 para todas las naciones: nombra y delega las cinco
+ * carteras en el tick 0, y mantiene un proyecto legislativo activo negociando
+ * concesiones con las facciones.
+ */
+function phase4Decisions(world: WorldState): WorldDecisions {
+  const decisions: Record<string, PolicyDecisions> = {};
+  for (const id of world.countryOrder) {
+    const decision: PolicyDecisions = {};
+    if (world.tick === 0) {
+      const cabinetActions: CabinetAction[] = [];
+      for (const ministry of MINISTRY_IDS) {
+        const minister = MINISTERS_POOL.find(
+          (candidate) => candidate.ministry === ministry,
+        );
+        if (minister === undefined) continue;
+        cabinetActions.push({
+          type: "appoint_minister",
+          ministry,
+          ministerId: minister.id,
+        });
+        cabinetActions.push({
+          type: "set_delegated",
+          ministry,
+          delegated: true,
+        });
+      }
+      if (cabinetActions.length > 0) decision.cabinetActions = cabinetActions;
+    }
+
+    const parliament = world.parliament?.[id];
+    if (parliament !== undefined) {
+      const activeBill = world.activeBill?.[id];
+      if (activeBill === undefined) {
+        const law = REFORM_LAWS.find(
+          (candidate) => parliament.activeLaws[candidate.category] !== candidate.id,
+        );
+        if (law !== undefined) {
+          decision.legislativeActions = [
+            { type: "propose_law", lawId: law.id },
+          ];
+        }
+      } else {
+        const pendingFactions = parliament.factions.filter(
+          (faction) => !activeBill.concessionsApplied.includes(faction.id),
+        );
+        if (pendingFactions.length > 0) {
+          decision.legislativeActions = pendingFactions.map((faction) => ({
+            type: "offer_concession" as const,
+            factionId: faction.id,
+          }));
+        }
+      }
+    }
+
+    if (Object.keys(decision).length > 0) decisions[id] = decision;
+  }
+  return decisions;
 }
 
 /** Simula tick a tick para poder inspeccionar todas las semanas, no sólo la final. */
 function simulateWorld(
   weeks: number,
-  options: { mode: WorldState["mode"]; seed: string; stochastic?: boolean },
+  options: {
+    mode: WorldState["mode"];
+    seed: string;
+    stochastic?: boolean;
+    phase4?: boolean;
+  },
 ): SimulationOutcome {
   const config = configWithStochastic(options.stochastic ?? true);
   let world = createInitialWorldState(PROFILES, { mode: options.mode, config });
   const rng = createRng(options.seed);
   const errors: string[] = [];
+  const electionCounts: Record<string, number> = {};
+  const promulgationCounts: Record<string, number> = {};
 
   collectTickErrors(world, null, errors, "tick 0");
 
   for (let week = 0; week < weeks; week += 1) {
-    const result = stepWorld(world, {}, rng, {
+    const previousParliament = world.parliament;
+    const decisions = options.phase4 ? phase4Decisions(world) : {};
+    const result = stepWorld(world, decisions, rng, {
       config,
       eventCatalog: HISTORICAL_CATALOG,
     });
+
+    if (options.phase4 && previousParliament !== undefined) {
+      for (const id of world.countryOrder) {
+        const before = previousParliament[id];
+        const after = result.world.parliament?.[id];
+        if (before === undefined || after === undefined) continue;
+        if (
+          before.electionIntervalWeeks > 0 &&
+          after.weeksUntilElection > before.weeksUntilElection
+        ) {
+          electionCounts[id] = (electionCounts[id] ?? 0) + 1;
+        }
+        if (
+          after.activeLaws.education !== before.activeLaws.education ||
+          after.activeLaws.health !== before.activeLaws.health ||
+          after.activeLaws.labor !== before.activeLaws.labor ||
+          after.activeLaws.tax_system !== before.activeLaws.tax_system ||
+          after.activeLaws.trade_regime !== before.activeLaws.trade_regime ||
+          after.activeLaws.security_justice !== before.activeLaws.security_justice
+        ) {
+          promulgationCounts[id] = (promulgationCounts[id] ?? 0) + 1;
+        }
+      }
+    }
+
     world = result.world;
     collectTickErrors(world, result.report, errors, `tick ${world.tick}`);
   }
 
-  return { finalState: world, errors };
+  return { finalState: world, errors, electionCounts, promulgationCounts };
 }
 
 describe("worldInvariants", () => {
-  it("mantiene los invariantes durante 480 semanas (10 años) en sandbox", () => {
-    const outcome = simulateWorld(480, { mode: "sandbox", seed: "world-invariants-sandbox" });
+  it("mantiene los invariantes durante 480 semanas (10 años) en sandbox con Fase 4 activa", () => {
+    const outcome = simulateWorld(480, {
+      mode: "sandbox",
+      seed: "world-invariants-sandbox",
+      phase4: true,
+    });
 
     expect(outcome.finalState.tick).toBe(480);
     expect(outcome.errors).toEqual([]);
+    expect(outcome.electionCounts.COL).toBeGreaterThanOrEqual(2);
+    expect(outcome.electionCounts.USA).toBeGreaterThanOrEqual(2);
+    expect(
+      outcome.finalState.cabinet?.COL?.finance?.delegated,
+    ).toBe(true);
+    expect(
+      Object.values(outcome.promulgationCounts).reduce((sum, count) => sum + count, 0),
+    ).toBeGreaterThan(0);
   });
 
-  it("mantiene los invariantes durante 480 semanas (10 años) en historical_2022 con eventos reales", () => {
+  it("mantiene los invariantes durante 480 semanas (10 años) en historical_2022 con eventos reales y Fase 4 activa", () => {
     const outcome = simulateWorld(480, {
       mode: "historical_2022",
       seed: "world-invariants-historical",
+      phase4: true,
     });
 
     expect(outcome.finalState.tick).toBe(480);
     expect(outcome.finalState.triggeredEvents.length).toBeGreaterThan(0);
     expect(outcome.errors).toEqual([]);
+    expect(outcome.electionCounts.COL).toBeGreaterThanOrEqual(2);
+    expect(
+      Object.values(outcome.promulgationCounts).reduce((sum, count) => sum + count, 0),
+    ).toBeGreaterThan(0);
   });
 
   it("mantiene los invariantes durante 960 semanas (20 años) en sandbox", () => {
@@ -309,6 +551,25 @@ describe("worldInvariants", () => {
     expect(outcome.finalState.tick).toBe(960);
     expect(outcome.errors).toEqual([]);
   });
+
+  it("es determinista a 480 semanas con ministros IA y reformas activas", () => {
+    const first = simulateWorld(480, {
+      mode: "sandbox",
+      seed: "world-invariants-determinism",
+      phase4: true,
+    });
+    const second = simulateWorld(480, {
+      mode: "sandbox",
+      seed: "world-invariants-determinism",
+      phase4: true,
+    });
+
+    expect(first.errors).toEqual([]);
+    expect(second.errors).toEqual([]);
+    expect(first.electionCounts).toEqual(second.electionCounts);
+    expect(first.promulgationCounts).toEqual(second.promulgationCounts);
+    expect(JSON.stringify(first.finalState)).toBe(JSON.stringify(second.finalState));
+  }, 60_000);
 
   it("es determinista con la misma semilla y diverge con otra cuando hay estocasticidad", () => {
     const config = configWithStochastic(true);

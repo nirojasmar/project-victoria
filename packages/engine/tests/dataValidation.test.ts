@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { RAW_COUNTRY_PROFILES, RAW_EVENTS_2022 } from "@victoria/data";
+import {
+  RAW_COUNTRY_PROFILES,
+  RAW_EVENTS_2022,
+  RAW_MINISTERS_POOL,
+  RAW_REFORM_LAWS,
+  RAW_RESOURCE_CATALOG,
+} from "@victoria/data";
+import { MINISTRY_IDS, MinisterSchema } from "../src/schema/cabinet";
+import { ReformCategoryIdSchema, ReformLawSchema } from "../src/schema/politicsLaws";
+import {
+  RESOURCE_IDS,
+  ResourceCatalogSchema,
+  createResourceEndowmentMap,
+} from "../src/schema/resources";
 import ARG from "../../data/countries/ARG.json";
 import BRA from "../../data/countries/BRA.json";
 import CHN from "../../data/countries/CHN.json";
@@ -14,6 +27,7 @@ import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 import { createInitialState } from "../src/core/initState";
+import { createInitialWorldState } from "../src/core/initWorldState";
 import { ENGINE_CONFIG } from "../src/config/constants";
 import { CountryProfileSchema } from "../src/schema/countryProfile";
 import type { CountryProfile } from "../src/schema/countryProfile";
@@ -337,5 +351,144 @@ describe("@victoria/data manifest", () => {
     expect(Object.isFrozen(RAW_COUNTRY_PROFILES)).toBe(true);
     const readonlyCheck: IsReadonlyArray<typeof RAW_COUNTRY_PROFILES> = true;
     expect(readonlyCheck).toBe(true);
+  });
+});
+
+describe("Catálogos Fase 4", () => {
+  it("resources.json define exactamente los 8 recursos con sus recetas", () => {
+    expect(Object.keys(RAW_RESOURCE_CATALOG).sort()).toEqual([...RESOURCE_IDS].sort());
+
+    const catalog = Object.fromEntries(
+      Object.entries(RAW_RESOURCE_CATALOG).map(([id, entry]) => [
+        id,
+        ResourceCatalogSchema.parse(entry),
+      ]),
+    );
+
+    const primaries = Object.values(catalog).filter((entry) => entry.type === "primary");
+    const advanced = Object.values(catalog).filter((entry) => entry.type === "advanced");
+    expect(primaries).toHaveLength(4);
+    expect(advanced).toHaveLength(4);
+    for (const entry of Object.values(catalog)) {
+      expect(entry.basePriceIndex).toBe(100);
+    }
+
+    expect(catalog.machinery?.inputs).toMatchObject({
+      minerals: expect.any(Number),
+      energy: expect.any(Number),
+    });
+    expect(catalog.pharma?.inputs).toMatchObject({
+      food: expect.any(Number),
+      energy: expect.any(Number),
+    });
+    expect(catalog.electronics?.inputs).toMatchObject({
+      minerals: expect.any(Number),
+      energy: expect.any(Number),
+    });
+    expect(catalog.armaments?.inputs).toMatchObject({
+      minerals: expect.any(Number),
+      machinery: expect.any(Number),
+      electronics: expect.any(Number),
+    });
+    for (const id of ["machinery", "pharma", "electronics", "armaments"] as const) {
+      const inputs = catalog[id]?.inputs ?? {};
+      expect(Object.keys(inputs).length).toBeGreaterThan(0);
+      for (const value of Object.values(inputs)) expect(value).toBeGreaterThan(0);
+    }
+  });
+
+  it("reforms.json define 18 leyes válidas con 3 opciones por categoría", () => {
+    const laws = RAW_REFORM_LAWS.map((law) => ReformLawSchema.parse(law));
+    expect(laws).toHaveLength(18);
+    expect(new Set(laws.map((law) => law.id)).size).toBe(18);
+
+    for (const category of ReformCategoryIdSchema.options) {
+      const inCategory = laws.filter((law) => law.category === category);
+      expect(inCategory, category).toHaveLength(3);
+    }
+    for (const law of laws) {
+      expect(Object.keys(law.effects).length).toBeGreaterThan(0);
+    }
+  });
+
+  it("ministers_pool.json valida todos los candidatos y cubre las 5 carteras", () => {
+    const ministers = RAW_MINISTERS_POOL.map((minister) => MinisterSchema.parse(minister));
+    expect(ministers.length).toBeGreaterThanOrEqual(MINISTRY_IDS.length * 2);
+    expect(new Set(ministers.map((minister) => minister.id)).size).toBe(ministers.length);
+
+    for (const ministry of MINISTRY_IDS) {
+      const candidates = ministers.filter((minister) => minister.ministry === ministry);
+      expect(candidates.length, ministry).toBeGreaterThanOrEqual(2);
+      expect(new Set(candidates.map((candidate) => candidate.competence)).size).toBeGreaterThan(1);
+    }
+  });
+
+  it("los 13 perfiles declaran régimen, facciones, leyes y dotaciones consistentes", () => {
+    const lawsById = new Map(
+      RAW_REFORM_LAWS.map((law) => {
+        const parsed = ReformLawSchema.parse(law);
+        return [parsed.id, parsed] as const;
+      }),
+    );
+
+    for (const [id, raw] of Object.entries(REAL_PROFILES)) {
+      const profile = CountryProfileSchema.parse(raw);
+      if (profile.regimeType === "autocracy") {
+        expect(profile.electionIntervalWeeks, id).toBe(0);
+      } else {
+        expect(profile.electionIntervalWeeks, id).toBe(192);
+      }
+
+      expect(profile.factions.length, id).toBeGreaterThanOrEqual(3);
+      expect(profile.factions.length, id).toBeLessThanOrEqual(4);
+      const lowerSum = profile.factions.reduce((sum, faction) => sum + faction.lowerSeatsShare, 0);
+      const upperSum = profile.factions.reduce((sum, faction) => sum + faction.upperSeatsShare, 0);
+      expect(Math.abs(lowerSum - 1), `${id} cámara baja`).toBeLessThan(1e-9);
+      expect(Math.abs(upperSum - 1), `${id} cámara alta`).toBeLessThan(1e-9);
+
+      for (const category of ReformCategoryIdSchema.options) {
+        const lawId = profile.initialLaws[category];
+        expect(lawId, `${id}/${category}`).toBeDefined();
+        if (lawId === undefined) continue;
+        const law = lawsById.get(lawId);
+        expect(law, `${id}/${category}/${lawId}`).toBeDefined();
+        expect(law?.category, `${id}/${category}/${lawId}`).toBe(category);
+      }
+
+      const endowmentKeys = Object.keys(profile.initialResourceEndowments);
+      expect(endowmentKeys.length, id).toBeGreaterThan(0);
+      for (const key of endowmentKeys) {
+        expect(RESOURCE_IDS, `${id}/${key}`).toContain(key);
+      }
+    }
+  });
+
+  it("createInitialWorldState refleja los bloques políticos y legales del perfil", () => {
+    const profiles = RAW_COUNTRY_PROFILES.map((raw) => CountryProfileSchema.parse(raw));
+    const world = createInitialWorldState(profiles, { playerCountryId: "COL" });
+    for (const profile of profiles) {
+      const parliament = world.parliament?.[profile.id];
+      expect(parliament?.regimeType, profile.id).toBe(profile.regimeType);
+      expect(parliament?.hasUpperChamber, profile.id).toBe(profile.hasUpperChamber);
+      expect(parliament?.electionIntervalWeeks, profile.id).toBe(profile.electionIntervalWeeks);
+      expect(parliament?.weeksUntilElection, profile.id).toBe(profile.electionIntervalWeeks);
+      expect(parliament?.activeLaws, profile.id).toEqual(profile.initialLaws);
+      expect(parliament?.factions, profile.id).toEqual(profile.factions);
+
+      const resources = world.resources?.[profile.id];
+      const expectedEndowments = createResourceEndowmentMap(profile.initialResourceEndowments);
+      expect(resources?.endowments, profile.id).toEqual(expectedEndowments);
+      expect(resources?.endowments, profile.id).not.toBe(profile.initialResourceEndowments);
+    }
+
+    // El mapa de dotaciones se copia en profundidad (sin referencias compartidas).
+    const colWorld = world.resources?.COL;
+    const colProfile = profiles.find((profile) => profile.id === "COL");
+    if (!colWorld || !colProfile) throw new Error("Falta COL");
+    const sourceEndowments = colProfile.initialResourceEndowments;
+    const originalEnergy = colWorld.endowments.energy;
+    colWorld.endowments.energy = (originalEnergy ?? 0) + 5;
+    expect(sourceEndowments.energy).toBe(originalEnergy);
+    expect(colWorld.endowments).not.toBe(world.resources?.RDM?.endowments);
   });
 });

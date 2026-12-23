@@ -24,7 +24,7 @@
     "unemploymentRate": 0.0282,
     "informalityRate": 0.08,
     "centralBankRate": -0.001,
-    "exchangeRateIndex": 100.0
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 11632.93,
@@ -57,17 +57,88 @@
   },
   "infrastructure": {
     "energy": 80.7,
-    "transport": 78.0,
+    "transport": 78,
     "telecom": 85.01
   },
   "politics": {
     "socialStability": 72.1,
-    "governmentApproval": 57.0,
+    "governmentApproval": 57,
     "startingSituation": "Deuda pública superior al 220% del PIB con tasas negativas y deflación persistente; tras Tokio 2021, el país se prepara para una revisión histórica de su doctrina de defensa."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "ldp",
+      "name": "Partido Liberal Democrático",
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.35
+      },
+      "lowerSeatsShare": 0.52,
+      "upperSeatsShare": 0.5,
+      "loyalty": 72,
+      "inCoalition": true
+    },
+    {
+      "id": "cdp",
+      "name": "Partido Democrático Constitucional",
+      "ideology": {
+        "economic": -0.3,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.2,
+      "loyalty": 62,
+      "inCoalition": false
+    },
+    {
+      "id": "komeito",
+      "name": "Komeito",
+      "ideology": {
+        "economic": 0,
+        "institutional": 0.1
+      },
+      "lowerSeatsShare": 0.12,
+      "upperSeatsShare": 0.12,
+      "loyalty": 65,
+      "inCoalition": true
+    },
+    {
+      "id": "ishin",
+      "name": "Ishin",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.18,
+      "loyalty": 56,
+      "inCoalition": false
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_public_universal",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_balanced_mixed",
+    "trade_regime": "trade_open",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.25,
+    "energy": 0.15,
+    "minerals": 0.15,
+    "materials": 0.45,
+    "machinery": 0.95,
+    "pharma": 0.7,
+    "electronics": 0.9,
+    "armaments": 0.4
+  },
   "security": {
-    "securityIndex": 92.0,
-    "internalConflictSeverity": 0.0
+    "securityIndex": 92,
+    "internalConflictSeverity": 0
   },
   "structuralModifiers": [
     {
@@ -76,9 +147,9 @@
       "description": "El envejecimiento y la contracción de la población activa limitan el crecimiento potencial y la base tributaria.",
       "severity": 0.8,
       "effects": {
-        "investmentClimate": -3.0,
+        "investmentClimate": -3,
         "gdpGrowthAnnual": -0.006,
-        "stability": -2.0,
+        "stability": -2,
         "taxCollection": -0.01
       },
       "isRemovable": false
@@ -111,7 +182,7 @@
         "description": "La inflación sana y el crecimiento sostienen el consumo y la inversión.",
         "severity": 0.45,
         "effects": {
-          "investmentClimate": 3.0,
+          "investmentClimate": 3,
           "gdpGrowthAnnual": 0.003,
           "taxCollection": 0.005
         },
@@ -127,7 +198,7 @@
         {
           "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 2.0,
+          "threshold": 2,
           "label": "Deuda ≤ 200% del PIB"
         },
         {
@@ -144,8 +215,8 @@
         "description": "La estabilización de la deuda reduce la vulnerabilidad ante shocks de tasas.",
         "severity": 0.35,
         "effects": {
-          "stability": 3.0,
-          "investmentClimate": 2.0
+          "stability": 3,
+          "investmentClimate": 2
         },
         "isRemovable": false
       }

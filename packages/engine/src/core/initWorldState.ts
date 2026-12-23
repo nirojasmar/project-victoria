@@ -1,7 +1,15 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { DEFAULT_DIFFICULTY, type DifficultyLevel } from "../config/difficulty";
+import type { CabinetState } from "../schema/cabinet";
 import type { CountryProfile } from "../schema/countryProfile";
-import type { CountryRuntimeState } from "../schema/simulationState";
+import type { ActiveBill, ParliamentState } from "../schema/politicsLaws";
+import type { CountryResourcesState } from "../schema/resources";
+import {
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+  createResourceEndowmentMap,
+} from "../schema/resources";
+import type { CountryRuntimeState, SectorGdpBillions } from "../schema/simulationState";
 import {
   assertCountryId,
   createZeroBilateralMatrix,
@@ -12,6 +20,12 @@ import {
   type SimulationMode,
   type WorldState,
 } from "../schema/worldState";
+import {
+  createDefaultResourceCatalogMap,
+  createInitialResourceStates,
+  type ResourceCatalogMap,
+} from "../systems/resources";
+import { applyActiveLawModifiers } from "../systems/legislation";
 import { buildInitialBilateralTradeMatrix } from "../systems/worldTradeInit";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "./initState";
 import { assertFinite } from "./math";
@@ -22,7 +36,17 @@ export interface WorldInitOptions {
   config?: EngineConfig;
   /** País controlado por el jugador; debe existir entre los perfiles. */
   playerCountryId?: CountryId;
+  /** Catálogo de recursos para inicializar los estados productivos. */
+  resourceCatalog?: ResourceCatalogMap;
 }
+
+const EMPTY_SECTOR_GDP: SectorGdpBillions = {
+  agriculture: 0,
+  oilAndMining: 0,
+  industry: 0,
+  services: 0,
+  technology: 0,
+};
 
 function compareIds(a: CountryProfile, b: CountryProfile): number {
   // Comparación ASCII directa: `localeCompare` variaría según la plataforma.
@@ -200,17 +224,50 @@ export function createInitialWorldState(
     globalDemandGrowthAnnual: INITIAL_GLOBAL_ENVIRONMENT.globalDemandGrowthAnnual,
     oilSupplyIndex: 100,
     oilDemandIndex: 100,
+    resourcePrices: createDefaultResourcePriceMap(),
   };
 
   const aiMemory: WorldState["aiMemory"] = {};
-  for (const id of countryOrder) {
-    aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
-  }
-
   const eventFlags: WorldState["eventFlags"] = {};
-  for (const id of countryOrder) {
+  const resources: Record<CountryId, CountryResourcesState> = {};
+  const parliament: Record<CountryId, ParliamentState> = {};
+  const activeBill: Partial<Record<CountryId, ActiveBill>> = {};
+  const cabinet: Record<CountryId, CabinetState> = {};
+  const resourceCatalog = options?.resourceCatalog ?? createDefaultResourceCatalogMap();
+  orderedProfiles.forEach((profile, index) => {
+    const id = countryOrder[index] ?? assertCountryId(profile.id);
+    aiMemory[id] = { lastActionTick: -1, lastReasons: [] };
     eventFlags[id] = [];
-  }
+    const endowments = createResourceEndowmentMap(profile.initialResourceEndowments);
+    const runtimeCountry = countries[id];
+    resources[id] = {
+      policies: createDefaultResourcePolicyMap(),
+      endowments,
+      states: createInitialResourceStates(
+        runtimeCountry?.sectorGdpBillions ?? EMPTY_SECTOR_GDP,
+        endowments,
+        resourceCatalog,
+        config,
+      ),
+    };
+    const electionIntervalWeeks = profile.electionIntervalWeeks ?? 192;
+    const activeLaws = { ...(profile.initialLaws ?? {}) };
+    parliament[id] = {
+      regimeType: profile.regimeType ?? "democracy",
+      hasUpperChamber: profile.hasUpperChamber ?? false,
+      electionIntervalWeeks,
+      weeksUntilElection: electionIntervalWeeks > 0 ? electionIntervalWeeks : 0,
+      factions: (profile.factions ?? []).map((faction) => ({
+        ...faction,
+        ideology: { ...faction.ideology },
+      })),
+      activeLaws,
+    };
+    if (runtimeCountry !== undefined) {
+      countries[id] = applyActiveLawModifiers(runtimeCountry, activeLaws);
+    }
+    cabinet[id] = {};
+  });
 
   return {
     tick: 0,
@@ -235,6 +292,10 @@ export function createInitialWorldState(
     inbox: [],
     inboxCooldowns: {},
     gameStatus: { status: "playing" },
+    resources,
+    parliament,
+    activeBill,
+    cabinet,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 }

@@ -3,6 +3,14 @@ import { getDifficultyPreset } from "../config/difficulty";
 import { assertFinite, clamp } from "../core/math";
 import type { CountryRuntimeState, PolicyDecisions } from "../schema/simulationState";
 import type { CountryId, WorldState } from "../schema/worldState";
+import {
+  RESOURCE_IDS,
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+  createDefaultResourceStateMap,
+  type CountryResourcesState,
+  type ResourceId,
+} from "../schema/resources";
 import { stepDemographics } from "../systems/demographics";
 import { stepEconomy } from "../systems/economy";
 import { type FiscalDifficultyOptions, stepFiscal } from "../systems/fiscal";
@@ -12,6 +20,11 @@ import { computeInvestmentClimateTarget, stepInvestmentClimate } from "../system
 import { stepLabor } from "../systems/labor";
 import { POLICY_LIMITS, applyPolicies } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
+import {
+  createDefaultResourceCatalogMap,
+  mergeResourcePolicyPatch,
+  stepResources,
+} from "../systems/resources";
 import { computeSecurityEquilibrium } from "../systems/security";
 import { stepTrade } from "../systems/trade";
 
@@ -28,7 +41,9 @@ export type PreviewMetric =
   | "inflationRate"
   | "infrastructure"
   | "securityIndex"
-  | "tradeBalance";
+  | "tradeBalance"
+  | "resourceProduction"
+  | "resourceTrade";
 
 /** Efecto estimado sobre una variable, con lectura legible para la interfaz. */
 export interface DirectionalEffect {
@@ -103,6 +118,8 @@ const METRIC_LABELS: Record<PreviewMetric, string> = {
   infrastructure: "Infraestructura",
   securityIndex: "Seguridad interior",
   tradeBalance: "Balanza comercial",
+  resourceProduction: "Producción de recursos",
+  resourceTrade: "Comercio de recursos",
 };
 
 const METRIC_CAUSES: Record<PreviewMetric, string> = {
@@ -112,6 +129,8 @@ const METRIC_CAUSES: Record<PreviewMetric, string> = {
   infrastructure: "por el gasto público en infraestructura",
   securityIndex: "por el gasto en defensa, justicia y educación",
   tradeBalance: "por aranceles y tipo de cambio",
+  resourceProduction: "por subsidios y postura regulatoria de recursos",
+  resourceTrade: "por aranceles específicos de recursos",
 };
 
 /** Umbrales de magnitud: por debajo del primero es `low`, luego `medium`, luego `high`. */
@@ -122,7 +141,52 @@ const MAGNITUDE_THRESHOLDS: Record<PreviewMetric, readonly [number, number]> = {
   infrastructure: [2, 6],
   securityIndex: [2, 6],
   tradeBalance: [0.002, 0.01],
+  resourceProduction: [0.05, 0.2],
+  resourceTrade: [0.005, 0.02],
 };
+
+const DEFAULT_RESOURCE_CATALOG = createDefaultResourceCatalogMap();
+
+function fallbackResources(): CountryResourcesState {
+  return {
+    policies: createDefaultResourcePolicyMap(),
+    endowments: {
+      food: 0,
+      energy: 0,
+      minerals: 0,
+      materials: 0,
+      machinery: 0,
+      pharma: 0,
+      electronics: 0,
+      armaments: 0,
+    },
+    states: createDefaultResourceStateMap(),
+  };
+}
+
+function totalResourceProduction(resources: CountryResourcesState): number {
+  let total = 0;
+  for (const id of RESOURCE_IDS) total += resources.states[id].production;
+  return total;
+}
+
+function averageResourceTariff(
+  resources: CountryResourcesState,
+  patch?: Partial<Record<ResourceId, Partial<{ tariffRate: number }>>>,
+): number {
+  // Ponderado por demanda real: un recurso sin demanda no experimenta comercio
+  // y su arancel no debe inclinar el pronóstico (los destinos con demanda 0 se saltan).
+  let weighted = 0;
+  let totalDemand = 0;
+  for (const id of RESOURCE_IDS) {
+    const demand = resources.states[id].demand;
+    if (!(demand > 0)) continue;
+    const rate = patch?.[id]?.tariffRate ?? resources.policies[id].tariffRate;
+    weighted += assertFinite(rate, `previewPolicyImpact.resourceTariff.${id}`) * demand;
+    totalDemand += demand;
+  }
+  return totalDemand > 0 ? weighted / totalDemand : 0;
+}
 
 /** Por debajo de este delta el efecto se considera nulo (ruido numérico). */
 const DIRECTION_EPSILON = 1e-12;
@@ -226,26 +290,20 @@ function fiscalSnapshot(
   tariffRevenueMonthly: number,
   config: EngineConfig,
   difficultyOptions: FiscalDifficultyOptions,
+  resourceSubsidiesPctGdp = 0,
 ): FiscalSnapshot {
   const result = stepFiscal(
     country,
     world.global,
-    { tariffRevenueMonthly },
+    { tariffRevenueMonthly, resourceSubsidiesPctGdp },
     config,
     difficultyOptions,
   );
-  let revenue = 0;
-  let spending = 0;
-
-  for (const driver of result.fiscalBalanceMetric.drivers) {
-    if (driver.id === "public_spending" || driver.id === "interest_service") {
-      spending += -driver.delta;
-    } else {
-      revenue += driver.delta;
-    }
-  }
-
-  return { revenue, spending, balance: result.fiscalBalanceMetric.value };
+  return {
+    revenue: result.revenueMonthly,
+    spending: result.expensesMonthly,
+    balance: result.fiscalBalanceMetric.value,
+  };
 }
 
 function tariffRevenue(country: CountryRuntimeState, rate: number, config: EngineConfig): number {
@@ -382,12 +440,37 @@ export function previewPolicyImpact(
       : getDifficultyPreset("standard");
   const fiscalDifficultyOptions = { fiscalToleranceBonus: -difficulty.riskPremiumDelta };
 
+  const resourcePrices = world.global.resourcePrices ?? createDefaultResourcePriceMap();
+  const currentResources = world.resources?.[countryId] ?? fallbackResources();
+  const projectedResources: CountryResourcesState = {
+    ...currentResources,
+    policies: mergeResourcePolicyPatch(
+      currentResources.policies,
+      staged.resourcePolicies,
+    ),
+  };
+  const currentResourceStep = stepResources(
+    current,
+    currentResources,
+    resourcePrices,
+    DEFAULT_RESOURCE_CATALOG,
+    config,
+  );
+  const projectedResourceStep = stepResources(
+    projected,
+    projectedResources,
+    resourcePrices,
+    DEFAULT_RESOURCE_CATALOG,
+    config,
+  );
+
   const currentFiscal = fiscalSnapshot(
     current,
     world,
     tariffRevenue(current, current.trade.avgTariffRate, config),
     config,
     fiscalDifficultyOptions,
+    currentResourceStep.totalSubsidyPctGdp,
   );
   const projectedFiscal = fiscalSnapshot(
     projected,
@@ -395,6 +478,7 @@ export function previewPolicyImpact(
     tariffRevenue(projected, projected.trade.avgTariffRate, config),
     config,
     fiscalDifficultyOptions,
+    projectedResourceStep.totalSubsidyPctGdp,
   );
   const annualize = (monthlyDelta: number) =>
     assertFinite(
@@ -432,6 +516,8 @@ export function previewPolicyImpact(
     currentInfrastructureStep,
     currentInvestment.metric,
     config,
+    {},
+    { sectorProductivityMultipliers: currentResourceStep.sectorProductivityMultipliers },
   );
   const currentLabor = stepLabor(
     currentEconomy.country,
@@ -452,6 +538,8 @@ export function previewPolicyImpact(
     projectedInfrastructureStep,
     projectedInvestment.metric,
     config,
+    {},
+    { sectorProductivityMultipliers: projectedResourceStep.sectorProductivityMultipliers },
   );
   const projectedLabor = stepLabor(
     projectedEconomy.country,
@@ -530,6 +618,20 @@ export function previewPolicyImpact(
         "tradeBalance",
         projectedTrade.tradeBalanceMetric.value - currentTrade.tradeBalanceMetric.value,
       ),
+      ...(staged.resourcePolicies !== undefined
+        ? [
+            effectOf(
+              "resourceProduction",
+              totalResourceProduction(projectedResourceStep.resources) -
+                totalResourceProduction(currentResourceStep.resources),
+            ),
+            effectOf(
+              "resourceTrade",
+              averageResourceTariff(currentResources) -
+                averageResourceTariff(currentResources, staged.resourcePolicies),
+            ),
+          ]
+        : []),
     ],
     warnings: collectWarnings(current, staged),
     securityEquilibrium: { current: currentSecurity, projected: projectedSecurity },

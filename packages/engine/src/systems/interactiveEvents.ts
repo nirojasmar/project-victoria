@@ -18,6 +18,10 @@ import {
 import type { StructuralModifier } from "../schema/journal";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import type { CountryId, GlobalMarketState, WorldState } from "../schema/worldState";
+import {
+  LEGISLATIVE_CORRUPTION_FLAG,
+  LEGISLATIVE_SCANDAL_EVENT_ID,
+} from "./legislation";
 
 /** Métricas del informe mensual que un evento interactivo puede alterar. */
 export type InteractiveReportMetric =
@@ -457,6 +461,36 @@ function applyOptionEffects(
   }
 
   return { country: next, effects };
+}
+
+/** El evento raíz de escándalo consume la bandera que habilita su propia cadena. */
+function clearScandalRootFlag(
+  flags: readonly string[],
+  event: DynamicEvent,
+): readonly string[] {
+  return event.id === LEGISLATIVE_SCANDAL_EVENT_ID
+    ? flags.filter((flag) => flag !== LEGISLATIVE_CORRUPTION_FLAG)
+    : flags;
+}
+
+/**
+ * Reemplaza los temporizadores activos que comparten `(countryId, modifierId)`
+ * con las concesiones nuevas; si hay varias nuevas para la misma clave gana la última.
+ */
+export function mergeActiveTemporaryModifiers(
+  existing: readonly ActiveTemporaryModifier[],
+  additions: readonly ActiveTemporaryModifier[],
+): ActiveTemporaryModifier[] {
+  const keyOf = (modifier: ActiveTemporaryModifier): string =>
+    `${modifier.countryId}:${modifier.modifierId}`;
+  const lastAdditionByKey = new Map<string, ActiveTemporaryModifier>();
+  for (const addition of additions) {
+    lastAdditionByKey.set(keyOf(addition), addition);
+  }
+  return [
+    ...existing.filter((current) => !lastAdditionByKey.has(keyOf(current))),
+    ...lastAdditionByKey.values(),
+  ];
 }
 
 /** Convierte los modificadores temporales de la opción en estructurales reales. */
@@ -933,6 +967,10 @@ export function stepInteractiveEvents(
 
       const instanceId = `${event.id}:${countryId}:${tick}`;
       if (isPlayer) {
+        eventFlags = {
+          ...eventFlags,
+          [countryId]: clearScandalRootFlag(eventFlags[countryId] ?? [], event),
+        };
         const pending: PendingInteractiveEvent = {
           instanceId,
           eventId: event.id,
@@ -981,7 +1019,10 @@ export function stepInteractiveEvents(
         scheduled.chainId,
         chained,
       );
-      eventFlags = { ...eventFlags, [countryId]: optionState.flags };
+      eventFlags = {
+        ...eventFlags,
+        [countryId]: clearScandalRootFlag(optionState.flags, event),
+      };
       drafts[countryId] = optionState.country;
       chained = optionState.scheduled;
 
@@ -1061,6 +1102,10 @@ export function stepInteractiveEvents(
         newEventsThisTick += 1;
 
         if (isPlayer) {
+          eventFlags = {
+            ...eventFlags,
+            [countryId]: clearScandalRootFlag(eventFlags[countryId] ?? [], event),
+          };
           const instanceId = `${event.id}:${countryId}:${tick}`;
           const pending: PendingInteractiveEvent = {
             instanceId,
@@ -1110,7 +1155,10 @@ export function stepInteractiveEvents(
           event.chainId ?? event.id,
           scheduledChainEvents,
         );
-        eventFlags = { ...eventFlags, [countryId]: optionState.flags };
+        eventFlags = {
+          ...eventFlags,
+          [countryId]: clearScandalRootFlag(optionState.flags, event),
+        };
         drafts[countryId] = optionState.country;
         scheduledChainEvents = optionState.scheduled;
 

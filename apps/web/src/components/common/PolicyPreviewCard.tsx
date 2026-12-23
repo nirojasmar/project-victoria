@@ -1,11 +1,14 @@
 import { useMemo } from "react";
 import {
+  RESOURCE_IDS,
+  createDefaultResourcePolicy,
   previewPolicyImpact,
   type CountryRuntimeState,
   type PolicyDecisions,
   type PreviewDirection,
   type PreviewMagnitude,
   type PreviewMetric,
+  type ResourcePolicyMap,
 } from "@victoria/engine";
 import { formatPercent, formatSignedMetricDelta } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
@@ -28,6 +31,8 @@ const METRIC_LABELS: Record<PreviewMetric, string> = {
   infrastructure: "Infraestructura",
   securityIndex: "Seguridad interior",
   tradeBalance: "Balanza comercial",
+  resourceProduction: "Producción de recursos",
+  resourceTrade: "Comercio de recursos",
 };
 
 const MAGNITUDE_LABELS: Record<PreviewMagnitude, string> = {
@@ -51,14 +56,27 @@ function differs(staged: number | undefined, current: number): boolean {
 function hasPendingPolicyChanges(
   country: CountryRuntimeState,
   staged: PolicyDecisions,
+  baseResourcePolicies?: ResourcePolicyMap,
 ): boolean {
+  const hasResourceChange = RESOURCE_IDS.some((id) => {
+    const patch = staged.resourcePolicies?.[id];
+    if (!patch) return false;
+    const base = baseResourcePolicies?.[id] ?? createDefaultResourcePolicy();
+    return (
+      differs(patch.subsidyPctGdp, base.subsidyPctGdp) ||
+      differs(patch.tariffRate, base.tariffRate) ||
+      (patch.regulatoryStance !== undefined &&
+        patch.regulatoryStance !== base.regulatoryStance)
+    );
+  });
   return (
     TAX_KEYS.some((key) => differs(staged.taxRates?.[key], country.fiscal.taxRates[key])) ||
     BUDGET_KEYS.some((key) =>
       differs(staged.budgetPctGdp?.[key], country.fiscal.budgetPctGdp[key]),
     ) ||
     differs(staged.centralBankRate, country.economy.centralBankRate) ||
-    differs(staged.avgTariffRate, country.trade.avgTariffRate)
+    differs(staged.avgTariffRate, country.trade.avgTariffRate) ||
+    hasResourceChange
   );
 }
 
@@ -101,7 +119,12 @@ export function PolicyPreviewCard() {
 
   const country = world && playerCountryId ? world.countries[playerCountryId] : undefined;
   const pending =
-    country !== undefined && hasPendingPolicyChanges(country, stagedPolicies);
+    country !== undefined &&
+    hasPendingPolicyChanges(
+      country,
+      stagedPolicies,
+      world?.resources?.[playerCountryId ?? ""]?.policies,
+    );
 
   const preview = useMemo(() => {
     if (!world || !playerCountryId || !pending) return null;

@@ -1,18 +1,37 @@
 import { z } from "zod";
 import {
+  ActiveBillSchema,
+  CabinetStateSchema,
   CountryCrisesStateSchema,
+  CountryResourcesStateSchema,
   CountrySecuritySchema,
   DifficultyLevelSchema,
   ENGINE_CONFIG,
   GameOverStateSchema,
   InboxMessageSchema,
   JournalEntrySchema,
+  MINISTRY_IDS,
+  ParliamentStateSchema,
   PendingInteractiveEventSchema,
+  RESOURCE_IDS,
+  ResourceEndowmentMapSchema,
+  ResourcePolicyMapSchema,
+  ResourcePriceMapSchema,
+  ResourceStateMapSchema,
   ScheduledChainEventSchema,
   StructuralModifierSchema,
+  applyActiveLawModifiers,
+  createDefaultReformCatalog,
+  createDefaultResourceCatalogMap,
+  createDefaultResourcePolicyMap,
+  createDefaultResourcePriceMap,
+  createInitialResourceStates,
+  createResourceEndowmentMap,
   type HistorySeries,
+  type CountryRuntimeState,
   type MonthlyReport,
   type RngState,
+  type SectorGdpBillions,
   type TrackedMetric,
   type SimulationMode,
   type WorldGlobalHistorySeries,
@@ -20,15 +39,16 @@ import {
   type WorldMonthlyReport,
   type WorldState,
 } from "@victoria/engine";
+import { getCountryProfile } from "../lib/countryCatalog";
 import type { SimulationSavePayload } from "../worker/protocol";
 
-export const SAVE_VERSION = "0.3.0";
+export const SAVE_VERSION = "0.4.0";
 
 /** Versiones que se importan aplicando una migración de solo lectura. */
-const LEGACY_SAVE_VERSIONS = ["0.2.0"] as const;
+const LEGACY_SAVE_VERSIONS = ["0.2.0", "0.3.0"] as const;
 
-/** Cifras significativas a las que se cuantifican las series históricas. */
-const QUANTIZE_DIGITS = 5;
+/** Cifras significativas a las que se cuantifican las series históricas (4 mantiene el guardado de 120 meses bajo 350 KB). */
+const QUANTIZE_DIGITS = 4;
 
 /** Meses recientes de `causalLog` que conservan el desglose completo por país. */
 const CAUSAL_DETAIL_MONTHS = 4;
@@ -107,6 +127,120 @@ export function hasValidGlobalMetrics(value: unknown): boolean {
   return GLOBAL_METRIC_KEYS.every((key) => isFiniteNumber(value[key]));
 }
 
+const RESOURCE_POLICY_KEYS = ["subsidyPctGdp", "regulatoryStance", "tariffRate"] as const;
+
+const ACTIVE_BILL_KEYS = [
+  "lawId",
+  "category",
+  "stage",
+  "weeksInStage",
+  "supportBonus",
+  "concessionsApplied",
+  "bribeCount",
+  "scandalRisk",
+] as const;
+
+const MINISTER_MANDATE_KEYS = ["delegated", "lastActionTick"] as const;
+
+// Los esquemas del motor usan `.default(...)`; en guardados 0.4.0 las claves
+// deben existir explícitamente para no aceptar archivos incompletos.
+function isCountryResourcesEntry(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { policies } = value;
+  if (
+    !isRecord(policies) ||
+    !RESOURCE_IDS.every((id) => Object.hasOwn(policies, id))
+  ) {
+    return false;
+  }
+  for (const id of RESOURCE_IDS) {
+    const policy = policies[id];
+    if (
+      !isRecord(policy) ||
+      !RESOURCE_POLICY_KEYS.every((key) => Object.hasOwn(policy, key))
+    ) {
+      return false;
+    }
+  }
+  if (
+    !Object.hasOwn(value, "endowments") ||
+    !ResourceEndowmentMapSchema.safeParse(value.endowments).success
+  ) {
+    return false;
+  }
+  if (
+    !Object.hasOwn(value, "states") ||
+    !ResourceStateMapSchema.safeParse(value.states).success
+  ) {
+    return false;
+  }
+  return (
+    ResourcePolicyMapSchema.safeParse(policies).success &&
+    CountryResourcesStateSchema.safeParse(value).success
+  );
+}
+
+function isParliamentEntry(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  if (
+    !Object.hasOwn(value, "factions") ||
+    !Object.hasOwn(value, "activeLaws") ||
+    !Array.isArray(value.factions) ||
+    !isRecord(value.activeLaws)
+  ) {
+    return false;
+  }
+  return ParliamentStateSchema.safeParse(value).success;
+}
+
+function isActiveBillEntry(value: unknown, parliament: unknown): boolean {
+  if (
+    !isRecord(value) ||
+    !ACTIVE_BILL_KEYS.every((key) => Object.hasOwn(value, key)) ||
+    !ActiveBillSchema.safeParse(value).success
+  ) {
+    return false;
+  }
+  const bill = value as { lawId: string; category: string; stage: string };
+  const catalog = createDefaultReformCatalog();
+  if (!Object.hasOwn(catalog, bill.lawId)) {
+    return false;
+  }
+  if (catalog[bill.lawId]!.category !== bill.category) {
+    return false;
+  }
+  if (
+    bill.stage === "upper_chamber" &&
+    !(isRecord(parliament) && parliament.hasUpperChamber === true)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function isCabinetEntry(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  for (const ministry of MINISTRY_IDS) {
+    const mandate = value[ministry];
+    if (mandate === undefined) {
+      continue;
+    }
+    if (
+      !isRecord(mandate) ||
+      !MINISTER_MANDATE_KEYS.every((key) => Object.hasOwn(mandate, key))
+    ) {
+      return false;
+    }
+  }
+  return CabinetStateSchema.safeParse(value).success;
+}
+
 /** Validación estructural del mundo: suficiente para rechazar archivos corruptos sin duplicar todo el modelo. */
 export function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value)) {
@@ -137,7 +271,27 @@ export function isWorldState(value: unknown): value is WorldState {
   ) {
     return false;
   }
-  if (!isRecord(value.countries) || !hasValidGlobalMetrics(value.global)) {
+  if (
+    !isRecord(value.countries) ||
+    !isRecord(value.global) ||
+    !hasValidGlobalMetrics(value.global)
+  ) {
+    return false;
+  }
+  const resourcePrices = value.global.resourcePrices;
+  if (
+    !isRecord(resourcePrices) ||
+    !RESOURCE_IDS.every((id) => Object.hasOwn(resourcePrices, id)) ||
+    !ResourcePriceMapSchema.safeParse(resourcePrices).success
+  ) {
+    return false;
+  }
+  if (
+    !isRecord(value.resources) ||
+    !isRecord(value.parliament) ||
+    !isRecord(value.activeBill) ||
+    !isRecord(value.cabinet)
+  ) {
     return false;
   }
   if (!isRecord(value.bilateralTrade) || !isRecord(value.tradeFrictions)) {
@@ -204,6 +358,27 @@ export function isWorldState(value: unknown): value is WorldState {
     typeof countryId === "string" &&
     knownCountryIds.has(countryId) &&
     isRecord(countries[countryId]);
+  const resources = value.resources;
+  const parliament = value.parliament;
+  const activeBill = value.activeBill;
+  const cabinet = value.cabinet;
+  if (
+    !value.countryOrder.every(
+      (id) =>
+        isCountryResourcesEntry(resources[id]) &&
+        isParliamentEntry(parliament[id]) &&
+        isCabinetEntry(cabinet[id]),
+    ) ||
+    !Object.keys(resources).every((countryId) => isKnownCountry(countryId)) ||
+    !Object.keys(parliament).every((countryId) => isKnownCountry(countryId)) ||
+    !Object.keys(cabinet).every((countryId) => isKnownCountry(countryId)) ||
+    !Object.entries(activeBill).every(
+      ([countryId, bill]) =>
+        isKnownCountry(countryId) && isActiveBillEntry(bill, parliament[countryId]),
+    )
+  ) {
+    return false;
+  }
   if (
     !value.scheduledChainEvents.every((event) =>
       isKnownCountry((event as { countryId?: unknown }).countryId),
@@ -345,6 +520,55 @@ function isPolicyDecisions(value: unknown): boolean {
   for (const key of ["taxRates", "budgetPctGdp"] as const) {
     if (value[key] !== undefined && !isOptionalNumberRecord(value[key])) {
       return false;
+    }
+  }
+  if (value.resourcePolicies !== undefined) {
+    if (!isRecord(value.resourcePolicies)) return false;
+    for (const [resourceId, policy] of Object.entries(value.resourcePolicies)) {
+      if (!(RESOURCE_IDS as readonly string[]).includes(resourceId) || !isRecord(policy)) {
+        return false;
+      }
+      for (const key of ["subsidyPctGdp", "tariffRate"] as const) {
+        if (policy[key] !== undefined && !isFiniteNumber(policy[key])) return false;
+      }
+      if (
+        policy.regulatoryStance !== undefined &&
+        policy.regulatoryStance !== "restrict" &&
+        policy.regulatoryStance !== "neutral" &&
+        policy.regulatoryStance !== "promote"
+      ) {
+        return false;
+      }
+    }
+  }
+  if (value.legislativeActions !== undefined) {
+    if (!Array.isArray(value.legislativeActions)) return false;
+    for (const action of value.legislativeActions) {
+      if (!isRecord(action) || typeof action.type !== "string") return false;
+      if (action.type === "propose_law" && typeof action.lawId !== "string") return false;
+      if (action.type === "withdraw_bill") continue;
+      if (action.type === "offer_concession" || action.type === "bribe_faction") {
+        if (typeof action.factionId !== "string") return false;
+        continue;
+      }
+      if (action.type !== "propose_law") return false;
+    }
+  }
+  if (value.cabinetActions !== undefined) {
+    if (!Array.isArray(value.cabinetActions)) return false;
+    for (const action of value.cabinetActions) {
+      if (!isRecord(action) || typeof action.type !== "string") return false;
+      if (!(MINISTRY_IDS as readonly string[]).includes(String(action.ministry))) return false;
+      if (action.type === "appoint_minister" && typeof action.ministerId !== "string") return false;
+      if (action.type === "set_mandate" && typeof action.mandate !== "string") return false;
+      if (action.type === "set_delegated" && typeof action.delegated !== "boolean") return false;
+      if (
+        action.type !== "appoint_minister" &&
+        action.type !== "set_mandate" &&
+        action.type !== "set_delegated"
+      ) {
+        return false;
+      }
     }
   }
   return true;
@@ -708,23 +932,208 @@ function compactMonthlyReport(report: MonthlyReport, withDrivers: boolean): Mont
   return compact;
 }
 
+function sameEffects(actual: unknown, expected: unknown): boolean {
+  if (!isRecord(actual) || !isRecord(expected)) {
+    return false;
+  }
+  const actualKeys = Object.keys(actual);
+  if (actualKeys.length !== Object.keys(expected).length) {
+    return false;
+  }
+  return actualKeys.every(
+    (key) => Object.hasOwn(expected, key) && actual[key] === expected[key],
+  );
+}
+
+function isCanonicalActiveLawModifier(modifier: unknown, activeLaws: unknown): boolean {
+  if (
+    !isRecord(modifier) ||
+    !isRecord(activeLaws) ||
+    typeof modifier.id !== "string" ||
+    !modifier.id.startsWith("law:")
+  ) {
+    return false;
+  }
+  const category = modifier.id.slice("law:".length);
+  if (!Object.hasOwn(activeLaws, category)) {
+    return false;
+  }
+  const lawId = activeLaws[category];
+  if (typeof lawId !== "string") {
+    return false;
+  }
+  const catalog = createDefaultReformCatalog();
+  if (!Object.hasOwn(catalog, lawId)) {
+    return false;
+  }
+  const law = catalog[lawId]!;
+  return (
+    law.category === category &&
+    modifier.name === law.name &&
+    modifier.description === law.description &&
+    modifier.severity === 1 &&
+    modifier.isRemovable === false &&
+    sameEffects(modifier.effects, law.effects)
+  );
+}
+
 /**
- * Serializa un guardado en formato compacto v0.3.0. `world` y `rngState` se
- * mantienen intactos: solo se cuantifican las series históricas.
+ * Omite los modificadores `law:<category>` derivables de `parliament[id].activeLaws`
+ * y del catálogo estático. El resto de modificadores (y concesiones) se conservan;
+ * `lawModifierLayout` guarda solo las posiciones y categorías omitidas para
+ * reconstruir el orden original sin almacenar los modificadores completos.
+ */
+function compactWorldLawModifiers(world: unknown): unknown {
+  if (!isRecord(world) || !isRecord(world.countries) || !isRecord(world.parliament)) {
+    return world;
+  }
+  let changed = false;
+  const countries: Record<string, unknown> = {};
+  const lawModifierLayout: Record<string, Array<[number, string]>> = {};
+  for (const [id, country] of Object.entries(world.countries)) {
+    const parliament = world.parliament[id];
+    if (!isRecord(country) || !Array.isArray(country.structuralModifiers)) {
+      countries[id] = country;
+      continue;
+    }
+    const activeLaws = isRecord(parliament) ? parliament.activeLaws : undefined;
+    const kept: unknown[] = [];
+    const omitted: Array<[number, string]> = [];
+    country.structuralModifiers.forEach((modifier, index) => {
+      if (isCanonicalActiveLawModifier(modifier, activeLaws)) {
+        omitted.push([index, (modifier as { id: string }).id.slice("law:".length)]);
+      } else {
+        kept.push(modifier);
+      }
+    });
+    if (omitted.length === 0) {
+      countries[id] = country;
+    } else {
+      changed = true;
+      countries[id] = { ...country, structuralModifiers: kept };
+      lawModifierLayout[id] = omitted;
+    }
+  }
+  return changed ? { ...world, countries, lawModifierLayout } : world;
+}
+
+function isLawModifierLayout(value: unknown): value is Array<[number, string]> {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry) =>
+        Array.isArray(entry) &&
+        entry.length === 2 &&
+        typeof entry[0] === "number" &&
+        Number.isInteger(entry[0]) &&
+        entry[0] >= 0 &&
+        typeof entry[1] === "string" &&
+        entry[1].length > 0,
+    )
+  );
+}
+
+/** Rehidrata en orden determinista los modificadores de leyes activas compactados. */
+function expandCompactWorldLawModifiers(world: unknown): unknown {
+  if (!isRecord(world) || !isRecord(world.lawModifierLayout)) {
+    return world;
+  }
+  const { lawModifierLayout, ...baseWorld } = world;
+  if (!isRecord(baseWorld.countries) || !isRecord(baseWorld.parliament)) {
+    return baseWorld;
+  }
+  const catalog = createDefaultReformCatalog();
+  const countries: Record<string, unknown> = { ...baseWorld.countries };
+  for (const [id, rawLayout] of Object.entries(lawModifierLayout)) {
+    const country = baseWorld.countries[id];
+    const parliament = baseWorld.parliament[id];
+    if (
+      !isRecord(country) ||
+      !isRecord(parliament) ||
+      !isRecord(parliament.activeLaws)
+    ) {
+      continue;
+    }
+    try {
+      const expanded = applyActiveLawModifiers(
+        country as unknown as CountryRuntimeState,
+        parliament.activeLaws as Record<string, string>,
+        catalog,
+      );
+      if (!isLawModifierLayout(rawLayout)) {
+        countries[id] = expanded;
+        continue;
+      }
+      const layout = rawLayout;
+      const originalModifiers = Array.isArray(country.structuralModifiers)
+        ? country.structuralModifiers
+        : [];
+      const total = originalModifiers.length + layout.length;
+      const validLayout =
+        new Set(layout.map((entry) => entry[1])).size === layout.length &&
+        total === expanded.structuralModifiers.length &&
+        layout.every(
+          (entry, index) =>
+            entry[0] < total && (index === 0 || entry[0] > layout[index - 1]![0]),
+        );
+      if (!validLayout) {
+        countries[id] = expanded;
+        continue;
+      }
+      const canonicalById = new Map(
+        expanded.structuralModifiers
+          .filter((modifier) => isCanonicalActiveLawModifier(modifier, parliament.activeLaws))
+          .map((modifier) => [(modifier as { id: string }).id, modifier]),
+      );
+      const reconstructed: unknown[] = [];
+      let keptIndex = 0;
+      let layoutIndex = 0;
+      for (let position = 0; position < total; position += 1) {
+        const slot = layout[layoutIndex];
+        if (slot && slot[0] === position) {
+          const modifier = canonicalById.get(`law:${slot[1]}`);
+          if (modifier === undefined) {
+            reconstructed.length = 0;
+            break;
+          }
+          reconstructed.push(modifier);
+          layoutIndex += 1;
+        } else {
+          reconstructed.push(originalModifiers[keptIndex]);
+          keptIndex += 1;
+        }
+      }
+      countries[id] =
+        reconstructed.length === total
+          ? { ...expanded, structuralModifiers: reconstructed }
+          : expanded;
+    } catch {
+      countries[id] = country;
+    }
+  }
+  return { ...baseWorld, countries };
+}
+
+/**
+ * Serializa un guardado en formato compacto v0.4.0. Se cuantifican las series
+ * históricas y se omiten los modificadores de leyes activas derivables del
+ * catálogo; `rngState` se mantiene intacto.
  */
 export function serializeSaveFile(save: SaveGame): string {
   return JSON.stringify({
     ...save,
+    world: compactWorldLawModifiers(save.world),
     history: compactHistory(save.history),
     causalLog: compactCausalLog(save.causalLog, save.playerCountryId),
   });
 }
 
-/** Recupera `ticks`/`dates` por país y el desglose vacío de decisiones. */
+/** Recupera `ticks`/`dates` por país, el desglose vacío de decisiones y leyes. */
 function expandCompactSave(save: Record<string, unknown>): Record<string, unknown> {
+  const world = expandCompactWorldLawModifiers(save.world);
   const history = expandCompactHistory(save.history);
   const causalLog = expandCompactCausalLog(save.causalLog);
-  return { ...save, history, causalLog };
+  return { ...save, world, history, causalLog };
 }
 
 function expandCompactHistory(value: unknown): unknown {
@@ -764,6 +1173,114 @@ function expandCompactCausalLog(value: unknown): unknown {
   });
 }
 
+function profileInitialSectorGdp(
+  profile: ReturnType<typeof getCountryProfile>,
+): SectorGdpBillions {
+  if (!profile) {
+    return { agriculture: 0, oilAndMining: 0, industry: 0, services: 0, technology: 0 };
+  }
+  const { gdpBillionsUsd, sectors } = profile.economy;
+  const totalShare =
+    sectors.agriculture +
+    sectors.oilAndMining +
+    sectors.industry +
+    sectors.services +
+    sectors.technology;
+  if (!(totalShare > 0)) {
+    return { agriculture: 0, oilAndMining: 0, industry: 0, services: 0, technology: 0 };
+  }
+  const gdpPerShare = gdpBillionsUsd / totalShare;
+  return {
+    agriculture: sectors.agriculture * gdpPerShare,
+    oilAndMining: sectors.oilAndMining * gdpPerShare,
+    industry: sectors.industry * gdpPerShare,
+    services: sectors.services * gdpPerShare,
+    technology: sectors.technology * gdpPerShare,
+  };
+}
+
+/** Hidrata los bloques de Fase 4 que un mundo v0.3.0 no guardaba. */
+function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, unknown> {
+  const countryOrder = Array.isArray(world.countryOrder)
+    ? world.countryOrder.filter((id): id is string => typeof id === "string")
+    : [];
+  const resources: Record<string, unknown> = {};
+  const parliament: Record<string, unknown> = {};
+  const activeBill: Record<string, unknown> = {};
+  const cabinet: Record<string, unknown> = {};
+  const resourceCatalog = createDefaultResourceCatalogMap();
+  const reformCatalog = createDefaultReformCatalog();
+  const countries: unknown = isRecord(world.countries) ? { ...world.countries } : world.countries;
+  for (const id of countryOrder) {
+    const profile = getCountryProfile(id);
+    const electionIntervalWeeks = profile?.electionIntervalWeeks ?? 192;
+    const endowments = createResourceEndowmentMap(profile?.initialResourceEndowments);
+    const activeLaws = { ...(profile?.initialLaws ?? {}) };
+    resources[id] = {
+      policies: createDefaultResourcePolicyMap(),
+      endowments,
+      states: createInitialResourceStates(
+        profileInitialSectorGdp(profile),
+        endowments,
+        resourceCatalog,
+        ENGINE_CONFIG,
+      ),
+    };
+    parliament[id] = {
+      regimeType: profile?.regimeType ?? "democracy",
+      hasUpperChamber: profile?.hasUpperChamber ?? false,
+      electionIntervalWeeks,
+      weeksUntilElection: electionIntervalWeeks > 0 ? electionIntervalWeeks : 0,
+      factions: (profile?.factions ?? []).map((faction) => ({
+        ...faction,
+        ideology: { ...faction.ideology },
+      })),
+      activeLaws,
+    };
+    cabinet[id] = {};
+    if (isRecord(countries) && isRecord(countries[id])) {
+      countries[id] = applyActiveLawModifiers(
+        countries[id] as unknown as CountryRuntimeState,
+        activeLaws,
+        reformCatalog,
+      );
+    }
+  }
+  const legacyWorld = { ...world };
+  delete legacyWorld.lawModifierLayout;
+  return {
+    ...legacyWorld,
+    ...(isRecord(countries) ? { countries } : {}),
+    global: isRecord(world.global)
+      ? { ...world.global, resourcePrices: createDefaultResourcePriceMap() }
+      : world.global,
+    resources,
+    parliament,
+    activeBill,
+    cabinet,
+  };
+}
+
+function migrateLegacySave(save: Record<string, unknown>): Record<string, unknown> {
+  let world = save.world;
+  if (save.saveVersion === "0.2.0" && isRecord(world)) {
+    // v0.2.0 no incluía el estado de cadenas: se rellena con valores neutros.
+    const countryOrder = Array.isArray(world.countryOrder)
+      ? world.countryOrder.filter((id): id is string => typeof id === "string")
+      : [];
+    world = {
+      eventFlags: Object.fromEntries(countryOrder.map((id) => [id, [] as string[]])),
+      scheduledChainEvents: [],
+      ...world,
+    };
+  }
+  return {
+    ...save,
+    saveVersion: SAVE_VERSION,
+    world: isRecord(world) ? hydrateLegacyWorldV040(world) : world,
+  };
+}
+
 export type SaveFileResult =
   | { ok: true; value: SaveGame }
   | { ok: false; error: string };
@@ -800,28 +1317,9 @@ export function parseSaveFile(text: string): SaveFileResult {
         error: "El archivo no es un guardado válido o está dañado.",
       };
     }
-    // v0.2.0 no incluía el estado de cadenas: se rellena con valores neutros.
-    const legacyWorld = (parsed as { world?: unknown }).world;
-    const legacyCountryOrder =
-      isRecord(legacyWorld) && Array.isArray(legacyWorld.countryOrder)
-        ? legacyWorld.countryOrder.filter((id): id is string => typeof id === "string")
-        : [];
-    parsed = {
-      ...parsed,
-      saveVersion: SAVE_VERSION,
-      ...(isRecord(legacyWorld)
-        ? {
-            world: {
-              eventFlags: Object.fromEntries(
-                legacyCountryOrder.map((id) => [id, [] as string[]]),
-              ),
-              scheduledChainEvents: [],
-              ...legacyWorld,
-            },
-          }
-        : {}),
-    };
-  } else if (isRecord(parsed)) {
+    parsed = migrateLegacySave(parsed);
+  }
+  if (isRecord(parsed)) {
     parsed = expandCompactSave(parsed);
   }
   const result = SaveGameSchema.safeParse(parsed);

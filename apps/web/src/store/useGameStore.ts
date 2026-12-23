@@ -1,9 +1,13 @@
 import { create } from "zustand";
 import { DEFAULT_DIFFICULTY } from "@victoria/engine";
 import type {
+  CabinetAction,
   CountryId,
   DifficultyLevel,
+  LegislativeAction,
   PolicyDecisions,
+  ResourceId,
+  ResourcePolicy,
   SimulationMode,
   WorldHistorySeries,
   WorldMonthlyReport,
@@ -23,7 +27,17 @@ import {
 export const MVP_GOAL_WEEKS = 480;
 
 export type GameScreen = "select_country" | "dashboard";
-export type DashboardTab = "overview" | "inbox" | "economy" | "budget" | "trade" | "journal" | "charts";
+export type DashboardTab =
+  | "overview"
+  | "inbox"
+  | "economy"
+  | "budget"
+  | "resources"
+  | "congress"
+  | "trade"
+  | "journal"
+  | "charts"
+  | "cabinet";
 export type SimulationSpeed = 1 | 2 | 4;
 
 /** Datos necesarios para iniciar una partida nueva. */
@@ -77,9 +91,13 @@ export interface GameData {
 export interface GameActions {
   startNewGame: (config: NewGameConfig) => Promise<void>;
   stagePolicyChange: (patch: PolicyDecisions) => void;
+  stageResourcePolicy: (resourceId: ResourceId, patch: Partial<ResourcePolicy>) => void;
+  resetResourcePolicies: () => void;
+  applyLegislativeAction: (action: LegislativeAction) => Promise<void>;
+  applyCabinetAction: (action: CabinetAction) => Promise<void>;
   resetStagedPolicies: () => void;
   /** Descarta sólo el borrador de una sección, preservando el de las demás. */
-  resetStagedSection: (section: "economy" | "budget" | "trade") => void;
+  resetStagedSection: (section: "economy" | "budget" | "trade" | "resources") => void;
   advanceMonths: (
     count: number,
     options?: { eventChoices?: Record<string, string> },
@@ -235,6 +253,23 @@ function mergePolicies(current: PolicyDecisions, patch: PolicyDecisions): Policy
   if (patch.avgTariffRate !== undefined) {
     next.avgTariffRate = patch.avgTariffRate;
   }
+  if (patch.resourcePolicies) {
+    const merged: Partial<Record<ResourceId, Partial<ResourcePolicy>>> = {
+      ...(current.resourcePolicies ?? {}),
+    };
+    for (const [resourceId, policy] of Object.entries(patch.resourcePolicies)) {
+      if (policy === undefined) continue;
+      const id = resourceId as ResourceId;
+      merged[id] = { ...(merged[id] ?? {}), ...policy };
+    }
+    next.resourcePolicies = merged;
+  }
+  if (patch.legislativeActions !== undefined) {
+    next.legislativeActions = patch.legislativeActions;
+  }
+  if (patch.cabinetActions !== undefined) {
+    next.cabinetActions = patch.cabinetActions;
+  }
   return next;
 }
 
@@ -289,6 +324,34 @@ function withoutSubmittedPolicies(
       delete next.budgetPctGdp;
     }
   }
+  if (submitted.resourcePolicies && next.resourcePolicies) {
+    const remainingPolicies: Partial<Record<ResourceId, Partial<ResourcePolicy>>> = {
+      ...next.resourcePolicies,
+    };
+    for (const [resourceId, submittedPolicy] of Object.entries(submitted.resourcePolicies)) {
+      if (submittedPolicy === undefined) continue;
+      const id = resourceId as ResourceId;
+      const currentPolicy = remainingPolicies[id];
+      if (!currentPolicy) continue;
+      const remaining = withoutEqualValues(currentPolicy, submittedPolicy);
+      if (remaining) {
+        remainingPolicies[id] = remaining;
+      } else {
+        delete remainingPolicies[id];
+      }
+    }
+    if (Object.keys(remainingPolicies).length > 0) {
+      next.resourcePolicies = remainingPolicies;
+    } else {
+      delete next.resourcePolicies;
+    }
+  }
+  if (submitted.legislativeActions !== undefined) {
+    delete next.legislativeActions;
+  }
+  if (submitted.cabinetActions !== undefined) {
+    delete next.cabinetActions;
+  }
   return next;
 }
 
@@ -342,6 +405,62 @@ export const useGameStore = create<GameState>()((set, get) => ({
     }
   },
 
+  stageResourcePolicy: (resourceId, patch) => {
+    set((state) => ({
+      stagedPolicies: mergePolicies(state.stagedPolicies, {
+        resourcePolicies: { [resourceId]: patch },
+      }),
+    }));
+  },
+
+  resetResourcePolicies: () => {
+    set((state) => {
+      const next: PolicyDecisions = { ...state.stagedPolicies };
+      delete next.resourcePolicies;
+      return { stagedPolicies: next };
+    });
+  },
+
+  applyLegislativeAction: async (action) => {
+    const state = get();
+    if (!state.world) return;
+    const client = requireClient();
+    if (!client.applyLegislativeAction) {
+      set({ error: "El cliente de simulación no soporta acciones legislativas" });
+      return;
+    }
+    const epoch = sessionEpoch;
+    try {
+      const payload = await client.applyLegislativeAction({ action });
+      if (epoch !== sessionEpoch) return;
+      set({ ...stateData(payload), error: null });
+    } catch (error) {
+      if (epoch !== sessionEpoch) return;
+      releaseOwnedClientAfterFatal(error);
+      set({ error: describeError(error) });
+    }
+  },
+
+  applyCabinetAction: async (action) => {
+    const state = get();
+    if (!state.world) return;
+    const client = requireClient();
+    if (!client.applyCabinetAction) {
+      set({ error: "El cliente de simulación no soporta acciones de gabinete" });
+      return;
+    }
+    const epoch = sessionEpoch;
+    try {
+      const payload = await client.applyCabinetAction({ action });
+      if (epoch !== sessionEpoch) return;
+      set({ ...stateData(payload), error: null });
+    } catch (error) {
+      if (epoch !== sessionEpoch) return;
+      releaseOwnedClientAfterFatal(error);
+      set({ error: describeError(error) });
+    }
+  },
+
   resetStagedPolicies: () => {
     set({ stagedPolicies: {} });
   },
@@ -354,6 +473,8 @@ export const useGameStore = create<GameState>()((set, get) => ({
         delete next.taxRates;
       } else if (section === "budget") {
         delete next.budgetPctGdp;
+      } else if (section === "resources") {
+        delete next.resourcePolicies;
       } else {
         delete next.avgTariffRate;
       }

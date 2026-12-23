@@ -210,6 +210,24 @@ function crisisDrafts(
   return drafts;
 }
 
+/**
+ * Recorta el Buzón a `maxMessages` conservando los mensajes enlazados a eventos
+ * aún pendientes: sin ellos sus opciones serían inalcanzables y bloquearían el avance.
+ */
+export function trimInboxPreservingPending(
+  messages: readonly InboxMessage[],
+  pendingEvents: readonly PendingInteractiveEvent[],
+  maxMessages: number,
+): InboxMessage[] {
+  const pendingEventIds = new Set(pendingEvents.map((event) => event.instanceId));
+  const cutoff = Math.max(0, messages.length - maxMessages);
+  return messages.filter(
+    (messageItem, index) =>
+      index >= cutoff ||
+      (messageItem.linkedEventId !== undefined && pendingEventIds.has(messageItem.linkedEventId)),
+  );
+}
+
 /** Genera el Buzón del jugador para el tick cerrado. Función pura y determinista. */
 export function stepInbox(options: InboxStepOptions): InboxStepResult {
   const {
@@ -580,15 +598,11 @@ export function stepInbox(options: InboxStepOptions): InboxStepResult {
     }
   }
 
-  // Los mensajes de eventos aún pendientes quedan fuera de la poda: sin ellos
-  // sus opciones serían inalcanzables en el Buzón y bloquearían el avance.
-  const pendingEventIds = new Set(world.pendingEvents.map((event) => event.instanceId));
   const combined = [...previousWorld.inbox, ...generated];
-  const cutoff = Math.max(0, combined.length - inboxConfig.maxMessages);
-  const inbox = combined.filter(
-    (messageItem, index) =>
-      index >= cutoff ||
-      (messageItem.linkedEventId !== undefined && pendingEventIds.has(messageItem.linkedEventId)),
+  const inbox = trimInboxPreservingPending(
+    combined,
+    world.pendingEvents,
+    inboxConfig.maxMessages,
   );
 
   return { inbox, inboxCooldowns: cooldowns, generated };

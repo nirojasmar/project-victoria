@@ -42,6 +42,42 @@ export interface WorldTradeStepResult {
 }
 
 /**
+ * Término mensual de arancel y fricción que enfrenta un exportador al vender
+ * al importador. Negativo cuando el arancel supera el neutro o hay fricción.
+ */
+export function bilateralTariffBarrierTerm(
+  importerAvgTariffRate: number,
+  friction: number,
+  config: EngineConfig,
+): number {
+  return (
+    -config.worldTrade.tariffBarrierElasticity *
+      (importerAvgTariffRate - config.trade.tariffNeutralRate) -
+    config.worldTrade.frictionBarrierElasticity * friction
+  );
+}
+
+/**
+ * Barrera efectiva (exceso de arancel promedio + arancel específico del recurso
+ * sobre el neutro, más fricción) que soportan las exportaciones de un recurso.
+ */
+export function resourceExportBarrierRate(
+  importerAvgTariffRate: number,
+  resourceTariffRate: number,
+  friction: number,
+  config: EngineConfig,
+): number {
+  const tariffGap = Math.max(
+    0,
+    importerAvgTariffRate + resourceTariffRate - config.trade.tariffNeutralRate,
+  );
+  return assertFinite(
+    Math.max(0, tariffGap) + clamp(friction, 0, MAX_TRADE_FRICTION),
+    "resourceExportBarrierRate",
+  );
+}
+
+/**
  * Competitividad cambiaria relativa entre exportador e importador, en `(-1, 1)`.
  * Positiva cuando el exportador está más depreciado que el importador (sus
  * bienes son más baratos), negativa en el caso contrario.
@@ -110,7 +146,7 @@ export function stepWorldTrade(
   world: WorldState,
   config: EngineConfig = ENGINE_CONFIG,
 ): WorldTradeStepResult {
-  const { trade, time, worldTrade } = config;
+  const { time, worldTrade } = config;
   const { ticksPerYear } = time;
   const order = world.countryOrder;
 
@@ -213,10 +249,11 @@ export function stepWorldTrade(
         worldTrade.exchangeCompetitivenessElasticity * relativeExchange;
       const oilTerm =
         worldTrade.oilPriceElasticity * oilPriceSignal * exporterOilShare;
-      const tariffTerm =
-        -worldTrade.tariffBarrierElasticity *
-          (importerCountry.trade.avgTariffRate - trade.tariffNeutralRate) -
-        worldTrade.frictionBarrierElasticity * friction;
+      const tariffTerm = bilateralTariffBarrierTerm(
+        importerCountry.trade.avgTariffRate,
+        friction,
+        config,
+      );
 
       // Ancla estructural: el importador conserva su cuota bilateral previa
       // dentro de la importación que le asigna su PIB. Al sumar solo i ≠ j, el

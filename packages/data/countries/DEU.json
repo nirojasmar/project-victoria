@@ -23,8 +23,8 @@
     "inflationRate": 0.0307,
     "unemploymentRate": 0.036,
     "informalityRate": 0.0358,
-    "centralBankRate": 0.0,
-    "exchangeRateIndex": 100.0
+    "centralBankRate": 0,
+    "exchangeRateIndex": 100
   },
   "fiscal": {
     "debtBillionsUsd": 2935.44,
@@ -57,17 +57,88 @@
   },
   "infrastructure": {
     "energy": 76.9,
-    "transport": 82.0,
+    "transport": 82,
     "telecom": 92.48
   },
   "politics": {
     "socialStability": 79.5,
-    "governmentApproval": 52.0,
+    "governmentApproval": 52,
     "startingSituation": "Fin de la era Merkel y nueva coalición tripartita liderada por Olaf Scholz; alta dependencia del gas ruso justo antes de la crisis energética y la Zeitenwende de 2022."
   },
+  "regimeType": "democracy",
+  "hasUpperChamber": true,
+  "electionIntervalWeeks": 192,
+  "factions": [
+    {
+      "id": "spd",
+      "name": "SPD",
+      "ideology": {
+        "economic": -0.35,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.34,
+      "upperSeatsShare": 0.34,
+      "loyalty": 70,
+      "inCoalition": true
+    },
+    {
+      "id": "cdu_csu",
+      "name": "CDU/CSU",
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.33,
+      "upperSeatsShare": 0.34,
+      "loyalty": 68,
+      "inCoalition": false
+    },
+    {
+      "id": "gruene",
+      "name": "Los Verdes",
+      "ideology": {
+        "economic": -0.45,
+        "institutional": -0.3
+      },
+      "lowerSeatsShare": 0.2,
+      "upperSeatsShare": 0.2,
+      "loyalty": 65,
+      "inCoalition": true
+    },
+    {
+      "id": "fdp",
+      "name": "FDP",
+      "ideology": {
+        "economic": 0.65,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.13,
+      "upperSeatsShare": 0.12,
+      "loyalty": 58,
+      "inCoalition": true
+    }
+  ],
+  "initialLaws": {
+    "education": "edu_mixed",
+    "health": "health_mixed",
+    "labor": "labor_standard_protection",
+    "tax_system": "tax_progressive",
+    "trade_regime": "trade_open",
+    "security_justice": "justice_standard"
+  },
+  "initialResourceEndowments": {
+    "food": 0.35,
+    "energy": 0.25,
+    "minerals": 0.25,
+    "materials": 0.55,
+    "machinery": 0.95,
+    "pharma": 0.75,
+    "electronics": 0.8,
+    "armaments": 0.55
+  },
   "security": {
-    "securityIndex": 88.0,
-    "internalConflictSeverity": 0.0
+    "securityIndex": 88,
+    "internalConflictSeverity": 0
   },
   "structuralModifiers": [
     {
@@ -76,7 +147,7 @@
       "description": "La exposición a combustibles importados encarece la industria y eleva la volatilidad de precios.",
       "severity": 0.45,
       "effects": {
-        "investmentClimate": -5.0,
+        "investmentClimate": -5,
         "inflationAnnual": 0.008,
         "gdpGrowthAnnual": -0.003
       },
@@ -93,7 +164,7 @@
         {
           "metric": "energy",
           "operator": ">=",
-          "threshold": 80.0,
+          "threshold": 80,
           "label": "Infraestructura energética ≥ 80"
         },
         {
@@ -111,7 +182,7 @@
         "description": "Energía asequible y renovable fortalece la competitividad industrial.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 4.0,
+          "investmentClimate": 4,
           "gdpGrowthAnnual": 0.003
         },
         "isRemovable": false
@@ -143,8 +214,8 @@
         "description": "Un margen fiscal sólido amortigua shocks y sostiene la inversión pública.",
         "severity": 0.35,
         "effects": {
-          "stability": 2.0,
-          "investmentClimate": 3.0
+          "stability": 2,
+          "investmentClimate": 3
         },
         "isRemovable": false
       }

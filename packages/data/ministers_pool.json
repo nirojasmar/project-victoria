@@ -1,0 +1,122 @@
+[
+  {
+    "id": "min_fin_1",
+    "name": "Ana Ruiz",
+    "ministry": "finance",
+    "competence": 82,
+    "integrity": 74,
+    "ideology": { "economic": 0.15, "institutional": 0.2 }
+  },
+  {
+    "id": "min_fin_2",
+    "name": "Miguel Torres",
+    "ministry": "finance",
+    "competence": 68,
+    "integrity": 45,
+    "ideology": { "economic": -0.35, "institutional": -0.1 }
+  },
+  {
+    "id": "min_fin_3",
+    "name": "Sofía Herrera",
+    "ministry": "finance",
+    "competence": 91,
+    "integrity": 88,
+    "ideology": { "economic": 0.45, "institutional": 0.35 }
+  },
+  {
+    "id": "min_cb_1",
+    "name": "David Chen",
+    "ministry": "central_bank",
+    "competence": 88,
+    "integrity": 82,
+    "ideology": { "economic": 0.3, "institutional": 0.25 }
+  },
+  {
+    "id": "min_cb_2",
+    "name": "Laura Gómez",
+    "ministry": "central_bank",
+    "competence": 76,
+    "integrity": 66,
+    "ideology": { "economic": -0.25, "institutional": -0.15 }
+  },
+  {
+    "id": "min_cb_3",
+    "name": "Ricardo Silva",
+    "ministry": "central_bank",
+    "competence": 58,
+    "integrity": 39,
+    "ideology": { "economic": 0.6, "institutional": 0.1 }
+  },
+  {
+    "id": "min_trade_1",
+    "name": "Elena Markov",
+    "ministry": "industry_trade",
+    "competence": 79,
+    "integrity": 72,
+    "ideology": { "economic": 0.5, "institutional": 0.1 }
+  },
+  {
+    "id": "min_trade_2",
+    "name": "Kenji Sato",
+    "ministry": "industry_trade",
+    "competence": 86,
+    "integrity": 84,
+    "ideology": { "economic": 0.1, "institutional": 0.4 }
+  },
+  {
+    "id": "min_trade_3",
+    "name": "Carlos Mendoza",
+    "ministry": "industry_trade",
+    "competence": 62,
+    "integrity": 51,
+    "ideology": { "economic": -0.4, "institutional": 0.2 }
+  },
+  {
+    "id": "min_infra_1",
+    "name": "Fatima Al-Sayed",
+    "ministry": "infra_social",
+    "competence": 84,
+    "integrity": 77,
+    "ideology": { "economic": -0.2, "institutional": -0.2 }
+  },
+  {
+    "id": "min_infra_2",
+    "name": "Tomás Aguirre",
+    "ministry": "infra_social",
+    "competence": 70,
+    "integrity": 58,
+    "ideology": { "economic": -0.1, "institutional": 0.05 }
+  },
+  {
+    "id": "min_infra_3",
+    "name": "Marta Kowalski",
+    "ministry": "infra_social",
+    "competence": 90,
+    "integrity": 92,
+    "ideology": { "economic": 0.25, "institutional": -0.3 }
+  },
+  {
+    "id": "min_sec_1",
+    "name": "General Luis Pardo",
+    "ministry": "security_defense",
+    "competence": 81,
+    "integrity": 69,
+    "ideology": { "economic": 0.05, "institutional": 0.6 }
+  },
+  {
+    "id": "min_sec_2",
+    "name": "Nadia Petrova",
+    "ministry": "security_defense",
+    "competence": 73,
+    "integrity": 85,
+    "ideology": { "economic": -0.15, "institutional": -0.25 }
+  },
+  {
+    "id": "min_sec_3",
+    "name": "Samuel Okafor",
+    "ministry": "security_defense",
+    "competence": 64,
+    "integrity": 41,
+    "ideology": { "economic": 0.35, "institutional": 0.45 }
+  }
+]
