@@ -257,6 +257,7 @@ export function stepWorldResourceTrade(
   const resourceTariffs = new Float64Array(n);
   const resourceFactors = new Float64Array(n);
   const penalties = new Float64Array(n * n);
+  const weights = new Float64Array(n * n);
 
   for (let rIndex = 0; rIndex < resourceCount; rIndex += 1) {
     const resourceId = RESOURCE_IDS[rIndex]!;
@@ -315,6 +316,7 @@ export function stepWorldResourceTrade(
         : 0;
 
     if (traded > 0) {
+      weights.fill(0);
       for (let i = 0; i < n; i += 1) {
         supplyShare[i] = production[i]! / totalSupply;
         demandShare[i] = demand[i]! / totalDemand;
@@ -349,7 +351,9 @@ export function stepWorldResourceTrade(
             pairPenaltyBase[pair]! * resourceFactors[to]!,
           );
           penalties[pair] = penalty;
-          weightedTotal += basePair * penalty;
+          const weight = basePair * penalty;
+          weights[pair] = weight;
+          weightedTotal += weight;
           const baseColumn = supply * affinityMatrix[pair]!;
           freeColumn[to]! += baseColumn;
           weightedColumn[to]! += baseColumn * penalty;
@@ -357,23 +361,75 @@ export function stepWorldResourceTrade(
       }
 
       if (weightedTotal > 0) {
-        const flowFactor = traded / weightedTotal;
+        const flowMatrix = new Float64Array(n * n);
+        const remainingCapacity = new Float64Array(n);
+        const saturated = new Uint8Array(n);
+        for (let i = 0; i < n; i += 1) {
+          remainingCapacity[i] = production[i]!;
+        }
+        let remainingTarget = traded;
+
+        // Reparto proporcional con tope por producción disponible de cada
+        // exportador; el remanente se redistribuye entre exportadores con oferta.
+        for (let pass = 0; pass < n && remainingTarget > 0; pass += 1) {
+          const activeExporterWeights = new Float64Array(n);
+          let activeWeightTotal = 0;
+          for (let from = 0; from < n; from += 1) {
+            if (saturated[from] !== 0 || remainingCapacity[from]! <= 0) continue;
+            let fromWeight = 0;
+            for (let to = 0; to < n; to += 1) {
+              if (from === to) continue;
+              fromWeight += weights[from * n + to]!;
+            }
+            activeExporterWeights[from] = fromWeight;
+            activeWeightTotal += fromWeight;
+          }
+          if (activeWeightTotal <= 0) break;
+
+          const scale = remainingTarget / activeWeightTotal;
+          let cappedAny = false;
+          for (let from = 0; from < n; from += 1) {
+            const fromWeight = activeExporterWeights[from]!;
+            if (fromWeight <= 0) continue;
+            const proposedExport = scale * fromWeight;
+            if (proposedExport > remainingCapacity[from]!) {
+              const capScale = remainingCapacity[from]! / fromWeight;
+              for (let to = 0; to < n; to += 1) {
+                if (from === to) continue;
+                const pair = from * n + to;
+                flowMatrix[pair] = weights[pair]! * capScale;
+              }
+              remainingTarget -= remainingCapacity[from]!;
+              remainingCapacity[from] = 0;
+              saturated[from] = 1;
+              cappedAny = true;
+            }
+          }
+          if (!cappedAny) {
+            for (let from = 0; from < n; from += 1) {
+              if (activeExporterWeights[from]! <= 0) continue;
+              for (let to = 0; to < n; to += 1) {
+                if (from === to) continue;
+                const pair = from * n + to;
+                flowMatrix[pair] = weights[pair]! * scale;
+              }
+            }
+            remainingTarget = 0;
+            break;
+          }
+        }
+
         const valueFactor = price / tradeConfig.priceBase;
         const parentSector = resourceCatalog[resourceId].parentSector;
         const sectorIndex = SECTOR_INDEX[parentSector];
         let resourceTradeValue = 0;
 
         for (let from = 0; from < n; from += 1) {
-          const supply = supplyShare[from]!;
-          if (supply === 0) continue;
           const fromId = order[from]!;
           for (let to = 0; to < n; to += 1) {
             if (from === to) continue;
             const pair = from * n + to;
-            const demandWeight = demandShare[to]!;
-            if (demandWeight === 0) continue;
-            const flow =
-              flowFactor * supply * demandWeight * affinityMatrix[pair]! * penalties[pair]!;
+            const flow = flowMatrix[pair]!;
             if (flow <= 0) continue;
             const value = flow * valueFactor;
             const outQty = exportQty[from]!;
