@@ -165,7 +165,9 @@ function BillActionCard({
     : (factions[0]?.id ?? "");
 
   const legislation = ENGINE_CONFIG.legislation;
-  const bribeRiskIncrement = estimateBribeScandalRiskIncrement(cabinetIntegrity);
+  const rawBribeRiskIncrement = estimateBribeScandalRiskIncrement(cabinetIntegrity);
+  const bribeRiskIncrement =
+    Math.min(1, bill.scandalRisk + rawBribeRiskIncrement) - bill.scandalRisk;
 
   return (
     <div data-testid="bill-actions" className="space-y-3">
@@ -211,8 +213,8 @@ function BillActionCard({
       <div className="rounded-lg border border-rose-900/50 bg-rose-950/10 p-3">
         <h3 className="text-sm font-semibold text-rose-200">Sobornar Bancada</h3>
         <p className="mt-1 text-xs text-slate-400">
-          Aumenta el apoyo de forma inmediata, pero eleva el riesgo de escándalo y gasta reservas
-          fiscales.
+          Aumenta el apoyo de forma inmediata, pero eleva el riesgo de escándalo y aumenta la deuda
+          pública y el deterioro del saldo fiscal.
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <select

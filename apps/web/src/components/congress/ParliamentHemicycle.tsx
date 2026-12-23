@@ -275,11 +275,7 @@ export function ParliamentHemicycle({ parliament }: ParliamentHemicycleProps) {
             testId="chamber-single"
             hemicycleTestId="hemicycle-single"
             factions={parliament.factions}
-            shareOf={(faction) =>
-              parliament.regimeType === "autocracy"
-                ? faction.lowerSeatsShare
-                : faction.lowerSeatsShare || faction.upperSeatsShare
-            }
+            shareOf={(faction) => faction.lowerSeatsShare}
           />
         )}
       </div>

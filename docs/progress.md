@@ -381,7 +381,8 @@ las cuatro olas del plan `plan_de_ejecuci_n_fase_3_6_v0_2_2.md`:
    seguridad (pacificación de `COL` completable), dificultad diferenciada aplicada al jugador
    (`easy`/`standard`/`hard`) con tooltip explicativo en la barra superior, y previsión *What-If*
    en vivo (`previewPolicyImpact` en el motor y `<PolicyPreviewCard>` en Economía, Presupuesto y
-   Comercio).
+   Comercio). La previsión evalúa las políticas en borrador, incluidas `resourcePolicies`, y no
+   ejecuta decisiones futuras de ministros IA delegados.
 3. **Ola 3 — Cadenas de eventos:** cuatro cadenas ramificadas con pasos diferidos, flags y
    modificadores estructurales, y su seguimiento visual en el *Buzón*.
 4. **Ola 4 — Onboarding y cierre:** `SpotlightTour` por pestaña, **Partida Tutorial** guiada de
@@ -429,7 +430,7 @@ La Fase 4 siguió el plan de `docs/plans/plan_de_ejecucion_fase_4_v0_3.md` en se
 0. **Contratos, esquemas Zod y datos v0.3:** esquemas para recursos, reformas/Congreso y Gabinete; catálogos *data-driven* (8 recursos, 6 categorías de reformas con 3 leyes cada una, 15 ministros) y extensión de los 13 perfiles de país; migrador de persistencia `0.3.0 → 0.4.0` (lectura compatible desde `0.2.0` y `0.3.0`).
 1. **Motor de recursos y comercio por bien:** `stepResources` con capacidad, producción, demanda, insumos encadenados y estímulos indirectos (subsidios, aranceles, regulación, clima de inversión e infraestructura); comercio bilateral por recurso, precios globales de los 8 recursos y cierre del canal aranceles → PIB.
 2. **Sistema político:** `stepLegislation` con tramitación en dos cámaras, concesiones, sobornos con riesgo de escándalo y ciclos electorales; leyes macro con efectos sobre crecimiento, estabilidad, recaudación, clima de inversión e inflación.
-3. **Gabinete de ministros IA:** `stepCabinet` con 5 ministros (monetario, fiscal, comercio/industria, infraestructura/social y seguridad/defensa), delegación por cartera, mandatos, competencia/integridad e integración en `stepWorld`, `previewPolicyImpact` y el Web Worker.
+3. **Gabinete de ministros IA:** `stepCabinet` con 5 ministros (monetario, fiscal, comercio/industria, infraestructura/social y seguridad/defensa), delegación por cartera, mandatos, competencia/integridad e integración en `stepWorld` y el Web Worker. La previsión *What-If* (`previewPolicyImpact`) evalúa las políticas en borrador, incluidas `resourcePolicies`, y no ejecuta decisiones futuras de ministros IA delegados.
 4. **Interfaz web v0.3:** pestañas de Recursos y estímulos indirectos, Congreso y reformas macro, y Gabinete de ministros IA; persistencia `v0.4.0` con migración desde `0.2.0`/`0.3.0`.
 5. **Calibración global v0.3, invariantes y cierre:** invariantes y pruebas de integración a 480 semanas; calibración global sobre 12 países + `RDM` en modo `sandbox` e `historical_2022` con semilla fija `calibracion-fase4`.
 

@@ -17,10 +17,9 @@ import {
   formatMetricValue,
   formatPercent,
   formatPercentPrecise,
-  formatSignedMetricDelta,
-  formatSignedPp,
   type MetricUnit,
 } from "../../lib/formatters";
+import { structuralEffectLines } from "../../lib/structuralEffects";
 import { selectors, useGameStore } from "../../store/useGameStore";
 
 interface MetricMeta {
@@ -70,46 +69,8 @@ const STATUS_LABELS: Record<JournalEntry["status"], string> = {
   failed: "Fallido",
 };
 
-interface EffectMeta {
-  label: string;
-  format: (delta: number) => string;
-}
-
-const EFFECT_META: Record<keyof StructuralModifierEffects, EffectMeta> = {
-  investmentClimate: {
-    label: "Clima de inversión",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-  gdpGrowthAnnual: { label: "Crecimiento anual", format: formatSignedPp },
-  inflationAnnual: { label: "Inflación anual", format: formatSignedPp },
-  securityIndex: {
-    label: "Índice de seguridad",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-  taxCollection: { label: "Recaudación", format: formatSignedPp },
-  stability: {
-    label: "Estabilidad",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-  transport: {
-    label: "Transporte",
-    format: (delta) => formatSignedMetricDelta(delta, "index"),
-  },
-};
-
-function modifierEffectLines(
-  effects: StructuralModifierEffects,
-): Array<{ key: keyof StructuralModifierEffects; label: string; value: string }> {
-  return (Object.keys(effects) as Array<keyof StructuralModifierEffects>).flatMap((key) => {
-    const delta = effects[key];
-    if (delta === undefined) return [];
-    const meta = EFFECT_META[key];
-    return [{ key, label: meta.label, value: meta.format(delta) }];
-  });
-}
-
 function ModifierEffects({ effects }: { effects: StructuralModifierEffects }) {
-  const lines = modifierEffectLines(effects);
+  const lines = structuralEffectLines(effects);
   if (lines.length === 0) {
     return null;
   }

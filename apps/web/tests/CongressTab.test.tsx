@@ -8,6 +8,7 @@ import {
   estimateBribeScandalRiskIncrement,
 } from "@victoria/engine";
 import App from "../src/App";
+import { ParliamentHemicycle } from "../src/components/congress/ParliamentHemicycle";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient, type SimulationClient } from "../src/worker/simulationClient";
 import { markTabTourSeen } from "../src/lib/tourSteps";
@@ -239,6 +240,81 @@ describe("CongressTab — institución, proyecto de ley y catálogo", () => {
     expect(screen.getByTestId("bribe-risk-increment")).toHaveTextContent(low.text);
     expect(low.integrity).toBeLessThan(high.integrity);
     expect(low.text).not.toBe(high.text);
+  });
+
+  it("acota el incremento mostrado de riesgo de soborno al margen restante hasta 100 %", async () => {
+    await startGame("COL");
+    fireEvent.click(screen.getByTestId("propose-law-edu_public_universal"));
+    await waitFor(() =>
+      expect(state().world?.activeBill?.COL?.lawId).toBe("edu_public_universal"),
+    );
+
+    const rawIncrement = ENGINE_CONFIG.legislation.bribeScandalRiskIncrement;
+    const setScandalRisk = (scandalRisk: number) => {
+      act(() => {
+        const world = state().world!;
+        const bill = world.activeBill!.COL!;
+        useGameStore.setState({
+          world: {
+            ...world,
+            activeBill: {
+              ...world.activeBill!,
+              COL: { ...bill, scandalRisk },
+            },
+          },
+        });
+      });
+    };
+
+    setScandalRisk(0.9);
+    const cappedIncrement = Math.min(1, 0.9 + rawIncrement) - 0.9;
+    expect(cappedIncrement).toBeCloseTo(0.1);
+    expect(screen.getByTestId("bribe-risk-increment")).toHaveTextContent(
+      `+${txt(formatPercent(cappedIncrement))}`,
+    );
+
+    setScandalRisk(1);
+    expect(screen.getByTestId("bribe-risk-increment")).toHaveTextContent(
+      `+${txt(formatPercent(0))}`,
+    );
+  });
+
+  it("muestra 0,0 % para una facción unicameral con cuota baja 0 aunque tenga cuota alta", () => {
+    render(
+      <ParliamentHemicycle
+        parliament={{
+          regimeType: "democracy",
+          hasUpperChamber: false,
+          electionIntervalWeeks: 4,
+          weeksUntilElection: 2,
+          activeLaws: {},
+          factions: [
+            {
+              id: "sin_escanos",
+              name: "Sin Escaños",
+              ideology: { economic: 0, institutional: 0 },
+              lowerSeatsShare: 0,
+              upperSeatsShare: 0.5,
+              loyalty: 50,
+              inCoalition: false,
+            },
+            {
+              id: "con_escanos",
+              name: "Con Escaños",
+              ideology: { economic: 0, institutional: 0 },
+              lowerSeatsShare: 1,
+              upperSeatsShare: 0.5,
+              loyalty: 50,
+              inCoalition: true,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("hemicycle-single-faction-sin_escanos")).toHaveTextContent(
+      "0,0 %",
+    );
   });
 
   it("avanza semanas, progresa de etapa y promulga la ley actualizando la ley vigente", async () => {
