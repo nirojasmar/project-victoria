@@ -3,6 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  applyActiveLawModifiers,
+  createDefaultReformCatalog,
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
   createResourceEndowmentMap,
@@ -178,6 +180,60 @@ describe("determinismo de guardado y carga", () => {
       expect(series.ticks).toEqual(parsed.value.history.ticks);
       expect(series.dates).toEqual(parsed.value.history.dates);
     }
+    // La recarga es determinista y sin pérdida: volver a serializar produce el mismo texto.
+    const reserialized = serializeSave(parsed.value);
+    expect(reserialized).toBe(text);
+    const reparsed = parseSaveFile(reserialized);
+    expect(reparsed.ok).toBe(true);
+    if (reparsed.ok) {
+      expect(reparsed.value.world).toEqual(save.world);
+      expect(reparsed.value.rngState).toEqual(save.rngState);
+    }
+  });
+
+  it("compacta modificadores de ley y conserva otros modificadores estructurales al recargar", async () => {
+    await startGame("compactacion-modificadores");
+    const save = makeSave(await snapshot());
+    const col = save.world.countries.COL;
+    if (!col) throw new Error("Falta COL en el guardado de prueba");
+    const customModifier = {
+      id: "custom-test-modifier",
+      name: "Impulso persistente",
+      description: "Modificador no derivado del catálogo de reformas",
+      severity: 0.5,
+      effects: { investmentClimate: 1 },
+      isRemovable: true,
+    };
+    const modified: SaveGame = {
+      ...save,
+      world: {
+        ...save.world,
+        countries: {
+          ...save.world.countries,
+          COL: {
+            ...col,
+            structuralModifiers: [customModifier, ...col.structuralModifiers],
+          },
+        },
+      },
+    };
+
+    const text = serializeSave(modified);
+    const raw = JSON.parse(text) as {
+      world: {
+        countries: Record<string, { structuralModifiers: Array<{ id: string }> }>;
+      };
+    };
+    const serializedCol = raw.world.countries.COL;
+    if (!serializedCol) throw new Error("Falta COL serializado");
+    expect(serializedCol.structuralModifiers.some((mod) => mod.id.startsWith("law:"))).toBe(false);
+
+    const parsed = parseSaveFile(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.world).toEqual(modified.world);
+    expect(parsed.value.world.countries.COL?.structuralModifiers).toContainEqual(customModifier);
+    expect(serializeSave(parsed.value)).toBe(text);
   });
 
   it("al cargar un guardado compacto cada país recibe sus propias series de ticks y fechas", async () => {
@@ -353,6 +409,23 @@ describe("determinismo de guardado y carga", () => {
     expect(colParliament?.weeksUntilElection).toBe(192);
     expect(colParliament?.factions).toHaveLength(4);
     expect(colParliament?.activeLaws.education).toBe("edu_mixed");
+    const reformCatalog = createDefaultReformCatalog();
+    for (const countryId of parsed.value.world.countryOrder) {
+      const activeLaws = migratedParliament[countryId]?.activeLaws ?? {};
+      const modifiers = parsed.value.world.countries[countryId]?.structuralModifiers ?? [];
+      for (const [category, lawId] of Object.entries(activeLaws)) {
+        const law = reformCatalog[lawId];
+        if (!law) throw new Error(`Ley desconocida en migración: ${lawId}`);
+        expect(modifiers.find((modifier) => modifier.id === `law:${category}`)).toEqual({
+          id: `law:${category}`,
+          name: law.name,
+          description: law.description,
+          severity: 1,
+          effects: law.effects,
+          isRemovable: false,
+        });
+      }
+    }
     // Sin proyecto activo no se crea la clave del país (nunca null).
     expect(migratedActiveBill).toEqual({});
     expect("COL" in migratedActiveBill).toBe(false);
@@ -377,6 +450,68 @@ describe("determinismo de guardado y carga", () => {
     expect(resumed.world).toEqual(resumedAgain.world);
     client.dispose();
     secondClient.dispose();
+  });
+
+  it("hidrata law:<category> al migrar un legacy que no trae modificadores de ley", async () => {
+    await startGame("migracion-leyes-0-2-0");
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(1);
+    });
+    const current = makeSave(await snapshot());
+    const legacyRaw = JSON.parse(serializeSave(current)) as Record<string, unknown>;
+    legacyRaw.saveVersion = "0.2.0";
+    const legacyWorld = legacyRaw.world as Record<string, unknown>;
+    delete legacyWorld.eventFlags;
+    delete legacyWorld.scheduledChainEvents;
+    delete legacyWorld.resources;
+    delete legacyWorld.parliament;
+    delete legacyWorld.activeBill;
+    delete legacyWorld.cabinet;
+    delete (legacyWorld.global as Record<string, unknown>).resourcePrices;
+    const countries = legacyWorld.countries as Record<
+      string,
+      { structuralModifiers: Array<{ id: string }> }
+    >;
+    const customModifier = {
+      id: "legacy-custom-modifier",
+      name: "Lastre legado",
+      description: "Modificador no derivado de leyes",
+      severity: 0.25,
+      effects: { transport: 2 },
+      isRemovable: false,
+    };
+    for (const country of Object.values(countries)) {
+      country.structuralModifiers = country.structuralModifiers.filter(
+        (modifier) => !modifier.id.startsWith("law:"),
+      );
+    }
+    const legacyCol = countries.COL;
+    if (!legacyCol) throw new Error("Falta COL en el mundo legacy");
+    legacyCol.structuralModifiers.push(customModifier);
+
+    const parsed = parseSaveFile(JSON.stringify(legacyRaw));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const catalog = createDefaultReformCatalog();
+    const colParliament = parsed.value.world.parliament?.COL;
+    const migratedCol = parsed.value.world.countries.COL;
+    if (!colParliament || !migratedCol) throw new Error("Falta COL migrado");
+    const expectedCol = applyActiveLawModifiers(
+      legacyCol as unknown as Parameters<typeof applyActiveLawModifiers>[0],
+      colParliament.activeLaws,
+      catalog,
+    );
+    expect(migratedCol.structuralModifiers).toEqual(expectedCol.structuralModifiers);
+    expect(migratedCol.structuralModifiers).toContainEqual(customModifier);
+    expect(colParliament.activeLaws.education).toBe("edu_mixed");
+    for (const countryId of parsed.value.world.countryOrder) {
+      const activeLaws = parsed.value.world.parliament?.[countryId]?.activeLaws ?? {};
+      const modifiers = parsed.value.world.countries[countryId]?.structuralModifiers ?? [];
+      for (const category of Object.keys(activeLaws)) {
+        expect(modifiers.some((modifier) => modifier.id === `law:${category}`)).toBe(true);
+      }
+    }
   });
 });
 
@@ -751,6 +886,46 @@ describe("SaveGameSchema", () => {
         }),
       ).ok,
     ).toBe(false);
+  });
+
+  it("rechaza proyectos con ley desconocida, categoría incoherente o cámara alta en país unicameral", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    const bill: ActiveBill = {
+      lawId: "edu_mixed",
+      category: "education",
+      stage: "study",
+      weeksInStage: 0,
+      supportBonus: 0,
+      concessionsApplied: [],
+      bribeCount: 0,
+      scandalRisk: 0,
+    };
+    const withBill = (countryId: string, patch: Partial<ActiveBill>) => ({
+      ...save,
+      world: {
+        ...save.world,
+        activeBill: { [countryId]: { ...bill, ...patch } },
+      },
+    });
+
+    expect(SaveGameSchema.safeParse(withBill("COL", {})).success).toBe(true);
+    expect(SaveGameSchema.safeParse(withBill("COL", { stage: "upper_chamber" })).success).toBe(
+      true,
+    );
+
+    const unknownLaw = withBill("COL", { lawId: "ley_inexistente" });
+    expect(SaveGameSchema.safeParse(unknownLaw).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(unknownLaw)).ok).toBe(false);
+
+    const mismatchedCategory = withBill("COL", { lawId: "edu_mixed", category: "health" });
+    expect(SaveGameSchema.safeParse(mismatchedCategory).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(mismatchedCategory)).ok).toBe(false);
+
+    expect(save.world.parliament?.RDM?.hasUpperChamber).toBe(false);
+    const upperInUnicameral = withBill("RDM", { stage: "upper_chamber" });
+    expect(SaveGameSchema.safeParse(upperInUnicameral).success).toBe(false);
+    expect(parseSaveFile(JSON.stringify(upperInUnicameral)).ok).toBe(false);
   });
 });
 

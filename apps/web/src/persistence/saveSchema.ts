@@ -20,12 +20,15 @@ import {
   ResourceStateMapSchema,
   ScheduledChainEventSchema,
   StructuralModifierSchema,
+  applyActiveLawModifiers,
+  createDefaultReformCatalog,
   createDefaultResourceCatalogMap,
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
   createInitialResourceStates,
   createResourceEndowmentMap,
   type HistorySeries,
+  type CountryRuntimeState,
   type MonthlyReport,
   type RngState,
   type SectorGdpBillions,
@@ -194,12 +197,29 @@ function isParliamentEntry(value: unknown): boolean {
   return ParliamentStateSchema.safeParse(value).success;
 }
 
-function isActiveBillEntry(value: unknown): boolean {
-  return (
-    isRecord(value) &&
-    ACTIVE_BILL_KEYS.every((key) => Object.hasOwn(value, key)) &&
-    ActiveBillSchema.safeParse(value).success
-  );
+function isActiveBillEntry(value: unknown, parliament: unknown): boolean {
+  if (
+    !isRecord(value) ||
+    !ACTIVE_BILL_KEYS.every((key) => Object.hasOwn(value, key)) ||
+    !ActiveBillSchema.safeParse(value).success
+  ) {
+    return false;
+  }
+  const bill = value as { lawId: string; category: string; stage: string };
+  const catalog = createDefaultReformCatalog();
+  if (!Object.hasOwn(catalog, bill.lawId)) {
+    return false;
+  }
+  if (catalog[bill.lawId]!.category !== bill.category) {
+    return false;
+  }
+  if (
+    bill.stage === "upper_chamber" &&
+    !(isRecord(parliament) && parliament.hasUpperChamber === true)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 function isCabinetEntry(value: unknown): boolean {
@@ -353,7 +373,8 @@ export function isWorldState(value: unknown): value is WorldState {
     !Object.keys(parliament).every((countryId) => isKnownCountry(countryId)) ||
     !Object.keys(cabinet).every((countryId) => isKnownCountry(countryId)) ||
     !Object.entries(activeBill).every(
-      ([countryId, bill]) => isKnownCountry(countryId) && isActiveBillEntry(bill),
+      ([countryId, bill]) =>
+        isKnownCountry(countryId) && isActiveBillEntry(bill, parliament[countryId]),
     )
   ) {
     return false;
@@ -911,23 +932,208 @@ function compactMonthlyReport(report: MonthlyReport, withDrivers: boolean): Mont
   return compact;
 }
 
+function sameEffects(actual: unknown, expected: unknown): boolean {
+  if (!isRecord(actual) || !isRecord(expected)) {
+    return false;
+  }
+  const actualKeys = Object.keys(actual);
+  if (actualKeys.length !== Object.keys(expected).length) {
+    return false;
+  }
+  return actualKeys.every(
+    (key) => Object.hasOwn(expected, key) && actual[key] === expected[key],
+  );
+}
+
+function isCanonicalActiveLawModifier(modifier: unknown, activeLaws: unknown): boolean {
+  if (
+    !isRecord(modifier) ||
+    !isRecord(activeLaws) ||
+    typeof modifier.id !== "string" ||
+    !modifier.id.startsWith("law:")
+  ) {
+    return false;
+  }
+  const category = modifier.id.slice("law:".length);
+  if (!Object.hasOwn(activeLaws, category)) {
+    return false;
+  }
+  const lawId = activeLaws[category];
+  if (typeof lawId !== "string") {
+    return false;
+  }
+  const catalog = createDefaultReformCatalog();
+  if (!Object.hasOwn(catalog, lawId)) {
+    return false;
+  }
+  const law = catalog[lawId]!;
+  return (
+    law.category === category &&
+    modifier.name === law.name &&
+    modifier.description === law.description &&
+    modifier.severity === 1 &&
+    modifier.isRemovable === false &&
+    sameEffects(modifier.effects, law.effects)
+  );
+}
+
 /**
- * Serializa un guardado en formato compacto v0.4.0. `world` y `rngState` se
- * mantienen intactos: solo se cuantifican las series históricas.
+ * Omite los modificadores `law:<category>` derivables de `parliament[id].activeLaws`
+ * y del catálogo estático. El resto de modificadores (y concesiones) se conservan;
+ * `lawModifierLayout` guarda solo las posiciones y categorías omitidas para
+ * reconstruir el orden original sin almacenar los modificadores completos.
+ */
+function compactWorldLawModifiers(world: unknown): unknown {
+  if (!isRecord(world) || !isRecord(world.countries) || !isRecord(world.parliament)) {
+    return world;
+  }
+  let changed = false;
+  const countries: Record<string, unknown> = {};
+  const lawModifierLayout: Record<string, Array<[number, string]>> = {};
+  for (const [id, country] of Object.entries(world.countries)) {
+    const parliament = world.parliament[id];
+    if (!isRecord(country) || !Array.isArray(country.structuralModifiers)) {
+      countries[id] = country;
+      continue;
+    }
+    const activeLaws = isRecord(parliament) ? parliament.activeLaws : undefined;
+    const kept: unknown[] = [];
+    const omitted: Array<[number, string]> = [];
+    country.structuralModifiers.forEach((modifier, index) => {
+      if (isCanonicalActiveLawModifier(modifier, activeLaws)) {
+        omitted.push([index, (modifier as { id: string }).id.slice("law:".length)]);
+      } else {
+        kept.push(modifier);
+      }
+    });
+    if (omitted.length === 0) {
+      countries[id] = country;
+    } else {
+      changed = true;
+      countries[id] = { ...country, structuralModifiers: kept };
+      lawModifierLayout[id] = omitted;
+    }
+  }
+  return changed ? { ...world, countries, lawModifierLayout } : world;
+}
+
+function isLawModifierLayout(value: unknown): value is Array<[number, string]> {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry) =>
+        Array.isArray(entry) &&
+        entry.length === 2 &&
+        typeof entry[0] === "number" &&
+        Number.isInteger(entry[0]) &&
+        entry[0] >= 0 &&
+        typeof entry[1] === "string" &&
+        entry[1].length > 0,
+    )
+  );
+}
+
+/** Rehidrata en orden determinista los modificadores de leyes activas compactados. */
+function expandCompactWorldLawModifiers(world: unknown): unknown {
+  if (!isRecord(world) || !isRecord(world.lawModifierLayout)) {
+    return world;
+  }
+  const { lawModifierLayout, ...baseWorld } = world;
+  if (!isRecord(baseWorld.countries) || !isRecord(baseWorld.parliament)) {
+    return baseWorld;
+  }
+  const catalog = createDefaultReformCatalog();
+  const countries: Record<string, unknown> = { ...baseWorld.countries };
+  for (const [id, rawLayout] of Object.entries(lawModifierLayout)) {
+    const country = baseWorld.countries[id];
+    const parliament = baseWorld.parliament[id];
+    if (
+      !isRecord(country) ||
+      !isRecord(parliament) ||
+      !isRecord(parliament.activeLaws)
+    ) {
+      continue;
+    }
+    try {
+      const expanded = applyActiveLawModifiers(
+        country as unknown as CountryRuntimeState,
+        parliament.activeLaws as Record<string, string>,
+        catalog,
+      );
+      if (!isLawModifierLayout(rawLayout)) {
+        countries[id] = expanded;
+        continue;
+      }
+      const layout = rawLayout;
+      const originalModifiers = Array.isArray(country.structuralModifiers)
+        ? country.structuralModifiers
+        : [];
+      const total = originalModifiers.length + layout.length;
+      const validLayout =
+        new Set(layout.map((entry) => entry[1])).size === layout.length &&
+        total === expanded.structuralModifiers.length &&
+        layout.every(
+          (entry, index) =>
+            entry[0] < total && (index === 0 || entry[0] > layout[index - 1]![0]),
+        );
+      if (!validLayout) {
+        countries[id] = expanded;
+        continue;
+      }
+      const canonicalById = new Map(
+        expanded.structuralModifiers
+          .filter((modifier) => isCanonicalActiveLawModifier(modifier, parliament.activeLaws))
+          .map((modifier) => [(modifier as { id: string }).id, modifier]),
+      );
+      const reconstructed: unknown[] = [];
+      let keptIndex = 0;
+      let layoutIndex = 0;
+      for (let position = 0; position < total; position += 1) {
+        const slot = layout[layoutIndex];
+        if (slot && slot[0] === position) {
+          const modifier = canonicalById.get(`law:${slot[1]}`);
+          if (modifier === undefined) {
+            reconstructed.length = 0;
+            break;
+          }
+          reconstructed.push(modifier);
+          layoutIndex += 1;
+        } else {
+          reconstructed.push(originalModifiers[keptIndex]);
+          keptIndex += 1;
+        }
+      }
+      countries[id] =
+        reconstructed.length === total
+          ? { ...expanded, structuralModifiers: reconstructed }
+          : expanded;
+    } catch {
+      countries[id] = country;
+    }
+  }
+  return { ...baseWorld, countries };
+}
+
+/**
+ * Serializa un guardado en formato compacto v0.4.0. Se cuantifican las series
+ * históricas y se omiten los modificadores de leyes activas derivables del
+ * catálogo; `rngState` se mantiene intacto.
  */
 export function serializeSaveFile(save: SaveGame): string {
   return JSON.stringify({
     ...save,
+    world: compactWorldLawModifiers(save.world),
     history: compactHistory(save.history),
     causalLog: compactCausalLog(save.causalLog, save.playerCountryId),
   });
 }
 
-/** Recupera `ticks`/`dates` por país y el desglose vacío de decisiones. */
+/** Recupera `ticks`/`dates` por país, el desglose vacío de decisiones y leyes. */
 function expandCompactSave(save: Record<string, unknown>): Record<string, unknown> {
+  const world = expandCompactWorldLawModifiers(save.world);
   const history = expandCompactHistory(save.history);
   const causalLog = expandCompactCausalLog(save.causalLog);
-  return { ...save, history, causalLog };
+  return { ...save, world, history, causalLog };
 }
 
 function expandCompactHistory(value: unknown): unknown {
@@ -1003,10 +1209,13 @@ function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, 
   const activeBill: Record<string, unknown> = {};
   const cabinet: Record<string, unknown> = {};
   const resourceCatalog = createDefaultResourceCatalogMap();
+  const reformCatalog = createDefaultReformCatalog();
+  const countries: unknown = isRecord(world.countries) ? { ...world.countries } : world.countries;
   for (const id of countryOrder) {
     const profile = getCountryProfile(id);
     const electionIntervalWeeks = profile?.electionIntervalWeeks ?? 192;
     const endowments = createResourceEndowmentMap(profile?.initialResourceEndowments);
+    const activeLaws = { ...(profile?.initialLaws ?? {}) };
     resources[id] = {
       policies: createDefaultResourcePolicyMap(),
       endowments,
@@ -1026,12 +1235,22 @@ function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, 
         ...faction,
         ideology: { ...faction.ideology },
       })),
-      activeLaws: { ...(profile?.initialLaws ?? {}) },
+      activeLaws,
     };
     cabinet[id] = {};
+    if (isRecord(countries) && isRecord(countries[id])) {
+      countries[id] = applyActiveLawModifiers(
+        countries[id] as unknown as CountryRuntimeState,
+        activeLaws,
+        reformCatalog,
+      );
+    }
   }
+  const legacyWorld = { ...world };
+  delete legacyWorld.lawModifierLayout;
   return {
-    ...world,
+    ...legacyWorld,
+    ...(isRecord(countries) ? { countries } : {}),
     global: isRecord(world.global)
       ? { ...world.global, resourcePrices: createDefaultResourcePriceMap() }
       : world.global,
