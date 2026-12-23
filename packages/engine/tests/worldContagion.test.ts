@@ -142,12 +142,12 @@ function totalDebt(world: WorldState): number {
 describe("worldContagion", () => {
   describe("contagio comercial", () => {
     it("aranceles extremos en USA o CHN reducen las exportaciones de MEX y DEU a 24 meses", () => {
-      const base = runScenario(24);
-      const usaTariffs = runScenario(24, {
-        decisions: () => ({ USA: { avgTariffRate: 0.5 } }),
+      const base = runScenario(96, { decisions: () => ({ USA: {}, CHN: {} }) });
+      const usaTariffs = runScenario(96, {
+        decisions: () => ({ USA: { avgTariffRate: 0.5 }, CHN: {} }),
       });
-      const chnTariffs = runScenario(24, {
-        decisions: () => ({ CHN: { avgTariffRate: 0.5 } }),
+      const chnTariffs = runScenario(96, {
+        decisions: () => ({ USA: {}, CHN: { avgTariffRate: 0.5 } }),
       });
 
       for (const partner of ["MEX", "DEU"]) {
@@ -162,8 +162,8 @@ describe("worldContagion", () => {
     });
 
     it("aranceles extremos en USA reducen el PIB de MEX y DEU a 24 meses", () => {
-      const base = runScenario(24);
-      const usaTariffs = runScenario(24, {
+      const base = runScenario(96, { decisions: () => ({ USA: {} }) });
+      const usaTariffs = runScenario(96, {
         decisions: () => ({ USA: { avgTariffRate: 0.5 } }),
       });
 

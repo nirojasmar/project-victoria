@@ -213,6 +213,13 @@ export const ENGINE_CONFIG = {
     demand: {
       /** Crecimiento anual base de la demanda interna de cada recurso. */
       baseGrowthAnnual: 0.02,
+      /**
+       * Peso del piso de demanda derivado de recetas locales de recursos
+       * avanzados. Calibrado para no alterar los precios base cuando el
+       * insumo se produce domésticamente y activar demanda de importación
+       * cuando el país carece de producción propia del insumo.
+       */
+      recipeInputDemandWeight: 0.01,
     },
     capacityGrowth: {
       /** Crecimiento anual base de la capacidad instalada. */

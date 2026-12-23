@@ -21,6 +21,7 @@ import { stepFiscal } from "../src/systems/fiscal";
 import {
   createDefaultResourceCatalogMap,
   createInitialResourceStates,
+  mergeResourcePolicyPatch,
   stepResources,
   type ResourcesStepResult,
 } from "../src/systems/resources";
@@ -219,6 +220,87 @@ describe("stepResources — cuello de botella de insumos", () => {
     expect(imported.inputShortage).toBeLessThan(withoutImports.inputShortage);
     expect(imported.production).toBeGreaterThan(withoutImports.production);
   });
+
+  it("las exportaciones netas reducen disponibilidad, escasez y salud del recurso", () => {
+    const initial = createBaseResources();
+    const baseMinerals = initial.states.minerals;
+    const reducedProduction = baseMinerals.production * 0.2;
+    const withNetTrade = (factor: number): CountryResourcesState => ({
+      ...initial,
+      states: {
+        ...initial.states,
+        minerals: {
+          ...baseMinerals,
+          capacity: baseMinerals.capacity * 0.2,
+          production: reducedProduction,
+          netTrade: reducedProduction * factor,
+        },
+      },
+    });
+
+    const exported = step(withNetTrade(-0.5));
+    const neutral = step(withNetTrade(0));
+    const imported = step(withNetTrade(0.5));
+
+    expect(neutral.resources.states.machinery.inputShortage).toBeGreaterThan(0);
+    expect(exported.resources.states.machinery.inputShortage).toBeGreaterThan(
+      neutral.resources.states.machinery.inputShortage,
+    );
+    expect(imported.resources.states.machinery.inputShortage).toBeLessThan(
+      neutral.resources.states.machinery.inputShortage,
+    );
+    expect(exported.sectorProductivityMultipliers.oilAndMining).toBeLessThan(
+      neutral.sectorProductivityMultipliers.oilAndMining,
+    );
+    expect(imported.sectorProductivityMultipliers.oilAndMining).toBeGreaterThan(
+      neutral.sectorProductivityMultipliers.oilAndMining,
+    );
+  });
+
+  it("un país con maquinaria pero sin minerales demanda el insumo por receta", () => {
+    const endowments = {
+      ...createBaseResources().endowments,
+      minerals: 0,
+    };
+    const states = createInitialResourceStates(
+      baseCountry.sectorGdpBillions,
+      endowments,
+      catalog,
+      ENGINE_CONFIG,
+    );
+    expect(states.machinery.production).toBeGreaterThan(0);
+    expect(states.minerals.production).toBe(0);
+    expect(states.minerals.demand).toBeGreaterThan(0);
+
+    const stepped = step({
+      policies: createDefaultResourcePolicyMap(),
+      endowments,
+      states,
+    });
+    expect(stepped.resources.states.minerals.demand).toBeGreaterThan(0);
+  });
+});
+
+describe("mergeResourcePolicyPatch", () => {
+  it("preserva la política existente ante campos undefined y respeta 0 y neutral explícitos", () => {
+    const base = createDefaultResourcePolicyMap();
+    base.electronics = { subsidyPctGdp: 0.12, regulatoryStance: "promote", tariffRate: 0.2 };
+
+    const merged = mergeResourcePolicyPatch(base, {
+      electronics: { subsidyPctGdp: undefined },
+    });
+    expect(merged.electronics).toEqual(base.electronics);
+
+    const explicit = mergeResourcePolicyPatch(base, {
+      electronics: { subsidyPctGdp: 0, regulatoryStance: "neutral", tariffRate: 0 },
+    });
+    expect(explicit.electronics).toEqual({
+      subsidyPctGdp: 0,
+      regulatoryStance: "neutral",
+      tariffRate: 0,
+    });
+    expect(base.electronics.subsidyPctGdp).toBe(0.12);
+  });
 });
 
 describe("stepFiscal — subsidios a recursos", () => {
@@ -377,16 +459,21 @@ describe("stepResources — pureza, determinismo y seguridad numérica", () => {
       ...initial,
       policies: maxPolicies,
     };
-    let last: ResourcesStepResult = step(stressed, extremePrices);
+    let previousCapacity = initial.states.electronics.capacity;
+    const maxWeekly = ENGINE_CONFIG.resources.capacityGrowth.maxWeeklyGrowth;
+    let last: ResourcesStepResult | undefined;
     for (let week = 0; week < 6; week += 1) {
       last = step(stressed, extremePrices);
       stressed = last.resources;
       assertSafeResult(last);
+      const capacity = stressed.states.electronics.capacity;
+      expect(capacity).toBeLessThanOrEqual(previousCapacity * (1 + maxWeekly) + 1e-6);
+      previousCapacity = capacity;
     }
-    const previousCapacity = initial.states.electronics.capacity;
-    const capacityRatio = stressed.states.electronics.capacity / previousCapacity;
-    const maxWeekly = ENGINE_CONFIG.resources.capacityGrowth.maxWeeklyGrowth;
-    expect(capacityRatio).toBeLessThanOrEqual((1 + maxWeekly) ** 7 + 1e-6);
+    if (!last) throw new Error("Falta el último paso semanal");
+    const capacityRatio =
+      stressed.states.electronics.capacity / initial.states.electronics.capacity;
+    expect(capacityRatio).toBeLessThanOrEqual((1 + maxWeekly) ** 6 + 1e-6);
 
     const fiscal = stepFiscal(
       baseCountry,

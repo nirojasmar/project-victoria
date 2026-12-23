@@ -73,6 +73,26 @@ export function createDefaultResourceCatalogMap(): ResourceCatalogMap {
   };
 }
 
+/** Demanda mínima de un insumo derivada de las recetas de recursos avanzados locales. */
+function recipeInputDemand(
+  inputId: ResourceId,
+  productions: Record<ResourceId, number>,
+  resourceCatalog: ResourceCatalogMap,
+  weight: number,
+): number {
+  let total = 0;
+  for (const consumerId of RESOURCE_IDS) {
+    const entry = resourceCatalog[consumerId];
+    if (entry.type !== "advanced") continue;
+    const quantity = entry.inputs[inputId];
+    if (quantity === undefined || quantity <= 0) continue;
+    const production = Math.max(0, productions[consumerId]);
+    if (production === 0) continue;
+    total += production * quantity;
+  }
+  return Math.max(0, assertFinite(total * weight, `resources.recipeInputDemand.${inputId}`));
+}
+
 /** Estado inicial determinista por recurso a partir de dotaciones y PIB sectorial. */
 export function createInitialResourceStates(
   sectorGdpBillions: SectorGdpBillions,
@@ -82,7 +102,9 @@ export function createInitialResourceStates(
 ): ResourceStateMap {
   const capacityPerGdp = config.resources.initialCapacityPerSectorGdp;
   const utilization = config.resources.production.utilization;
+  const recipeWeight = config.resources.demand.recipeInputDemandWeight;
   const states = createDefaultResourceStateMap();
+  const productions = {} as Record<ResourceId, number>;
   for (const id of RESOURCE_IDS) {
     const parentSector = resourceCatalog[id].parentSector;
     const sectorGdp = Math.max(
@@ -104,7 +126,15 @@ export function createInitialResourceStates(
       capacity * utilization,
       `initResources(${id}).production`,
     );
+    productions[id] = production;
     states[id] = { capacity, production, demand: production, netTrade: 0, inputShortage: 0 };
+  }
+  for (const id of RESOURCE_IDS) {
+    const demand = Math.max(
+      states[id].production,
+      recipeInputDemand(id, productions, resourceCatalog, recipeWeight),
+    );
+    states[id] = { ...states[id], demand };
   }
   return states;
 }
@@ -129,7 +159,20 @@ export function mergeResourcePolicyPatch(
 ): ResourcePolicyMap {
   const next = createDefaultResourcePolicyMap();
   for (const id of RESOURCE_IDS) {
-    next[id] = patch?.[id] !== undefined ? { ...base[id], ...patch[id] } : { ...base[id] };
+    const basePolicy = base[id];
+    const patchPolicy = patch?.[id];
+    next[id] = {
+      subsidyPctGdp:
+        patchPolicy?.subsidyPctGdp !== undefined
+          ? patchPolicy.subsidyPctGdp
+          : basePolicy.subsidyPctGdp,
+      regulatoryStance:
+        patchPolicy?.regulatoryStance !== undefined
+          ? patchPolicy.regulatoryStance
+          : basePolicy.regulatoryStance,
+      tariffRate:
+        patchPolicy?.tariffRate !== undefined ? patchPolicy.tariffRate : basePolicy.tariffRate,
+    };
   }
   return next;
 }
@@ -185,7 +228,7 @@ function inputCostIndex(
 
 function resourceHealth(state: ResourceState): number {
   if (state.demand > 0) {
-    const availability = state.production + Math.max(0, state.netTrade);
+    const availability = Math.max(0, state.production + state.netTrade);
     return clamp(availability / state.demand - 1, -1, 1);
   }
   return state.production > 0 ? 1 : 0;
@@ -327,9 +370,11 @@ export function stepResources(
   // Estados calculados en esta pasada; el fallback a `resources.states` solo
   // aplica cuando el insumo aún no se ha procesado (orden del catálogo).
   const computedStates: Partial<Record<ResourceId, ResourceState>> = {};
+  const currentProductions = {} as Record<ResourceId, number>;
   const productionMetrics = {} as Record<ResourceId, TrackedMetric>;
   const demandMetrics = {} as Record<ResourceId, TrackedMetric>;
-  const demandWeeklyGrowth = annualToWeeklyRate(resourceConfig.demand.baseGrowthAnnual);
+  const demandConfig = resourceConfig.demand;
+  const demandWeeklyGrowth = annualToWeeklyRate(demandConfig.baseGrowthAnnual);
 
   // Pasada 2: producción efectiva con cuello de botella de insumos encadenados.
   for (const id of RESOURCE_IDS) {
@@ -341,10 +386,6 @@ export function stepResources(
     const previousProduction = Math.max(
       0,
       assertFinite(previousState.production, `resources(${country.id}).${id}.production`),
-    );
-    const previousDemand = Math.max(
-      0,
-      assertFinite(previousState.demand, `resources(${country.id}).${id}.demand`),
     );
     const previousNetTrade = assertFinite(
       previousState.netTrade,
@@ -383,7 +424,7 @@ export function stepResources(
           inputState.netTrade,
           `resources(${country.id}).${inputId}.netTrade`,
         );
-        const available = inputProduction + Math.max(0, inputNetTrade);
+        const available = Math.max(0, inputProduction + inputNetTrade);
         const required = potential * quantity;
         const ratio = required > 0 ? clamp((required - available) / required, 0, 1) : 0;
         totalQuantity += quantity;
@@ -409,30 +450,66 @@ export function stepResources(
     ]);
     const production = Math.max(0, productionMetric.value);
     productionMetrics[id] = productionMetric;
+    currentProductions[id] = production;
 
-    const nextDemand = Math.max(
+    computedStates[id] = {
+      capacity,
+      production,
+      demand: 0,
+      netTrade: previousNetTrade,
+      inputShortage,
+    };
+  }
+
+  // Pasada 3: demanda interna propia más piso derivado de recetas locales.
+  for (const id of RESOURCE_IDS) {
+    const previousState = resources.states[id];
+    const previousDemand = Math.max(
+      0,
+      assertFinite(previousState.demand, `resources(${country.id}).${id}.demand`),
+    );
+    const grownDemand = Math.max(
       0,
       assertFinite(
         previousDemand * (1 + demandWeeklyGrowth),
         `resources(${country.id}).${id}.nextDemand`,
       ),
     );
-    const demandMetric = createTrackedMetric(previousDemand, [
+    const recipeFloor = recipeInputDemand(
+      id,
+      currentProductions,
+      resourceCatalog,
+      demandConfig.recipeInputDemandWeight,
+    );
+    const nextDemand = Math.max(
+      0,
+      assertFinite(
+        Math.max(grownDemand, recipeFloor),
+        `resources(${country.id}).${id}.nextDemand`,
+      ),
+    );
+    const growthDelta = grownDemand - previousDemand;
+    const recipeDelta = nextDemand - grownDemand;
+    const drivers: Driver[] = [
       {
         id: "demand_growth",
         label: "Crecimiento de la demanda",
-        delta: nextDemand - previousDemand,
+        delta: growthDelta,
       },
-    ]);
+    ];
+    if (recipeDelta > 0) {
+      drivers.push({
+        id: "recipe_input_demand",
+        label: "Demanda derivada de recetas",
+        delta: recipeDelta,
+      });
+    }
+    const demandMetric = createTrackedMetric(previousDemand, drivers);
     demandMetrics[id] = demandMetric;
-
-    computedStates[id] = {
-      capacity,
-      production,
-      demand: Math.max(0, demandMetric.value),
-      netTrade: previousNetTrade,
-      inputShortage,
-    };
+    const state = computedStates[id];
+    if (state !== undefined) {
+      computedStates[id] = { ...state, demand: Math.max(0, demandMetric.value) };
+    }
   }
 
   const nextStates = createDefaultResourceStateMap();

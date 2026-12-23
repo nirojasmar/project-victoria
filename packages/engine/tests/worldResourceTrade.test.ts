@@ -21,7 +21,7 @@ import type { WorldState } from "../src/schema/worldState";
 import { stepEconomy, type EconomyResourceTradeChannel } from "../src/systems/economy";
 import { stepInfrastructure } from "../src/systems/infrastructure";
 import { stepInvestmentClimate } from "../src/systems/investment";
-import { createDefaultResourceCatalogMap } from "../src/systems/resources";
+import { createDefaultResourceCatalogMap, createInitialResourceStates } from "../src/systems/resources";
 import {
   stepWorldResourceTrade,
   type WorldResourceTradeStepResult,
@@ -208,6 +208,83 @@ describe("stepWorldResourceTrade — conservación, precios y señalización", (
     }
 
     expect(runResourceTrade()).toEqual(result);
+  });
+
+  it("limita las exportaciones bilaterales a la producción disponible del exportador", () => {
+    const exporter = baseWorld.countryOrder[0]!;
+    const importer = baseWorld.countryOrder[1]!;
+    const exporterEntry = baseWorld.resources![exporter]!;
+    const importerEntry = baseWorld.resources![importer]!;
+    const twoCountryWorld: WorldState = {
+      ...baseWorld,
+      countryOrder: [exporter, importer],
+      resources: {
+        [exporter]: {
+          ...exporterEntry,
+          states: {
+            ...exporterEntry.states,
+            energy: {
+              capacity: 1,
+              production: 1,
+              demand: 0,
+              netTrade: 0,
+              inputShortage: 0,
+            },
+          },
+        },
+        [importer]: {
+          ...importerEntry,
+          states: {
+            ...importerEntry.states,
+            energy: {
+              capacity: 100,
+              production: 100,
+              demand: 100,
+              netTrade: 0,
+              inputShortage: 0,
+            },
+          },
+        },
+      },
+    };
+
+    const result = runResourceTrade(twoCountryWorld);
+    const energyFlows = result.flows.filter((flow) => flow.resourceId === "energy");
+    expect(energyFlows).toHaveLength(1);
+    const flow = energyFlows[0]!;
+    expect(flow.exporter).toBe(exporter);
+    expect(flow.importer).toBe(importer);
+    expect(flow.quantity).toBeLessThanOrEqual(1 + 1e-9);
+    expect(flow.quantity).toBeCloseTo(1, 9);
+    expect(result.resources[exporter]!.states.energy.netTrade).toBeCloseTo(-flow.quantity, 9);
+    expect(result.resources[importer]!.states.energy.netTrade).toBeCloseTo(flow.quantity, 9);
+  });
+
+  it("un país sin producción de minerales importa el insumo cuando lo demanda su maquinaria", () => {
+    const entry = baseWorld.resources!.MEX!;
+    const mex = baseWorld.countries.MEX!;
+    const endowments = { ...entry.endowments, minerals: 0 };
+    const states = createInitialResourceStates(
+      mex.sectorGdpBillions,
+      endowments,
+      catalog,
+      ENGINE_CONFIG,
+    );
+    expect(states.machinery.production).toBeGreaterThan(0);
+    expect(states.minerals.production).toBe(0);
+    expect(states.minerals.demand).toBeGreaterThan(0);
+
+    const world: WorldState = {
+      ...baseWorld,
+      resources: { ...baseWorld.resources, MEX: { ...entry, endowments, states } },
+    };
+    const result = runResourceTrade(world);
+    expect(result.resources.MEX!.states.minerals.netTrade).toBeGreaterThan(0);
+    expect(
+      result.flows.some(
+        (flow) => flow.resourceId === "minerals" && flow.importer === "MEX" && flow.quantity > 0,
+      ),
+    ).toBe(true);
   });
 
   it("conserva exactamente los flujos en cada tick de una simulación acoplada", () => {
