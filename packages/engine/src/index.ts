@@ -30,6 +30,7 @@ export * from "./systems/ai";
 export * from "./systems/cabinet";
 export * from "./systems/crises";
 export * from "./systems/demographics";
+export * from "./systems/discretePolicies";
 export * from "./systems/economy";
 export * from "./systems/events";
 export * from "./systems/fiscal";

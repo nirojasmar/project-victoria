@@ -946,6 +946,138 @@ export const ENGINE_CONFIG = {
       ideologyMax: 1,
     },
   },
+  discretePolicies: {
+    /** Semanas de enfriamiento tras cambiar una palanca discreta. */
+    cooldownWeeks: 24,
+    /** Carga tributaria total objetivo por nivel antes de repartir por estructura. */
+    taxLevelScales: {
+      minimal: 0.2,
+      low: 0.36,
+      standard: 0.52,
+      high: 0.68,
+      extreme: 0.84,
+    },
+    /** Mezcla (renta, sociedades, consumo) por ley de estructura tributaria. */
+    taxStructureMixes: {
+      tax_indirect_regressive: { income: 0.15, corporate: 0.3, consumption: 0.55 },
+      tax_mixed_balanced: { income: 0.3, corporate: 0.4, consumption: 0.3 },
+      tax_progressive_direct: { income: 0.5, corporate: 0.35, consumption: 0.15 },
+      tax_pro_corporate_investment: { income: 0.3, corporate: 0.1, consumption: 0.6 },
+    },
+    /** Spread real objetivo sobre la inflación por postura monetaria. */
+    monetaryRealSpreads: {
+      aggressive_stimulus: -0.02,
+      expansive: -0.005,
+      neutral: 0.01,
+      restrictive: 0.025,
+      anti_inflation_shock: 0.05,
+    },
+    /** Leyes de institución monetaria que bloquean el control manual de la postura. */
+    monetaryStanceLockLaws: ["monetary_independent_cb"],
+    /** Umbrales discretos de la regla de Taylor aplicada por banca central independiente. */
+    taylorRule: {
+      shockInflation: 0.25,
+      highInflation: 0.08,
+      deflation: 0,
+      crisisUnemployment: 0.2,
+      highUnemployment: 0.12,
+    },
+    tradeStances: {
+      free_trade: {
+        tariff: 0.015,
+        competitivenessDelta: 0.04,
+        diplomaticFrictionDelta: -0.05,
+      },
+      selective_openness: {
+        tariff: 0.05,
+        competitivenessDelta: 0,
+        diplomaticFrictionDelta: 0,
+      },
+      protectionism: {
+        tariff: 0.14,
+        competitivenessDelta: -0.05,
+        diplomaticFrictionDelta: 0.08,
+      },
+      autarky: {
+        tariff: 0.3,
+        competitivenessDelta: -0.12,
+        diplomaticFrictionDelta: 0.2,
+      },
+    },
+    /** Participación en % del PIB por bloque presupuestario y nivel de esfuerzo. */
+    budgetBlockShares: {
+      infrastructure: {
+        austerity: { infrastructure: 0.015 },
+        maintenance: { infrastructure: 0.032 },
+        expansion: { infrastructure: 0.055 },
+        national_priority: { infrastructure: 0.08 },
+      },
+      welfare: {
+        austerity: { healthAndSocial: 0.075 },
+        maintenance: { healthAndSocial: 0.135 },
+        expansion: { healthAndSocial: 0.205 },
+        national_priority: { healthAndSocial: 0.28 },
+      },
+      educationScience: {
+        austerity: { education: 0.018, researchAndDev: 0.006 },
+        maintenance: { education: 0.036, researchAndDev: 0.012 },
+        expansion: { education: 0.06, researchAndDev: 0.02 },
+        national_priority: { education: 0.086, researchAndDev: 0.029 },
+      },
+      securityJustice: {
+        austerity: { adminAndJustice: 0.032 },
+        maintenance: { adminAndJustice: 0.052 },
+        expansion: { adminAndJustice: 0.072 },
+        national_priority: { adminAndJustice: 0.095 },
+      },
+      defense: {
+        austerity: { defense: 0.012 },
+        maintenance: { defense: 0.024 },
+        expansion: { defense: 0.04 },
+        national_priority: { defense: 0.06 },
+      },
+    },
+    /** Capacidad máxima de megaproyectos simultáneos según el nivel de infraestructura. */
+    megaprojectCapacityByInfraLevel: {
+      austerity: 0,
+      maintenance: 1,
+      expansion: 2,
+      national_priority: 3,
+    },
+    /** Reacción de afinidad partidaria: eje económico [-1 izquierda, +1 derecha]. */
+    partyAffinityReaction: {
+      ideologicalSensitivity: 6,
+      constraintViolationPenalty: 12,
+      levers: {
+        taxLevel: { minimal: 1, low: 0.5, standard: 0, high: -0.5, extreme: -1 },
+        monetaryStance: {
+          aggressive_stimulus: -1,
+          expansive: -0.5,
+          neutral: 0,
+          restrictive: 0.5,
+          anti_inflation_shock: 1,
+        },
+        tradeStance: { free_trade: 1, selective_openness: 0.33, protectionism: -0.33, autarky: -1 },
+        budgetLevels: { austerity: 1, maintenance: 0, expansion: -0.5, national_priority: -1 },
+      },
+    },
+    /** Impacto inmediato en aprobación del gobierno por cambio de palanca. */
+    approvalImpact: {
+      constraintViolationPenalty: 2,
+      levers: {
+        taxLevel: { minimal: 1.5, low: 0.75, standard: 0, high: -1, extreme: -2.5 },
+        monetaryStance: {
+          aggressive_stimulus: 0.25,
+          expansive: 0.15,
+          neutral: 0,
+          restrictive: -0.1,
+          anti_inflation_shock: -0.4,
+        },
+        tradeStance: { free_trade: 0.5, selective_openness: 0, protectionism: -0.3, autarky: -1 },
+        budgetLevels: { austerity: -1.5, maintenance: 0, expansion: 1, national_priority: 1.5 },
+      },
+    },
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
