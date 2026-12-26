@@ -3,12 +3,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  applyActiveLawModifiers,
-  createDefaultReformCatalog,
   createDefaultResourcePolicyMap,
   createDefaultResourcePriceMap,
   createResourceEndowmentMap,
   type ActiveBill,
+  type CabinetStateV2,
+  type DiscretePoliciesState,
+  type PoliticsV2State,
+  type RegionRuntimeState,
 } from "@victoria/engine";
 import { getCountryProfile } from "../src/lib/countryCatalog";
 import App from "../src/App";
@@ -72,6 +74,198 @@ function expectEquivalentSave(actual: SaveGame, expected: SaveGame): void {
   expect(actual.world).toEqual(expected.world);
   expect(actual.rngState).toEqual(expected.rngState);
   expect(serializeSave(actual)).toBe(serializeSave(expected));
+}
+
+/** Bloques v2 de Capa 1 con datos válidos para probar persistencia estricta. */
+function makeV2Blocks(countryId = "COL"): {
+  regions: RegionRuntimeState[];
+  discretePolicies: DiscretePoliciesState;
+  politicsV2: PoliticsV2State;
+  cabinetV2: CabinetStateV2;
+} {
+  const capitalId = `${countryId}-capital`;
+  const regions: RegionRuntimeState[] = [
+    {
+      countryId,
+      id: capitalId,
+      name: "Región Capital",
+      isCapital: true,
+      coordinates: [-74.08, 4.71],
+      populationWeight: 0.6,
+      traits: ["financial_center"],
+      tier: 2,
+      privateDevelopment: 55,
+      regionalOrder: 70,
+      megaprojects: [
+        {
+          instanceId: `${countryId}-mp-1`,
+          definitionId: "rail_corridor",
+          regionId: capitalId,
+          variant: "standard",
+          phase: "phase_2_construction",
+          progressPct: 40,
+          weeksElapsed: 20,
+          totalWeeks: 100,
+          costOverrunMultiplier: 1.1,
+          startedTick: 4,
+          hasIdealTraitBonus: true,
+        },
+      ],
+      tierProgressWeeks: 3,
+    },
+    {
+      countryId,
+      id: `${countryId}-north`,
+      name: "Región Norte",
+      isCapital: false,
+      coordinates: [-73.13, 10.96],
+      populationWeight: 0.4,
+      traits: ["university_hub", "border_corridor"],
+      tier: 1,
+      privateDevelopment: 30,
+      regionalOrder: 45,
+      megaprojects: [],
+      tierProgressWeeks: 0,
+    },
+  ];
+  const discretePolicies: DiscretePoliciesState = {
+    taxLevel: "standard",
+    monetaryStance: "neutral",
+    tradeStance: "selective_openness",
+    budgetLevels: {
+      infrastructure: "expansion",
+      welfare: "maintenance",
+      educationScience: "expansion",
+      securityJustice: "maintenance",
+      defense: "maintenance",
+    },
+    cooldowns: {
+      taxLevel: 0,
+      monetaryStance: 0,
+      tradeStance: 0,
+      infrastructure: 12,
+      welfare: 0,
+      educationScience: 0,
+      securityJustice: 0,
+      defense: 0,
+    },
+    lastTaxChangeDelta: -0.02,
+  };
+  const politicsV2: PoliticsV2State = {
+    regimeType: "democracy",
+    parties: [
+      {
+        id: "party-a",
+        name: "Partido A",
+        ideology: { economic: -0.2, institutional: 0.3 },
+        seatShare: 0.5,
+        affinity: 60,
+        inGovernment: true,
+      },
+      {
+        id: "party-b",
+        name: "Partido B",
+        ideology: { economic: 0.4, institutional: 0.1 },
+        seatShare: 0.3,
+        affinity: 45,
+        inGovernment: false,
+        disallowedBudgetAusterity: ["welfare"],
+        disallowedTaxLevels: ["extreme"],
+      },
+      {
+        id: "party-c",
+        name: "Partido C",
+        ideology: { economic: 0.1, institutional: -0.3 },
+        seatShare: 0.2,
+        affinity: 50,
+        inGovernment: false,
+      },
+    ],
+    mandatePromises: [
+      {
+        id: "promise-1",
+        title: "Sanear finanzas",
+        description: "Reducir el déficit fiscal",
+        metric: "fiscalBalance",
+        operator: ">=",
+        threshold: 0,
+        deadlineTick: 192,
+        status: "active",
+      },
+    ],
+    enactedLaws: {
+      tax_structure: "tax_flat",
+      labor_regime: "labor_flexible",
+      monetary_institution: "monetary_independent",
+      energy_doctrine: "energy_mixed",
+      security_rule_of_law: "security_rule",
+      market_framework: "market_open",
+    },
+    activeReform: {
+      lawId: "tax_flat",
+      category: "tax_structure",
+      phase: "study",
+      weeksInPhase: 2,
+      targetPhaseWeeks: 4,
+      supportBonus: 0,
+      concessions: [],
+      bribeCount: 0,
+      scandalRisk: 0,
+    },
+    electionIntervalWeeks: 192,
+    weeksUntilElection: 120,
+    autocraticDrift: 12.5,
+    civilWarActive: false,
+    recentScandals: 0,
+    gdpPerCapitaAtTermStart: 15.5,
+  };
+  const cabinetV2: CabinetStateV2 = {
+    finance: {
+      minister: {
+        id: "min-fin-1",
+        name: "Ana Ruiz",
+        portfolio: "finance",
+        competence: 4,
+        integrity: 3,
+        ideology: { economic: 0.1, institutional: 0.2 },
+        trait: "technocrat",
+        partyId: "party-a",
+      },
+      mandate: "balanced_growth",
+      delegated: false,
+      lastActionTick: -1,
+    },
+  };
+  return { regions, discretePolicies, politicsV2, cabinetV2 };
+}
+
+function withV2Blocks(save: SaveGame, countryId = "COL"): SaveGame {
+  const country = save.world.countries[countryId];
+  if (!country) {
+    throw new Error(`Falta ${countryId} en el guardado de prueba.`);
+  }
+  const blocks = makeV2Blocks(countryId);
+  return {
+    ...save,
+    world: {
+      ...save.world,
+      milestoneTick: 480,
+      endTick: 9600,
+      discretePolicies: { [countryId]: blocks.discretePolicies },
+      politicsV2: { [countryId]: blocks.politicsV2 },
+      cabinetV2: { [countryId]: blocks.cabinetV2 },
+      countries: {
+        ...save.world.countries,
+        [countryId]: {
+          ...country,
+          regions: blocks.regions,
+          discretePolicies: blocks.discretePolicies,
+          politicsV2: blocks.politicsV2,
+          cabinetV2: blocks.cabinetV2,
+        },
+      },
+    },
+  };
 }
 
 async function clearDefaultSaves(): Promise<void> {
@@ -280,243 +474,173 @@ describe("determinismo de guardado y carga", () => {
     client.dispose();
   });
 
-  it("importa un archivo v0.2.0 y continúa con el mismo determinismo", async () => {
+  it("rechaza con mensaje claro los guardados legacy del prototipo 2022 (0.1.x–0.4.x)", async () => {
     await startGame();
-    act(() => state().setAutoPauseOnEvent(false));
-    await act(async () => {
-      await state().advanceMonths(24);
-    });
-    const legacySave = makeSave(await snapshot());
-    const {
-      eventFlags: _eventFlags,
-      scheduledChainEvents: _scheduledChainEvents,
-      resources: _resources,
-      parliament: _parliament,
-      activeBill: _activeBill,
-      cabinet: _cabinet,
-      global: legacyGlobal,
-      ...legacyWorldBase
-    } = legacySave.world;
-    expect(_eventFlags).toBeDefined();
-    expect(_scheduledChainEvents).toBeDefined();
-    expect(_resources).toBeDefined();
-    expect(_parliament).toBeDefined();
-    expect(_activeBill).toBeDefined();
-    expect(_cabinet).toBeDefined();
-    const { resourcePrices: _resourcePrices, ...legacyGlobalBase } = legacyGlobal;
-    expect(_resourcePrices).toBeDefined();
-    const legacyText = JSON.stringify({
-      ...legacySave,
-      saveVersion: "0.2.0",
-      world: { ...legacyWorldBase, global: legacyGlobalBase },
-    });
-
-    const parsed = parseSaveFile(legacyText);
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      return;
-    }
-    expect(parsed.value.saveVersion).toBe(SAVE_VERSION);
-    // La migración rellena el estado de cadenas y los bloques de Fase 4.
-    expect(parsed.value.world.eventFlags.COL).toEqual([]);
-    expect(parsed.value.world.scheduledChainEvents).toEqual([]);
-    expect(parsed.value.world.resources!.COL?.policies).toEqual(createDefaultResourcePolicyMap());
-    expect(parsed.value.world.resources!.COL?.endowments).toEqual(
-      createResourceEndowmentMap(getCountryProfile("COL")?.initialResourceEndowments),
-    );
-    expect(parsed.value.world.resources!.COL?.endowments).not.toBe(
-      getCountryProfile("COL")?.initialResourceEndowments,
-    );
-    expect(parsed.value.world.parliament!.COL?.regimeType).toBe("democracy");
-    expect(parsed.value.world.activeBill).toEqual({});
-    expect(parsed.value.world.cabinet!.COL).toEqual({});
-    expect(parsed.value.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
-    expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
-
-    // Un guardado legacy no contiene el historial de recursos; la continuación
-    // debe ser determinista desde el estado migrado, no idéntica a una partida
-    // nueva que ya evolucionó sus recursos durante 24 ticks.
-    const client = createSimulationClient({ inMemory: true });
-    const loaded = await client.loadSave(parsed.value);
-    expect(loaded.world.tick).toBe(24);
-    const resumed = await client.stepMonths({
-      count: 12,
-      playerDecisions: { COL: {} },
-    });
-    expect(resumed.world.tick).toBe(36);
-    const secondClient = createSimulationClient({ inMemory: true });
-    await secondClient.loadSave(parsed.value);
-    const resumedAgain = await secondClient.stepMonths({
-      count: 12,
-      playerDecisions: { COL: {} },
-    });
-    expect(resumed.world).toEqual(resumedAgain.world);
-    client.dispose();
-    secondClient.dispose();
-  });
-
-  it("importa un archivo compacto v0.3.0, hidrata Fase 4 y continúa con el mismo determinismo", async () => {
-    await startGame("migracion-0-3-0");
-    act(() => state().setAutoPauseOnEvent(false));
-    await act(async () => {
-      await state().advanceMonths(12);
-    });
-    const current = makeSave(await snapshot());
-    const legacyRaw = JSON.parse(serializeSave(current)) as Record<string, unknown>;
-    legacyRaw.saveVersion = "0.3.0";
-    const legacyWorld = legacyRaw.world as Record<string, unknown>;
-    delete legacyWorld.resources;
-    delete legacyWorld.parliament;
-    delete legacyWorld.activeBill;
-    delete legacyWorld.cabinet;
-    delete (legacyWorld.global as Record<string, unknown>).resourcePrices;
-
-    const parsed = parseSaveFile(JSON.stringify(legacyRaw));
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) {
-      return;
-    }
-    expect(parsed.value.saveVersion).toBe(SAVE_VERSION);
-    expect(parsed.value.world.tick).toBe(12);
-    expect(parsed.value.world.global.resourcePrices).toEqual(createDefaultResourcePriceMap());
-    const migratedResources = parsed.value.world.resources!;
-    const migratedParliament = parsed.value.world.parliament!;
-    const migratedCabinet = parsed.value.world.cabinet!;
-    const migratedActiveBill = parsed.value.world.activeBill!;
-    for (const countryId of parsed.value.world.countryOrder) {
-      expect(migratedResources[countryId]?.policies).toEqual(
-        createDefaultResourcePolicyMap(),
-      );
-      expect(migratedResources[countryId]?.endowments).toEqual(
-        createResourceEndowmentMap(getCountryProfile(countryId)?.initialResourceEndowments),
-      );
-      expect(migratedParliament[countryId]).toBeDefined();
-      expect(migratedCabinet[countryId]).toEqual({});
-    }
-    const colProfile = getCountryProfile("COL");
-    const migratedColEndowments = migratedResources.COL?.endowments;
-    if (!colProfile || !migratedColEndowments) throw new Error("Faltan dotaciones de COL");
-    const profileEnergy = colProfile.initialResourceEndowments.energy;
-    const migratedEnergy = migratedColEndowments.energy;
-    migratedColEndowments.energy = (migratedEnergy ?? 0) + 7;
-    expect(colProfile.initialResourceEndowments.energy).toBe(profileEnergy);
-    expect(migratedColEndowments).not.toBe(migratedResources.RDM?.endowments);
-    migratedColEndowments.energy = migratedEnergy ?? 0;
-    const colParliament = migratedParliament.COL;
-    expect(colParliament?.regimeType).toBe("democracy");
-    expect(colParliament?.hasUpperChamber).toBe(true);
-    expect(colParliament?.electionIntervalWeeks).toBe(192);
-    expect(colParliament?.weeksUntilElection).toBe(192);
-    expect(colParliament?.factions).toHaveLength(4);
-    expect(colParliament?.activeLaws.education).toBe("edu_mixed");
-    const reformCatalog = createDefaultReformCatalog();
-    for (const countryId of parsed.value.world.countryOrder) {
-      const activeLaws = migratedParliament[countryId]?.activeLaws ?? {};
-      const modifiers = parsed.value.world.countries[countryId]?.structuralModifiers ?? [];
-      for (const [category, lawId] of Object.entries(activeLaws)) {
-        const law = reformCatalog[lawId];
-        if (!law) throw new Error(`Ley desconocida en migración: ${lawId}`);
-        expect(modifiers.find((modifier) => modifier.id === `law:${category}`)).toEqual({
-          id: `law:${category}`,
-          name: law.name,
-          description: law.description,
-          severity: 1,
-          effects: law.effects,
-          isRemovable: false,
-        });
+    const save = makeSave(await snapshot());
+    for (const version of ["0.1.0", "0.2.0", "0.3.0", "0.4.0"]) {
+      const legacy = { ...save, saveVersion: version };
+      expect(SaveGameSchema.safeParse(legacy).success).toBe(false);
+      const parsed = parseSaveFile(JSON.stringify(legacy));
+      expect(parsed.ok).toBe(false);
+      if (!parsed.ok) {
+        expect(parsed.error).toContain(version);
+        expect(parsed.error).toMatch(/prototipo 2022/i);
+        expect(parsed.error).toMatch(/incompatible/i);
+        expect(parsed.error).toContain("v2.0.0");
       }
     }
-    // Sin proyecto activo no se crea la clave del país (nunca null).
-    expect(migratedActiveBill).toEqual({});
-    expect("COL" in migratedActiveBill).toBe(false);
-    // El guardado compacto recupera las series por país al migrar.
-    expect(parsed.value.history.countries.COL?.ticks).toEqual(parsed.value.history.ticks);
+    const current = parseSaveFile(serializeSave(save));
+    expect(current.ok).toBe(true);
+  });
 
-    // La continuación desde el guardado migrado es determinista entre cargas.
-    const client = createSimulationClient({ inMemory: true });
-    const loaded = await client.loadSave(parsed.value);
-    expect(loaded.world.tick).toBe(12);
-    const resumed = await client.stepMonths({
-      count: 6,
+  it("guarda, valida y recarga los bloques v2 de Capa 1 con determinismo exacto", async () => {
+    await startGame("capa1-bloques-v2");
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(3);
+    });
+    const save = withV2Blocks(makeSave(await snapshot()));
+    expect(SaveGameSchema.safeParse(save).success).toBe(true);
+
+    const text = serializeSave(save);
+    const parsed = parseSaveFile(text);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) {
+      return;
+    }
+    const col = parsed.value.world.countries.COL;
+    if (!col) throw new Error("Falta COL en el guardado v2");
+    expect(col.regions).toEqual(save.world.countries.COL?.regions);
+    expect(col.regions?.[0]?.megaprojects).toEqual(
+      save.world.countries.COL?.regions?.[0]?.megaprojects,
+    );
+    expect(col.discretePolicies).toEqual(save.world.countries.COL?.discretePolicies);
+    expect(parsed.value.world.discretePolicies?.COL).toEqual(
+      save.world.discretePolicies?.COL,
+    );
+    expect(col.politicsV2).toEqual(save.world.countries.COL?.politicsV2);
+    expect(parsed.value.world.politicsV2?.COL).toEqual(save.world.politicsV2?.COL);
+    expect(col.cabinetV2).toEqual(save.world.countries.COL?.cabinetV2);
+    expect(parsed.value.world.cabinetV2?.COL).toEqual(save.world.cabinetV2?.COL);
+    expect(parsed.value.world.milestoneTick).toBe(480);
+    expect(parsed.value.world.endTick).toBe(9600);
+    expectEquivalentSave(parsed.value, save);
+
+    const firstClient = createSimulationClient({ inMemory: true });
+    await firstClient.loadSave(parsed.value);
+    const first = await firstClient.stepMonths({
+      count: 3,
       playerDecisions: { COL: {} },
     });
-    expect(resumed.world.tick).toBe(18);
     const secondClient = createSimulationClient({ inMemory: true });
     await secondClient.loadSave(parsed.value);
-    const resumedAgain = await secondClient.stepMonths({
-      count: 6,
+    const second = await secondClient.stepMonths({
+      count: 3,
       playerDecisions: { COL: {} },
     });
-    expect(resumed.world).toEqual(resumedAgain.world);
-    client.dispose();
+    expect(first.world.tick).toBe(6);
+    expect(first.world).toEqual(second.world);
+    expect(first.world.countries.COL?.regions).toEqual(col.regions);
+    firstClient.dispose();
     secondClient.dispose();
   });
 
-  it("hidrata law:<category> al migrar un legacy que no trae modificadores de ley", async () => {
-    await startGame("migracion-leyes-0-2-0");
-    act(() => state().setAutoPauseOnEvent(false));
-    await act(async () => {
-      await state().advanceMonths(1);
-    });
-    const current = makeSave(await snapshot());
-    const legacyRaw = JSON.parse(serializeSave(current)) as Record<string, unknown>;
-    legacyRaw.saveVersion = "0.2.0";
-    const legacyWorld = legacyRaw.world as Record<string, unknown>;
-    delete legacyWorld.eventFlags;
-    delete legacyWorld.scheduledChainEvents;
-    delete legacyWorld.resources;
-    delete legacyWorld.parliament;
-    delete legacyWorld.activeBill;
-    delete legacyWorld.cabinet;
-    delete (legacyWorld.global as Record<string, unknown>).resourcePrices;
-    const countries = legacyWorld.countries as Record<
-      string,
-      { structuralModifiers: Array<{ id: string }> }
-    >;
-    const customModifier = {
-      id: "legacy-custom-modifier",
-      name: "Lastre legado",
-      description: "Modificador no derivado de leyes",
-      severity: 0.25,
-      effects: { transport: 2 },
-      isRemovable: false,
+  it("rechaza datos corruptos en cualquiera de los bloques v2 y acepta los nuevos Game Over", async () => {
+    await startGame("capa1-corruptos-v2");
+    const base = withV2Blocks(makeSave(await snapshot()));
+    const expectRejected = (mutate: (copy: SaveGame) => void) => {
+      const copy = JSON.parse(JSON.stringify(base)) as SaveGame;
+      mutate(copy);
+      expect(SaveGameSchema.safeParse(copy).success).toBe(false);
+      expect(parseSaveFile(serializeSave(copy)).ok).toBe(false);
     };
-    for (const country of Object.values(countries)) {
-      country.structuralModifiers = country.structuralModifiers.filter(
-        (modifier) => !modifier.id.startsWith("law:"),
-      );
-    }
-    const legacyCol = countries.COL;
-    if (!legacyCol) throw new Error("Falta COL en el mundo legacy");
-    legacyCol.structuralModifiers.push(customModifier);
 
-    const parsed = parseSaveFile(JSON.stringify(legacyRaw));
-    expect(parsed.ok).toBe(true);
-    if (!parsed.ok) return;
-    const catalog = createDefaultReformCatalog();
-    const colParliament = parsed.value.world.parliament?.COL;
-    const migratedCol = parsed.value.world.countries.COL;
-    if (!colParliament || !migratedCol) throw new Error("Falta COL migrado");
-    const expectedCol = applyActiveLawModifiers(
-      legacyCol as unknown as Parameters<typeof applyActiveLawModifiers>[0],
-      colParliament.activeLaws,
-      catalog,
-    );
-    expect(migratedCol.structuralModifiers).toEqual(expectedCol.structuralModifiers);
-    expect(migratedCol.structuralModifiers).toContainEqual(customModifier);
-    expect(colParliament.activeLaws.education).toBe("edu_mixed");
-    for (const countryId of parsed.value.world.countryOrder) {
-      const activeLaws = parsed.value.world.parliament?.[countryId]?.activeLaws ?? {};
-      const modifiers = parsed.value.world.countries[countryId]?.structuralModifiers ?? [];
-      for (const category of Object.keys(activeLaws)) {
-        expect(modifiers.some((modifier) => modifier.id === `law:${category}`)).toBe(true);
-      }
-    }
+    expectRejected((copy) => {
+      (copy.world.countries.COL!.regions![0] as { traits: string[] }).traits = [
+        "not_a_trait",
+      ];
+    });
+    expectRejected((copy) => {
+      copy.world.countries.COL!.regions![0]!.megaprojects[0]!.progressPct = 101;
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.countries.COL!.regions![0]!, { extra: true });
+    });
+    expectRejected((copy) => {
+      copy.world.countries.COL!.regions![0]!.countryId = "ARG";
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.discretePolicies!.COL!, { taxLevel: "bogus" });
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.countries.COL!.discretePolicies!, { extra: true });
+    });
+    expectRejected((copy) => {
+      copy.world.discretePolicies!.COL!.cooldowns.taxLevel = -1;
+    });
+    expectRejected((copy) => {
+      copy.world.discretePolicies!.ZZZ = copy.world.discretePolicies!.COL!;
+    });
+    expectRejected((copy) => {
+      copy.world.politicsV2!.COL!.parties[0]!.seatShare = 0.1;
+    });
+    expectRejected((copy) => {
+      delete (copy.world.politicsV2!.COL!.enactedLaws as unknown as Record<string, unknown>)
+        .tax_structure;
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.politicsV2!.COL!.activeReform!, { extra: true });
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.countries.COL!.politicsV2!, { extra: true });
+    });
+    expectRejected((copy) => {
+      copy.world.politicsV2!.COL!.autocraticDrift = 150;
+    });
+    expectRejected((copy) => {
+      copy.world.politicsV2!.ZZZ = copy.world.politicsV2!.COL!;
+    });
+    expectRejected((copy) => {
+      copy.world.cabinetV2!.COL!.finance!.mandate = "austerity";
+    });
+    expectRejected((copy) => {
+      copy.world.cabinetV2!.COL!.finance!.minister.competence = 6;
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.cabinetV2!.COL!, { extra: true });
+    });
+    expectRejected((copy) => {
+      Object.assign(copy.world.countries.COL!.cabinetV2!, { extra: true });
+    });
+    expectRejected((copy) => {
+      copy.world.cabinetV2!.ZZZ = copy.world.cabinetV2!.COL!;
+    });
+    expectRejected((copy) => {
+      copy.world.milestoneTick = 0;
+    });
+    expectRejected((copy) => {
+      copy.world.endTick = 1.5;
+    });
+
+    const anarchy = JSON.parse(JSON.stringify(base)) as SaveGame;
+    anarchy.world.gameStatus = {
+      status: "anarchy_civil_war",
+      cause: "anarchy_civil_war",
+      tick: 50,
+    };
+    expect(SaveGameSchema.safeParse(anarchy).success).toBe(true);
+    const collapse = JSON.parse(JSON.stringify(base)) as SaveGame;
+    collapse.world.gameStatus = {
+      status: "economic_collapse",
+      cause: "economic_collapse",
+      tick: 60,
+    };
+    expect(SaveGameSchema.safeParse(collapse).success).toBe(true);
   });
 });
 
 describe("SaveGameSchema", () => {
-  it("serializa y deserializa v0.4.0 con recursos, parlamento, proyecto activo, gabinete y precios", async () => {
+  it("serializa y deserializa v2.0.0 con recursos, parlamento, proyecto activo, gabinete y precios", async () => {
     await startGame("esquema-5-3");
     await act(async () => {
       await state().advanceMonths(1);
@@ -527,8 +651,8 @@ describe("SaveGameSchema", () => {
       throw new Error("Falta Colombia en la partida de prueba.");
     }
 
-    expect(save.saveVersion).toBe("0.4.0");
-    expect(SAVE_VERSION).toBe("0.4.0");
+    expect(save.saveVersion).toBe("2.0.0");
+    expect(SAVE_VERSION).toBe("2.0.0");
     expect(save.world.week).toBeGreaterThanOrEqual(1);
     expect(save.world.week).toBeLessThanOrEqual(4);
     expect(save.world.difficulty).toBe("standard");
@@ -574,7 +698,8 @@ describe("SaveGameSchema", () => {
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) {
       expect(parsed.error).toMatch(/0\.1\.0/);
-      expect(parsed.error).toMatch(/no son compatibles/i);
+      expect(parsed.error).toMatch(/prototipo 2022/i);
+      expect(parsed.error).toMatch(/incompatible/i);
     }
 
     expect(SaveGameSchema.safeParse({ ...save, world: { ...save.world, week: 5 } }).success).toBe(
@@ -723,7 +848,7 @@ describe("SaveGameSchema", () => {
     expect(SaveGameSchema.safeParse({ ...save, playerCountryId: "RDM" }).success).toBe(false);
   });
 
-  it("rechaza guardados 0.4.0 incompletos aunque los esquemas tengan defaults", async () => {
+  it("rechaza guardados v2.0.0 incompletos aunque los esquemas tengan defaults", async () => {
     await startGame();
     const save = makeSave(await snapshot());
     const clone = () => JSON.parse(JSON.stringify(save)) as SaveGame;
@@ -961,6 +1086,27 @@ describe("almacenamiento local", () => {
     expect(auto.ok).toBe(true);
     if (auto.ok) {
       expect(auto.value.world.tick).toBe(3);
+    }
+  });
+
+  it("rechaza guardados legacy en localStorage sin lanzar excepciones ni corromper los demás espacios", async () => {
+    await startGame();
+    const save = makeSave(await snapshot());
+    expect(saveToSlot(1, save).ok).toBe(true);
+    for (const version of ["0.2.0", "0.3.0", "0.4.0"]) {
+      localStorage.setItem(slotKey(2), JSON.stringify({ ...save, saveVersion: version }));
+      expect(() => listSaveSlots()).not.toThrow();
+      expect(listSaveSlots()[1]?.meta).toBeNull();
+      const loaded = loadFromSlot(2);
+      expect(loaded.ok).toBe(false);
+      if (!loaded.ok) {
+        expect(loaded.error).toContain(version);
+        expect(loaded.error).toMatch(/prototipo 2022/i);
+        expect(loaded.error).toContain("v2.0.0");
+      }
+      const intact = loadFromSlot(1);
+      expect(intact.ok).toBe(true);
+      if (intact.ok) expectEquivalentSave(intact.value, save);
     }
   });
 
@@ -1558,4 +1704,39 @@ describe("IndexedDbSaveAdapter", () => {
       });
     }
   });
+  it("preserva los bloques v2 en IndexedDB y rechaza un slot legacy sin corromper los demás", async () => {
+    await startGame("indexeddb-v2");
+    const save = withV2Blocks(makeSave(await snapshot()));
+    adapterDbCounter += 1;
+    const dbName = `victoria_saves_test_${adapterDbCounter}`;
+    const adapter = new IndexedDbSaveAdapter({ dbName });
+    expect(await adapter.saveSlot(1, save)).toEqual({ ok: true, value: undefined });
+    expect(await adapter.saveSlot(2, save)).toEqual({ ok: true, value: undefined });
+
+    const loaded = await adapter.loadSlot(1);
+    expect(loaded.ok).toBe(true);
+    if (loaded.ok) {
+      expectEquivalentSave(loaded.value, save);
+      expect(loaded.value.world.countries.COL?.regions?.[0]?.megaprojects).toEqual(
+        save.world.countries.COL?.regions?.[0]?.megaprojects,
+      );
+    }
+
+    await writeRawPayload(dbName, "2", JSON.stringify({ ...save, saveVersion: "0.4.0" }));
+    const slots = await adapter.listSlots();
+    expect(slots[0]?.meta?.tick).toBe(save.world.tick);
+    expect(slots[1]?.meta?.tick).toBe(save.world.tick);
+    const legacy = await adapter.loadSlot(2);
+    expect(legacy.ok).toBe(false);
+    if (!legacy.ok) {
+      expect(legacy.error).toMatch(/prototipo 2022/i);
+      expect(legacy.error).toContain("0.4.0");
+      expect(legacy.error).toContain("v2.0.0");
+    }
+    const intact = await adapter.loadSlot(1);
+    expect(intact.ok).toBe(true);
+    if (intact.ok) expectEquivalentSave(intact.value, save);
+    expect((await adapter.deleteSlot(2)).ok).toBe(true);
+    expect((await adapter.loadSlot(2)).ok).toBe(false);
+  }, 30_000);
 });
