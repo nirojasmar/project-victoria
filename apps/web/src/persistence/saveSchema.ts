@@ -2,10 +2,12 @@ import { z } from "zod";
 import {
   ActiveBillSchema,
   CabinetStateSchema,
+  CabinetStateV2Schema,
   CountryCrisesStateSchema,
   CountryResourcesStateSchema,
   CountrySecuritySchema,
   DifficultyLevelSchema,
+  DiscretePoliciesStateSchema,
   ENGINE_CONFIG,
   GameOverStateSchema,
   InboxMessageSchema,
@@ -13,7 +15,9 @@ import {
   MINISTRY_IDS,
   ParliamentStateSchema,
   PendingInteractiveEventSchema,
+  PoliticsV2StateSchema,
   RESOURCE_IDS,
+  RegionsRuntimeListSchema,
   ResourceEndowmentMapSchema,
   ResourcePolicyMapSchema,
   ResourcePriceMapSchema,
@@ -22,30 +26,23 @@ import {
   StructuralModifierSchema,
   applyActiveLawModifiers,
   createDefaultReformCatalog,
-  createDefaultResourceCatalogMap,
-  createDefaultResourcePolicyMap,
-  createDefaultResourcePriceMap,
-  createInitialResourceStates,
-  createResourceEndowmentMap,
-  type HistorySeries,
   type CountryRuntimeState,
+  type HistorySeries,
   type MonthlyReport,
   type RngState,
-  type SectorGdpBillions,
-  type TrackedMetric,
   type SimulationMode,
+  type TrackedMetric,
   type WorldGlobalHistorySeries,
   type WorldHistorySeries,
   type WorldMonthlyReport,
   type WorldState,
 } from "@victoria/engine";
-import { getCountryProfile } from "../lib/countryCatalog";
 import type { SimulationSavePayload } from "../worker/protocol";
 
-export const SAVE_VERSION = "0.4.0";
+export const SAVE_VERSION = "2.0.0";
 
-/** Versiones que se importan aplicando una migración de solo lectura. */
-const LEGACY_SAVE_VERSIONS = ["0.2.0", "0.3.0"] as const;
+/** Guardados del prototipo 2022 (0.1.x–0.4.x), incompatibles con NeoWorld v2. */
+const LEGACY_PROTOTYPE_VERSION_PATTERN = /^0\.[1-4]\./;
 
 /** Cifras significativas a las que se cuantifican las series históricas (4 mantiene el guardado de 120 meses bajo 350 KB). */
 const QUANTIZE_DIGITS = 4;
@@ -241,6 +238,42 @@ function isCabinetEntry(value: unknown): boolean {
   return CabinetStateSchema.safeParse(value).success;
 }
 
+/** Bloques v2 opcionales de Capa 1: ausentes en Ola 0, estrictos si aparecen. */
+function hasValidCountryV2Blocks(country: Record<string, unknown>, countryId: string): boolean {
+  if (country.regions !== undefined) {
+    if (
+      !Array.isArray(country.regions) ||
+      !RegionsRuntimeListSchema.safeParse(country.regions).success
+    ) {
+      return false;
+    }
+    for (const region of country.regions) {
+      if (!isRecord(region) || region.countryId !== countryId) {
+        return false;
+      }
+    }
+  }
+  if (
+    country.discretePolicies !== undefined &&
+    !DiscretePoliciesStateSchema.safeParse(country.discretePolicies).success
+  ) {
+    return false;
+  }
+  if (
+    country.politicsV2 !== undefined &&
+    !PoliticsV2StateSchema.safeParse(country.politicsV2).success
+  ) {
+    return false;
+  }
+  if (
+    country.cabinetV2 !== undefined &&
+    !CabinetStateV2Schema.safeParse(country.cabinetV2).success
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /** Validación estructural del mundo: suficiente para rechazar archivos corruptos sin duplicar todo el modelo. */
 export function isWorldState(value: unknown): value is WorldState {
   if (!isRecord(value)) {
@@ -347,17 +380,49 @@ export function isWorldState(value: unknown): value is WorldState {
       Array.isArray(country.journalEntries) &&
       country.journalEntries.every(
         (entry) => JournalEntrySchema.safeParse(entry).success,
-      )
+      ) &&
+      hasValidCountryV2Blocks(country, id as string)
     );
   });
   if (!orderValid) {
     return false;
+  }
+  for (const key of ["milestoneTick", "endTick"] as const) {
+    const tick = value[key];
+    if (tick !== undefined && (!Number.isInteger(tick) || (tick as number) <= 0)) {
+      return false;
+    }
   }
   const knownCountryIds = new Set(value.countryOrder as string[]);
   const isKnownCountry = (countryId: unknown): boolean =>
     typeof countryId === "string" &&
     knownCountryIds.has(countryId) &&
     isRecord(countries[countryId]);
+  const isCountryScopedRecord = (
+    record: unknown,
+    validate: (entry: unknown) => boolean,
+  ): boolean =>
+    record === undefined ||
+    (isRecord(record) &&
+      Object.entries(record).every(
+        ([countryId, entry]) => isKnownCountry(countryId) && validate(entry),
+      ));
+  if (
+    !isCountryScopedRecord(
+      value.discretePolicies,
+      (entry) => DiscretePoliciesStateSchema.safeParse(entry).success,
+    ) ||
+    !isCountryScopedRecord(
+      value.politicsV2,
+      (entry) => PoliticsV2StateSchema.safeParse(entry).success,
+    ) ||
+    !isCountryScopedRecord(
+      value.cabinetV2,
+      (entry) => CabinetStateV2Schema.safeParse(entry).success,
+    )
+  ) {
+    return false;
+  }
   const resources = value.resources;
   const parliament = value.parliament;
   const activeBill = value.activeBill;
@@ -1115,7 +1180,7 @@ function expandCompactWorldLawModifiers(world: unknown): unknown {
 }
 
 /**
- * Serializa un guardado en formato compacto v0.4.0. Se cuantifican las series
+ * Serializa un guardado en formato compacto v2.0.0. Se cuantifican las series
  * históricas y se omiten los modificadores de leyes activas derivables del
  * catálogo; `rngState` se mantiene intacto.
  */
@@ -1173,114 +1238,6 @@ function expandCompactCausalLog(value: unknown): unknown {
   });
 }
 
-function profileInitialSectorGdp(
-  profile: ReturnType<typeof getCountryProfile>,
-): SectorGdpBillions {
-  if (!profile) {
-    return { agriculture: 0, oilAndMining: 0, industry: 0, services: 0, technology: 0 };
-  }
-  const { gdpBillionsUsd, sectors } = profile.economy;
-  const totalShare =
-    sectors.agriculture +
-    sectors.oilAndMining +
-    sectors.industry +
-    sectors.services +
-    sectors.technology;
-  if (!(totalShare > 0)) {
-    return { agriculture: 0, oilAndMining: 0, industry: 0, services: 0, technology: 0 };
-  }
-  const gdpPerShare = gdpBillionsUsd / totalShare;
-  return {
-    agriculture: sectors.agriculture * gdpPerShare,
-    oilAndMining: sectors.oilAndMining * gdpPerShare,
-    industry: sectors.industry * gdpPerShare,
-    services: sectors.services * gdpPerShare,
-    technology: sectors.technology * gdpPerShare,
-  };
-}
-
-/** Hidrata los bloques de Fase 4 que un mundo v0.3.0 no guardaba. */
-function hydrateLegacyWorldV040(world: Record<string, unknown>): Record<string, unknown> {
-  const countryOrder = Array.isArray(world.countryOrder)
-    ? world.countryOrder.filter((id): id is string => typeof id === "string")
-    : [];
-  const resources: Record<string, unknown> = {};
-  const parliament: Record<string, unknown> = {};
-  const activeBill: Record<string, unknown> = {};
-  const cabinet: Record<string, unknown> = {};
-  const resourceCatalog = createDefaultResourceCatalogMap();
-  const reformCatalog = createDefaultReformCatalog();
-  const countries: unknown = isRecord(world.countries) ? { ...world.countries } : world.countries;
-  for (const id of countryOrder) {
-    const profile = getCountryProfile(id);
-    const electionIntervalWeeks = profile?.electionIntervalWeeks ?? 192;
-    const endowments = createResourceEndowmentMap(profile?.initialResourceEndowments);
-    const activeLaws = { ...(profile?.initialLaws ?? {}) };
-    resources[id] = {
-      policies: createDefaultResourcePolicyMap(),
-      endowments,
-      states: createInitialResourceStates(
-        profileInitialSectorGdp(profile),
-        endowments,
-        resourceCatalog,
-        ENGINE_CONFIG,
-      ),
-    };
-    parliament[id] = {
-      regimeType: profile?.regimeType ?? "democracy",
-      hasUpperChamber: profile?.hasUpperChamber ?? false,
-      electionIntervalWeeks,
-      weeksUntilElection: electionIntervalWeeks > 0 ? electionIntervalWeeks : 0,
-      factions: (profile?.factions ?? []).map((faction) => ({
-        ...faction,
-        ideology: { ...faction.ideology },
-      })),
-      activeLaws,
-    };
-    cabinet[id] = {};
-    if (isRecord(countries) && isRecord(countries[id])) {
-      countries[id] = applyActiveLawModifiers(
-        countries[id] as unknown as CountryRuntimeState,
-        activeLaws,
-        reformCatalog,
-      );
-    }
-  }
-  const legacyWorld = { ...world };
-  delete legacyWorld.lawModifierLayout;
-  return {
-    ...legacyWorld,
-    ...(isRecord(countries) ? { countries } : {}),
-    global: isRecord(world.global)
-      ? { ...world.global, resourcePrices: createDefaultResourcePriceMap() }
-      : world.global,
-    resources,
-    parliament,
-    activeBill,
-    cabinet,
-  };
-}
-
-function migrateLegacySave(save: Record<string, unknown>): Record<string, unknown> {
-  let world = save.world;
-  if (save.saveVersion === "0.2.0" && isRecord(world)) {
-    // v0.2.0 no incluía el estado de cadenas: se rellena con valores neutros.
-    const countryOrder = Array.isArray(world.countryOrder)
-      ? world.countryOrder.filter((id): id is string => typeof id === "string")
-      : [];
-    world = {
-      eventFlags: Object.fromEntries(countryOrder.map((id) => [id, [] as string[]])),
-      scheduledChainEvents: [],
-      ...world,
-    };
-  }
-  return {
-    ...save,
-    saveVersion: SAVE_VERSION,
-    world: isRecord(world) ? hydrateLegacyWorldV040(world) : world,
-  };
-}
-
 export type SaveFileResult =
   | { ok: true; value: SaveGame }
   | { ok: false; error: string };
@@ -1303,21 +1260,18 @@ export function parseSaveFile(text: string): SaveFileResult {
     (parsed as { saveVersion?: unknown }).saveVersion !== SAVE_VERSION
   ) {
     const version = (parsed as { saveVersion?: unknown }).saveVersion;
-    if (!LEGACY_SAVE_VERSIONS.includes(version as (typeof LEGACY_SAVE_VERSIONS)[number])) {
+    if (typeof version === "string" && LEGACY_PROTOTYPE_VERSION_PATTERN.test(version)) {
       return {
         ok: false,
-        error: `El guardado usa la versión ${String(
-          version,
-        )}; esta app requiere ${SAVE_VERSION}. Los guardados de versiones anteriores, como v0.1.0, no son compatibles.`,
+        error: `El guardado usa la versión ${version} del prototipo 2022, incompatible con NeoWorld v${SAVE_VERSION}.`,
       };
     }
-    if (!isRecord(parsed)) {
-      return {
-        ok: false,
-        error: "El archivo no es un guardado válido o está dañado.",
-      };
-    }
-    parsed = migrateLegacySave(parsed);
+    return {
+      ok: false,
+      error: `El guardado usa la versión ${String(
+        version,
+      )}; esta app requiere NeoWorld v${SAVE_VERSION}. Los guardados de versiones anteriores no son compatibles.`,
+    };
   }
   if (isRecord(parsed)) {
     parsed = expandCompactSave(parsed);

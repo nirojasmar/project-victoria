@@ -234,12 +234,12 @@ describe("flujo completo de juego", () => {
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
     expect(screen.getByTestId("mode-badge")).toHaveTextContent("Sandbox");
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Ene 2022 · S1 · Semana 0/480",
+      "Ene 2000 · S1 · Semana 0/480",
     );
     for (const label of KPI_LABELS) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(8);
+    expect(screen.getAllByText("Ene 2000 · sin comparativa")).toHaveLength(8);
   });
 
   it("selecciona dificultad, admite entrada numérica exacta y avanza una semana", async () => {
@@ -365,13 +365,13 @@ describe("flujo completo de juego", () => {
     expect(world.countries.COL?.economy.centralBankRate).toBeCloseTo(0.2, 10);
     expect(world.countries.COL?.fiscal.budgetPctGdp.infrastructure).toBeCloseTo(0.4, 10);
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Mar 2022 · S1 · Semana 8/480",
+      "Mar 2000 · S1 · Semana 8/480",
     );
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Energía" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByText(/Estado inicial de enero 2022/)).toBeNull();
+    expect(within(dialog).queryByText(/Estado inicial de enero 2000/)).toBeNull();
     expect(within(dialog).getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
   });
 
@@ -445,7 +445,7 @@ describe("flujo completo de juego", () => {
         "2026-01-01T00:00:00.000Z",
       );
       expect(SaveGameSchema.safeParse(save).success).toBe(true);
-      expect(save.saveVersion).toBe("0.4.0");
+      expect(save.saveVersion).toBe("2.0.0");
       expect(save.world.difficulty).toBe("standard");
       expect(save.world.week).toBeGreaterThanOrEqual(1);
       expect(save.world.week).toBeLessThanOrEqual(4);
@@ -757,7 +757,7 @@ describe("flujo completo de juego", () => {
   );
 
   it(
-    "flujo integral v0.3: recursos, reforma, ministro IA, guardado v0.4.0 y determinismo tras recarga",
+    "flujo integral Capa 1: recursos, reforma, ministro IA, guardado v2.0.0 y determinismo tras recarga",
     async () => {
       const seed = "flujo-integral-v0-3";
       await defaultSaveAdapter.deleteSlot(1);
@@ -877,7 +877,7 @@ describe("flujo completo de juego", () => {
         ).toBeGreaterThan(0),
       );
 
-      // 4. Guardar en IndexedDB v0.4.0, continuar como referencia, recargar y
+      // 4. Guardar en IndexedDB v2.0.0, continuar como referencia, recargar y
       // verificar determinismo exacto.
       fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
       const dialog = await screen.findByRole("dialog", { name: "Guardar partida" });
@@ -890,9 +890,9 @@ describe("flujo completo de juego", () => {
       );
       const stored = await defaultSaveAdapter.loadSlot(1);
       expect(stored.ok).toBe(true);
-      if (!stored.ok) throw new Error("El guardado v0.4.0 no se pudo leer");
-      expect(stored.value.saveVersion).toBe("0.4.0");
-      expect(SAVE_VERSION).toBe("0.4.0");
+      if (!stored.ok) throw new Error("El guardado v2.0.0 no se pudo leer");
+      expect(stored.value.saveVersion).toBe("2.0.0");
+      expect(SAVE_VERSION).toBe("2.0.0");
       expect(SaveGameSchema.safeParse(stored.value).success).toBe(true);
       fireEvent.click(within(dialog).getByRole("button", { name: "Cerrar" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

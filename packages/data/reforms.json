@@ -1,247 +1,421 @@
 [
   {
-    "id": "edu_public_universal",
-    "category": "education",
-    "name": "Educación Pública Universal",
-    "description": "Financiación pública amplia y gratuita. Mejora la estabilidad y la formación del capital humano a costa de mayor carga fiscal y menor atractivo para la inversión privada.",
-    "ideologyTarget": { "economic": -0.5, "institutional": -0.2 },
+    "id": "tax_indirect_regressive",
+    "category": "tax_structure",
+    "name": "Estructura Indirecta / Regresiva",
+    "description": "Concentra la carga tributaria en el consumo (IVA) y reduce impuestos directos. Protege la inversión empresarial, pero encarece el consumo popular y reduce la cohesión social.",
+    "ideologyTarget": { "economic": 0.45, "institutional": 0.1 },
     "effects": {
-      "gdpGrowthAnnual": 0.001,
-      "stability": 1.5,
+      "investmentClimate": 1.5,
       "taxCollection": 0.003,
-      "investmentClimate": -1.0
+      "inflationAnnual": 0.003,
+      "stability": -1.5
     },
-    "baseWeeksPerStage": 5
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1.05,
+    "megaprojectCostMultiplier": 1
   },
   {
-    "id": "edu_mixed",
-    "category": "education",
-    "name": "Sistema Educativo Mixto",
-    "description": "Combina financiación pública con provisión privada concertada. Trade-off moderado que preserva estabilidad y atractivo inversor sin cambios bruscos.",
+    "id": "tax_mixed_balanced",
+    "category": "tax_structure",
+    "name": "Estructura Tributaria Mixta",
+    "description": "Equilibra renta personal, utilidades corporativas y consumo sin distorsiones extremas sobre la formalidad o el capital.",
     "ideologyTarget": { "economic": 0.0, "institutional": 0.0 },
     "effects": {
-      "investmentClimate": 0.5,
-      "gdpGrowthAnnual": 0.0005,
-      "stability": 0.5,
-      "taxCollection": 0.001
-    },
-    "baseWeeksPerStage": 4
-  },
-  {
-    "id": "edu_market_vouchers",
-    "category": "education",
-    "name": "Vales y Elección Escolar",
-    "description": "Subvenciones portables y competencia entre centros. Favorece la inversión y la eficiencia, pero reduce la recaudación y puede aumentar la desigualdad.",
-    "ideologyTarget": { "economic": 0.6, "institutional": 0.3 },
-    "effects": {
-      "investmentClimate": 1.5,
-      "gdpGrowthAnnual": 0.001,
-      "taxCollection": -0.004,
-      "stability": -0.5
-    },
-    "baseWeeksPerStage": 5
-  },
-  {
-    "id": "health_public_universal",
-    "category": "health",
-    "name": "Salud Universal Pública",
-    "description": "Cobertura sanitaria universal financiada con impuestos. Refuerza la estabilidad social y la recaudación, pero exige gasto público e inversión privada contenida.",
-    "ideologyTarget": { "economic": -0.55, "institutional": -0.15 },
-    "effects": {
-      "stability": 2.0,
-      "investmentClimate": -1.0,
-      "taxCollection": 0.003,
-      "gdpGrowthAnnual": 0.0005
-    },
-    "baseWeeksPerStage": 6
-  },
-  {
-    "id": "health_mixed",
-    "category": "health",
-    "name": "Sistema Mixto",
-    "description": "Aseguramiento público con seguros privados complementarios. Equilibrio entre cobertura, coste fiscal y contención de precios.",
-    "ideologyTarget": { "economic": 0.05, "institutional": 0.05 },
-    "effects": {
-      "stability": 0.8,
-      "investmentClimate": 0.3,
       "taxCollection": 0.001,
-      "inflationAnnual": -0.002
+      "investmentClimate": 0.5,
+      "stability": 0.5
     },
-    "baseWeeksPerStage": 4
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 8,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1,
+    "megaprojectCostMultiplier": 1
   },
   {
-    "id": "health_private_insured",
-    "category": "health",
-    "name": "Seguros Privados Regulados",
-    "description": "Aseguramiento privado con regulación mínima. Estimula la inversión y alivia el gasto público, pero presiona los precios y debilita la cohesión social.",
-    "ideologyTarget": { "economic": 0.65, "institutional": 0.25 },
+    "id": "tax_progressive_direct",
+    "category": "tax_structure",
+    "name": "Estructura Progresiva",
+    "description": "Eleva la tributación directa sobre rentas altas y grandes capitales, aliviando el consumo masivo. Refuerza estabilidad y recaudación, a costa de moderar el desarrollo privado.",
+    "ideologyTarget": { "economic": -0.55, "institutional": -0.1 },
     "effects": {
-      "investmentClimate": 1.5,
-      "inflationAnnual": 0.005,
+      "taxCollection": 0.005,
+      "stability": 2.0,
+      "investmentClimate": -1.5
+    },
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 12,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 0.92,
+    "megaprojectCostMultiplier": 1
+  },
+  {
+    "id": "tax_pro_corporate_investment",
+    "category": "tax_structure",
+    "name": "Pro-Inversión Corporativa",
+    "description": "Recorta el impuesto corporativo para atraer capital productivo y acelerar la expansión privada, reduciendo el margen fiscal del Estado.",
+    "ideologyTarget": { "economic": 0.7, "institutional": 0.15 },
+    "effects": {
+      "investmentClimate": 2.5,
+      "gdpGrowthAnnual": 0.002,
+      "taxCollection": -0.006,
       "stability": -1.0
     },
-    "baseWeeksPerStage": 5
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 12,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1.18,
+    "megaprojectCostMultiplier": 1.05
   },
   {
-    "id": "labor_flexibilization",
-    "category": "labor",
-    "name": "Flexibilización Laboral",
-    "description": "Reduce costes de despido y amplía la contratación temporal. Mejora la inversión y el crecimiento, a cambio de menor protección y estabilidad.",
-    "ideologyTarget": { "economic": 0.6, "institutional": 0.1 },
+    "id": "labor_informal_tolerated",
+    "category": "labor_regime",
+    "name": "Informalidad Tolerada",
+    "description": "Baja fiscalización laboral que amortigua el desempleo abierto a costa de baja recaudación contributiva y menor productividad urbana.",
+    "ideologyTarget": { "economic": 0.2, "institutional": -0.2 },
     "effects": {
-      "investmentClimate": 1.5,
-      "gdpGrowthAnnual": 0.0015,
-      "stability": -1.2
+      "taxCollection": -0.006,
+      "stability": -0.5,
+      "gdpGrowthAnnual": -0.001
     },
-    "baseWeeksPerStage": 5
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 8,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 0.95,
+    "megaprojectCostMultiplier": 0.95
+  },
+  {
+    "id": "labor_flexible_market",
+    "category": "labor_regime",
+    "name": "Régimen Laboral Flexible",
+    "description": "Reduce costos de contratación y despido, acelera la creación de empleo formal y la inversión privada, pero aumenta la sensibilidad del desempleo y tensiona sindicatos.",
+    "ideologyTarget": { "economic": 0.65, "institutional": 0.1 },
+    "effects": {
+      "investmentClimate": 2.0,
+      "gdpGrowthAnnual": 0.002,
+      "stability": -1.5
+    },
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 12,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1.15,
+    "megaprojectCostMultiplier": 0.98
   },
   {
     "id": "labor_standard_protection",
-    "category": "labor",
-    "name": "Protección Estándar",
-    "description": "Mantiene indemnizaciones y negociación colectiva. Refuerza la estabilidad social, con costes de inversión y cierta rigidez de precios.",
-    "ideologyTarget": { "economic": -0.35, "institutional": 0.0 },
+    "category": "labor_regime",
+    "name": "Protección Laboral Estándar",
+    "description": "Equilibrio convencional entre derechos laborales, cotizaciones sociales y flexibilidad empresarial.",
+    "ideologyTarget": { "economic": -0.1, "institutional": 0.0 },
     "effects": {
-      "stability": 1.2,
-      "investmentClimate": -0.5,
-      "inflationAnnual": 0.002
-    },
-    "baseWeeksPerStage": 4
-  },
-  {
-    "id": "labor_formalization_incentives",
-    "category": "labor",
-    "name": "Formalización Incentivada",
-    "description": "Incentivos fiscales a la contratación formal y simplificación administrativa. Aumenta la recaudación y la inversión con un impacto social moderado.",
-    "ideologyTarget": { "economic": 0.05, "institutional": -0.1 },
-    "effects": {
-      "taxCollection": 0.004,
-      "investmentClimate": 0.8,
-      "stability": 0.4,
-      "inflationAnnual": -0.001
-    },
-    "baseWeeksPerStage": 4
-  },
-  {
-    "id": "tax_progressive",
-    "category": "tax_system",
-    "name": "Tributación Progresiva",
-    "description": "Tipos marginales altos para rentas y patrimonios elevados. Mejora la recaudación y la estabilidad, pero penaliza la inversión privada.",
-    "ideologyTarget": { "economic": -0.5, "institutional": -0.1 },
-    "effects": {
-      "taxCollection": 0.004,
       "stability": 1.0,
-      "investmentClimate": -1.2
+      "taxCollection": 0.002
     },
-    "baseWeeksPerStage": 5
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1,
+    "megaprojectCostMultiplier": 1
   },
   {
-    "id": "tax_balanced_mixed",
-    "category": "tax_system",
-    "name": "Sistema Tributario Mixto",
-    "description": "Equilibrio entre impuestos directos e indirectos con tipos moderados. Mantiene la recaudación y la inversión sin grandes redistribuciones.",
-    "ideologyTarget": { "economic": 0.05, "institutional": 0.05 },
+    "id": "labor_union_concertation",
+    "category": "labor_regime",
+    "name": "Concertación Sindical",
+    "description": "Negociación colectiva sectorial y cogestión laboral. Eleva la paz social y los salarios formales, pero introduce rigidez y presiones de costos.",
+    "ideologyTarget": { "economic": -0.6, "institutional": -0.15 },
     "effects": {
-      "taxCollection": 0.001,
-      "investmentClimate": 0.3,
-      "stability": 0.2
+      "stability": 2.5,
+      "taxCollection": 0.004,
+      "investmentClimate": -1.2,
+      "inflationAnnual": 0.003
     },
-    "baseWeeksPerStage": 4
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 14,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 0.9,
+    "megaprojectCostMultiplier": 1.08
   },
   {
-    "id": "tax_flat_low",
-    "category": "tax_system",
-    "name": "Impuesto Plano Bajo",
-    "description": "Tipo único reducido para atraer inversión y actividad. Estimula la inversión, pero erosiona la recaudación y la cohesión social.",
-    "ideologyTarget": { "economic": 0.7, "institutional": 0.35 },
+    "id": "monetary_independent_cb",
+    "category": "monetary_institution",
+    "name": "Banco Central Independiente",
+    "description": "La autoridad monetaria fija automáticamente la postura según inflación y actividad. Reduce la prima de riesgo y ancla precios, pero bloquea el control manual del Ejecutivo.",
+    "ideologyTarget": { "economic": 0.35, "institutional": -0.3 },
     "effects": {
       "investmentClimate": 2.0,
-      "taxCollection": -0.008,
-      "stability": -0.8
+      "inflationAnnual": -0.004,
+      "stability": 1.0
     },
-    "baseWeeksPerStage": 6
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 14,
+    "requiresSupermajority": true,
+    "locksMonetaryStance": true,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": -10,
+    "privateDevSpeedMultiplier": 1.08,
+    "megaprojectCostMultiplier": 1
   },
   {
-    "id": "trade_open",
-    "category": "trade_regime",
-    "name": "Comercio Abierto",
-    "description": "Aranceles bajos y libre circulación de bienes y capitales. Impulsa el crecimiento y contiene la inflación, con mayor exposición y menor estabilidad.",
-    "ideologyTarget": { "economic": 0.6, "institutional": -0.1 },
+    "id": "monetary_dual_mandate",
+    "category": "monetary_institution",
+    "name": "Mandato Dual Coordinado",
+    "description": "El Ejecutivo coordina con el banco central la postura monetaria equilibrando inflación y empleo, con ligera prima de riesgo frente a la independencia plena.",
+    "ideologyTarget": { "economic": -0.1, "institutional": 0.0 },
     "effects": {
-      "gdpGrowthAnnual": 0.002,
-      "investmentClimate": 1.2,
-      "inflationAnnual": -0.003,
-      "stability": -0.3
+      "gdpGrowthAnnual": 0.001,
+      "investmentClimate": 0.5
     },
-    "baseWeeksPerStage": 4
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1,
+    "megaprojectCostMultiplier": 1
   },
   {
-    "id": "trade_managed",
-    "category": "trade_regime",
-    "name": "Comercio Gestionado",
-    "description": "Apertura selectiva con acuerdos comerciales y aranceles moderados. Equilibra competitividad, recaudación y protección de sectores clave.",
-    "ideologyTarget": { "economic": 0.05, "institutional": 0.1 },
+    "id": "monetary_executive_subordinated",
+    "category": "monetary_institution",
+    "name": "Banco Central Subordinado al Ejecutivo",
+    "description": "Control total de la política monetaria por el gobierno. Permite estímulos agresivos sin restricciones, pero dispara la prima de riesgo y acelera la deriva autocrática.",
+    "ideologyTarget": { "economic": -0.45, "institutional": 0.7 },
     "effects": {
-      "investmentClimate": 0.4,
-      "taxCollection": 0.002,
-      "stability": 0.4,
-      "inflationAnnual": 0.001
+      "investmentClimate": -3.0,
+      "inflationAnnual": 0.012,
+      "stability": -2.0
     },
-    "baseWeeksPerStage": 4
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 14,
+    "requiresSupermajority": true,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 20,
+    "privateDevSpeedMultiplier": 0.88,
+    "megaprojectCostMultiplier": 0.95
   },
   {
-    "id": "trade_protective",
-    "category": "trade_regime",
-    "name": "Protección Estratégica",
-    "description": "Aranceles altos y sustitución de importaciones. Protege la producción local y la recaudación, pero encarece precios y frena inversión y crecimiento.",
-    "ideologyTarget": { "economic": -0.35, "institutional": 0.45 },
+    "id": "energy_fossil_priority",
+    "category": "energy_doctrine",
+    "name": "Doctrina Fósil Prioritaria",
+    "description": "Prioriza hidrocarburos y generación térmica barata a corto plazo. Reduce costos industriales inmediatos, pero eleva la exposición a shocks petroleros.",
+    "ideologyTarget": { "economic": 0.4, "institutional": 0.2 },
     "effects": {
-      "investmentClimate": -1.0,
-      "stability": 0.5,
-      "taxCollection": 0.003,
-      "gdpGrowthAnnual": -0.0015,
-      "inflationAnnual": 0.004
+      "gdpGrowthAnnual": 0.0015,
+      "inflationAnnual": -0.002,
+      "stability": -0.5
     },
-    "baseWeeksPerStage": 5
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 8,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1.03,
+    "megaprojectCostMultiplier": 0.95
   },
   {
-    "id": "justice_restorative",
-    "category": "security_justice",
-    "name": "Justicia Restaurativa",
-    "description": "Enfoque en mediación, rehabilitación y garantías procesales. Mejora la seguridad y la estabilidad a largo plazo con menor inversión en infraestructura.",
-    "ideologyTarget": { "economic": -0.25, "institutional": -0.3 },
-    "effects": {
-      "securityIndex": 1.5,
-      "stability": 1.0,
-      "investmentClimate": 0.3,
-      "taxCollection": -0.001
-    },
-    "baseWeeksPerStage": 5
-  },
-  {
-    "id": "justice_standard",
-    "category": "security_justice",
-    "name": "Ordenamiento Estándar",
-    "description": "Marco penal y policial convencional sin reformas profundas. Mantiene la seguridad y la estabilidad con costes moderados.",
+    "id": "energy_mixed_transition",
+    "category": "energy_doctrine",
+    "name": "Transición Energética Mixta",
+    "description": "Combina respaldo fósil con inversión gradual en hidroeléctrica y gas natural para equilibrar seguridad energética y costos.",
     "ideologyTarget": { "economic": 0.0, "institutional": 0.0 },
     "effects": {
-      "securityIndex": 0.5,
-      "stability": 0.2
+      "investmentClimate": 0.5,
+      "stability": 0.5
     },
-    "baseWeeksPerStage": 4
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1,
+    "megaprojectCostMultiplier": 1
   },
   {
-    "id": "justice_iron_fist",
-    "category": "security_justice",
-    "name": "Mano Dura y Seguridad",
-    "description": "Aumento de penas, vigilancia y gasto policial. Eleva la seguridad de forma inmediata, pero tensiona la inversión y la confianza institucional.",
-    "ideologyTarget": { "economic": 0.2, "institutional": 0.55 },
+    "id": "energy_nuclear_enabled",
+    "category": "energy_doctrine",
+    "name": "Energía Nuclear Habilitada",
+    "description": "Autoriza centrales nucleares estratégicas de gran capacidad base, reduciendo drásticamente la sensibilidad al petróleo a cambio de alta exigencia institucional.",
+    "ideologyTarget": { "economic": 0.2, "institutional": 0.15 },
     "effects": {
-      "securityIndex": 2.5,
-      "stability": 0.5,
-      "investmentClimate": -0.8,
-      "taxCollection": -0.002
+      "gdpGrowthAnnual": 0.0015,
+      "inflationAnnual": -0.003,
+      "investmentClimate": 1.0
     },
-    "baseWeeksPerStage": 5
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 14,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": true,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1.05,
+    "megaprojectCostMultiplier": 1.05
+  },
+  {
+    "id": "energy_accelerated_renewables",
+    "category": "energy_doctrine",
+    "name": "Renovable Acelerada",
+    "description": "Despliegue masivo de energías limpias y redes inteligentes. Atrae inversión verde y reduce exposición externa, con costos de transición inicial.",
+    "ideologyTarget": { "economic": -0.3, "institutional": -0.25 },
+    "effects": {
+      "investmentClimate": 1.5,
+      "inflationAnnual": 0.002,
+      "stability": 1.0,
+      "gdpGrowthAnnual": 0.001
+    },
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 12,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1.06,
+    "megaprojectCostMultiplier": 1.06
+  },
+  {
+    "id": "security_rights_based",
+    "category": "security_rule_of_law",
+    "name": "Seguridad Garantista",
+    "description": "Fuerte control judicial y protección de libertades civiles. Consolida legitimidad democrática e inversión, aunque ralentiza operaciones en zonas de conflicto.",
+    "ideologyTarget": { "economic": -0.2, "institutional": -0.5 },
+    "effects": {
+      "stability": 2.0,
+      "investmentClimate": 1.2,
+      "securityIndex": -1.0
+    },
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": -12,
+    "privateDevSpeedMultiplier": 1.04,
+    "megaprojectCostMultiplier": 1.02
+  },
+  {
+    "id": "security_integral",
+    "category": "security_rule_of_law",
+    "name": "Seguridad Integral",
+    "description": "Combina presencia policial, inteligencia y presencia social del Estado con contrapesos judiciales ordinarios.",
+    "ideologyTarget": { "economic": 0.05, "institutional": 0.1 },
+    "effects": {
+      "securityIndex": 1.5,
+      "stability": 0.8
+    },
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1,
+    "megaprojectCostMultiplier": 1
+  },
+  {
+    "id": "security_state_of_exception",
+    "category": "security_rule_of_law",
+    "name": "Estado de Excepción",
+    "description": "Otorga facultades extraordinarias al Ejecutivo para recuperar orden territorial rápidamente en zonas de conflicto, pero erosiona la democracia y dispara la deriva autocrática.",
+    "ideologyTarget": { "economic": 0.1, "institutional": 0.8 },
+    "effects": {
+      "securityIndex": 4.0,
+      "stability": -2.5,
+      "investmentClimate": -2.0
+    },
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 14,
+    "requiresSupermajority": true,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 30,
+    "privateDevSpeedMultiplier": 0.9,
+    "megaprojectCostMultiplier": 0.95
+  },
+  {
+    "id": "market_free_enterprise",
+    "category": "market_framework",
+    "name": "Libre Mercado",
+    "description": "Baja regulación estatal y plena protección de propiedad privada. Maximiza la velocidad del desarrollo privado automático, pero encarece obras públicas directas.",
+    "ideologyTarget": { "economic": 0.75, "institutional": -0.1 },
+    "effects": {
+      "investmentClimate": 2.5,
+      "gdpGrowthAnnual": 0.002,
+      "stability": -0.8
+    },
+    "baseStudyWeeks": 5,
+    "baseDebateWeeks": 12,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": -5,
+    "privateDevSpeedMultiplier": 1.25,
+    "megaprojectCostMultiplier": 1.1
+  },
+  {
+    "id": "market_mixed_economy",
+    "category": "market_framework",
+    "name": "Economía Mixta",
+    "description": "Coexistencia equilibrada de empresa privada competitiva y empresas estratégicas públicas en sectores regulados.",
+    "ideologyTarget": { "economic": 0.0, "institutional": 0.0 },
+    "effects": {
+      "investmentClimate": 0.5,
+      "stability": 0.8
+    },
+    "baseStudyWeeks": 4,
+    "baseDebateWeeks": 10,
+    "requiresSupermajority": false,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 0,
+    "privateDevSpeedMultiplier": 1,
+    "megaprojectCostMultiplier": 1
+  },
+  {
+    "id": "market_state_capitalism",
+    "category": "market_framework",
+    "name": "Capitalismo de Estado",
+    "description": "El Estado dirige sectores estratégicos y abarata megaproyectos públicos, a costa de frenar el desarrollo privado espontáneo y concentrar poder institucional.",
+    "ideologyTarget": { "economic": -0.65, "institutional": 0.55 },
+    "effects": {
+      "investmentClimate": -1.8,
+      "taxCollection": 0.005,
+      "stability": 0.5
+    },
+    "baseStudyWeeks": 6,
+    "baseDebateWeeks": 14,
+    "requiresSupermajority": true,
+    "locksMonetaryStance": false,
+    "unlocksNuclearMegaprojects": false,
+    "autocraticDriftDelta": 15,
+    "privateDevSpeedMultiplier": 0.78,
+    "megaprojectCostMultiplier": 0.85
   }
 ]

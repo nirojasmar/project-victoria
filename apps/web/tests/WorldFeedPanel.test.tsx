@@ -63,6 +63,14 @@ describe("WorldFeedPanel — eventos históricos", () => {
     await startGame("historical_2022");
     // Sin auto-pause: los botones de avance se deshabilitarían con un evento pendiente.
     act(() => state().setAutoPauseOnEvent(false));
+    const snapshot = await state().exportSaveSnapshot();
+    if (!snapshot) throw new Error("Falta snapshot");
+    await act(async () => {
+      await state().loadFromSave({
+        ...snapshot,
+        world: { ...snapshot.world, year: 2022, month: 1, week: 1 },
+      });
+    });
     // Los eventos de 2022-02 se procesan en la semana 1 de febrero (tick 4 -> 5).
     await clickAdvance("+4 Sem", 4);
     await clickAdvance("+1 Sem", 5);

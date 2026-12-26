@@ -4,106 +4,103 @@
   "name": "Arabia Saudí",
   "region": "Medio Oriente",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 30.8,
-    "populationGrowthRate": -0.0246
+    "populationMillions": 15.47,
+    "populationGrowthRate": 0.0362
   },
   "economy": {
-    "gdpBillionsUsd": 982.67,
-    "gdpPerCapitaPppUsd": 62690.5,
+    "gdpBillionsUsd": 161.72,
+    "gdpPerCapitaPppUsd": 47494.7,
     "sectors": {
-      "agriculture": 0.026,
-      "oilAndMining": 0.2773,
-      "industry": 0.2118,
-      "services": 0.481,
-      "technology": 0.0039
+      "agriculture": 0.0565,
+      "oilAndMining": 0.32,
+      "industry": 0.155,
+      "services": 0.464,
+      "technology": 0.0045
     },
-    "inflationRate": 0.0313,
-    "unemploymentRate": 0.0662,
-    "informalityRate": 0.18,
-    "centralBankRate": 0.01,
+    "inflationRate": -0.0133,
+    "unemploymentRate": 0.0435,
+    "informalityRate": 0.22,
+    "centralBankRate": 0.058,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 250.58,
-    "debtToGdpRatio": 0.255,
-    "bondYield10y": 0.03,
-    "reservesBillionsUsd": 473.89,
-    "creditRating": "A",
-    "creditRatingScore": 6,
-    "otherRevenuePctGdp": 0.04,
+    "debtBillionsUsd": 166.57,
+    "debtToGdpRatio": 1.03,
+    "bondYield10y": 0.072,
+    "reservesBillionsUsd": 18.33,
+    "creditRating": "A-",
+    "creditRatingScore": 7,
+    "otherRevenuePctGdp": 0.16,
     "isReserveCurrency": false,
     "taxRates": {
       "income": 0,
-      "corporate": 0.2,
-      "consumption": 0.15
+      "corporate": 0.15,
+      "consumption": 0
     },
     "budgetPctGdp": {
-      "infrastructure": 0.065,
-      "education": 0.051,
-      "healthAndSocial": 0.0607,
-      "researchAndDev": 0.0005,
-      "defense": 0.0643,
-      "adminAndJustice": 0.06
+      "infrastructure": 0.042,
+      "education": 0.0707,
+      "healthAndSocial": 0.052,
+      "researchAndDev": 0.001,
+      "defense": 0.1138,
+      "adminAndJustice": 0.055
     }
   },
   "trade": {
-    "exportsBillionsUsd": 286.5,
-    "importsBillionsUsd": 213.51,
-    "avgTariffRate": 0.0423,
-    "oilMiningExportShare": 0.7824
+    "exportsBillionsUsd": 56.06,
+    "importsBillionsUsd": 37.49,
+    "avgTariffRate": 0.115,
+    "oilMiningExportShare": 0.8967
   },
   "infrastructure": {
-    "energy": 89.9,
-    "transport": 68,
-    "telecom": 100
+    "energy": 84,
+    "transport": 66,
+    "telecom": 68
   },
   "politics": {
-    "socialStability": 44.7,
-    "governmentApproval": 80,
-    "startingSituation": "Fuerte dependencia petrolera (>78% de exportaciones), finanzas públicas saneadas y concentración de poder en MBS para impulsar la diversificación económica de Visión 2030."
+    "socialStability": 54,
+    "governmentApproval": 72,
+    "startingSituation": "Tras el desplome petrolero de 1998–1999, la deuda pública supera el 100% del PIB con casi 90% de exportaciones en crudo; la corona busca modernizar el reino bajo el príncipe heredero Abdalá."
   },
   "regimeType": "autocracy",
   "hasUpperChamber": false,
   "electionIntervalWeeks": 0,
-  "factions": [
+  "parties": [
     {
-      "id": "casa_real",
-      "name": "Casa Real y Corte",
+      "id": "casa_saud",
+      "name": "Casa de Saúd",
       "ideology": {
         "economic": 0.25,
-        "institutional": 0.45
+        "institutional": 0.65
       },
-      "lowerSeatsShare": 0.65,
-      "upperSeatsShare": 0.65,
-      "loyalty": 88,
-      "inCoalition": true
+      "seatShare": 0.62,
+      "affinity": 86,
+      "inGovernment": true
     },
     {
-      "id": "tecnocratas_vision",
-      "name": "Tecnócratas de Visión 2030",
+      "id": "tecnocratas_petroleo",
+      "name": "Tecnócratas de Aramco y Finanzas",
       "ideology": {
         "economic": 0.45,
         "institutional": 0.25
       },
-      "lowerSeatsShare": 0.2,
-      "upperSeatsShare": 0.2,
-      "loyalty": 80,
-      "inCoalition": true
+      "seatShare": 0.22,
+      "affinity": 78,
+      "inGovernment": true
     },
     {
-      "id": "establecimiento_religioso",
-      "name": "Establecimiento Religioso",
+      "id": "clero_tradicional",
+      "name": "Establecimiento Tradicional",
       "ideology": {
         "economic": -0.1,
-        "institutional": 0.6
+        "institutional": 0.75
       },
-      "lowerSeatsShare": 0.15,
-      "upperSeatsShare": 0.15,
-      "loyalty": 65,
-      "inCoalition": false
+      "seatShare": 0.16,
+      "affinity": 64,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -111,31 +108,217 @@
     "health": "health_mixed",
     "labor": "labor_standard_protection",
     "tax_system": "tax_flat_low",
-    "trade_regime": "trade_open",
+    "trade_regime": "trade_managed",
     "security_justice": "justice_iron_fist"
+  },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_pro_corporate_investment",
+    "labor_regime": "labor_informal_tolerated",
+    "monetary_institution": "monetary_dual_mandate",
+    "energy_doctrine": "energy_fossil_priority",
+    "security_rule_of_law": "security_state_of_exception",
+    "market_framework": "market_state_capitalism"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "minimal",
+    "monetaryStance": "neutral",
+    "tradeStance": "selective_openness",
+    "budgetLevels": {
+      "infrastructure": "expansion",
+      "welfare": "maintenance",
+      "educationScience": "expansion",
+      "securityJustice": "expansion",
+      "defense": "national_priority"
+    }
   },
   "initialResourceEndowments": {
     "food": 0.15,
     "energy": 1,
-    "minerals": 0.5,
-    "materials": 0.45,
-    "machinery": 0.25,
-    "pharma": 0.25,
-    "electronics": 0.15,
-    "armaments": 0.4
+    "minerals": 0.45,
+    "materials": 0.42,
+    "machinery": 0.22,
+    "pharma": 0.2,
+    "electronics": 0.12,
+    "armaments": 0.35
   },
   "security": {
-    "securityIndex": 70,
-    "internalConflictSeverity": 0.1
+    "securityIndex": 68,
+    "internalConflictSeverity": 0.12
+  },
+  "regions": [
+    {
+      "id": "sau_riyadh",
+      "name": "Riad",
+      "isCapital": true,
+      "coordinates": [
+        46.715,
+        24.6383
+      ],
+      "populationWeight": 0.42,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 56,
+      "regionalOrder": 74,
+      "megaprojects": []
+    },
+    {
+      "id": "sau_jeddah",
+      "name": "Yeda–Mar Rojo",
+      "isCapital": false,
+      "coordinates": [
+        39.1728,
+        21.5433
+      ],
+      "populationWeight": 0.34,
+      "traits": [
+        "deep_water_port",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 54,
+      "regionalOrder": 72,
+      "megaprojects": []
+    },
+    {
+      "id": "sau_eastern",
+      "name": "Provincia Oriental",
+      "isCapital": false,
+      "coordinates": [
+        50.1,
+        26.4333
+      ],
+      "populationWeight": 0.24,
+      "traits": [
+        "energy_basin",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 60,
+      "regionalOrder": 66,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "sau_min_1",
+      "name": "Ibrahim Al-Assaf",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": 0.3
+      },
+      "trait": "technocrat",
+      "partyId": "tecnocratas_petroleo"
+    },
+    {
+      "id": "sau_min_2",
+      "name": "Hamad Al-Sayari",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.2
+      },
+      "trait": "technocrat",
+      "partyId": "tecnocratas_petroleo"
+    },
+    {
+      "id": "sau_min_3",
+      "name": "Ali Al-Naimi",
+      "portfolio": "infrastructure",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.25
+      },
+      "trait": "visionary",
+      "partyId": "tecnocratas_petroleo"
+    },
+    {
+      "id": "sau_min_4",
+      "name": "Khalid Al-Gosaibi",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.25,
+        "institutional": 0.3
+      },
+      "trait": "reformer",
+      "partyId": "casa_saud"
+    },
+    {
+      "id": "sau_min_5",
+      "name": "Nayef bin Abdulaziz",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.75
+      },
+      "trait": "hawk",
+      "partyId": "casa_saud"
+    },
+    {
+      "id": "sau_min_6",
+      "name": "Muhammad bin Nayef",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.65
+      },
+      "trait": "hawk",
+      "partyId": "casa_saud"
+    },
+    {
+      "id": "sau_min_7",
+      "name": "Osama Faquih",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.2
+      },
+      "trait": "reformer",
+      "partyId": "tecnocratas_petroleo"
+    },
+    {
+      "id": "sau_min_8",
+      "name": "Saud Al-Faisal",
+      "portfolio": "foreignTrade",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0.4
+      },
+      "trait": "visionary",
+      "partyId": "casa_saud"
+    }
+  ],
+  "iconicArc": {
+    "title": "Más Allá del Petróleo",
+    "summary": "Saneamiento de la deuda acumulada tras el desplome de 1998 y conversión de la renta petrolera en diversificación urbana e industrial."
   },
   "structuralModifiers": [
     {
       "id": "sau_oil_dependence",
-      "name": "Dependencia del petróleo",
-      "description": "La concentración de ingresos y exportaciones en hidrocarburos expone la economía a la volatilidad del crudo.",
-      "severity": 0.6,
+      "name": "Monodependencia petrolera",
+      "description": "Casi el 90% de las exportaciones provienen del crudo, dejando las finanzas públicas expuestas a los ciclos del barril.",
+      "severity": 0.62,
       "effects": {
-        "investmentClimate": -3,
+        "investmentClimate": -4,
         "gdpGrowthAnnual": -0.004,
         "stability": -2
       },
@@ -144,77 +327,112 @@
   ],
   "journalEntries": [
     {
-      "id": "sau_diversification",
-      "title": "Diversificación Productiva",
-      "description": "Desarrollar sectores no petroleros y atraer inversión privada para reducir la dependencia del crudo.",
+      "id": "sau_debt_deleveraging",
+      "title": "Desapalancamiento Soberano",
+      "description": "Aprovechar la recuperación energética para reducir la deuda pública por debajo del 55% del PIB y reforzar reservas.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.55,
+          "label": "Deuda ≤ 55% del PIB"
+        },
+        {
+          "metric": "reservesBillionsUsd",
+          "operator": ">=",
+          "threshold": 35,
+          "label": "Reservas ≥ 35 MM USD"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "sau_sovereign_buffer",
+        "name": "Colchón soberano consolidado",
+        "description": "Baja deuda y reservas amplias blindan la economía ante caídas del crudo.",
+        "severity": 0.4,
+        "effects": {
+          "stability": 4,
+          "investmentClimate": 3
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "sau_post_oil_diversification",
+      "title": "Diversificación Urbana e Industrial",
+      "description": "Elevar el clima de inversión y la infraestructura de transporte para desarrollar polos no petroleros.",
       "category": "development",
       "targetConditions": [
         {
-          "metric": "gdpGrowthAnnual",
-          "operator": ">=",
-          "threshold": 0.04,
-          "label": "Crecimiento ≥ 4%"
-        },
-        {
           "metric": "investmentClimate",
           "operator": ">=",
-          "threshold": 65,
-          "label": "Clima de inversión ≥ 65"
+          "threshold": 68,
+          "label": "Clima de inversión ≥ 68"
+        },
+        {
+          "metric": "transport",
+          "operator": ">=",
+          "threshold": 72,
+          "label": "Transporte ≥ 72"
         }
       ],
       "requiredWeeks": 24,
       "removesModifierId": "sau_oil_dependence",
       "rewardModifier": {
         "id": "sau_non_oil_engine",
-        "name": "Motor no petrolero",
-        "description": "Una base productiva diversificada estabiliza el crecimiento y el empleo.",
+        "name": "Motor productivo no petrolero",
+        "description": "El comercio, la logística y los servicios reducen la volatilidad estructural.",
         "severity": 0.45,
         "effects": {
-          "investmentClimate": 4,
           "gdpGrowthAnnual": 0.004,
+          "investmentClimate": 4,
           "taxCollection": 0.005
-        },
-        "isRemovable": false
-      }
-    },
-    {
-      "id": "sau_fiscal_buffer",
-      "title": "Colchón Fiscal",
-      "description": "Fortalecer reservas y reducir deuda para amortiguar los ciclos del petróleo.",
-      "category": "fiscal",
-      "targetConditions": [
-        {
-          "metric": "debtToGdpRatio",
-          "operator": "<=",
-          "threshold": 0.2,
-          "label": "Deuda ≤ 20% del PIB"
-        },
-        {
-          "metric": "reservesBillionsUsd",
-          "operator": ">=",
-          "threshold": 520,
-          "label": "Reservas ≥ 520 mil millones USD"
-        }
-      ],
-      "requiredWeeks": 16,
-      "rewardModifier": {
-        "id": "sau_sovereign_fund",
-        "name": "Fondo soberano reforzado",
-        "description": "Un colchón financiero sólido reduce la prima de riesgo y sostiene la inversión.",
-        "severity": 0.35,
-        "effects": {
-          "stability": 3,
-          "investmentClimate": 2
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "informalityRate: Estimado (sin dato OIT 2021; sector público formal + empleo doméstico/informal ~15-20%)",
-    "arancel: dato 2020 (no hay 2021)",
-    "deuda=WEO 2021; bono 10a=mercado; gasto=estimado (sin COFOG); salud WB+proteccion estimada; IRPF=estimado tramo salario medio",
-    "aprobacion MBS no verificable de forma independiente",
-    "informalidad sin dato"
+    "Fuentes 1999: Banco Mundial WDI (PIB $161.72B, pob 15.47M, IPC -1.33%, desempleo 4.35%, reservas $18.33B, arancel 11.50%, fuel+ores 89.67% exp, defensa 11.38% PIB, educación 7.07% PIB); FMI WEO (deuda 103.0% PIB, gasto 30.31%, ingreso 24.32%).",
+    "Monarquía absoluta bajo el Rey Fahd / Príncipe Heredero Abdalá (ene-2000)."
+  ],
+  "factions": [
+    {
+      "id": "casa_saud",
+      "name": "Casa de Saúd",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": 0.65
+      },
+      "lowerSeatsShare": 0.62,
+      "upperSeatsShare": 0.62,
+      "loyalty": 86,
+      "inCoalition": true
+    },
+    {
+      "id": "tecnocratas_petroleo",
+      "name": "Tecnócratas de Aramco y Finanzas",
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.22,
+      "upperSeatsShare": 0.22,
+      "loyalty": 78,
+      "inCoalition": true
+    },
+    {
+      "id": "clero_tradicional",
+      "name": "Establecimiento Tradicional",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.75
+      },
+      "lowerSeatsShare": 0.16,
+      "upperSeatsShare": 0.16,
+      "loyalty": 64,
+      "inCoalition": false
+    }
   ]
 }

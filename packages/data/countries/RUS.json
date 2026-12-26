@@ -4,221 +4,433 @@
   "name": "Rusia",
   "region": "Eurasia",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 144.7,
-    "populationGrowthRate": -0.0034
+    "populationMillions": 147.21,
+    "populationGrowthRate": -0.0031
   },
   "economy": {
-    "gdpBillionsUsd": 1829.21,
-    "gdpPerCapitaPppUsd": 38638.4,
+    "gdpBillionsUsd": 195.91,
+    "gdpPerCapitaPppUsd": 5914.3,
     "sectors": {
-      "agriculture": 0.0409,
-      "oilAndMining": 0.1321,
-      "industry": 0.2224,
-      "services": 0.5949,
-      "technology": 0.0097
+      "agriculture": 0.0658,
+      "oilAndMining": 0.145,
+      "industry": 0.23,
+      "services": 0.549,
+      "technology": 0.0102
     },
-    "inflationRate": 0.0669,
-    "unemploymentRate": 0.0475,
-    "informalityRate": 0.1916,
-    "centralBankRate": 0.085,
+    "inflationRate": 0.208,
+    "unemploymentRate": 0.1304,
+    "informalityRate": 0.32,
+    "centralBankRate": 0.45,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 301.82,
-    "debtToGdpRatio": 0.165,
-    "bondYield10y": 0.0901,
-    "reservesBillionsUsd": 632.24,
-    "creditRating": "BBB",
-    "creditRatingScore": 9,
-    "otherRevenuePctGdp": 0.07,
+    "debtBillionsUsd": 180.98,
+    "debtToGdpRatio": 0.9238,
+    "bondYield10y": 0.145,
+    "reservesBillionsUsd": 12.33,
+    "creditRating": "CCC+",
+    "creditRatingScore": 17,
+    "otherRevenuePctGdp": 0.09,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.13,
-      "corporate": 0.2,
+      "income": 0.12,
+      "corporate": 0.3,
       "consumption": 0.2
     },
     "budgetPctGdp": {
-      "infrastructure": 0.045,
-      "education": 0.04,
-      "healthAndSocial": 0.1339,
-      "researchAndDev": 0.006,
-      "defense": 0.036,
-      "adminAndJustice": 0.05
+      "infrastructure": 0.032,
+      "education": 0.0294,
+      "healthAndSocial": 0.125,
+      "researchAndDev": 0.01,
+      "defense": 0.0307,
+      "adminAndJustice": 0.065
     }
   },
   "trade": {
-    "exportsBillionsUsd": 548.8,
-    "importsBillionsUsd": 376.52,
-    "avgTariffRate": 0.0417,
-    "oilMiningExportShare": 0.5055
+    "exportsBillionsUsd": 84.67,
+    "importsBillionsUsd": 51.28,
+    "avgTariffRate": 0.1078,
+    "oilMiningExportShare": 0.5317
   },
   "infrastructure": {
-    "energy": 79.9,
+    "energy": 72,
     "transport": 52,
-    "telecom": 92.24
+    "telecom": 60
   },
   "politics": {
-    "socialStability": 36.7,
-    "governmentApproval": 69,
-    "startingSituation": "Consolidación autoritaria tras la detención de Navalny (2021), elevadas reservas internacionales, superávit energético y despliegue de más de 150.000 tropas en la frontera con Ucrania."
+    "socialStability": 38,
+    "governmentApproval": 56,
+    "startingSituation": "Tras la renuncia de Boris Yeltsin el 31 de diciembre de 1999, Vladimir Putin asume la presidencia interina en plena reconstrucción financiera post-default de 1998 y conflicto en el Cáucaso Norte."
   },
   "regimeType": "hybrid",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
     {
-      "id": "rusia_unida",
-      "name": "Rusia Unida",
+      "id": "unidad_rus",
+      "name": "Bloque Unidad (Pro-Kremlin)",
       "ideology": {
         "economic": 0.2,
         "institutional": 0.5
       },
-      "lowerSeatsShare": 0.65,
-      "upperSeatsShare": 0.7,
-      "loyalty": 85,
-      "inCoalition": true
+      "seatShare": 0.32,
+      "affinity": 82,
+      "inGovernment": true
     },
     {
       "id": "kprf",
-      "name": "Partido Comunista",
+      "name": "Partido Comunista (PCFR)",
       "ideology": {
-        "economic": -0.5,
+        "economic": -0.6,
+        "institutional": 0.25
+      },
+      "seatShare": 0.28,
+      "affinity": 36,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
+    },
+    {
+      "id": "patria_toda_rusia",
+      "name": "Patria – Toda Rusia",
+      "ideology": {
+        "economic": 0,
         "institutional": 0.3
       },
-      "lowerSeatsShare": 0.18,
-      "upperSeatsShare": 0.15,
-      "loyalty": 60,
-      "inCoalition": false
+      "seatShare": 0.19,
+      "affinity": 58,
+      "inGovernment": true
+    },
+    {
+      "id": "sps_yabloko",
+      "name": "Fuerzas de Derecha y Yábloko",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": -0.3
+      },
+      "seatShare": 0.14,
+      "affinity": 48,
+      "inGovernment": false
     },
     {
       "id": "ldpr",
-      "name": "Partido Liberal Democrático",
+      "name": "LDPR",
       "ideology": {
-        "economic": 0.4,
-        "institutional": 0.4
+        "economic": 0.15,
+        "institutional": 0.55
       },
-      "lowerSeatsShare": 0.1,
-      "upperSeatsShare": 0.08,
-      "loyalty": 62,
-      "inCoalition": false
-    },
-    {
-      "id": "nuevas_personas",
-      "name": "Nuevas Personas",
-      "ideology": {
-        "economic": 0.25,
-        "institutional": -0.15
-      },
-      "lowerSeatsShare": 0.07,
-      "upperSeatsShare": 0.07,
-      "loyalty": 50,
-      "inCoalition": false
+      "seatShare": 0.07,
+      "affinity": 54,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
-    "education": "edu_mixed",
+    "education": "edu_public_universal",
     "health": "health_public_universal",
     "labor": "labor_standard_protection",
     "tax_system": "tax_balanced_mixed",
     "trade_regime": "trade_protective",
     "security_justice": "justice_iron_fist"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_mixed_balanced",
+    "labor_regime": "labor_standard_protection",
+    "monetary_institution": "monetary_dual_mandate",
+    "energy_doctrine": "energy_nuclear_enabled",
+    "security_rule_of_law": "security_state_of_exception",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "anti_inflation_shock",
+    "tradeStance": "protectionism",
+    "budgetLevels": {
+      "infrastructure": "austerity",
+      "welfare": "maintenance",
+      "educationScience": "austerity",
+      "securityJustice": "expansion",
+      "defense": "expansion"
+    }
+  },
   "initialResourceEndowments": {
-    "food": 0.6,
+    "food": 0.55,
     "energy": 1,
-    "minerals": 0.85,
-    "materials": 0.6,
-    "machinery": 0.65,
-    "pharma": 0.35,
-    "electronics": 0.35,
+    "minerals": 0.88,
+    "materials": 0.62,
+    "machinery": 0.6,
+    "pharma": 0.3,
+    "electronics": 0.3,
     "armaments": 0.85
   },
   "security": {
-    "securityIndex": 55,
-    "internalConflictSeverity": 0.2
+    "securityIndex": 48,
+    "internalConflictSeverity": 0.32
+  },
+  "regions": [
+    {
+      "id": "rus_moscow",
+      "name": "Moscú–Centro",
+      "isCapital": true,
+      "coordinates": [
+        37.6178,
+        55.7558
+      ],
+      "populationWeight": 0.32,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 52,
+      "regionalOrder": 58,
+      "megaprojects": []
+    },
+    {
+      "id": "rus_st_petersburg",
+      "name": "San Petersburgo–Noroeste",
+      "isCapital": false,
+      "coordinates": [
+        30.3086,
+        59.9375
+      ],
+      "populationWeight": 0.2,
+      "traits": [
+        "deep_water_port",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 48,
+      "regionalOrder": 56,
+      "megaprojects": []
+    },
+    {
+      "id": "rus_urals",
+      "name": "Urales–Volga",
+      "isCapital": false,
+      "coordinates": [
+        60.6128,
+        56.8356
+      ],
+      "populationWeight": 0.28,
+      "traits": [
+        "industrial_heartland",
+        "energy_basin"
+      ],
+      "tier": 1,
+      "privateDevelopment": 40,
+      "regionalOrder": 52,
+      "megaprojects": []
+    },
+    {
+      "id": "rus_siberia",
+      "name": "Siberia Oriental",
+      "isCapital": false,
+      "coordinates": [
+        82.95,
+        55.05
+      ],
+      "populationWeight": 0.2,
+      "traits": [
+        "energy_basin",
+        "conflict_zone"
+      ],
+      "tier": 1,
+      "privateDevelopment": 34,
+      "regionalOrder": 44,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "rus_min_1",
+      "name": "Alekséi Kudrin",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "unidad_rus"
+    },
+    {
+      "id": "rus_min_2",
+      "name": "Mijaíl Kasiánov",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": -0.1
+      },
+      "trait": "reformer",
+      "partyId": "patria_toda_rusia"
+    },
+    {
+      "id": "rus_min_3",
+      "name": "German Gref",
+      "portfolio": "infrastructure",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.5,
+        "institutional": -0.1
+      },
+      "trait": "visionary",
+      "partyId": "unidad_rus"
+    },
+    {
+      "id": "rus_min_4",
+      "name": "Nikolái Aksiónenko",
+      "portfolio": "infrastructure",
+      "competence": 3,
+      "integrity": 2,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.35
+      },
+      "trait": "hidden_corrupt",
+      "partyId": "unidad_rus"
+    },
+    {
+      "id": "rus_min_5",
+      "name": "Serguéi Shoigú",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.55
+      },
+      "trait": "hawk",
+      "partyId": "unidad_rus"
+    },
+    {
+      "id": "rus_min_6",
+      "name": "Borís Gryzlov",
+      "portfolio": "interior",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.6
+      },
+      "trait": "hawk",
+      "partyId": "unidad_rus"
+    },
+    {
+      "id": "rus_min_7",
+      "name": "Ígor Ivanov",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.15
+      },
+      "trait": "technocrat",
+      "partyId": "patria_toda_rusia"
+    },
+    {
+      "id": "rus_min_8",
+      "name": "Víktor Jristenko",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.25,
+        "institutional": 0.2
+      },
+      "trait": "technocrat",
+      "partyId": "unidad_rus"
+    }
+  ],
+  "iconicArc": {
+    "title": "Reconstrucción Post-Soviética",
+    "summary": "Superar el default de 1998, estabilizar el rublo y las finanzas públicas, restaurar el orden territorial y modernizar la infraestructura."
   },
   "structuralModifiers": [
     {
-      "id": "rus_sanctions_war",
-      "name": "Sanciones y economía de guerra",
-      "description": "Las sanciones internacionales, el aislamiento financiero y el desvío de recursos al conflicto lastran la inversión y la productividad.",
-      "severity": 0.75,
+      "id": "rus_post_1998_fragility",
+      "name": "Secuelas del default de 1998",
+      "description": "Reservas mínimas, evasión fiscal generalizada y deuda superior al 90% del PIB limitan el acceso a los mercados financieros.",
+      "severity": 0.68,
       "effects": {
-        "investmentClimate": -10,
-        "gdpGrowthAnnual": -0.01,
-        "inflationAnnual": 0.02,
+        "investmentClimate": -9,
+        "inflationAnnual": 0.025,
         "stability": -5,
-        "taxCollection": -0.01
+        "taxCollection": -0.012
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "rus_sanctions_relief",
-      "title": "Desescalada y Alivio de Sanciones",
-      "description": "Reducir la presión inflacionaria y el riesgo soberano para abrir espacio a la reintegración económica.",
-      "category": "stability",
+      "id": "rus_macro_stabilization_2000",
+      "title": "Estabilización Financiera Post-1998",
+      "description": "Reducir la deuda bajo el 55% del PIB, controlar la inflación y reconstruir reservas internacionales.",
+      "category": "fiscal",
       "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.55,
+          "label": "Deuda ≤ 55% del PIB"
+        },
         {
           "metric": "inflationRate",
           "operator": "<=",
-          "threshold": 0.05,
-          "label": "Inflación ≤ 5%"
-        },
-        {
-          "metric": "bondYield10y",
-          "operator": "<=",
-          "threshold": 0.08,
-          "label": "Bono 10 años ≤ 8%"
+          "threshold": 0.12,
+          "label": "Inflación ≤ 12%"
         }
       ],
       "requiredWeeks": 24,
-      "removesModifierId": "rus_sanctions_war",
+      "removesModifierId": "rus_post_1998_fragility",
       "rewardModifier": {
-        "id": "rus_reintegration",
-        "name": "Reintegración económica",
-        "description": "La normalización de las relaciones exteriores reduce el aislamiento y reactiva la inversión.",
-        "severity": 0.6,
+        "id": "rus_fiscal_recovery",
+        "name": "Solvencia soberana recuperada",
+        "description": "El superávit energético y la reforma fiscal reconstruyen el crédito estatal.",
+        "severity": 0.5,
         "effects": {
           "investmentClimate": 6,
-          "gdpGrowthAnnual": 0.004,
-          "stability": 4
+          "stability": 4,
+          "taxCollection": 0.008
         },
         "isRemovable": false
       }
     },
     {
-      "id": "rus_institutional_trust",
-      "title": "Reconstrucción Institucional",
-      "description": "Recuperar la confianza social y la legitimidad del Estado para sostener la estabilidad interna.",
-      "category": "stability",
+      "id": "rus_state_order",
+      "title": "Reconstrucción del Orden Estatal",
+      "description": "Restaurar la seguridad interior y la estabilidad social tras la crisis de los noventa.",
+      "category": "security",
       "targetConditions": [
+        {
+          "metric": "securityIndex",
+          "operator": ">=",
+          "threshold": 62,
+          "label": "Seguridad ≥ 62"
+        },
         {
           "metric": "socialStability",
           "operator": ">=",
-          "threshold": 50,
-          "label": "Estabilidad social ≥ 50"
-        },
-        {
-          "metric": "governmentApproval",
-          "operator": ">=",
-          "threshold": 60,
-          "label": "Aprobación ≥ 60"
+          "threshold": 52,
+          "label": "Estabilidad social ≥ 52"
         }
       ],
       "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "rus_institutional_capital",
-        "name": "Capital institucional",
-        "description": "Instituciones más creíbles mejoran la recaudación y el clima de inversión.",
+        "id": "rus_consolidated_state",
+        "name": "Capacidad estatal consolidada",
+        "description": "Mayor control administrativo mejora la recaudación y la inversión interna.",
         "severity": 0.4,
         "effects": {
           "stability": 4,
-          "taxCollection": 0.005,
           "investmentClimate": 4
         },
         "isRemovable": false
@@ -226,7 +438,57 @@
     }
   ],
   "dataNotes": [
-    "deuda=WEO 2021; bono 10a=IFS; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio",
-    "aprobacion Putin inflada por sesgo de encuestadoras estatales"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $195.91B, pob 147.21M, crec pob -0.31%, desempleo 13.04%, reservas $12.33B, fuel+ores 53.17% exp, defensa 3.07% PIB); FMI WEO (deuda general 92.38% PIB; IPC 1999=85.7% tras crisis ago-1998, bajando a 20.8% en 2000, usado 20.8% como tasa de arranque ene-2000); FRED ene-2000 (CBR 45.0%).",
+    "Duma dic-1999 (Wikipedia): PCFR 113, Unidad 73, Patria-Toda Rusia 68, SPS 29, Yábloko 20, LDPR 17 + independientes; Vladimir Putin presidente interino desde 31-dic-1999."
+  ],
+  "factions": [
+    {
+      "id": "unidad_rus",
+      "name": "Bloque Unidad (Pro-Kremlin)",
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0.5
+      },
+      "lowerSeatsShare": 0.3441,
+      "upperSeatsShare": 0.3441,
+      "loyalty": 82,
+      "inCoalition": true
+    },
+    {
+      "id": "kprf",
+      "name": "Partido Comunista (PCFR)",
+      "ideology": {
+        "economic": -0.6,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.3011,
+      "upperSeatsShare": 0.3011,
+      "loyalty": 36,
+      "inCoalition": false
+    },
+    {
+      "id": "patria_toda_rusia",
+      "name": "Patria – Toda Rusia",
+      "ideology": {
+        "economic": 0,
+        "institutional": 0.3
+      },
+      "lowerSeatsShare": 0.2043,
+      "upperSeatsShare": 0.2043,
+      "loyalty": 58,
+      "inCoalition": true
+    },
+    {
+      "id": "sps_yabloko",
+      "name": "Fuerzas de Derecha y Yábloko",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": -0.3
+      },
+      "lowerSeatsShare": 0.1505,
+      "upperSeatsShare": 0.1505,
+      "loyalty": 48,
+      "inCoalition": false
+    }
   ]
 }

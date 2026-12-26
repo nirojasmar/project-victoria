@@ -268,9 +268,9 @@ describe("previewPolicyImpact", () => {
   });
 
   it("coincide con 4 semanas al subir la tasa del Banco Central", () => {
-    const { preview, base, scenario } = compare({ centralBankRate: 0.08 });
+    const { preview, base, scenario } = compare({ centralBankRate: 0.18 });
 
-    expect(preview.realInterestRate.value).toBeCloseTo(0.08 - COL.economy.inflationRate, 10);
+    expect(preview.realInterestRate.value).toBeCloseTo(0.18 - COL.economy.inflationRate, 10);
     expect(preview.realInterestRate.posture).toBe("restrictive");
 
     expect(effectOf(preview, "inflationRate").direction).toBe("down");

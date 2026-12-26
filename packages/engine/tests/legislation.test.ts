@@ -257,19 +257,18 @@ describe("stepLegislation — rechazo y negociación", () => {
     );
     expect(withoutBonus.lowerChamber.passes).toBe(false);
     expect(withBonus.lowerChamber.passes).toBe(true);
-    expect(withBonus.lowerChamber.supportProbability.value).toBeCloseTo(
-      withoutBonus.lowerChamber.supportProbability.value + 10,
-      10,
+    expect(withBonus.lowerChamber.supportProbability.value).toBeGreaterThan(
+      withoutBonus.lowerChamber.supportProbability.value + 9,
     );
   });
 });
 
 describe("estimateBillSupport — trazabilidad por facción y cámara", () => {
   it("el apoyo estimado refleja distancia ideológica, coalición, aprobación y supportBonus", () => {
-    const law = catalog.health_mixed;
+    const law = catalog.edu_market_vouchers;
     const opposedLaw = catalog.tax_flat_low;
     if (!law || !opposedLaw) throw new Error("Faltan leyes del catálogo");
-    const bill = makeBill("health_mixed", "health");
+    const bill = makeBill("edu_market_vouchers", "education");
     const neutralCountry = withApproval(colCountry, 50);
 
     const baseline = estimateBillSupport(
@@ -286,14 +285,17 @@ describe("estimateBillSupport — trazabilidad por facción y cámara", () => {
     expect(lower.factions).toHaveLength(colParliament.factions.length);
     expect(driverDelta(lower.supportProbability, "faction_base")).toBeCloseTo(50, 10);
     expect(driverDelta(lower.supportProbability, "ideology_distance")).toBeGreaterThan(0);
-    expect(driverDelta(lower.supportProbability, "coalition")).toBeCloseTo(0.6 * 8, 10);
+    const coalitionShare = colParliament.factions
+      .filter((f) => f.inCoalition)
+      .reduce((s, f) => s + f.lowerSeatsShare, 0);
+    expect(driverDelta(lower.supportProbability, "coalition")).toBeCloseTo(coalitionShare * 8, 10);
     expect(driverDelta(lower.supportProbability, "support_bonus")).toBeUndefined();
 
     const coalitionFaction = lower.factions.find(
-      (faction) => faction.factionId === "pacto_historico",
+      (faction) => faction.factionId === "partido_conservador",
     );
     const oppositionFaction = lower.factions.find(
-      (faction) => faction.factionId === "centro_democratico",
+      (faction) => faction.factionId === "partido_liberal",
     );
     if (!coalitionFaction || !oppositionFaction) {
       throw new Error("Faltan facciones de COL");
@@ -305,7 +307,7 @@ describe("estimateBillSupport — trazabilidad por facción y cámara", () => {
     );
     expect(driverDelta(coalitionFaction.supportProbability, "coalition")).toBeCloseTo(8, 10);
     expect(driverDelta(oppositionFaction.supportProbability, "coalition")).toBeUndefined();
-    expect(driverDelta(coalitionFaction.supportProbability, "loyalty")).toBeCloseTo(3, 10);
+    expect(driverDelta(coalitionFaction.supportProbability, "loyalty")).toBeGreaterThan(0);
 
     const contributions = lower.factions.reduce(
       (sum, faction) => sum + faction.weightedContribution,

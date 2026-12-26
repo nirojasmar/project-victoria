@@ -30,7 +30,7 @@ export interface CausalTooltipProps {
 /** Deltas por debajo de este umbral se consideran ruido de redondeo. */
 const NOISE_EPSILON = 1e-7;
 
-const INITIAL_STATE_MESSAGE = "Estado inicial de enero 2022 — avanza 1 semana para ver drivers";
+const INITIAL_STATE_MESSAGE = "Estado inicial de enero 2000 — avanza 1 semana para ver drivers";
 const NO_DRIVERS_MESSAGE = "Sin cambios registrados esta semana";
 
 /** Clase de color semántico para un delta, respetando `invertColor`. */

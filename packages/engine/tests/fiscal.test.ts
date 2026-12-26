@@ -254,9 +254,13 @@ describe("stepFiscal — informalidad y riesgo", () => {
 
   it("más deuda eleva de forma monótona la prima de riesgo y la nota", () => {
     const gdp = baseCountry.economy.gdpBillionsUsd;
+    const lowYieldBase = {
+      ...baseCountry,
+      fiscal: { ...baseCountry.fiscal, bondYield10y: 0.04, creditRatingScore: 5 },
+    };
     const ratios = [0.3, 0.8, 1.2, 1.8, 2.6];
     const scores = ratios.map((ratio) => {
-      const result = runFiscal(withDebt(baseCountry, ratio * gdp, ratio), 1);
+      const result = runFiscal(withDebt(lowYieldBase, ratio * gdp, ratio), 48);
       return result.country.fiscal.creditRatingScore;
     });
 

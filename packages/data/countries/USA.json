@@ -4,106 +4,110 @@
   "name": "Estados Unidos",
   "region": "Norteamérica",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 332.1,
-    "populationGrowthRate": 0.0016
+    "populationMillions": 279.04,
+    "populationGrowthRate": 0.0115
   },
   "economy": {
-    "gdpBillionsUsd": 23725.65,
-    "gdpPerCapitaPppUsd": 71441.2,
+    "gdpBillionsUsd": 9631.17,
+    "gdpPerCapitaPppUsd": 34515.4,
     "sectors": {
-      "agriculture": 0.0098,
-      "oilAndMining": 0.0308,
-      "industry": 0.1449,
-      "services": 0.7798,
-      "technology": 0.0347
+      "agriculture": 0.0116,
+      "oilAndMining": 0.018,
+      "industry": 0.207,
+      "services": 0.728,
+      "technology": 0.0354
     },
-    "inflationRate": 0.047,
-    "unemploymentRate": 0.0537,
-    "informalityRate": 0.1,
-    "centralBankRate": 0.0013,
+    "inflationRate": 0.0219,
+    "unemploymentRate": 0.0422,
+    "informalityRate": 0.09,
+    "centralBankRate": 0.0545,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 29657.06,
-    "debtToGdpRatio": 1.25,
-    "bondYield10y": 0.0147,
-    "reservesBillionsUsd": 716.15,
-    "creditRating": "AA+",
-    "creditRatingScore": 2,
-    "otherRevenuePctGdp": 0.14,
+    "debtBillionsUsd": 5685.28,
+    "debtToGdpRatio": 0.5903,
+    "bondYield10y": 0.0666,
+    "reservesBillionsUsd": 136.45,
+    "creditRating": "AAA",
+    "creditRatingScore": 1,
+    "otherRevenuePctGdp": 0.135,
     "isReserveCurrency": true,
     "taxRates": {
-      "income": 0.16,
-      "corporate": 0.21,
+      "income": 0.17,
+      "corporate": 0.35,
       "consumption": 0
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0568,
-      "education": 0.0579,
-      "healthAndSocial": 0.223,
-      "researchAndDev": 0.007,
-      "defense": 0.034,
-      "adminAndJustice": 0.0738
+      "infrastructure": 0.036,
+      "education": 0.052,
+      "healthAndSocial": 0.145,
+      "researchAndDev": 0.0254,
+      "defense": 0.0309,
+      "adminAndJustice": 0.052
     }
   },
   "trade": {
-    "exportsBillionsUsd": 2568.7,
-    "importsBillionsUsd": 3417.93,
-    "avgTariffRate": 0.0147,
-    "oilMiningExportShare": 0.1957
+    "exportsBillionsUsd": 992.91,
+    "importsBillionsUsd": 1252.46,
+    "avgTariffRate": 0.0231,
+    "oilMiningExportShare": 0.0329
   },
   "infrastructure": {
-    "energy": 89.3,
-    "transport": 76,
-    "telecom": 93.53
+    "energy": 86,
+    "transport": 78,
+    "telecom": 82
   },
   "politics": {
-    "socialStability": 62.2,
-    "governmentApproval": 42,
-    "startingSituation": "Polarización severa tras el asalto al Capitolio (2021), estímulo fiscal de $1.9T, inflación en aceleración y elecciones midterm en noviembre de 2022."
+    "socialStability": 76,
+    "governmentApproval": 61,
+    "startingSituation": "Auge económico del fin de siglo con superávit fiscal federal, burbuja tecnológica dot-com en su pico y año electoral presidencial tras el segundo mandato de Bill Clinton."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
-    {
-      "id": "democratic",
-      "name": "Partido Demócrata",
-      "ideology": {
-        "economic": -0.35,
-        "institutional": -0.1
-      },
-      "lowerSeatsShare": 0.5,
-      "upperSeatsShare": 0.5,
-      "loyalty": 65,
-      "inCoalition": true
-    },
+  "parties": [
     {
       "id": "republican",
       "name": "Partido Republicano",
       "ideology": {
         "economic": 0.55,
-        "institutional": 0.2
+        "institutional": 0.15
       },
-      "lowerSeatsShare": 0.48,
-      "upperSeatsShare": 0.48,
-      "loyalty": 66,
-      "inCoalition": false
+      "seatShare": 0.51,
+      "affinity": 44,
+      "inGovernment": false,
+      "disallowedTaxLevels": [
+        "high",
+        "extreme"
+      ]
     },
     {
-      "id": "independents",
-      "name": "Independientes",
+      "id": "democratic",
+      "name": "Partido Demócrata",
       "ideology": {
-        "economic": 0.05,
-        "institutional": -0.05
+        "economic": -0.25,
+        "institutional": -0.1
       },
-      "lowerSeatsShare": 0.02,
-      "upperSeatsShare": 0.02,
-      "loyalty": 55,
-      "inCoalition": true
+      "seatShare": 0.47,
+      "affinity": 76,
+      "inGovernment": true,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
+    },
+    {
+      "id": "independents_reform",
+      "name": "Independientes y Reformistas",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.05
+      },
+      "seatShare": 0.02,
+      "affinity": 55,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -114,105 +118,363 @@
     "trade_regime": "trade_open",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_pro_corporate_investment",
+    "labor_regime": "labor_flexible_market",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_nuclear_enabled",
+    "security_rule_of_law": "security_integral",
+    "market_framework": "market_free_enterprise"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "low",
+    "monetaryStance": "restrictive",
+    "tradeStance": "free_trade",
+    "budgetLevels": {
+      "infrastructure": "maintenance",
+      "welfare": "maintenance",
+      "educationScience": "expansion",
+      "securityJustice": "maintenance",
+      "defense": "expansion"
+    }
+  },
   "initialResourceEndowments": {
     "food": 0.85,
-    "energy": 0.8,
+    "energy": 0.72,
     "minerals": 0.6,
-    "materials": 0.65,
+    "materials": 0.68,
     "machinery": 0.95,
-    "pharma": 0.9,
-    "electronics": 0.95,
+    "pharma": 0.92,
+    "electronics": 0.98,
     "armaments": 1
   },
   "security": {
-    "securityIndex": 80,
-    "internalConflictSeverity": 0.05
+    "securityIndex": 82,
+    "internalConflictSeverity": 0.02
+  },
+  "regions": [
+    {
+      "id": "usa_east_coast",
+      "name": "Costa Este",
+      "isCapital": true,
+      "coordinates": [
+        -74.0061,
+        40.7128
+      ],
+      "populationWeight": 0.32,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 3,
+      "privateDevelopment": 84,
+      "regionalOrder": 82,
+      "megaprojects": []
+    },
+    {
+      "id": "usa_midwest",
+      "name": "Medio Oeste",
+      "isCapital": false,
+      "coordinates": [
+        -87.6278,
+        41.8819
+      ],
+      "populationWeight": 0.23,
+      "traits": [
+        "industrial_heartland",
+        "agricultural_belt"
+      ],
+      "tier": 2,
+      "privateDevelopment": 72,
+      "regionalOrder": 80,
+      "megaprojects": []
+    },
+    {
+      "id": "usa_texas",
+      "name": "Texas",
+      "isCapital": false,
+      "coordinates": [
+        -95.3653,
+        29.7567
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "energy_basin",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 76,
+      "regionalOrder": 78,
+      "megaprojects": []
+    },
+    {
+      "id": "usa_california",
+      "name": "California",
+      "isCapital": false,
+      "coordinates": [
+        -118.25,
+        34.05
+      ],
+      "populationWeight": 0.19,
+      "traits": [
+        "university_hub",
+        "deep_water_port"
+      ],
+      "tier": 3,
+      "privateDevelopment": 86,
+      "regionalOrder": 79,
+      "megaprojects": []
+    },
+    {
+      "id": "usa_pacific_nw",
+      "name": "Pacífico Noroeste",
+      "isCapital": false,
+      "coordinates": [
+        -122.33,
+        47.6039
+      ],
+      "populationWeight": 0.08,
+      "traits": [
+        "deep_water_port",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 78,
+      "regionalOrder": 84,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "usa_min_1",
+      "name": "Lawrence Summers",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "democratic"
+    },
+    {
+      "id": "usa_min_2",
+      "name": "Paul O'Neill",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.1
+      },
+      "trait": "reformer",
+      "partyId": "republican"
+    },
+    {
+      "id": "usa_min_3",
+      "name": "Rodney Slater",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "trait": "visionary",
+      "partyId": "democratic"
+    },
+    {
+      "id": "usa_min_4",
+      "name": "Norman Mineta",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "democratic"
+    },
+    {
+      "id": "usa_min_5",
+      "name": "Janet Reno",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": -0.2,
+        "institutional": -0.2
+      },
+      "trait": "reformer",
+      "partyId": "democratic"
+    },
+    {
+      "id": "usa_min_6",
+      "name": "John Ashcroft",
+      "portfolio": "interior",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.45
+      },
+      "trait": "hawk",
+      "partyId": "republican"
+    },
+    {
+      "id": "usa_min_7",
+      "name": "Charlene Barshefsky",
+      "portfolio": "foreignTrade",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "democratic"
+    },
+    {
+      "id": "usa_min_8",
+      "name": "Robert Zoellick",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.6,
+        "institutional": 0.15
+      },
+      "trait": "visionary",
+      "partyId": "republican"
+    }
+  ],
+  "iconicArc": {
+    "title": "Hegemonía Post-2000",
+    "summary": "Absorber la corrección de la burbuja dot-com, equilibrar manufactura frente a servicios y liderar la transición tecnológica global."
   },
   "structuralModifiers": [
     {
-      "id": "usa_political_polarization",
-      "name": "Polarización política",
-      "description": "El bloqueo partidista dificulta acuerdos fiscales y erosiona la confianza en las instituciones.",
-      "severity": 0.4,
+      "id": "usa_dotcom_overheating",
+      "name": "Sobrecalentamiento bursátil dot-com",
+      "description": "Valuaciones tecnológicas extremas y déficit externo elevado crean riesgo de corrección brusca de inversión.",
+      "severity": 0.42,
       "effects": {
         "investmentClimate": -3,
-        "stability": -4,
-        "taxCollection": -0.005
+        "inflationAnnual": 0.005,
+        "stability": -2
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "usa_fiscal_deal",
-      "title": "Acuerdo Fiscal Bipartidista",
-      "description": "Consolidar las cuentas públicas y estabilizar la deuda para preservar la credibilidad fiscal.",
-      "category": "fiscal",
-      "targetConditions": [
-        {
-          "metric": "fiscalBalancePctGdp",
-          "operator": ">=",
-          "threshold": -0.03,
-          "label": "Déficit fiscal ≤ 3% del PIB"
-        },
-        {
-          "metric": "debtToGdpRatio",
-          "operator": "<=",
-          "threshold": 1,
-          "label": "Deuda ≤ 100% del PIB"
-        }
-      ],
-      "requiredWeeks": 16,
-      "removesModifierId": "usa_political_polarization",
-      "rewardModifier": {
-        "id": "usa_fiscal_credibility",
-        "name": "Credibilidad fiscal",
-        "description": "Un acuerdo fiscal sostenido reduce la prima de riesgo y sostiene la inversión.",
-        "severity": 0.4,
-        "effects": {
-          "stability": 3,
-          "investmentClimate": 3,
-          "taxCollection": 0.004
-        },
-        "isRemovable": false
-      }
-    },
-    {
-      "id": "usa_inflation_control",
-      "title": "Control de la Inflación",
-      "description": "Llevar la inflación y las tasas largas a niveles compatibles con un aterrizaje suave.",
+      "id": "usa_soft_landing_2000",
+      "title": "Aterrizaje Suave Post-Dot-Com",
+      "description": "Preservar el dinamismo productivo y la estabilidad de precios evitando una recesión prolongada.",
       "category": "economy",
       "targetConditions": [
         {
           "metric": "inflationRate",
           "operator": "<=",
-          "threshold": 0.03,
-          "label": "Inflación ≤ 3%"
+          "threshold": 0.025,
+          "label": "Inflación ≤ 2.5%"
         },
         {
           "metric": "bondYield10y",
           "operator": "<=",
-          "threshold": 0.04,
-          "label": "Bono 10 años ≤ 4%"
+          "threshold": 0.055,
+          "label": "Bono 10 años ≤ 5.5%"
         }
       ],
-      "requiredWeeks": 16,
+      "requiredWeeks": 24,
+      "removesModifierId": "usa_dotcom_overheating",
       "rewardModifier": {
-        "id": "usa_soft_landing",
-        "name": "Aterrizaje suave",
-        "description": "La estabilidad de precios y tasas sostiene el consumo y la inversión.",
+        "id": "usa_tech_primacy",
+        "name": "Primacía tecnológica consolidada",
+        "description": "La economía digiere la burbuja y lidera la siguiente ola de productividad digital.",
+        "severity": 0.4,
+        "effects": {
+          "investmentClimate": 4,
+          "gdpGrowthAnnual": 0.003
+        },
+        "isRemovable": false
+      }
+    },
+    {
+      "id": "usa_fiscal_surplus_lock",
+      "title": "Disciplina Fiscal del Nuevo Siglo",
+      "description": "Mantener la deuda contenida bajo el 55% del PIB con déficit controlado.",
+      "category": "fiscal",
+      "targetConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.55,
+          "label": "Deuda ≤ 55% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": 0,
+          "label": "Saldo fiscal equilibrado (≥ 0%)"
+        }
+      ],
+      "requiredWeeks": 24,
+      "rewardModifier": {
+        "id": "usa_treasury_anchor",
+        "name": "Ancla fiscal soberana",
+        "description": "Las cuentas sólidas refuerzan el papel global del dólar y abaratan el crédito.",
         "severity": 0.35,
         "effects": {
-          "investmentClimate": 3,
-          "gdpGrowthAnnual": 0.002
+          "stability": 3,
+          "investmentClimate": 3
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "informalityRate: Estimado (sin dato OIT 2021; rango OCDE/gig economy ~8-12%)",
-    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 125.12% del PIB",
-    "informalidad sin dato"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $9631.17B, pob 279.04M, desempleo 4.22%, IPC 2.19%, reservas $136.45B, I+D 2.54% PIB, defensa 3.09% PIB); FMI WEO (deuda general 59.03% PIB, ingreso 34.88%, gasto 32.17%); FRED ene-2000 (Fed Funds 5.45%, GS10 6.66%).",
+    "106.º Congreso de EE. UU. (Wikipedia): mayoría republicana en ambas cámaras durante el cierre de la presidencia de Bill Clinton."
+  ],
+  "factions": [
+    {
+      "id": "republican",
+      "name": "Partido Republicano",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.51,
+      "upperSeatsShare": 0.51,
+      "loyalty": 44,
+      "inCoalition": false
+    },
+    {
+      "id": "democratic",
+      "name": "Partido Demócrata",
+      "ideology": {
+        "economic": -0.25,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.47,
+      "upperSeatsShare": 0.47,
+      "loyalty": 76,
+      "inCoalition": true
+    },
+    {
+      "id": "independents_reform",
+      "name": "Independientes y Reformistas",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.05
+      },
+      "lowerSeatsShare": 0.02,
+      "upperSeatsShare": 0.02,
+      "loyalty": 55,
+      "inCoalition": false
+    }
   ]
 }

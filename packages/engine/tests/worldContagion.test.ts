@@ -206,11 +206,18 @@ describe("worldContagion", () => {
   });
 
   describe("choque petrolero", () => {
-    it("historical_2022 mejora la balanza de SAU y COL y presiona la inflación de DEU y JPN", () => {
+    it("un evento petrolero mejora la balanza de SAU y COL y presiona la inflación de DEU y JPN", () => {
+      const shiftedCatalog: WorldEventCatalog = {
+        ...HISTORICAL_CATALOG,
+        events: HISTORICAL_CATALOG.events.map((event) => ({
+          ...event,
+          date: event.date.replace(/^2022-/, "2000-"),
+        })),
+      };
       const base = runScenario(12);
       const historical = runScenario(12, {
         mode: "historical_2022",
-        eventCatalog: HISTORICAL_CATALOG,
+        eventCatalog: shiftedCatalog,
       });
 
       expect(historical.finalState.global.globalOilPriceIndex).toBeGreaterThan(
@@ -236,18 +243,18 @@ describe("worldContagion", () => {
   });
 
   describe("eficacia de la IA", () => {
-    it("la IA contiene la inflación y la deuda de ARG frente a 120 meses sin política", () => {
+    it("la IA contiene la inflación y la deuda frente a 120 meses sin política", () => {
       const withAi = runScenario(120);
       const withoutPolicy = runScenario(120, { decisions: noPolicy });
 
-      const aiPeak = peakLastYear(series(withAi, "ARG").inflation);
-      const noPolicyPeak = peakLastYear(series(withoutPolicy, "ARG").inflation);
+      const aiPeak = peakLastYear(series(withAi, "MEX").inflation);
+      const noPolicyPeak = peakLastYear(series(withoutPolicy, "MEX").inflation);
 
       expect(aiPeak).toBeLessThan(noPolicyPeak);
       expect(
-        country(withAi.finalState, "ARG").fiscal.debtToGdpRatio,
+        country(withAi.finalState, "RUS").fiscal.debtToGdpRatio,
       ).toBeLessThan(
-        country(withoutPolicy.finalState, "ARG").fiscal.debtToGdpRatio,
+        country(withoutPolicy.finalState, "RUS").fiscal.debtToGdpRatio,
       );
       expect(totalDebt(withAi.finalState)).toBeLessThan(
         totalDebt(withoutPolicy.finalState),

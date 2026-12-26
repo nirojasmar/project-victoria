@@ -473,9 +473,16 @@ function simulateWorld(
   for (let week = 0; week < weeks; week += 1) {
     const previousParliament = world.parliament;
     const decisions = options.phase4 ? phase4Decisions(world) : {};
+    const shiftedCatalog = {
+      ...HISTORICAL_CATALOG,
+      events: HISTORICAL_CATALOG.events.map((event) => ({
+        ...event,
+        date: event.date.replace(/^2022-/, "2000-"),
+      })),
+    };
     const result = stepWorld(world, decisions, rng, {
       config,
-      eventCatalog: HISTORICAL_CATALOG,
+      eventCatalog: shiftedCatalog,
     });
 
     if (options.phase4 && previousParliament !== undefined) {

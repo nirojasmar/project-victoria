@@ -64,12 +64,12 @@ describe("TradeAndWorldTab", () => {
     );
     expect(
       screen.getByRole("dialog", { name: "Desglose causal de Balanza comercial semanal" }),
-    ).toHaveTextContent("Estado inicial de enero 2022");
+    ).toHaveTextContent("Estado inicial de enero 2000");
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Tipo de cambio" }));
     expect(
       screen.getByRole("dialog", { name: "Desglose causal de Tipo de cambio" }),
-    ).toHaveTextContent("Estado inicial de enero 2022");
+    ).toHaveTextContent("Estado inicial de enero 2000");
   });
 
   it("prepara el arancel medio sin mutar el mundo y descarta sólo ese borrador", async () => {

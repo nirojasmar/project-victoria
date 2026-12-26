@@ -4,118 +4,117 @@
   "name": "Japón",
   "region": "Asia Oriental",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 125.7,
-    "populationGrowthRate": -0.0046
+    "populationMillions": 126.63,
+    "populationGrowthRate": 0.0018
   },
   "economy": {
-    "gdpBillionsUsd": 5225.93,
-    "gdpPerCapitaPppUsd": 45999.5,
+    "gdpBillionsUsd": 4688.98,
+    "gdpPerCapitaPppUsd": 26030.2,
     "sectors": {
-      "agriculture": 0.0102,
-      "oilAndMining": 0.0285,
-      "industry": 0.2659,
-      "services": 0.6627,
-      "technology": 0.0327
+      "agriculture": 0.0145,
+      "oilAndMining": 0.008,
+      "industry": 0.318,
+      "services": 0.628,
+      "technology": 0.0315
     },
-    "inflationRate": -0.0023,
-    "unemploymentRate": 0.0282,
+    "inflationRate": -0.0034,
+    "unemploymentRate": 0.0468,
     "informalityRate": 0.08,
-    "centralBankRate": -0.001,
+    "centralBankRate": 0.0002,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 11632.93,
-    "debtToGdpRatio": 2.226,
-    "bondYield10y": 0.0007,
-    "reservesBillionsUsd": 1405.75,
-    "creditRating": "A+",
-    "creditRatingScore": 5,
-    "otherRevenuePctGdp": 0.13,
+    "debtBillionsUsd": 6072.23,
+    "debtToGdpRatio": 1.295,
+    "bondYield10y": 0.0169,
+    "reservesBillionsUsd": 293.95,
+    "creditRating": "AAA",
+    "creditRatingScore": 1,
+    "otherRevenuePctGdp": 0.125,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.1,
-      "corporate": 0.3062,
-      "consumption": 0.1
+      "income": 0.12,
+      "corporate": 0.4,
+      "consumption": 0.05
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0563,
-      "education": 0.032,
-      "healthAndSocial": 0.2731,
-      "researchAndDev": 0.006,
-      "defense": 0.0103,
-      "adminAndJustice": 0.0484
+      "infrastructure": 0.058,
+      "education": 0.0334,
+      "healthAndSocial": 0.195,
+      "researchAndDev": 0.0281,
+      "defense": 0.0092,
+      "adminAndJustice": 0.046
     }
   },
   "trade": {
-    "exportsBillionsUsd": 912.55,
-    "importsBillionsUsd": 938.76,
-    "avgTariffRate": 0.0184,
-    "oilMiningExportShare": 0.0486
+    "exportsBillionsUsd": 454.58,
+    "importsBillionsUsd": 385.72,
+    "avgTariffRate": 0.0442,
+    "oilMiningExportShare": 0.0151
   },
   "infrastructure": {
-    "energy": 80.7,
-    "transport": 78,
-    "telecom": 85.01
+    "energy": 85,
+    "transport": 86,
+    "telecom": 78
   },
   "politics": {
-    "socialStability": 72.1,
-    "governmentApproval": 57,
-    "startingSituation": "Deuda pública superior al 220% del PIB con tasas negativas y deflación persistente; tras Tokio 2021, el país se prepara para una revisión histórica de su doctrina de defensa."
+    "socialStability": 78,
+    "governmentApproval": 43,
+    "startingSituation": "Sumido en la Década Perdida con tasa cero del Banco de Japón, deflación persistente y deuda pública cercana al 130% del PIB; el gobierno del PLD de Keizō Obuchi intenta reactivar la demanda interna."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
     {
       "id": "ldp",
-      "name": "Partido Liberal Democrático",
+      "name": "Partido Liberal Democrático (PLD)",
       "ideology": {
-        "economic": 0.4,
-        "institutional": 0.35
+        "economic": 0.3,
+        "institutional": 0.25
       },
-      "lowerSeatsShare": 0.52,
-      "upperSeatsShare": 0.5,
-      "loyalty": 72,
-      "inCoalition": true
+      "seatShare": 0.51,
+      "affinity": 76,
+      "inGovernment": true
     },
     {
-      "id": "cdp",
-      "name": "Partido Democrático Constitucional",
+      "id": "dpj",
+      "name": "Partido Democrático de Japón (PDJ)",
       "ideology": {
-        "economic": -0.3,
-        "institutional": -0.1
+        "economic": -0.15,
+        "institutional": -0.15
       },
-      "lowerSeatsShare": 0.18,
-      "upperSeatsShare": 0.2,
-      "loyalty": 62,
-      "inCoalition": false
+      "seatShare": 0.24,
+      "affinity": 40,
+      "inGovernment": false
     },
     {
       "id": "komeito",
-      "name": "Komeito",
+      "name": "Nuevo Komeito",
       "ideology": {
         "economic": 0,
-        "institutional": 0.1
+        "institutional": 0.05
       },
-      "lowerSeatsShare": 0.12,
-      "upperSeatsShare": 0.12,
-      "loyalty": 65,
-      "inCoalition": true
+      "seatShare": 0.11,
+      "affinity": 70,
+      "inGovernment": true,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
     },
     {
-      "id": "ishin",
-      "name": "Ishin",
+      "id": "jcp_sdp",
+      "name": "PCJ y Socialdemócratas",
       "ideology": {
-        "economic": 0.55,
-        "institutional": 0.2
+        "economic": -0.6,
+        "institutional": -0.25
       },
-      "lowerSeatsShare": 0.18,
-      "upperSeatsShare": 0.18,
-      "loyalty": 56,
-      "inCoalition": false
+      "seatShare": 0.14,
+      "affinity": 32,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -126,40 +125,243 @@
     "trade_regime": "trade_open",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_mixed_balanced",
+    "labor_regime": "labor_standard_protection",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_nuclear_enabled",
+    "security_rule_of_law": "security_rights_based",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "aggressive_stimulus",
+    "tradeStance": "selective_openness",
+    "budgetLevels": {
+      "infrastructure": "expansion",
+      "welfare": "expansion",
+      "educationScience": "expansion",
+      "securityJustice": "maintenance",
+      "defense": "austerity"
+    }
+  },
   "initialResourceEndowments": {
     "food": 0.25,
     "energy": 0.15,
     "minerals": 0.15,
-    "materials": 0.45,
-    "machinery": 0.95,
-    "pharma": 0.7,
-    "electronics": 0.9,
-    "armaments": 0.4
+    "materials": 0.48,
+    "machinery": 0.96,
+    "pharma": 0.72,
+    "electronics": 0.95,
+    "armaments": 0.38
   },
   "security": {
     "securityIndex": 92,
     "internalConflictSeverity": 0
   },
+  "regions": [
+    {
+      "id": "jpn_tokyo",
+      "name": "Tokio–Kanto",
+      "isCapital": true,
+      "coordinates": [
+        139.6922,
+        35.6897
+      ],
+      "populationWeight": 0.36,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 3,
+      "privateDevelopment": 84,
+      "regionalOrder": 94,
+      "megaprojects": []
+    },
+    {
+      "id": "jpn_osaka",
+      "name": "Osaka–Kansai",
+      "isCapital": false,
+      "coordinates": [
+        135.5022,
+        34.6939
+      ],
+      "populationWeight": 0.24,
+      "traits": [
+        "deep_water_port",
+        "industrial_heartland"
+      ],
+      "tier": 3,
+      "privateDevelopment": 78,
+      "regionalOrder": 91,
+      "megaprojects": []
+    },
+    {
+      "id": "jpn_nagoya",
+      "name": "Nagoya–Chubu",
+      "isCapital": false,
+      "coordinates": [
+        136.9,
+        35.1833
+      ],
+      "populationWeight": 0.22,
+      "traits": [
+        "industrial_heartland",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 80,
+      "regionalOrder": 93,
+      "megaprojects": []
+    },
+    {
+      "id": "jpn_kyushu",
+      "name": "Kyushu–Sur",
+      "isCapital": false,
+      "coordinates": [
+        130.4017,
+        33.59
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "university_hub",
+        "agricultural_belt"
+      ],
+      "tier": 2,
+      "privateDevelopment": 70,
+      "regionalOrder": 92,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "jpn_min_1",
+      "name": "Kiichi Miyazawa",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.15
+      },
+      "trait": "technocrat",
+      "partyId": "ldp"
+    },
+    {
+      "id": "jpn_min_2",
+      "name": "Heizō Takenaka",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.65,
+        "institutional": -0.1
+      },
+      "trait": "reformer",
+      "partyId": "ldp"
+    },
+    {
+      "id": "jpn_min_3",
+      "name": "Toshihiro Nikai",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 2,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.3
+      },
+      "trait": "populist",
+      "partyId": "ldp"
+    },
+    {
+      "id": "jpn_min_4",
+      "name": "Chikage Ogi",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0.1
+      },
+      "trait": "visionary",
+      "partyId": "komeito"
+    },
+    {
+      "id": "jpn_min_5",
+      "name": "Mikio Aoki",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0.35
+      },
+      "trait": "technocrat",
+      "partyId": "ldp"
+    },
+    {
+      "id": "jpn_min_6",
+      "name": "Junichiro Koizumi",
+      "portfolio": "interior",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.55,
+        "institutional": -0.15
+      },
+      "trait": "reformer",
+      "partyId": "ldp"
+    },
+    {
+      "id": "jpn_min_7",
+      "name": "Takashi Fukaya",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "ldp"
+    },
+    {
+      "id": "jpn_min_8",
+      "name": "Yohei Kono",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.05,
+        "institutional": -0.2
+      },
+      "trait": "visionary",
+      "partyId": "ldp"
+    }
+  ],
+  "iconicArc": {
+    "title": "Salida de la Década Perdida",
+    "summary": "Romper la deflación crónica, sanear balances sin ahogar el crecimiento y compensar el envejecimiento demográfico temprano."
+  },
   "structuralModifiers": [
     {
-      "id": "jpn_demographic_drag",
-      "name": "Declive demográfico",
-      "description": "El envejecimiento y la contracción de la población activa limitan el crecimiento potencial y la base tributaria.",
-      "severity": 0.8,
+      "id": "jpn_deflation_demographics",
+      "name": "Deflación crónica y envejecimiento",
+      "description": "Crédito estancado tras la burbuja de los 90 y fuerza laboral envejecida frenan el consumo y elevan la deuda pública.",
+      "severity": 0.62,
       "effects": {
-        "investmentClimate": -3,
-        "gdpGrowthAnnual": -0.006,
-        "stability": -2,
-        "taxCollection": -0.01
+        "investmentClimate": -4,
+        "gdpGrowthAnnual": -0.005,
+        "inflationAnnual": -0.008
       },
-      "isRemovable": false
+      "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "jpn_reflation",
-      "title": "Reinflación Sostenida",
-      "description": "Salir de la deflación crónica con crecimiento nominal y salarios al alza.",
+      "id": "jpn_reflation_2000",
+      "title": "Fin de la Deflación",
+      "description": "Alcanzar inflación positiva moderada y reactivar el crecimiento económico sostenido.",
       "category": "economy",
       "targetConditions": [
         {
@@ -171,48 +373,49 @@
         {
           "metric": "gdpGrowthAnnual",
           "operator": ">=",
-          "threshold": 0.015,
-          "label": "Crecimiento ≥ 1.5%"
+          "threshold": 0.018,
+          "label": "Crecimiento ≥ 1.8%"
         }
       ],
       "requiredWeeks": 24,
+      "removesModifierId": "jpn_deflation_demographics",
       "rewardModifier": {
-        "id": "jpn_reflation_mod",
-        "name": "Ciclo de reinflación",
-        "description": "La inflación sana y el crecimiento sostienen el consumo y la inversión.",
+        "id": "jpn_reflation_dividend",
+        "name": "Renacimiento nominal",
+        "description": "Salir de la trampa deflacionaria reactiva la inversión privada y alivia el peso de la deuda.",
         "severity": 0.45,
         "effects": {
-          "investmentClimate": 3,
-          "gdpGrowthAnnual": 0.003,
+          "investmentClimate": 4,
+          "gdpGrowthAnnual": 0.004,
           "taxCollection": 0.005
         },
         "isRemovable": false
       }
     },
     {
-      "id": "jpn_debt_stabilization",
-      "title": "Estabilización de la Deuda",
-      "description": "Contener la deuda pública y el déficit para preservar la sostenibilidad fiscal.",
+      "id": "jpn_debt_containment",
+      "title": "Contención de la Deuda Pública",
+      "description": "Mantener el déficit fiscal bajo control para estabilizar el ratio deuda/PIB.",
       "category": "fiscal",
       "targetConditions": [
-        {
-          "metric": "debtToGdpRatio",
-          "operator": "<=",
-          "threshold": 2,
-          "label": "Deuda ≤ 200% del PIB"
-        },
         {
           "metric": "fiscalBalancePctGdp",
           "operator": ">=",
           "threshold": -0.03,
           "label": "Déficit fiscal ≤ 3% del PIB"
+        },
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 1.25,
+          "label": "Deuda ≤ 125% del PIB"
         }
       ],
       "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "jpn_debt_anchor",
-        "name": "Ancla de deuda",
-        "description": "La estabilización de la deuda reduce la vulnerabilidad ante shocks de tasas.",
+        "id": "jpn_fiscal_anchor",
+        "name": "Estabilidad fiscal japonesa",
+        "description": "El orden presupuestario evita choques de rendimientos en los JGB.",
         "severity": 0.35,
         "effects": {
           "stability": 3,
@@ -223,8 +426,57 @@
     }
   ],
   "dataNotes": [
-    "informalityRate: Estimado (sin dato OIT 2021; economía altamente formalizada OCDE ~6-9%)",
-    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 235.10% del PIB",
-    "informalidad sin dato"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $4688.98B, pob 126.63M, IPC -0.34%, desempleo 4.68%, reservas $293.95B, I+D 2.81% PIB, educación 3.34% PIB, defensa 0.92% PIB); FMI WEO (deuda general 129.5% PIB, gasto 35.57%, ingreso 28.82%); FRED ene-2000 (BoJ 0.02%, JGB 10a 1.69%).",
+    "Dieta ene-2000 (Wikipedia): coalición PLD-Komeito liderada por Keizō Obuchi."
+  ],
+  "factions": [
+    {
+      "id": "ldp",
+      "name": "Partido Liberal Democrático (PLD)",
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.51,
+      "upperSeatsShare": 0.51,
+      "loyalty": 76,
+      "inCoalition": true
+    },
+    {
+      "id": "dpj",
+      "name": "Partido Democrático de Japón (PDJ)",
+      "ideology": {
+        "economic": -0.15,
+        "institutional": -0.15
+      },
+      "lowerSeatsShare": 0.24,
+      "upperSeatsShare": 0.24,
+      "loyalty": 40,
+      "inCoalition": false
+    },
+    {
+      "id": "komeito",
+      "name": "Nuevo Komeito",
+      "ideology": {
+        "economic": 0,
+        "institutional": 0.05
+      },
+      "lowerSeatsShare": 0.11,
+      "upperSeatsShare": 0.11,
+      "loyalty": 70,
+      "inCoalition": true
+    },
+    {
+      "id": "jcp_sdp",
+      "name": "PCJ y Socialdemócratas",
+      "ideology": {
+        "economic": -0.6,
+        "institutional": -0.25
+      },
+      "lowerSeatsShare": 0.14,
+      "upperSeatsShare": 0.14,
+      "loyalty": 32,
+      "inCoalition": false
+    }
   ]
 }

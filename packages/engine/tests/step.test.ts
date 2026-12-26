@@ -50,7 +50,7 @@ describe("step", () => {
     const { state, report } = step(initial, {}, createRng("step-col"));
 
     expect(state.tick).toBe(initial.tick + 1);
-    expect(state.year).toBe(2022);
+    expect(state.year).toBe(2000);
     expect(state.month).toBe(1);
     expect(state.week).toBe(2);
 
@@ -171,7 +171,7 @@ describe("step", () => {
 
     expect(weeksSeen.slice(0, 5)).toEqual([1, 2, 3, 4, 1]);
     expect(state.tick).toBe(48);
-    expect(state.year).toBe(2023);
+    expect(state.year).toBe(2001);
     expect(state.month).toBe(1);
     expect(state.week).toBe(1);
   });

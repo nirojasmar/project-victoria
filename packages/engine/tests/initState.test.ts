@@ -42,7 +42,7 @@ describe("createInitialState", () => {
   it("arranca en el tick 0 con el año y mes de startDate", () => {
     const state = createInitialState(argProfile);
     expect(state.tick).toBe(0);
-    expect(state.year).toBe(2022);
+    expect(state.year).toBe(2000);
     expect(state.month).toBe(1);
   });
 

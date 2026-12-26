@@ -193,7 +193,7 @@ describe("impacto en sistemas", () => {
       events: [
         {
           id: "test_shock",
-          date: "2022-01",
+          date: "2000-01",
           title: "Choque externo de prueba",
           affectedCountries: ["COL", "USA"],
           suggestedEffects: {
@@ -274,7 +274,7 @@ describe("impacto en sistemas", () => {
       events: [
         {
           id: "test_fx_dep",
-          date: "2022-01",
+          date: "2000-01",
           title: "Depreciación cambiaria",
           affectedCountries: ["COL"],
           suggestedEffects: {
@@ -288,7 +288,7 @@ describe("impacto en sistemas", () => {
       events: [
         {
           id: "test_fx_app",
-          date: "2022-01",
+          date: "2000-01",
           title: "Apreciación cambiaria",
           affectedCountries: ["COL"],
           suggestedEffects: {

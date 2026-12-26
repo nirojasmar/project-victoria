@@ -17,7 +17,7 @@ En una simulación de **200 años (9.600 ticks semanales)** que escala de un nú
 
 ## 2. Protocolo de Auditoría (Checklist Obligatoria)
 
-Antes de auditar, identifica el **documento de diseño y el plan de ejecución activos en `docs/plans/`**, usando **`docs/plans/neoworld_gdd.md`** (GDD v1.0) como fuente de verdad general y **`docs/progress.md`** como referencia del estado actual del proyecto (ignora `docs/plans/archived/` salvo para contexto histórico).
+Antes de auditar, identifica el **plan de ejecución activo en `docs/plans/`**, usando **`docs/plans/neoworld_gdd.md`** (GDD v1.0) y **`docs/plans/diseno_capa_1_neoworld.md`** como fuentes de verdad prioritarias de diseño, y **`docs/progress.md`** como referencia del estado actual del proyecto (ignora `docs/plans/archived/` salvo para contexto histórico).
 
 Evalúa cada entrega en este orden de prioridad:
 
@@ -27,13 +27,14 @@ Evalúa cada entrega en este orden de prioridad:
 * [ ] **Pureza e inmutabilidad:** ¿Alguna función muta `world`, `country`, `regions`, `bilateralTrade`, `decisions` o estado de subsistemas activos en lugar de devolver copias nuevas?
 * [ ] **Determinismo:** ¿Aparece `Math.random()`, `Date.now()` o `new Date()` en el motor? ¿Toda iteración que consume `rng` respeta un orden determinista (`world.countryOrder` u orden fijo en arreglo)?
 * [ ] **Cero *hardcoding* por país:** ¿Existe lógica del tipo `if (country.id === "COL")` o `if (id === "CHN")` en vez de leer propiedades declarativas de `packages/data/` (`regimeType`, `traits`, `isReserveCurrency`, `playable`, etc.)?
-* [ ] **Cero lógica de simulación en UI y cero *sliders* continuos vacíos:** ¿`apps/web` recalcula fórmulas del motor en vez de consumir `TrackedMetric` / previsiones de `@victoria/engine`? ¿Se reintrodujeron *sliders* porcentuales continuos en controles económicos o microgestión contraria al GDD?
+* [ ] **Cero lógica de simulación en UI y cero *sliders* continuos en economía:** ¿`apps/web` recalcula fórmulas del motor en vez de consumir `TrackedMetric` / previsiones de `@victoria/engine`? ¿Se reintrodujeron *sliders* continuos en controles económicos o microgestión contraria al GDD?
 * [ ] **Seguridad numérica (horizonte 9.600 ticks):** ¿Hay divisiones sin protección contra `0`, potencias que puedan dar `NaN`, o acumuladores sin cota que puedan derivar a `Infinity` en 200 años?
 * [ ] **Unidades y escala semanal (`48 ticks/año`):** ¿Se aplicó un flujo o tasa anual sin dividir entre `48` o sin `annualToWeeklyRate`? ¿Se mezclaron porcentajes (`15`) con decimales (`0.15`)?
 * [ ] **Invariantes estructurales y de conservación:**
   * Participaciones que deben sumar `1.0` ($\pm 10^{-4}$): 5 sectores del PIB, `populationWeight` de regiones por país, `seatShare` de partidos/facciones (y cualquier otra partición de la capa activa).
   * Conservación comercial: $\left|\sum_i X_i - \sum_i M_i\right| < 10^{-6}$, flujos $\ge 0$, diagonal `0`.
   * Conservación/cotas de recursos estratégicos, tratados o medidores globales cuando apliquen a la capa activa.
+  * **Agregación coherente Ciudad → País:** el índice nacional de Seguridad y los bonos de infraestructura/crecimiento se derivan coherentemente de la media ponderada por `populationWeight` de sus regiones.
 
 ### Nivel 2 — Coherencia Sistémica, Diseño y Alcance (Capa Activa)
 

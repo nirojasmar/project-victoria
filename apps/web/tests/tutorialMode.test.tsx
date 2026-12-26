@@ -84,9 +84,9 @@ async function completeTutorialMissions(): Promise<void> {
   await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
   fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
 
-  // Misión 2: tasa real positiva + 4 semanas.
+  // Misión 2: tasa real positiva + 4 semanas (inflación COL año 2000 ≈ 10.9%).
   await act(async () => {
-    state().stagePolicyChange({ centralBankRate: 0.09 });
+    state().stagePolicyChange({ centralBankRate: 0.16 });
     await state().advanceMonths(4);
   });
   await waitFor(() => expect(missionStatus("inflation-control")).toBe("completed"));
@@ -225,7 +225,7 @@ describe("modo Partida Tutorial", () => {
 
     // Misión 2.
     await act(async () => {
-      state().stagePolicyChange({ centralBankRate: 0.09 });
+      state().stagePolicyChange({ centralBankRate: 0.16 });
       await state().advanceMonths(4);
     });
     await waitFor(() => expect(missionStatus("inflation-control")).toBe("completed"));
