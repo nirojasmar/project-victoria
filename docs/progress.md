@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-12-14
+**Última actualización:** 2026-12-26
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -36,6 +36,7 @@ Documentos de diseño:
 | 3.5. Jugabilidad, ritmo semanal, crisis y *Buzón* — v0.2 Jugable | Terminada | Calendario semanal de 480 ticks (10 años), dificultad, seguridad, modificadores estructurales, *Journal*, crisis/derrota, eventos interactivos, *Buzón*, precisión numérica y guardado `v0.2.0`. Verificado con 801 tests. Cierre formal el 2026-12-07. |
 | 3.6. Pulido, persistencia, balance y onboarding — v0.2.2 | Terminada | Persistencia escalable en IndexedDB (`v0.3.0` compacto y migrador `0.2.0 → 0.3.0`), eventos históricos 2022–2026, derrota recalibrada, rebalanceo de seguridad y dificultad, previsión *What-If*, cadenas de eventos ramificadas, *Spotlight* y *Partida Tutorial*. Verificado con 889 tests. Cierre formal el 2026-12-11. |
 | 4. Profundidad socioeconómica y política — v0.3 | Terminada | 8 recursos con control indirecto, Congreso de reformas macro y elecciones, Gabinete de 5 ministros IA, guardado `v0.4.0` con migración desde `0.2.0`/`0.3.0` y calibración global a 480 semanas. Verificado con 1024 tests (680 engine + 27 CLI + 317 web). Cierre formal el 2026-12-14. |
+| Capa 1 — NeoWorld Core Graybox | En progreso | Ramas `neoworld-capa-1` y `c1-ola-0` creadas; Ola 0 (cimientos de rama, alineación documental/skills y dataset año 2000). |
 | 5--6 | No iniciadas | I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -573,3 +574,9 @@ Con esto queda cerrada formalmente la **Fase 4 (v0.3)**.
 -   Conteo actualizado: **1024 tests pasados** (680 engine en 44 archivos + 27 CLI + 317 web en 27 archivos), sin `it.fails` vigentes. La Fase 4 añadió 116 tests respecto de los 908 de la Fase 3.6.
 -   Compuertas en verde: `pnpm typecheck` (0 errores), `pnpm test` y `pnpm --filter @victoria/web build` (Vite, 971 módulos).
 -   La **Fase 4 (v0.3)** queda cerrada formalmente.
+
+### 2026-12-26 --- Inicio de Capa 1 (NeoWorld Core Graybox): rama `neoworld-capa-1` / Ola 0
+
+-   Se inicia la refactorización controlada de Capa 1 sobre la rama `neoworld-capa-1` (trabajo en curso en `c1-ola-0`), manteniendo la línea base del prototipo 2022 congelada en `main`.
+-   Tarea 0.1: se alinearon las skills `victoria-worker` y `victoria-reviewer` para priorizar `docs/plans/neoworld_gdd.md` y `docs/plans/diseno_capa_1_neoworld.md` como fuentes de verdad, con las reglas explícitas de cero *sliders* continuos en economía y agregación coherente Ciudad → País.
+-   Pendiente de la Ola 0: esquemas Zod v2, dataset del año 2000 y migración de guardado a `v2.0.0`.
