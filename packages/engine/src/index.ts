@@ -50,6 +50,7 @@ export * from "./systems/policyPreview";
 export * from "./systems/politics";
 export * from "./systems/politicsV2";
 export * from "./systems/regions";
+export * from "./systems/regimeAndCivilWar";
 export * from "./systems/resources";
 export * from "./systems/security";
 export * from "./systems/worldResourceTrade";

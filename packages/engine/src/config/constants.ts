@@ -1384,6 +1384,85 @@ export const ENGINE_CONFIG = {
       },
     },
   },
+
+  regimeAndCivilWar: {
+    drift: {
+      min: 0,
+      max: 100,
+      /** Deriva semanal por punto de `autocraticDriftDelta` de las leyes vigentes. */
+      lawWeeklyScale: 0.02,
+      /** Caída inmediata de la deriva al ejecutar retroceso institucional. */
+      rollbackDelta: 25,
+    },
+    thresholds: {
+      /** Deriva mínima para habilitar la consolidación explícita de régimen. */
+      consolidateAutocracy: 80,
+      /** Deriva sostenida que consolida automáticamente un escalón. */
+      autoConsolidateAutocracy: 90,
+      /** Deriva por debajo de la cual se desescala el régimen si venía de arriba. */
+      restoreDemocracy: 30,
+      /** Deriva alta que activa el riesgo de Guerra Civil durante la transición. */
+      civilWarTriggerDrift: 55,
+      /** Estabilidad estrictamente inferior a este umbral dispara Guerra Civil. */
+      civilWarStability: 30,
+      /** Polarización crítica de partidos. */
+      civilWarPolarization: 70,
+      /** Estabilidad por debajo de la cual la polarización crítica es letal. */
+      civilWarPolarizationStability: 45,
+      /** Estabilidad mínima para contener la Guerra Civil. */
+      containmentStability: 45,
+      /** Seguridad mínima para contener la Guerra Civil. */
+      containmentSecurity: 60,
+    },
+    polarization: {
+      /** Distancia ideológica máxima en el plano [-1,1]² (`sqrt(2)`). */
+      maxIdeologyDistance: 1.4142135623730951,
+      dispersionWeight: 0.5,
+      alienationWeight: 0.5,
+    },
+    civilWar: {
+      /** Cuenta regresiva visible antes de la derrota por `anarchy_civil_war`. */
+      initialCountdownWeeks: 16,
+      stabilityWeeklyDelta: 3,
+      investmentClimateWeeklyDelta: 2.5,
+      securityWeeklyDelta: 2.5,
+      /** Contracción anualizada del PIB mientras hay Guerra Civil. */
+      gdpGrowthAnnual: -0.12,
+      /** Cota inferior del crecimiento semanal por Guerra Civil. */
+      minWeeklyGrowthDelta: -0.2,
+    },
+    externalFriction: {
+      highDriftThreshold: 55,
+      highDriftSurcharge: 0.1,
+    },
+    /** Trade-off calibrado entre regímenes. */
+    regimeModifiers: {
+      democracy: {
+        privateDevMultiplier: 1.08,
+        corruptionDelta: -3,
+        legislativeSpeedMultiplier: 1,
+        reformSpeedMultiplier: 1,
+        externalFrictionPenalty: 0,
+        authoritarianLawFriction: 0.05,
+      },
+      hybrid: {
+        privateDevMultiplier: 0.96,
+        corruptionDelta: 1,
+        legislativeSpeedMultiplier: 1.05,
+        reformSpeedMultiplier: 1.15,
+        externalFrictionPenalty: 0.02,
+        authoritarianLawFriction: 0.12,
+      },
+      autocracy: {
+        privateDevMultiplier: 0.88,
+        corruptionDelta: 5,
+        legislativeSpeedMultiplier: 1.25,
+        reformSpeedMultiplier: 1.4,
+        externalFrictionPenalty: 0.05,
+        authoritarianLawFriction: 0.2,
+      },
+    },
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
