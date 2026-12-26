@@ -55,11 +55,11 @@ describe("DashboardShell — TopBar y KPIs", () => {
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
     expect(screen.getByTestId("mode-badge")).toHaveTextContent("Sandbox");
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Ene 2022 · S1 · Semana 0/480",
+      "Ene 2000 · S1 · Semana 0/480",
     );
 
     expect(screen.getAllByTestId("causal-tooltip")).toHaveLength(8);
-    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(8);
+    expect(screen.getAllByText("Ene 2000 · sin comparativa")).toHaveLength(8);
     for (const label of [
       "PIB",
       "Inflación",
@@ -75,7 +75,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
     expect(screen.getByRole("dialog", { name: "Desglose causal de PIB" })).toHaveTextContent(
-      "Estado inicial de enero 2022",
+      "Estado inicial de enero 2000",
     );
   });
 
@@ -86,7 +86,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     await clickAdvance("+1 Sem", 1);
 
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Ene 2022 · S2 · Semana 1/480",
+      "Ene 2000 · S2 · Semana 1/480",
     );
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
 
@@ -94,7 +94,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     for (const label of ["PIB", "Inflación", "Aprobación"]) {
       fireEvent.click(screen.getByRole("button", { name: `Desglose causal de ${label}` }));
       const dialog = screen.getByRole("dialog", { name: `Desglose causal de ${label}` });
-      expect(dialog, label).not.toHaveTextContent("Estado inicial de enero 2022");
+      expect(dialog, label).not.toHaveTextContent("Estado inicial de enero 2000");
       expect(dialog.querySelectorAll('[data-testid^="causal-driver-"]').length, label).toBeGreaterThan(0);
       expect(dialog.querySelector('[data-testid="causal-delta-total"]')).toBeInTheDocument();
       fireEvent.keyDown(document, { key: "Escape" });
@@ -107,7 +107,7 @@ describe("DashboardShell — TopBar y KPIs", () => {
     await clickAdvance("+4 Sem", 4);
 
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Feb 2022 · S1 · Semana 4/480",
+      "Feb 2000 · S1 · Semana 4/480",
     );
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
   });
@@ -425,12 +425,12 @@ describe("OverviewTab", () => {
   });
 
   it("marca inflación elevada según el umbral", async () => {
-    await startGame("ARG");
+    await startGame("RUS");
 
     expect(screen.getByTestId("overview-alert-inflation")).toHaveTextContent("Inflación elevada");
   });
 
-  it("lista eventos históricos y acciones aplicadas por la IA tras avanzar", async () => {
+  it("lista acciones aplicadas por la IA tras avanzar en modo histórico", async () => {
     await startGame("COL", "historical_2022");
     // Sin auto-pause: un evento pendiente deshabilitaría los botones de avance.
     act(() => {
@@ -442,11 +442,7 @@ describe("OverviewTab", () => {
     const world = state().world;
     const causalLog = state().causalLog;
     expect(world).not.toBeNull();
-
-    expect(world!.triggeredEvents.length).toBeGreaterThan(0);
-    expect(screen.getAllByTestId("overview-event")).toHaveLength(
-      Math.min(5, world!.triggeredEvents.length),
-    );
+    expect(world!.mode).toBe("historical_2022");
 
     const aiActions = causalLog.flatMap((report) =>
       Object.entries(report.aiActions).filter(

@@ -4,106 +4,103 @@
   "name": "China",
   "region": "Asia Oriental",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 1412.4,
-    "populationGrowthRate": 0.0009
+    "populationMillions": 1252.74,
+    "populationGrowthRate": 0.0087
   },
   "economy": {
-    "gdpBillionsUsd": 18201.69,
-    "gdpPerCapitaPppUsd": 20843.3,
+    "gdpBillionsUsd": 1103.84,
+    "gdpPerCapitaPppUsd": 2690.1,
     "sectors": {
-      "agriculture": 0.0741,
-      "oilAndMining": 0.0489,
-      "industry": 0.3338,
-      "services": 0.5194,
-      "technology": 0.0238
+      "agriculture": 0.1592,
+      "oilAndMining": 0.032,
+      "industry": 0.41,
+      "services": 0.3912,
+      "technology": 0.0076
     },
-    "inflationRate": 0.0098,
-    "unemploymentRate": 0.0455,
-    "informalityRate": 0.35,
-    "centralBankRate": 0.038,
+    "inflationRate": -0.014,
+    "unemploymentRate": 0.0325,
+    "informalityRate": 0.52,
+    "centralBankRate": 0.0324,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 13123.42,
-    "debtToGdpRatio": 0.721,
-    "bondYield10y": 0.0278,
-    "reservesBillionsUsd": 3427.93,
-    "creditRating": "A+",
-    "creditRatingScore": 5,
-    "otherRevenuePctGdp": 0.08,
+    "debtBillionsUsd": 238.54,
+    "debtToGdpRatio": 0.2161,
+    "bondYield10y": 0.042,
+    "reservesBillionsUsd": 161.41,
+    "creditRating": "BBB",
+    "creditRatingScore": 9,
+    "otherRevenuePctGdp": 0.045,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.05,
-      "corporate": 0.25,
-      "consumption": 0.13
+      "income": 0.04,
+      "corporate": 0.33,
+      "consumption": 0.17
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0796,
-      "education": 0.0322,
-      "healthAndSocial": 0.1068,
-      "researchAndDev": 0.0055,
-      "defense": 0.0157,
-      "adminAndJustice": 0.0394
+      "infrastructure": 0.052,
+      "education": 0.0187,
+      "healthAndSocial": 0.035,
+      "researchAndDev": 0.0074,
+      "defense": 0.0185,
+      "adminAndJustice": 0.035
     }
   },
   "trade": {
-    "exportsBillionsUsd": 3537.51,
-    "importsBillionsUsd": 3132.12,
-    "avgTariffRate": 0.0231,
-    "oilMiningExportShare": 0.0267
+    "exportsBillionsUsd": 198.7,
+    "importsBillionsUsd": 168.06,
+    "avgTariffRate": 0.1446,
+    "oilMiningExportShare": 0.0435
   },
   "infrastructure": {
-    "energy": 73.8,
-    "transport": 74,
-    "telecom": 90.6
+    "energy": 62,
+    "transport": 56,
+    "telecom": 58
   },
   "politics": {
-    "socialStability": 40.8,
-    "governmentApproval": 91,
-    "startingSituation": "Control estatal centralizado, política estricta de 'COVID Cero' que frena la demanda interna y cadenas de suministro, y tensiones crecientes en el estrecho de Taiwán."
+    "socialStability": 58,
+    "governmentApproval": 78,
+    "startingSituation": "En vísperas de su adhesión a la OMC (2001), China acelera la urbanización costera y la reforma de empresas estatales bajo el liderazgo de Jiang Zemin y Zhu Rongji."
   },
   "regimeType": "autocracy",
   "hasUpperChamber": false,
   "electionIntervalWeeks": 0,
-  "factions": [
+  "parties": [
     {
-      "id": "tecno_reformistas",
-      "name": "Tecnócratas Reformistas",
+      "id": "pcc_reformistas",
+      "name": "Ala Reformista Costera (PCC)",
       "ideology": {
-        "economic": 0.1,
-        "institutional": -0.2
-      },
-      "lowerSeatsShare": 0.55,
-      "upperSeatsShare": 0.55,
-      "loyalty": 85,
-      "inCoalition": true
-    },
-    {
-      "id": "intereses_estatales",
-      "name": "Intereses Estatales",
-      "ideology": {
-        "economic": -0.3,
+        "economic": 0.25,
         "institutional": 0.2
       },
-      "lowerSeatsShare": 0.3,
-      "upperSeatsShare": 0.3,
-      "loyalty": 75,
-      "inCoalition": true
+      "seatShare": 0.48,
+      "affinity": 84,
+      "inGovernment": true
     },
     {
-      "id": "bloque_seguridad",
-      "name": "Bloque de Seguridad",
+      "id": "pcc_estatistas",
+      "name": "Bloque Industrial Estatal",
       "ideology": {
-        "economic": 0,
-        "institutional": 0.6
+        "economic": -0.45,
+        "institutional": 0.4
       },
-      "lowerSeatsShare": 0.15,
-      "upperSeatsShare": 0.15,
-      "loyalty": 80,
-      "inCoalition": false
+      "seatShare": 0.34,
+      "affinity": 72,
+      "inGovernment": true
+    },
+    {
+      "id": "pcc_seguridad",
+      "name": "Aparato de Seguridad y Disciplina",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.75
+      },
+      "seatShare": 0.18,
+      "affinity": 76,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -111,32 +108,254 @@
     "health": "health_public_universal",
     "labor": "labor_standard_protection",
     "tax_system": "tax_balanced_mixed",
-    "trade_regime": "trade_managed",
+    "trade_regime": "trade_protective",
     "security_justice": "justice_iron_fist"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_indirect_regressive",
+    "labor_regime": "labor_informal_tolerated",
+    "monetary_institution": "monetary_executive_subordinated",
+    "energy_doctrine": "energy_fossil_priority",
+    "security_rule_of_law": "security_state_of_exception",
+    "market_framework": "market_state_capitalism"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "low",
+    "monetaryStance": "expansive",
+    "tradeStance": "protectionism",
+    "budgetLevels": {
+      "infrastructure": "national_priority",
+      "welfare": "austerity",
+      "educationScience": "maintenance",
+      "securityJustice": "expansion",
+      "defense": "maintenance"
+    }
+  },
   "initialResourceEndowments": {
-    "food": 0.4,
-    "energy": 0.45,
-    "minerals": 0.6,
-    "materials": 0.8,
-    "machinery": 0.95,
-    "pharma": 0.6,
-    "electronics": 1,
-    "armaments": 0.75
+    "food": 0.5,
+    "energy": 0.55,
+    "minerals": 0.65,
+    "materials": 0.72,
+    "machinery": 0.65,
+    "pharma": 0.45,
+    "electronics": 0.6,
+    "armaments": 0.65
   },
   "security": {
-    "securityIndex": 78,
-    "internalConflictSeverity": 0.05
+    "securityIndex": 74,
+    "internalConflictSeverity": 0.08
+  },
+  "regions": [
+    {
+      "id": "chn_beijing",
+      "name": "Pekín–Hebei",
+      "isCapital": true,
+      "coordinates": [
+        116.3975,
+        39.9067
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "university_hub",
+        "industrial_heartland"
+      ],
+      "tier": 2,
+      "privateDevelopment": 48,
+      "regionalOrder": 78,
+      "megaprojects": []
+    },
+    {
+      "id": "chn_shanghai",
+      "name": "Shanghái–Yangtsé",
+      "isCapital": false,
+      "coordinates": [
+        121.4692,
+        31.2325
+      ],
+      "populationWeight": 0.24,
+      "traits": [
+        "financial_center",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 62,
+      "regionalOrder": 80,
+      "megaprojects": []
+    },
+    {
+      "id": "chn_shenzhen",
+      "name": "Shenzhen–Cantón",
+      "isCapital": false,
+      "coordinates": [
+        114.0544,
+        22.5467
+      ],
+      "populationWeight": 0.2,
+      "traits": [
+        "deep_water_port",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 66,
+      "regionalOrder": 76,
+      "megaprojects": []
+    },
+    {
+      "id": "chn_sichuan",
+      "name": "Sichuan",
+      "isCapital": false,
+      "coordinates": [
+        104.0633,
+        30.66
+      ],
+      "populationWeight": 0.22,
+      "traits": [
+        "agricultural_belt",
+        "energy_basin"
+      ],
+      "tier": 1,
+      "privateDevelopment": 32,
+      "regionalOrder": 70,
+      "megaprojects": []
+    },
+    {
+      "id": "chn_northeast",
+      "name": "Noreste Industrial",
+      "isCapital": false,
+      "coordinates": [
+        123.4281,
+        41.8025
+      ],
+      "populationWeight": 0.16,
+      "traits": [
+        "industrial_heartland",
+        "energy_basin"
+      ],
+      "tier": 1,
+      "privateDevelopment": 38,
+      "regionalOrder": 68,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "chn_min_1",
+      "name": "Xiang Huaicheng",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.3
+      },
+      "trait": "technocrat",
+      "partyId": "pcc_reformistas"
+    },
+    {
+      "id": "chn_min_2",
+      "name": "Lou Jiwei",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.15
+      },
+      "trait": "reformer",
+      "partyId": "pcc_reformistas"
+    },
+    {
+      "id": "chn_min_3",
+      "name": "Zeng Peiyan",
+      "portfolio": "infrastructure",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.35
+      },
+      "trait": "visionary",
+      "partyId": "pcc_reformistas"
+    },
+    {
+      "id": "chn_min_4",
+      "name": "Liu Zhijun",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 1,
+      "ideology": {
+        "economic": 0,
+        "institutional": 0.4
+      },
+      "trait": "hidden_corrupt",
+      "partyId": "pcc_estatistas"
+    },
+    {
+      "id": "chn_min_5",
+      "name": "Jia Chunwang",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.65
+      },
+      "trait": "hawk",
+      "partyId": "pcc_seguridad"
+    },
+    {
+      "id": "chn_min_6",
+      "name": "Zhou Yongkang",
+      "portfolio": "interior",
+      "competence": 3,
+      "integrity": 1,
+      "ideology": {
+        "economic": -0.2,
+        "institutional": 0.8
+      },
+      "trait": "hidden_corrupt",
+      "partyId": "pcc_seguridad"
+    },
+    {
+      "id": "chn_min_7",
+      "name": "Shi Guangsheng",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": 0.1
+      },
+      "trait": "reformer",
+      "partyId": "pcc_reformistas"
+    },
+    {
+      "id": "chn_min_8",
+      "name": "Long Yongtu",
+      "portfolio": "foreignTrade",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0
+      },
+      "trait": "visionary",
+      "partyId": "pcc_reformistas"
+    }
+  ],
+  "iconicArc": {
+    "title": "El Despegue del Dragón",
+    "summary": "Culminar la adhesión comercial global (OMC), impulsar la urbanización costera e interior y escalar hacia potencia manufacturera y tecnológica."
   },
   "structuralModifiers": [
     {
-      "id": "chn_property_slowdown",
-      "name": "Desaceleración inmobiliaria",
-      "description": "El ajuste del sector inmobiliario y la debilidad del consumo interno lastran el crecimiento.",
-      "severity": 0.5,
+      "id": "chn_soe_restructuring",
+      "name": "Reestructuración de empresas estatales",
+      "description": "Activos improductivos en el cinturón industrial tradicional y aranceles altos frenan la eficiencia previa a la apertura comercial.",
+      "severity": 0.48,
       "effects": {
-        "investmentClimate": -6,
-        "gdpGrowthAnnual": -0.008,
+        "investmentClimate": -4,
+        "taxCollection": -0.005,
         "stability": -2
       },
       "isRemovable": true
@@ -144,75 +363,112 @@
   ],
   "journalEntries": [
     {
-      "id": "chn_rebalance_demand",
-      "title": "Reequilibrio hacia el Consumo Interno",
-      "description": "Sustituir la inversión inmobiliaria por consumo y servicios de mayor valor agregado.",
-      "category": "economy",
+      "id": "chn_wto_takeoff",
+      "title": "Apertura Comercial y Despegue Industrial",
+      "description": "Sostener alto crecimiento productivo y modernizar transporte y energía para convertirse en fábrica del mundo.",
+      "category": "development",
       "targetConditions": [
         {
-          "metric": "gdpGrowthAnnual",
+          "metric": "transport",
           "operator": ">=",
-          "threshold": 0.045,
-          "label": "Crecimiento ≥ 4.5%"
+          "threshold": 66,
+          "label": "Transporte ≥ 66"
         },
         {
-          "metric": "unemploymentRate",
-          "operator": "<=",
-          "threshold": 0.05,
-          "label": "Desempleo urbano ≤ 5%"
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 64,
+          "label": "Clima de inversión ≥ 64"
         }
       ],
       "requiredWeeks": 24,
-      "removesModifierId": "chn_property_slowdown",
+      "removesModifierId": "chn_soe_restructuring",
       "rewardModifier": {
-        "id": "chn_consumption_engine",
-        "name": "Motor de consumo consolidado",
-        "description": "Un consumo interno robusto reduce la dependencia de la inversión y estabiliza el crecimiento.",
-        "severity": 0.4,
+        "id": "chn_export_engine",
+        "name": "Motor manufacturero global",
+        "description": "La integración a las cadenas mundiales multiplica exportaciones, reservas y urbanización.",
+        "severity": 0.5,
         "effects": {
-          "investmentClimate": 3,
-          "gdpGrowthAnnual": 0.004
+          "gdpGrowthAnnual": 0.006,
+          "investmentClimate": 5,
+          "taxCollection": 0.005
         },
         "isRemovable": false
       }
     },
     {
-      "id": "chn_local_debt",
-      "title": "Desapalancamiento Ordenado",
-      "description": "Contener el endeudamiento de gobiernos locales y consolidar el espacio fiscal.",
-      "category": "fiscal",
+      "id": "chn_urban_modernization",
+      "title": "Conectividad y Salto Energético",
+      "description": "Ampliar la red eléctrica y de telecomunicaciones para integrar el interior con la costa.",
+      "category": "economy",
       "targetConditions": [
         {
-          "metric": "debtToGdpRatio",
-          "operator": "<=",
-          "threshold": 0.6,
-          "label": "Deuda ≤ 60% del PIB"
+          "metric": "energy",
+          "operator": ">=",
+          "threshold": 70,
+          "label": "Infraestructura energética ≥ 70"
         },
         {
-          "metric": "fiscalBalancePctGdp",
+          "metric": "telecom",
           "operator": ">=",
-          "threshold": -0.02,
-          "label": "Déficit fiscal ≤ 2% del PIB"
+          "threshold": 70,
+          "label": "Telecomunicaciones ≥ 70"
         }
       ],
-      "requiredWeeks": 16,
+      "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "chn_fiscal_space",
-        "name": "Espacio fiscal recuperado",
-        "description": "Menor apalancamiento local libera recursos para inversión productiva.",
-        "severity": 0.35,
+        "id": "chn_integrated_grid",
+        "name": "Red troncal integrada",
+        "description": "Infraestructura moderna sostiene décadas de expansión urbana e industrial.",
+        "severity": 0.4,
         "effects": {
-          "stability": 3,
-          "taxCollection": 0.005
+          "investmentClimate": 3,
+          "gdpGrowthAnnual": 0.003
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "informalityRate: Estimado (sin dato OIT 2021; empleo migrante rural-urbano/no registrado ~30-40%)",
-    "deuda=WEO 2021; bono 10a=mercado; gasto=COFOG FMI; IRPF=estimado tramo salario medio",
-    "aprobacion Xi no es encuesta libre; estabilidad FSI subestima control politico",
-    "informalidad sin dato"
+    "Fuentes 1999: Banco Mundial WDI (PIB $1103.84B, pob 1252.74M, IPC -1.40%, desempleo 3.25%, reservas $161.41B, arancel 14.46%, educación 1.87% PIB, defensa 1.85% PIB); FMI WEO (deuda general 21.61% PIB); FRED ene-2000 (PBOC 3.24%).",
+    "Liderazgo en ene-2000: Jiang Zemin / PCC; régimen autocrático con facciones internas."
+  ],
+  "factions": [
+    {
+      "id": "pcc_reformistas",
+      "name": "Ala Reformista Costera (PCC)",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": 0.2
+      },
+      "lowerSeatsShare": 0.48,
+      "upperSeatsShare": 0.48,
+      "loyalty": 84,
+      "inCoalition": true
+    },
+    {
+      "id": "pcc_estatistas",
+      "name": "Bloque Industrial Estatal",
+      "ideology": {
+        "economic": -0.45,
+        "institutional": 0.4
+      },
+      "lowerSeatsShare": 0.34,
+      "upperSeatsShare": 0.34,
+      "loyalty": 72,
+      "inCoalition": true
+    },
+    {
+      "id": "pcc_seguridad",
+      "name": "Aparato de Seguridad y Disciplina",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.75
+      },
+      "lowerSeatsShare": 0.18,
+      "upperSeatsShare": 0.18,
+      "loyalty": 76,
+      "inCoalition": false
+    }
   ]
 }

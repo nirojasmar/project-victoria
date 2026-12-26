@@ -4,227 +4,484 @@
   "name": "Reino Unido",
   "region": "Europa",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 67,
-    "populationGrowthRate": 0.0036
+    "populationMillions": 58.68,
+    "populationGrowthRate": 0.0033
   },
   "economy": {
-    "gdpBillionsUsd": 3194.56,
-    "gdpPerCapitaPppUsd": 51840.4,
+    "gdpBillionsUsd": 1686.17,
+    "gdpPerCapitaPppUsd": 24469.3,
     "sectors": {
-      "agriculture": 0.0078,
-      "oilAndMining": 0.0334,
-      "industry": 0.1554,
-      "services": 0.7745,
-      "technology": 0.0289
+      "agriculture": 0.0086,
+      "oilAndMining": 0.028,
+      "industry": 0.198,
+      "services": 0.742,
+      "technology": 0.0234
     },
-    "inflationRate": 0.025,
-    "unemploymentRate": 0.0455,
-    "informalityRate": 0.1,
-    "centralBankRate": 0.0025,
+    "inflationRate": 0.0175,
+    "unemploymentRate": 0.0604,
+    "informalityRate": 0.09,
+    "centralBankRate": 0.0575,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 3290.4,
-    "debtToGdpRatio": 1.03,
-    "bondYield10y": 0.0084,
-    "reservesBillionsUsd": 194.18,
-    "creditRating": "AA",
-    "creditRatingScore": 3,
-    "otherRevenuePctGdp": 0.11,
+    "debtBillionsUsd": 681.38,
+    "debtToGdpRatio": 0.4041,
+    "bondYield10y": 0.0582,
+    "reservesBillionsUsd": 46.19,
+    "creditRating": "AAA",
+    "creditRatingScore": 1,
+    "otherRevenuePctGdp": 0.12,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.17,
-      "corporate": 0.19,
-      "consumption": 0.2
+      "income": 0.18,
+      "corporate": 0.3,
+      "consumption": 0.175
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0586,
-      "education": 0.0531,
-      "healthAndSocial": 0.2539,
-      "researchAndDev": 0.0055,
-      "defense": 0.0204,
-      "adminAndJustice": 0.0672
+      "infrastructure": 0.038,
+      "education": 0.0397,
+      "healthAndSocial": 0.215,
+      "researchAndDev": 0.0162,
+      "defense": 0.0241,
+      "adminAndJustice": 0.056
     }
   },
   "trade": {
-    "exportsBillionsUsd": 935.67,
-    "importsBillionsUsd": 934.38,
-    "avgTariffRate": 0.0072,
-    "oilMiningExportShare": 0.1524
+    "exportsBillionsUsd": 409.92,
+    "importsBillionsUsd": 427.8,
+    "avgTariffRate": 0.0241,
+    "oilMiningExportShare": 0.0739
   },
   "infrastructure": {
-    "energy": 67.8,
+    "energy": 78,
     "transport": 74,
-    "telecom": 95.45
+    "telecom": 76
   },
   "politics": {
-    "socialStability": 65.3,
-    "governmentApproval": 26,
-    "startingSituation": "Primer año completo fuera de la UE (Brexit), escándalo Partygate hundiendo la aprobación de Boris Johnson y presiones inflacionarias y fiscales crecientes."
+    "socialStability": 77,
+    "governmentApproval": 54,
+    "startingSituation": "El Nuevo Laborismo de Tony Blair gobierna con amplia mayoría tras la victoria de 1997, con baja deuda, libra fuerte fuera del euro y el reto de modernizar el NHS y las regiones del Norte."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
-    {
-      "id": "conservative",
-      "name": "Partido Conservador",
-      "ideology": {
-        "economic": 0.45,
-        "institutional": 0.2
-      },
-      "lowerSeatsShare": 0.48,
-      "upperSeatsShare": 0.46,
-      "loyalty": 65,
-      "inCoalition": true
-    },
+  "parties": [
     {
       "id": "labour",
       "name": "Partido Laborista",
       "ideology": {
-        "economic": -0.4,
-        "institutional": -0.05
+        "economic": -0.2,
+        "institutional": -0.1
       },
-      "lowerSeatsShare": 0.38,
-      "upperSeatsShare": 0.36,
-      "loyalty": 66,
-      "inCoalition": false
+      "seatShare": 0.635,
+      "affinity": 80,
+      "inGovernment": true,
+      "disallowedBudgetAusterity": [
+        "welfare",
+        "educationScience"
+      ]
+    },
+    {
+      "id": "conservative",
+      "name": "Partido Conservador",
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.15
+      },
+      "seatShare": 0.25,
+      "affinity": 36,
+      "inGovernment": false,
+      "disallowedTaxLevels": [
+        "high",
+        "extreme"
+      ]
     },
     {
       "id": "libdem",
       "name": "Liberal Demócratas",
       "ideology": {
-        "economic": -0.15,
-        "institutional": -0.2
+        "economic": -0.1,
+        "institutional": -0.25
       },
-      "lowerSeatsShare": 0.09,
-      "upperSeatsShare": 0.12,
-      "loyalty": 58,
-      "inCoalition": false
+      "seatShare": 0.07,
+      "affinity": 56,
+      "inGovernment": false
     },
     {
-      "id": "snp_verdes",
-      "name": "SNP y Verdes",
+      "id": "regional_uk",
+      "name": "SNP, Plaid Cymru y Unionistas",
       "ideology": {
-        "economic": -0.4,
-        "institutional": 0.1
+        "economic": -0.25,
+        "institutional": 0
       },
-      "lowerSeatsShare": 0.05,
-      "upperSeatsShare": 0.06,
-      "loyalty": 55,
-      "inCoalition": false
+      "seatShare": 0.045,
+      "affinity": 48,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
     "education": "edu_mixed",
     "health": "health_public_universal",
-    "labor": "labor_standard_protection",
+    "labor": "labor_flexibilization",
     "tax_system": "tax_balanced_mixed",
     "trade_regime": "trade_open",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_mixed_balanced",
+    "labor_regime": "labor_flexible_market",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_nuclear_enabled",
+    "security_rule_of_law": "security_rights_based",
+    "market_framework": "market_free_enterprise"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "restrictive",
+    "tradeStance": "free_trade",
+    "budgetLevels": {
+      "infrastructure": "maintenance",
+      "welfare": "expansion",
+      "educationScience": "expansion",
+      "securityJustice": "maintenance",
+      "defense": "maintenance"
+    }
+  },
   "initialResourceEndowments": {
-    "food": 0.3,
-    "energy": 0.4,
+    "food": 0.32,
+    "energy": 0.55,
     "minerals": 0.3,
     "materials": 0.45,
-    "machinery": 0.65,
-    "pharma": 0.75,
-    "electronics": 0.55,
-    "armaments": 0.6
+    "machinery": 0.68,
+    "pharma": 0.78,
+    "electronics": 0.58,
+    "armaments": 0.62
   },
   "security": {
-    "securityIndex": 85,
-    "internalConflictSeverity": 0.02
+    "securityIndex": 84,
+    "internalConflictSeverity": 0.04
+  },
+  "regions": [
+    {
+      "id": "gbr_london",
+      "name": "Londres–Sureste",
+      "isCapital": true,
+      "coordinates": [
+        -0.1275,
+        51.5072
+      ],
+      "populationWeight": 0.36,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 3,
+      "privateDevelopment": 84,
+      "regionalOrder": 84,
+      "megaprojects": []
+    },
+    {
+      "id": "gbr_midlands_north",
+      "name": "Midlands–Norte",
+      "isCapital": false,
+      "coordinates": [
+        -1.9025,
+        52.48
+      ],
+      "populationWeight": 0.42,
+      "traits": [
+        "industrial_heartland",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 62,
+      "regionalOrder": 80,
+      "megaprojects": []
+    },
+    {
+      "id": "gbr_scotland",
+      "name": "Escocia",
+      "isCapital": false,
+      "coordinates": [
+        -3.1892,
+        55.9533
+      ],
+      "populationWeight": 0.13,
+      "traits": [
+        "energy_basin",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 66,
+      "regionalOrder": 84,
+      "megaprojects": []
+    },
+    {
+      "id": "gbr_wales",
+      "name": "Gales–Oeste",
+      "isCapital": false,
+      "coordinates": [
+        -3.1792,
+        51.4817
+      ],
+      "populationWeight": 0.09,
+      "traits": [
+        "agricultural_belt",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 58,
+      "regionalOrder": 83,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "gbr_min_1",
+      "name": "Gordon Brown",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.15,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "labour"
+    },
+    {
+      "id": "gbr_min_2",
+      "name": "Kenneth Clarke",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": -0.1
+      },
+      "trait": "reformer",
+      "partyId": "conservative"
+    },
+    {
+      "id": "gbr_min_3",
+      "name": "John Prescott",
+      "portfolio": "infrastructure",
+      "competence": 3,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.35,
+        "institutional": 0
+      },
+      "trait": "populist",
+      "partyId": "labour"
+    },
+    {
+      "id": "gbr_min_4",
+      "name": "Alistair Darling",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "labour"
+    },
+    {
+      "id": "gbr_min_5",
+      "name": "Jack Straw",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.05,
+        "institutional": 0.3
+      },
+      "trait": "hawk",
+      "partyId": "labour"
+    },
+    {
+      "id": "gbr_min_6",
+      "name": "David Blunkett",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0.35
+      },
+      "trait": "reformer",
+      "partyId": "labour"
+    },
+    {
+      "id": "gbr_min_7",
+      "name": "Stephen Byers",
+      "portfolio": "foreignTrade",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0
+      },
+      "trait": "reformer",
+      "partyId": "labour"
+    },
+    {
+      "id": "gbr_min_8",
+      "name": "Robin Cook",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": -0.25,
+        "institutional": -0.25
+      },
+      "trait": "visionary",
+      "partyId": "labour"
+    }
+  ],
+  "iconicArc": {
+    "title": "Economía de Servicios y Cohesión",
+    "summary": "Equilibrar la hiperconcentración financiera de Londres con la reconversión industrial de Midlands–Norte, Escocia y Gales."
   },
   "structuralModifiers": [
     {
-      "id": "gbr_post_brexit_friction",
-      "name": "Fricción comercial post-Brexit",
-      "description": "Barreras aduaneras y regulatorias con la UE elevan costos, frenan la inversión y presionan los precios.",
+      "id": "gbr_regional_divide",
+      "name": "Brecha regional Norte–Sur",
+      "description": "La desindustrialización del Norte y Midlands concentra inversión y productividad en el área de Londres.",
       "severity": 0.4,
       "effects": {
-        "investmentClimate": -4,
-        "inflationAnnual": 0.006,
-        "gdpGrowthAnnual": -0.003
+        "investmentClimate": -3,
+        "transport": -3,
+        "stability": -2
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "gbr_trade_reset",
-      "title": "Reconstrucción del Comercio Exterior",
-      "description": "Reducir la fricción comercial y recuperar la confianza inversora con nuevos acuerdos.",
-      "category": "economy",
+      "id": "gbr_regional_rebalancing",
+      "title": "Reconversión Regional y Transporte",
+      "description": "Modernizar la conectividad nacional y sostener un clima de inversión equilibrado en todo el Reino Unido.",
+      "category": "development",
       "targetConditions": [
         {
-          "metric": "inflationRate",
-          "operator": "<=",
-          "threshold": 0.03,
-          "label": "Inflación ≤ 3%"
+          "metric": "transport",
+          "operator": ">=",
+          "threshold": 80,
+          "label": "Transporte ≥ 80"
         },
         {
           "metric": "investmentClimate",
           "operator": ">=",
-          "threshold": 75,
-          "label": "Clima de inversión ≥ 75"
+          "threshold": 78,
+          "label": "Clima de inversión ≥ 78"
         }
       ],
-      "requiredWeeks": 16,
-      "removesModifierId": "gbr_post_brexit_friction",
+      "requiredWeeks": 24,
+      "removesModifierId": "gbr_regional_divide",
       "rewardModifier": {
-        "id": "gbr_trade_pact",
-        "name": "Acuerdo comercial ampliado",
-        "description": "Un marco comercial más fluido reduce costos y reactiva la inversión.",
-        "severity": 0.35,
+        "id": "gbr_cohesive_growth",
+        "name": "Crecimiento regional cohesionado",
+        "description": "Polos tecnológicos e industriales fuera de Londres amplían el crecimiento potencial.",
+        "severity": 0.4,
         "effects": {
+          "gdpGrowthAnnual": 0.003,
           "investmentClimate": 3,
-          "gdpGrowthAnnual": 0.002
+          "stability": 3
         },
         "isRemovable": false
       }
     },
     {
-      "id": "gbr_fiscal_room",
-      "title": "Espacio Fiscal",
-      "description": "Estabilizar la deuda y contener el costo de financiamiento soberano.",
+      "id": "gbr_golden_rule",
+      "title": "Regla de Oro Fiscal",
+      "description": "Mantener la deuda bajo el 35% del PIB con superávit presupuestario sostenido.",
       "category": "fiscal",
       "targetConditions": [
         {
-          "metric": "bondYield10y",
-          "operator": "<=",
-          "threshold": 0.045,
-          "label": "Bono 10 años ≤ 4.5%"
-        },
-        {
           "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 0.95,
-          "label": "Deuda ≤ 95% del PIB"
+          "threshold": 0.35,
+          "label": "Deuda ≤ 35% del PIB"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": 0.01,
+          "label": "Superávit fiscal ≥ 1% del PIB"
         }
       ],
-      "requiredWeeks": 16,
+      "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "gbr_fiscal_room_mod",
-        "name": "Margen fiscal recuperado",
-        "description": "Menor costo de deuda libera recursos para inversión y servicios públicos.",
-        "severity": 0.3,
+        "id": "gbr_sterling_stability",
+        "name": "Estabilidad de la libra",
+        "description": "Credibilidad fiscal y monetaria sostienen la plaza financiera de Londres.",
+        "severity": 0.35,
         "effects": {
-          "stability": 2,
-          "taxCollection": 0.004
+          "investmentClimate": 3,
+          "stability": 2
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "informalityRate: Estimado (sin dato OIT 2021; último dato 2018 y pares europeos ~9-12%)",
-    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 135.46% del PIB",
-    "aprobacion Johnson cayendo por Partygate",
-    "informalidad sin dato"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $1686.17B, pob 58.68M, IPC 1.75%, desempleo 6.04%, reservas $46.19B, I+D 1.62% PIB, educación 3.97% PIB, defensa 2.41% PIB); FMI WEO (deuda general 40.41% PIB, gasto 38.88%, ingreso 39.79%); FRED ene-2000 (BoE 5.75%, Gilt 10a 5.82%).",
+    "Comunes 1997 (Wikipedia): Laboristas 418/659, Conservadores 165, LibDem 46, otros 30; gobierno de Tony Blair."
+  ],
+  "factions": [
+    {
+      "id": "labour",
+      "name": "Partido Laborista",
+      "ideology": {
+        "economic": -0.2,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.635,
+      "upperSeatsShare": 0.635,
+      "loyalty": 80,
+      "inCoalition": true
+    },
+    {
+      "id": "conservative",
+      "name": "Partido Conservador",
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.25,
+      "upperSeatsShare": 0.25,
+      "loyalty": 36,
+      "inCoalition": false
+    },
+    {
+      "id": "libdem",
+      "name": "Liberal Demócratas",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": -0.25
+      },
+      "lowerSeatsShare": 0.07,
+      "upperSeatsShare": 0.07,
+      "loyalty": 56,
+      "inCoalition": false
+    },
+    {
+      "id": "regional_uk",
+      "name": "SNP, Plaid Cymru y Unionistas",
+      "ideology": {
+        "economic": -0.25,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.045,
+      "upperSeatsShare": 0.045,
+      "loyalty": 48,
+      "inCoalition": false
+    }
   ]
 }

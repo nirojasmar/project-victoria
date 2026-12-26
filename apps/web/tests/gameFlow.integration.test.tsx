@@ -234,12 +234,12 @@ describe("flujo completo de juego", () => {
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
     expect(screen.getByTestId("mode-badge")).toHaveTextContent("Sandbox");
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Ene 2022 · S1 · Semana 0/480",
+      "Ene 2000 · S1 · Semana 0/480",
     );
     for (const label of KPI_LABELS) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
-    expect(screen.getAllByText("Ene 2022 · sin comparativa")).toHaveLength(8);
+    expect(screen.getAllByText("Ene 2000 · sin comparativa")).toHaveLength(8);
   });
 
   it("selecciona dificultad, admite entrada numérica exacta y avanza una semana", async () => {
@@ -365,13 +365,13 @@ describe("flujo completo de juego", () => {
     expect(world.countries.COL?.economy.centralBankRate).toBeCloseTo(0.2, 10);
     expect(world.countries.COL?.fiscal.budgetPctGdp.infrastructure).toBeCloseTo(0.4, 10);
     expect(screen.getByTestId("topbar-date")).toHaveTextContent(
-      "Mar 2022 · S1 · Semana 8/480",
+      "Mar 2000 · S1 · Semana 8/480",
     );
     expect(screen.getAllByTestId("kpi-delta")).toHaveLength(8);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Energía" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByText(/Estado inicial de enero 2022/)).toBeNull();
+    expect(within(dialog).queryByText(/Estado inicial de enero 2000/)).toBeNull();
     expect(within(dialog).getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
   });
 

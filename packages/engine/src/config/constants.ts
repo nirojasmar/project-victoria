@@ -461,9 +461,9 @@ export const ENGINE_CONFIG = {
     oilDemandMax: 400,
     oilSupplyMin: 25,
     oilSupplyMax: 400,
-    /** Participaciones sectoriales de referencia (media mundial aproximada). */
-    oilIndustryShareAnchor: 0.22,
-    oilMiningShareAnchor: 0.052,
+    /** Participaciones sectoriales de referencia (media mundial Año 2000). */
+    oilIndustryShareAnchor: 0.2466,
+    oilMiningShareAnchor: 0.036,
     /** Sensibilidad de la demanda al crecimiento del PIB y al peso industrial. */
     oilDemandGdpSensitivity: 2,
     oilDemandIndustrySensitivity: 0.5,

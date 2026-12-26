@@ -46,7 +46,10 @@ const atTick = (state: WorldState, tick: number): WorldState => ({ ...state, tic
 
 describe("decideAiPolicies — regla monetaria", () => {
   it("sube la tasa de ARG en pasos de emergencia hasta terreno real positivo", () => {
-    let state = world;
+    let state = withCountry(world, "ARG", (country) => ({
+      ...country,
+      economy: { ...country.economy, inflationRate: 0.48, centralBankRate: 0.35 },
+    }));
     let rate = getCountry(state, "ARG").economy.centralBankRate;
     const inflation = getCountry(state, "ARG").economy.inflationRate;
 
@@ -116,7 +119,7 @@ describe("decideAiPolicies — infraestructura", () => {
     const state = withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
       infrastructure: { ...country.infrastructure, transport: 40 },
-      lastFiscalBalanceBillions: -10,
+      lastFiscalBalanceBillions: -0.5,
     }));
 
     const result = decideAiPolicies(state, "CHN");
@@ -184,7 +187,10 @@ describe("decideAiPolicies — regla fiscal", () => {
   });
 
   it("consolida con impuesto directo cuando la informalidad es baja", () => {
-    const state = atTick(world, 7);
+    const state = withCountry(atTick(world, 7), "ESP", (country) => ({
+      ...country,
+      fiscal: { ...country.fiscal, debtToGdpRatio: 1.15 },
+    }));
     const before = getCountry(state, "ESP");
 
     const result = decideAiPolicies(state, "ESP");
@@ -202,6 +208,7 @@ describe("decideAiPolicies — regla fiscal", () => {
   it("aplica estímulo corporativo con deuda baja y recesión", () => {
     const state = withCountry(atTick(world, 2), "RUS", (country) => ({
       ...country,
+      fiscal: { ...country.fiscal, debtToGdpRatio: 0.2 },
       lastMonthlyGdpGrowth: -0.01,
     }));
     const before = getCountry(state, "RUS");
@@ -223,6 +230,7 @@ describe("decideAiPolicies — regla comercial", () => {
   it("sube aranceles ante déficit comercial crónico y arancel bajo", () => {
     const state = withCountry(atTick(world, 10), "CHN", (country) => ({
       ...country,
+      trade: { ...country.trade, avgTariffRate: 0.02 },
       lastTradeBalanceBillions: -50,
     }));
     const before = getCountry(state, "CHN");
@@ -311,19 +319,23 @@ describe("decideAiPolicies — cadencia", () => {
   it("la emergencia habilita revisión cada 4 semanas sin esperar el escalonado", () => {
     // ARG (índice 0) no toca revisión escalonada en el tick 4, pero está en
     // emergencia por inflación y ya pasaron 4 semanas desde la última acción.
+    const emergencyWorld = withCountry(world, "ARG", (country) => ({
+      ...country,
+      economy: { ...country.economy, inflationRate: 0.48, centralBankRate: 0.35 },
+    }));
     const tooSoon: WorldState = {
-      ...atTick(world, 1),
+      ...atTick(emergencyWorld, 1),
       aiMemory: {
-        ...world.aiMemory,
+        ...emergencyWorld.aiMemory,
         ARG: { lastActionTick: 0, lastReasons: [] },
       },
     };
     expect(decideAiPolicies(tooSoon, "ARG").applied).toBe(false);
 
     const state: WorldState = {
-      ...atTick(world, 4),
+      ...atTick(emergencyWorld, 4),
       aiMemory: {
-        ...world.aiMemory,
+        ...emergencyWorld.aiMemory,
         ARG: { lastActionTick: 0, lastReasons: [] },
       },
     };
@@ -402,6 +414,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
       ...country,
       fiscal: {
         ...country.fiscal,
+        debtToGdpRatio: 1.15,
         taxRates: { ...country.fiscal.taxRates, income: 0.348 },
       },
     }));
@@ -421,6 +434,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
       ...country,
       fiscal: {
         ...country.fiscal,
+        debtToGdpRatio: 1.15,
         taxRates: { ...country.fiscal.taxRates, income: 0.4 },
       },
     }));
@@ -438,6 +452,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
       ...country,
       fiscal: {
         ...country.fiscal,
+        debtToGdpRatio: 1.15,
         budgetPctGdp: { ...country.fiscal.budgetPctGdp, adminAndJustice: 0.01 },
       },
     }));
@@ -457,6 +472,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
       lastMonthlyGdpGrowth: -0.01,
       fiscal: {
         ...country.fiscal,
+        debtToGdpRatio: 0.2,
         taxRates: { ...country.fiscal.taxRates, corporate: 0.105 },
       },
     }));
@@ -474,6 +490,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
       lastMonthlyGdpGrowth: -0.01,
       fiscal: {
         ...country.fiscal,
+        debtToGdpRatio: 0.2,
         taxRates: { ...country.fiscal.taxRates, corporate: 0.08 },
       },
     }));
@@ -485,6 +502,7 @@ describe("decideAiPolicies — causas fiscales y techos", () => {
     const state = withCountry(atTick(world, 2), "RUS", (country) => ({
       ...country,
       lastMonthlyGdpGrowth: 0.01,
+      fiscal: { ...country.fiscal, debtToGdpRatio: 0.2 },
       economy: { ...country.economy, unemploymentRate: 0.2 },
     }));
     const result = decideAiPolicies(state, "RUS");
@@ -549,7 +567,7 @@ describe("decideAiPolicies — razones fieles", () => {
           ? {}
           : { transport: patch.transport }),
       },
-      lastFiscalBalanceBillions: -10,
+      lastFiscalBalanceBillions: -0.5,
     }));
 
   it("distingue cuello de botella energético", () => {

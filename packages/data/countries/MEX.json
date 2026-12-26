@@ -4,118 +4,121 @@
   "name": "México",
   "region": "Norteamérica",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 127.6,
-    "populationGrowthRate": 0.0067
+    "populationMillions": 97.12,
+    "populationGrowthRate": 0.016
   },
   "economy": {
-    "gdpBillionsUsd": 1316.56,
-    "gdpPerCapitaPppUsd": 20782.6,
+    "gdpBillionsUsd": 631.25,
+    "gdpPerCapitaPppUsd": 11030.5,
     "sectors": {
-      "agriculture": 0.0402,
-      "oilAndMining": 0.0578,
-      "industry": 0.2832,
-      "services": 0.616,
-      "technology": 0.0028
+      "agriculture": 0.0349,
+      "oilAndMining": 0.048,
+      "industry": 0.298,
+      "services": 0.614,
+      "technology": 0.0051
     },
-    "inflationRate": 0.0569,
-    "unemploymentRate": 0.0414,
-    "informalityRate": 0.5775,
-    "centralBankRate": 0.055,
+    "inflationRate": 0.1659,
+    "unemploymentRate": 0.026,
+    "informalityRate": 0.58,
+    "centralBankRate": 0.1529,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 746.49,
-    "debtToGdpRatio": 0.567,
-    "bondYield10y": 0.0757,
-    "reservesBillionsUsd": 207.8,
-    "creditRating": "BBB",
-    "creditRatingScore": 9,
-    "otherRevenuePctGdp": 0.04,
+    "debtBillionsUsd": 263.23,
+    "debtToGdpRatio": 0.417,
+    "bondYield10y": 0.105,
+    "reservesBillionsUsd": 31.83,
+    "creditRating": "BB+",
+    "creditRatingScore": 11,
+    "otherRevenuePctGdp": 0.05,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.12,
-      "corporate": 0.3,
-      "consumption": 0.16
+      "income": 0.11,
+      "corporate": 0.35,
+      "consumption": 0.15
     },
     "budgetPctGdp": {
-      "infrastructure": 0.012,
-      "education": 0.0424,
-      "healthAndSocial": 0.0544,
-      "researchAndDev": 0.0012,
-      "defense": 0.0066,
-      "adminAndJustice": 0.07
+      "infrastructure": 0.016,
+      "education": 0.0336,
+      "healthAndSocial": 0.056,
+      "researchAndDev": 0.0033,
+      "defense": 0.0042,
+      "adminAndJustice": 0.068
     }
   },
   "trade": {
-    "exportsBillionsUsd": 534.12,
-    "importsBillionsUsd": 559.54,
-    "avgTariffRate": 0.0162,
-    "oilMiningExportShare": 0.0807
+    "exportsBillionsUsd": 147.82,
+    "importsBillionsUsd": 155.26,
+    "avgTariffRate": 0.0659,
+    "oilMiningExportShare": 0.0859
   },
   "infrastructure": {
-    "energy": 55.5,
-    "transport": 58,
-    "telecom": 81.18
+    "energy": 60,
+    "transport": 56,
+    "telecom": 64
   },
   "politics": {
-    "socialStability": 42.4,
-    "governmentApproval": 58,
-    "startingSituation": "Alta informalidad laboral (>57%) y bajo gasto en infraestructura pública, con consolidación del proyecto político del Ejecutivo y disputas energéticas dentro del T-MEC."
+    "socialStability": 52,
+    "governmentApproval": 54,
+    "startingSituation": "En vísperas de la histórica elección presidencial de julio del 2000 que cierra 71 años de hegemonía del PRI; México consolida su integración manufacturera bajo el TLCAN tras superar la crisis del Tequila."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
     {
-      "id": "morena",
-      "name": "Morena",
+      "id": "pri",
+      "name": "Partido Revolucionario Institucional (PRI)",
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.25
+      },
+      "seatShare": 0.48,
+      "affinity": 72,
+      "inGovernment": true
+    },
+    {
+      "id": "prd",
+      "name": "Partido de la Revolución Democrática (PRD)",
       "ideology": {
         "economic": -0.45,
-        "institutional": -0.35
+        "institutional": -0.2
       },
-      "lowerSeatsShare": 0.5,
-      "upperSeatsShare": 0.48,
-      "loyalty": 78,
-      "inCoalition": true
+      "seatShare": 0.25,
+      "affinity": 38,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
     },
     {
       "id": "pan",
-      "name": "Partido Acción Nacional",
+      "name": "Partido Acción Nacional (PAN)",
       "ideology": {
-        "economic": 0.5,
-        "institutional": 0.25
-      },
-      "lowerSeatsShare": 0.24,
-      "upperSeatsShare": 0.28,
-      "loyalty": 62,
-      "inCoalition": false
-    },
-    {
-      "id": "pri",
-      "name": "Partido Revolucionario Institucional",
-      "ideology": {
-        "economic": 0.15,
-        "institutional": 0.15
-      },
-      "lowerSeatsShare": 0.18,
-      "upperSeatsShare": 0.16,
-      "loyalty": 54,
-      "inCoalition": false
-    },
-    {
-      "id": "mc",
-      "name": "Movimiento Ciudadano",
-      "ideology": {
-        "economic": 0,
+        "economic": 0.55,
         "institutional": -0.1
       },
-      "lowerSeatsShare": 0.08,
-      "upperSeatsShare": 0.08,
-      "loyalty": 52,
-      "inCoalition": false
+      "seatShare": 0.24,
+      "affinity": 44,
+      "inGovernment": false,
+      "disallowedTaxLevels": [
+        "high",
+        "extreme"
+      ]
+    },
+    {
+      "id": "pvem_pt",
+      "name": "PVEM y PT",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "seatShare": 0.03,
+      "affinity": 50,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -126,108 +129,358 @@
     "trade_regime": "trade_open",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_mixed_balanced",
+    "labor_regime": "labor_informal_tolerated",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_fossil_priority",
+    "security_rule_of_law": "security_integral",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "low",
+    "monetaryStance": "restrictive",
+    "tradeStance": "selective_openness",
+    "budgetLevels": {
+      "infrastructure": "austerity",
+      "welfare": "maintenance",
+      "educationScience": "maintenance",
+      "securityJustice": "maintenance",
+      "defense": "austerity"
+    }
+  },
   "initialResourceEndowments": {
     "food": 0.55,
-    "energy": 0.55,
+    "energy": 0.62,
     "minerals": 0.7,
     "materials": 0.55,
     "machinery": 0.55,
     "pharma": 0.35,
-    "electronics": 0.45,
-    "armaments": 0.35
+    "electronics": 0.48,
+    "armaments": 0.3
   },
   "security": {
-    "securityIndex": 52,
-    "internalConflictSeverity": 0.25
+    "securityIndex": 56,
+    "internalConflictSeverity": 0.2
+  },
+  "regions": [
+    {
+      "id": "mex_cdmx",
+      "name": "Ciudad de México–Centro",
+      "isCapital": true,
+      "coordinates": [
+        -99.1333,
+        19.4333
+      ],
+      "populationWeight": 0.38,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 60,
+      "regionalOrder": 58,
+      "megaprojects": []
+    },
+    {
+      "id": "mex_monterrey",
+      "name": "Monterrey–Norte",
+      "isCapital": false,
+      "coordinates": [
+        -100.3181,
+        25.6844
+      ],
+      "populationWeight": 0.24,
+      "traits": [
+        "industrial_heartland",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 64,
+      "regionalOrder": 54,
+      "megaprojects": []
+    },
+    {
+      "id": "mex_guadalajara",
+      "name": "Guadalajara–Occidente",
+      "isCapital": false,
+      "coordinates": [
+        -103.3475,
+        20.6767
+      ],
+      "populationWeight": 0.2,
+      "traits": [
+        "university_hub",
+        "agricultural_belt"
+      ],
+      "tier": 2,
+      "privateDevelopment": 54,
+      "regionalOrder": 56,
+      "megaprojects": []
+    },
+    {
+      "id": "mex_sureste",
+      "name": "Sureste–Golfo",
+      "isCapital": false,
+      "coordinates": [
+        -96.1533,
+        19.1903
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "energy_basin",
+        "deep_water_port"
+      ],
+      "tier": 1,
+      "privateDevelopment": 38,
+      "regionalOrder": 52,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "mex_min_1",
+      "name": "José Ángel Gurría",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "pri"
+    },
+    {
+      "id": "mex_min_2",
+      "name": "Francisco Gil Díaz",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "pan"
+    },
+    {
+      "id": "mex_min_3",
+      "name": "Carlos Ruiz Sacristán",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "pri"
+    },
+    {
+      "id": "mex_min_4",
+      "name": "Pedro Cerisola",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.3,
+        "institutional": -0.05
+      },
+      "trait": "visionary",
+      "partyId": "pan"
+    },
+    {
+      "id": "mex_min_5",
+      "name": "Diódoro Carrasco",
+      "portfolio": "interior",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.25
+      },
+      "trait": "hawk",
+      "partyId": "pri"
+    },
+    {
+      "id": "mex_min_6",
+      "name": "Santiago Creel",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.2
+      },
+      "trait": "reformer",
+      "partyId": "pan"
+    },
+    {
+      "id": "mex_min_7",
+      "name": "Herminio Blanco",
+      "portfolio": "foreignTrade",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.55,
+        "institutional": -0.1
+      },
+      "trait": "visionary",
+      "partyId": "pri"
+    },
+    {
+      "id": "mex_min_8",
+      "name": "Luis Ernesto Derbez",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "pan"
+    }
+  ],
+  "iconicArc": {
+    "title": "Integración Norteamericana",
+    "summary": "Consolidar la transición democrática del 2000, desinflar los precios post-1995 y potenciar la manufactura exportadora con seguridad regional."
   },
   "structuralModifiers": [
     {
-      "id": "mex_insecurity",
-      "name": "Inseguridad y crimen organizado",
-      "description": "La violencia y la impunidad encarecen la operación, limitan la movilidad y desalientan la inversión.",
-      "severity": 0.6,
+      "id": "mex_informality_insecurity",
+      "name": "Informalidad y rezago de seguridad",
+      "description": "Alta informalidad laboral (>55%) y baja recaudación tributaria limitan la inversión en infraestructura y seguridad regional.",
+      "severity": 0.52,
       "effects": {
-        "securityIndex": -5,
-        "investmentClimate": -5,
-        "transport": -3,
-        "stability": -2
+        "securityIndex": -4,
+        "investmentClimate": -4,
+        "taxCollection": -0.008
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "mex_security_strategy",
-      "title": "Seguridad y Estado de Derecho",
-      "description": "Reducir la violencia y recuperar el control territorial para atraer inversión y mejorar la logística.",
-      "category": "security",
+      "id": "mex_inflation_convergence",
+      "title": "Convergencia Inflacionaria y Grado de Inversión",
+      "description": "Reducir la inflación a un dígito bajo y consolidar la calificación crediticia para atraer capital norteamericano.",
+      "category": "economy",
       "targetConditions": [
         {
-          "metric": "securityIndex",
-          "operator": ">=",
-          "threshold": 65,
-          "label": "Índice de seguridad ≥ 65"
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.05,
+          "label": "Inflación ≤ 5%"
         },
         {
-          "metric": "internalConflictSeverity",
-          "operator": "<=",
-          "threshold": 0.1,
-          "label": "Conflicto interno ≤ 0.1"
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 64,
+          "label": "Clima de inversión ≥ 64"
         }
       ],
       "requiredWeeks": 24,
-      "removesModifierId": "mex_insecurity",
       "rewardModifier": {
-        "id": "mex_secure_investment",
-        "name": "Inversión en un entorno seguro",
-        "description": "La mejora de seguridad reactiva la inversión y reduce costos logísticos.",
-        "severity": 0.45,
+        "id": "mex_nafta_magnet",
+        "name": "Polo manufacturero norteamericano",
+        "description": "La estabilidad de precios impulsa el nearshoring y el empleo industrial.",
+        "severity": 0.4,
         "effects": {
-          "investmentClimate": 5,
-          "gdpGrowthAnnual": 0.003,
-          "stability": 2
+          "gdpGrowthAnnual": 0.004,
+          "investmentClimate": 4
         },
         "isRemovable": false
       }
     },
     {
-      "id": "mex_formalization",
-      "title": "Formalización y Energía",
-      "description": "Ampliar el empleo formal y la competitividad energética para elevar el crecimiento potencial.",
-      "category": "development",
+      "id": "mex_formal_security",
+      "title": "Seguridad Regional y Formalización",
+      "description": "Elevar la seguridad interior y reducir la informalidad para fortalecer la recaudación.",
+      "category": "security",
       "targetConditions": [
+        {
+          "metric": "securityIndex",
+          "operator": ">=",
+          "threshold": 66,
+          "label": "Seguridad ≥ 66"
+        },
         {
           "metric": "informalityRate",
           "operator": "<=",
-          "threshold": 0.45,
-          "label": "Informalidad ≤ 45%"
-        },
-        {
-          "metric": "unemploymentRate",
-          "operator": "<=",
-          "threshold": 0.08,
-          "label": "Desempleo ≤ 8%"
+          "threshold": 0.48,
+          "label": "Informalidad ≤ 48%"
         }
       ],
       "requiredWeeks": 24,
+      "removesModifierId": "mex_informality_insecurity",
       "rewardModifier": {
-        "id": "mex_formal_economy",
-        "name": "Economía formal ampliada",
-        "description": "Más formalidad amplía la recaudación y la productividad.",
+        "id": "mex_secure_corridors",
+        "name": "Corredores industriales seguros",
+        "description": "Seguridad jurídica y laboral amplían la base tributaria y la inversión.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 3,
-          "taxCollection": 0.008,
-          "gdpGrowthAnnual": 0.003
+          "investmentClimate": 4,
+          "taxCollection": 0.007,
+          "stability": 3
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "arancel: dato 2022 (no hay 2021)",
-    "deuda=WEO 2021; bono 10a=FRED; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio; archivo OECD da 57.26% del PIB",
-    "LPI 2022 es el ultimo publicado (no hay 2021)",
-    "informalidad ICLS13 (def. anterior)"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $631.25B, pob 97.12M, IPC 16.59%, desempleo 2.60%, reservas $31.83B, arancel 6.59%, educación 3.36% PIB, defensa 0.42% PIB); FMI WEO (deuda general 41.7% PIB, gasto 20.14%, ingreso 15.65%); FRED ene-2000 (TIIE/Cetes 15.29%).",
+    "Legislativas 1997 (Wikipedia): PRI 239/500 (sin mayoría), PRD 125, PAN 121, PVEM 8, PT 7; cierre presidencia Ernesto Zedillo."
+  ],
+  "factions": [
+    {
+      "id": "pri",
+      "name": "Partido Revolucionario Institucional (PRI)",
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.48,
+      "upperSeatsShare": 0.48,
+      "loyalty": 72,
+      "inCoalition": true
+    },
+    {
+      "id": "prd",
+      "name": "Partido de la Revolución Democrática (PRD)",
+      "ideology": {
+        "economic": -0.45,
+        "institutional": -0.2
+      },
+      "lowerSeatsShare": 0.25,
+      "upperSeatsShare": 0.25,
+      "loyalty": 38,
+      "inCoalition": false
+    },
+    {
+      "id": "pan",
+      "name": "Partido Acción Nacional (PAN)",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.24,
+      "upperSeatsShare": 0.24,
+      "loyalty": 44,
+      "inCoalition": false
+    },
+    {
+      "id": "pvem_pt",
+      "name": "PVEM y PT",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.03,
+      "upperSeatsShare": 0.03,
+      "loyalty": 50,
+      "inCoalition": false
+    }
   ]
 }

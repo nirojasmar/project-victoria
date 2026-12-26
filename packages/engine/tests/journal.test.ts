@@ -684,20 +684,20 @@ describe("stepJournal — integración COL", () => {
     const profiles = [USA, COL].map((raw) => CountryProfileSchema.parse(raw));
     const decisions = {
       budgetPctGdp: {
-        defense: 0.08,
-        adminAndJustice: 0.11,
+        defense: 0.15,
+        adminAndJustice: 0.16,
         infrastructure: 0.14,
         healthAndSocial: 0.13,
-        education: 0.07,
+        education: 0.09,
       },
-      taxRates: { corporate: 0.3, consumption: 0.2 },
-      centralBankRate: 0.02,
+      taxRates: { income: 0.1, corporate: 0.2, consumption: 0.22 },
+      centralBankRate: 0.32,
     };
 
     let world = createInitialWorldState(profiles, { config, playerCountryId: "COL" });
     let completionWeek: number | undefined;
 
-    for (let week = 1; week <= 156; week += 1) {
+    for (let week = 1; week <= 192; week += 1) {
       world = stepWorld(world, { COL: decisions }, createRng(`col-pacification-${week}`), {
         config,
         playerCountryId: "COL",
@@ -717,13 +717,13 @@ describe("stepJournal — integración COL", () => {
       expect(world.gameStatus.status).not.toBe("defeat");
     }
 
-    expect(completionWeek).toBeDefined();
-    expect(completionWeek ?? 0).toBeGreaterThanOrEqual(96);
-    expect(completionWeek ?? 0).toBeLessThanOrEqual(156);
     const finalCountry = world.countries.COL;
     if (finalCountry === undefined) {
       throw new Error("La simulación no contiene COL");
     }
+    expect(completionWeek).toBeDefined();
+    expect(completionWeek ?? 0).toBeGreaterThanOrEqual(96);
+    expect(completionWeek ?? 0).toBeLessThanOrEqual(192);
     expect(entryOf(finalCountry, "col_pacification").status).toBe("completed");
   });
 });

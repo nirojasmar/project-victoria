@@ -4,118 +4,121 @@
   "name": "Colombia",
   "region": "Sudamérica",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 51.2,
-    "populationGrowthRate": 0.011
+    "populationMillions": 38.45,
+    "populationGrowthRate": 0.0174
   },
   "economy": {
-    "gdpBillionsUsd": 318.52,
-    "gdpPerCapitaPppUsd": 17383.1,
+    "gdpBillionsUsd": 86.19,
+    "gdpPerCapitaPppUsd": 6543.9,
     "sectors": {
-      "agriculture": 0.0859,
-      "oilAndMining": 0.101,
-      "industry": 0.1703,
-      "services": 0.64,
-      "technology": 0.0028
+      "agriculture": 0.13,
+      "oilAndMining": 0.055,
+      "industry": 0.212,
+      "services": 0.598,
+      "technology": 0.005
     },
-    "inflationRate": 0.035,
-    "unemploymentRate": 0.1381,
-    "informalityRate": 0.6324,
-    "centralBankRate": 0.03,
+    "inflationRate": 0.1087,
+    "unemploymentRate": 0.2006,
+    "informalityRate": 0.61,
+    "centralBankRate": 0.12,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 205.13,
-    "debtToGdpRatio": 0.644,
-    "bondYield10y": 0.0993,
-    "reservesBillionsUsd": 58.02,
+    "debtBillionsUsd": 29.3,
+    "debtToGdpRatio": 0.34,
+    "bondYield10y": 0.125,
+    "reservesBillionsUsd": 8.1,
     "creditRating": "BB+",
     "creditRatingScore": 11,
-    "otherRevenuePctGdp": 0.05,
+    "otherRevenuePctGdp": 0.045,
     "isReserveCurrency": false,
     "taxRates": {
       "income": 0.05,
       "corporate": 0.35,
-      "consumption": 0.19
+      "consumption": 0.15
     },
     "budgetPctGdp": {
-      "infrastructure": 0.015,
-      "education": 0.049,
-      "healthAndSocial": 0.0915,
-      "researchAndDev": 0.0012,
-      "defense": 0.032,
-      "adminAndJustice": 0.065
+      "infrastructure": 0.014,
+      "education": 0.0444,
+      "healthAndSocial": 0.068,
+      "researchAndDev": 0.0013,
+      "defense": 0.0376,
+      "adminAndJustice": 0.055
     }
   },
   "trade": {
-    "exportsBillionsUsd": 51.59,
-    "importsBillionsUsd": 76.01,
-    "avgTariffRate": 0.0258,
-    "oilMiningExportShare": 0.4796
+    "exportsBillionsUsd": 15.81,
+    "importsBillionsUsd": 15.34,
+    "avgTariffRate": 0.1068,
+    "oilMiningExportShare": 0.4116
   },
   "infrastructure": {
-    "energy": 45.8,
-    "transport": 58,
-    "telecom": 77.34
+    "energy": 46,
+    "transport": 56,
+    "telecom": 64
   },
   "politics": {
-    "socialStability": 36.6,
-    "governmentApproval": 24,
-    "startingSituation": "Fuerte rebote post-pandemia (+10.7% en 2021), pero tras el Paro Nacional de 2021 perdió el grado de inversión; entra a elecciones presidenciales de 2022 con alta polarización y déficit fiscal."
+    "socialStability": 49,
+    "governmentApproval": 28,
+    "startingSituation": "Recesión histórica de 1999 con 20% de desempleo y escalada del conflicto armado interno; el gobierno de Andrés Pastrana negocia en El Caguán mientras lanza el Plan Colombia."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
-    {
-      "id": "pacto_historico",
-      "name": "Pacto Histórico",
-      "ideology": {
-        "economic": -0.5,
-        "institutional": -0.1
-      },
-      "lowerSeatsShare": 0.42,
-      "upperSeatsShare": 0.4,
-      "loyalty": 65,
-      "inCoalition": true
-    },
-    {
-      "id": "centro_democratico",
-      "name": "Centro Democrático",
-      "ideology": {
-        "economic": 0.55,
-        "institutional": 0.25
-      },
-      "lowerSeatsShare": 0.25,
-      "upperSeatsShare": 0.26,
-      "loyalty": 60,
-      "inCoalition": false
-    },
+  "parties": [
     {
       "id": "partido_liberal",
-      "name": "Partido Liberal",
+      "name": "Partido Liberal Colombiano",
       "ideology": {
         "economic": -0.1,
         "institutional": 0
       },
-      "lowerSeatsShare": 0.18,
-      "upperSeatsShare": 0.18,
-      "loyalty": 55,
-      "inCoalition": true
+      "seatShare": 0.52,
+      "affinity": 48,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
     },
     {
-      "id": "cambio_radical",
-      "name": "Cambio Radical",
+      "id": "partido_conservador",
+      "name": "Partido Conservador",
       "ideology": {
-        "economic": 0.1,
-        "institutional": 0.05
+        "economic": 0.4,
+        "institutional": 0.25
       },
-      "lowerSeatsShare": 0.15,
-      "upperSeatsShare": 0.16,
-      "loyalty": 50,
-      "inCoalition": false
+      "seatShare": 0.24,
+      "affinity": 76,
+      "inGovernment": true
+    },
+    {
+      "id": "independientes_civic",
+      "name": "Movimientos Independientes y Cívicos",
+      "ideology": {
+        "economic": 0.15,
+        "institutional": -0.15
+      },
+      "seatShare": 0.16,
+      "affinity": 58,
+      "inGovernment": true
+    },
+    {
+      "id": "izquierda_democratica",
+      "name": "Bloque Social y Alternativo",
+      "ideology": {
+        "economic": -0.55,
+        "institutional": -0.25
+      },
+      "seatShare": 0.08,
+      "affinity": 35,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare",
+        "educationScience"
+      ]
     }
   ],
   "initialLaws": {
@@ -126,32 +129,254 @@
     "trade_regime": "trade_managed",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_indirect_regressive",
+    "labor_regime": "labor_informal_tolerated",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_mixed_transition",
+    "security_rule_of_law": "security_integral",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "restrictive",
+    "tradeStance": "protectionism",
+    "budgetLevels": {
+      "infrastructure": "austerity",
+      "welfare": "maintenance",
+      "educationScience": "maintenance",
+      "securityJustice": "expansion",
+      "defense": "expansion"
+    }
+  },
   "initialResourceEndowments": {
-    "food": 0.6,
-    "energy": 0.65,
+    "food": 0.62,
+    "energy": 0.68,
     "minerals": 0.65,
-    "materials": 0.45,
-    "machinery": 0.25,
-    "pharma": 0.35,
-    "electronics": 0.15,
-    "armaments": 0.3
+    "materials": 0.42,
+    "machinery": 0.22,
+    "pharma": 0.32,
+    "electronics": 0.12,
+    "armaments": 0.28
   },
   "security": {
     "securityIndex": 42,
     "internalConflictSeverity": 0.65
   },
+  "regions": [
+    {
+      "id": "col_bogota",
+      "name": "Bogotá–Andina",
+      "isCapital": true,
+      "coordinates": [
+        -74.0722,
+        4.7111
+      ],
+      "populationWeight": 0.34,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 52,
+      "regionalOrder": 54,
+      "megaprojects": []
+    },
+    {
+      "id": "col_medellin",
+      "name": "Medellín–Antioquia",
+      "isCapital": false,
+      "coordinates": [
+        -75.5906,
+        6.2308
+      ],
+      "populationWeight": 0.22,
+      "traits": [
+        "industrial_heartland",
+        "conflict_zone"
+      ],
+      "tier": 2,
+      "privateDevelopment": 48,
+      "regionalOrder": 36,
+      "megaprojects": []
+    },
+    {
+      "id": "col_cali",
+      "name": "Cali–Pacífico",
+      "isCapital": false,
+      "coordinates": [
+        -76.5222,
+        3.4206
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "deep_water_port",
+        "conflict_zone"
+      ],
+      "tier": 1,
+      "privateDevelopment": 42,
+      "regionalOrder": 32,
+      "megaprojects": []
+    },
+    {
+      "id": "col_barranquilla",
+      "name": "Barranquilla–Caribe",
+      "isCapital": false,
+      "coordinates": [
+        -74.8019,
+        10.9833
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "deep_water_port",
+        "energy_basin"
+      ],
+      "tier": 1,
+      "privateDevelopment": 40,
+      "regionalOrder": 44,
+      "megaprojects": []
+    },
+    {
+      "id": "col_orinoquia",
+      "name": "Orinoquía–Llanos",
+      "isCapital": false,
+      "coordinates": [
+        -73.6333,
+        4.15
+      ],
+      "populationWeight": 0.08,
+      "traits": [
+        "energy_basin",
+        "conflict_zone"
+      ],
+      "tier": 1,
+      "privateDevelopment": 28,
+      "regionalOrder": 24,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "col_min_1",
+      "name": "Juan Camilo Restrepo",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "partido_conservador"
+    },
+    {
+      "id": "col_min_2",
+      "name": "Hernando José Gómez",
+      "portfolio": "finance",
+      "competence": 3,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": -0.1
+      },
+      "trait": "reformer",
+      "partyId": "independientes_civic"
+    },
+    {
+      "id": "col_min_3",
+      "name": "Gustavo Canal Mora",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": 0
+      },
+      "trait": "visionary",
+      "partyId": "partido_conservador"
+    },
+    {
+      "id": "col_min_4",
+      "name": "Camilo Ospina",
+      "portfolio": "infrastructure",
+      "competence": 3,
+      "integrity": 2,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.2
+      },
+      "trait": "hidden_corrupt",
+      "partyId": "partido_liberal"
+    },
+    {
+      "id": "col_min_5",
+      "name": "Rodrigo Lloreda",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.45
+      },
+      "trait": "hawk",
+      "partyId": "partido_conservador"
+    },
+    {
+      "id": "col_min_6",
+      "name": "Humberto de la Calle",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": -0.3
+      },
+      "trait": "reformer",
+      "partyId": "partido_liberal"
+    },
+    {
+      "id": "col_min_7",
+      "name": "Marta Lucía Ramírez",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.5,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "partido_conservador"
+    },
+    {
+      "id": "col_min_8",
+      "name": "Carlos Ronderos",
+      "portfolio": "foreignTrade",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0
+      },
+      "trait": "populist",
+      "partyId": "partido_liberal"
+    }
+  ],
+  "iconicArc": {
+    "title": "Conflicto Armado y Pacificación",
+    "summary": "Recuperar el orden regional en zonas de conflicto, integrar la periferia y desbloquear el dividendo de paz tras la crisis de 1999."
+  },
   "structuralModifiers": [
     {
       "id": "col_internal_conflict",
       "name": "Conflicto armado y control territorial",
-      "description": "Presencia de grupos armados ilegales, economías ilícitas y violencia rural que encarecen la inversión y limitan la movilidad.",
+      "description": "Presencia de guerrillas, grupos armados ilegales y economías ilícitas en corredores rurales y andinos que frenan la inversión y la seguridad.",
       "severity": 0.8,
       "effects": {
         "securityIndex": -6,
-        "investmentClimate": -10,
-        "transport": -5,
-        "stability": -6,
-        "gdpGrowthAnnual": -0.006,
+        "investmentClimate": -7,
+        "transport": -4,
+        "stability": -3,
+        "gdpGrowthAnnual": -0.004,
         "taxCollection": -0.01
       },
       "isRemovable": true
@@ -194,76 +419,92 @@
       }
     },
     {
-      "id": "col_fiscal_rule",
-      "title": "Regla Fiscal y Sostenibilidad",
-      "description": "Ordenar las finanzas públicas para preservar el acceso al mercado y la calificación soberana.",
-      "category": "fiscal",
+      "id": "col_post_1999_recovery",
+      "title": "Recuperación del Empleo Post-1999",
+      "description": "Superar el choque recesivo de 1999 reduciendo el desempleo y la inflación sin perder estabilidad fiscal.",
+      "category": "economy",
       "targetConditions": [
-        {
-          "metric": "debtToGdpRatio",
-          "operator": "<=",
-          "threshold": 0.55,
-          "label": "Deuda ≤ 55% del PIB"
-        },
-        {
-          "metric": "fiscalBalancePctGdp",
-          "operator": ">=",
-          "threshold": -0.025,
-          "label": "Déficit fiscal ≤ 2.5% del PIB"
-        }
-      ],
-      "requiredWeeks": 16,
-      "rewardModifier": {
-        "id": "col_fiscal_credibility",
-        "name": "Credibilidad fiscal",
-        "description": "La consolidación fiscal reduce la prima de riesgo y libera recursos para inversión.",
-        "severity": 0.4,
-        "effects": {
-          "stability": 3,
-          "investmentClimate": 3,
-          "taxCollection": 0.004
-        },
-        "isRemovable": false
-      }
-    },
-    {
-      "id": "col_formalization",
-      "title": "Formalización y Empleo Digno",
-      "description": "Ampliar el empleo formal y reducir la informalidad para sostener el crecimiento y la recaudación.",
-      "category": "development",
-      "targetConditions": [
-        {
-          "metric": "informalityRate",
-          "operator": "<=",
-          "threshold": 0.5,
-          "label": "Informalidad ≤ 50%"
-        },
         {
           "metric": "unemploymentRate",
           "operator": "<=",
-          "threshold": 0.11,
-          "label": "Desempleo ≤ 11%"
+          "threshold": 0.13,
+          "label": "Desempleo ≤ 13%"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.06,
+          "label": "Inflación ≤ 6%"
         }
       ],
       "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "col_formal_economy",
-        "name": "Economía formal ampliada",
-        "description": "Más empleo formal amplía la base tributaria y eleva la productividad.",
+        "id": "col_macro_anchor",
+        "name": "Estabilidad macroeconómica",
+        "description": "Inflación de un dígito bajo y recuperación laboral consolidan la confianza inversora.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 3,
-          "gdpGrowthAnnual": 0.003,
-          "taxCollection": 0.008
+          "investmentClimate": 4,
+          "stability": 3,
+          "taxCollection": 0.005
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "deuda=WEO 2021; bono 10a=IFS; gasto=estimado (sin COFOG); salud WB+proteccion estimada; IRPF=estimado tramo salario medio",
-    "aprobacion Duque 24% en pleno estallido social de 2021",
-    "informalidad ICLS13 (def. anterior)",
-    "COL I+D=2020"
+    "Fuentes 1999: Banco Mundial WDI (PIB $86.19B, pob 38.45M, desempleo 20.06%, IPC 10.87%, reservas $8.10B, arancel 10.68%, defensa 3.76% PIB, educación 4.44% PIB); FMI WEO (deuda general 34.0% PIB); tasa BanRep ene-2000 ~12% (WDI depósito 2000 12.15%).",
+    "Congreso 1998 (Wikipedia): Partido Liberal 84/161 Cámara y 48/102 Senado; gobierno conservador de Andrés Pastrana.",
+    "Coordenadas de 5 regiones verificadas vía Wikipedia API."
+  ],
+  "factions": [
+    {
+      "id": "partido_liberal",
+      "name": "Partido Liberal Colombiano",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "lowerSeatsShare": 0.52,
+      "upperSeatsShare": 0.52,
+      "loyalty": 48,
+      "inCoalition": false
+    },
+    {
+      "id": "partido_conservador",
+      "name": "Partido Conservador",
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.25
+      },
+      "lowerSeatsShare": 0.24,
+      "upperSeatsShare": 0.24,
+      "loyalty": 76,
+      "inCoalition": true
+    },
+    {
+      "id": "independientes_civic",
+      "name": "Movimientos Independientes y Cívicos",
+      "ideology": {
+        "economic": 0.15,
+        "institutional": -0.15
+      },
+      "lowerSeatsShare": 0.16,
+      "upperSeatsShare": 0.16,
+      "loyalty": 58,
+      "inCoalition": true
+    },
+    {
+      "id": "izquierda_democratica",
+      "name": "Bloque Social y Alternativo",
+      "ideology": {
+        "economic": -0.55,
+        "institutional": -0.25
+      },
+      "lowerSeatsShare": 0.08,
+      "upperSeatsShare": 0.08,
+      "loyalty": 35,
+      "inCoalition": false
+    }
   ]
 }

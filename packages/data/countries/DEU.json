@@ -4,71 +4,71 @@
   "name": "Alemania",
   "region": "Europa",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 83.2,
-    "populationGrowthRate": 0.0004
+    "populationMillions": 82.1,
+    "populationGrowthRate": 0.0006
   },
   "economy": {
-    "gdpBillionsUsd": 4355.25,
-    "gdpPerCapitaPppUsd": 62630.8,
+    "gdpBillionsUsd": 2213.87,
+    "gdpPerCapitaPppUsd": 26517.9,
     "sectors": {
-      "agriculture": 0.0083,
-      "oilAndMining": 0.0243,
-      "industry": 0.2586,
-      "services": 0.678,
-      "technology": 0.0308
+      "agriculture": 0.0096,
+      "oilAndMining": 0.012,
+      "industry": 0.261,
+      "services": 0.692,
+      "technology": 0.0254
     },
-    "inflationRate": 0.0307,
-    "unemploymentRate": 0.036,
-    "informalityRate": 0.0358,
-    "centralBankRate": 0,
+    "inflationRate": 0.0059,
+    "unemploymentRate": 0.0885,
+    "informalityRate": 0.06,
+    "centralBankRate": 0.03,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 2935.44,
-    "debtToGdpRatio": 0.674,
-    "bondYield10y": -0.0038,
-    "reservesBillionsUsd": 295.74,
+    "debtBillionsUsd": 1336.07,
+    "debtToGdpRatio": 0.6035,
+    "bondYield10y": 0.0554,
+    "reservesBillionsUsd": 93.41,
     "creditRating": "AAA",
     "creditRatingScore": 1,
-    "otherRevenuePctGdp": 0.15,
+    "otherRevenuePctGdp": 0.16,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.19,
-      "corporate": 0.3,
-      "consumption": 0.19
+      "income": 0.21,
+      "corporate": 0.4,
+      "consumption": 0.16
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0653,
-      "education": 0.0445,
-      "healthAndSocial": 0.2897,
-      "researchAndDev": 0.0095,
-      "defense": 0.013,
-      "adminAndJustice": 0.0758
+      "infrastructure": 0.048,
+      "education": 0.0444,
+      "healthAndSocial": 0.265,
+      "researchAndDev": 0.0233,
+      "defense": 0.0138,
+      "adminAndJustice": 0.072
     }
   },
   "trade": {
-    "exportsBillionsUsd": 1851.85,
-    "importsBillionsUsd": 1628.85,
-    "avgTariffRate": 0.0139,
-    "oilMiningExportShare": 0.0598
+    "exportsBillionsUsd": 576.27,
+    "importsBillionsUsd": 564.3,
+    "avgTariffRate": 0.0241,
+    "oilMiningExportShare": 0.0328
   },
   "infrastructure": {
-    "energy": 76.9,
-    "transport": 82,
-    "telecom": 92.48
+    "energy": 82,
+    "transport": 84,
+    "telecom": 72
   },
   "politics": {
-    "socialStability": 79.5,
-    "governmentApproval": 52,
-    "startingSituation": "Fin de la era Merkel y nueva coalición tripartita liderada por Olaf Scholz; alta dependencia del gas ruso justo antes de la crisis energética y la Zeitenwende de 2022."
+    "socialStability": 80,
+    "governmentApproval": 49,
+    "startingSituation": "Tras estrenar el euro (1999), la coalición rojo-verde de Gerhard Schröder afronta un 8.9% de desempleo y el reto persistente de cerrar la brecha productiva del Este."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
     {
       "id": "spd",
       "name": "SPD",
@@ -76,46 +76,60 @@
         "economic": -0.35,
         "institutional": -0.1
       },
-      "lowerSeatsShare": 0.34,
-      "upperSeatsShare": 0.34,
-      "loyalty": 70,
-      "inCoalition": true
+      "seatShare": 0.445,
+      "affinity": 78,
+      "inGovernment": true,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
     },
     {
       "id": "cdu_csu",
       "name": "CDU/CSU",
       "ideology": {
-        "economic": 0.45,
+        "economic": 0.4,
         "institutional": 0.15
       },
-      "lowerSeatsShare": 0.33,
-      "upperSeatsShare": 0.34,
-      "loyalty": 68,
-      "inCoalition": false
+      "seatShare": 0.366,
+      "affinity": 42,
+      "inGovernment": false
     },
     {
       "id": "gruene",
-      "name": "Los Verdes",
+      "name": "Alianza 90/Los Verdes",
       "ideology": {
-        "economic": -0.45,
+        "economic": -0.4,
         "institutional": -0.3
       },
-      "lowerSeatsShare": 0.2,
-      "upperSeatsShare": 0.2,
-      "loyalty": 65,
-      "inCoalition": true
+      "seatShare": 0.07,
+      "affinity": 74,
+      "inGovernment": true
     },
     {
       "id": "fdp",
       "name": "FDP",
       "ideology": {
         "economic": 0.65,
-        "institutional": 0
+        "institutional": -0.05
       },
-      "lowerSeatsShare": 0.13,
-      "upperSeatsShare": 0.12,
-      "loyalty": 58,
-      "inCoalition": true
+      "seatShare": 0.064,
+      "affinity": 48,
+      "inGovernment": false,
+      "disallowedTaxLevels": [
+        "high",
+        "extreme"
+      ]
+    },
+    {
+      "id": "pds",
+      "name": "PDS",
+      "ideology": {
+        "economic": -0.7,
+        "institutional": -0.1
+      },
+      "seatShare": 0.055,
+      "affinity": 34,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -126,13 +140,33 @@
     "trade_regime": "trade_open",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_progressive_direct",
+    "labor_regime": "labor_union_concertation",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_mixed_transition",
+    "security_rule_of_law": "security_rights_based",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "high",
+    "monetaryStance": "neutral",
+    "tradeStance": "free_trade",
+    "budgetLevels": {
+      "infrastructure": "maintenance",
+      "welfare": "expansion",
+      "educationScience": "expansion",
+      "securityJustice": "maintenance",
+      "defense": "austerity"
+    }
+  },
   "initialResourceEndowments": {
     "food": 0.35,
-    "energy": 0.25,
+    "energy": 0.28,
     "minerals": 0.25,
-    "materials": 0.55,
+    "materials": 0.58,
     "machinery": 0.95,
-    "pharma": 0.75,
+    "pharma": 0.78,
     "electronics": 0.8,
     "armaments": 0.55
   },
@@ -140,81 +174,266 @@
     "securityIndex": 88,
     "internalConflictSeverity": 0
   },
+  "regions": [
+    {
+      "id": "deu_berlin",
+      "name": "Berlín–Este",
+      "isCapital": true,
+      "coordinates": [
+        13.405,
+        52.52
+      ],
+      "populationWeight": 0.22,
+      "traits": [
+        "university_hub",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 58,
+      "regionalOrder": 84,
+      "megaprojects": []
+    },
+    {
+      "id": "deu_ruhr",
+      "name": "Renania–Ruhr",
+      "isCapital": false,
+      "coordinates": [
+        7.0131,
+        51.4508
+      ],
+      "populationWeight": 0.34,
+      "traits": [
+        "industrial_heartland",
+        "financial_center"
+      ],
+      "tier": 3,
+      "privateDevelopment": 76,
+      "regionalOrder": 86,
+      "megaprojects": []
+    },
+    {
+      "id": "deu_bavaria",
+      "name": "Baviera",
+      "isCapital": false,
+      "coordinates": [
+        11.575,
+        48.1375
+      ],
+      "populationWeight": 0.26,
+      "traits": [
+        "industrial_heartland",
+        "university_hub"
+      ],
+      "tier": 3,
+      "privateDevelopment": 82,
+      "regionalOrder": 90,
+      "megaprojects": []
+    },
+    {
+      "id": "deu_hamburg",
+      "name": "Hamburgo–Norte",
+      "isCapital": false,
+      "coordinates": [
+        10,
+        53.55
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "deep_water_port",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 74,
+      "regionalOrder": 88,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "deu_min_1",
+      "name": "Hans Eichel",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "spd"
+    },
+    {
+      "id": "deu_min_2",
+      "name": "Friedrich Merz",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.6,
+        "institutional": 0.1
+      },
+      "trait": "reformer",
+      "partyId": "cdu_csu"
+    },
+    {
+      "id": "deu_min_3",
+      "name": "Reinhard Klimmt",
+      "portfolio": "infrastructure",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": -0.2,
+        "institutional": 0
+      },
+      "trait": "populist",
+      "partyId": "spd"
+    },
+    {
+      "id": "deu_min_4",
+      "name": "Kurt Bodewig",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "spd"
+    },
+    {
+      "id": "deu_min_5",
+      "name": "Otto Schily",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.3
+      },
+      "trait": "hawk",
+      "partyId": "spd"
+    },
+    {
+      "id": "deu_min_6",
+      "name": "Wolfgang Schäuble",
+      "portfolio": "interior",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.25
+      },
+      "trait": "technocrat",
+      "partyId": "cdu_csu"
+    },
+    {
+      "id": "deu_min_7",
+      "name": "Werner Müller",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.25,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "spd"
+    },
+    {
+      "id": "deu_min_8",
+      "name": "Joschka Fischer",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.25,
+        "institutional": -0.3
+      },
+      "trait": "visionary",
+      "partyId": "gruene"
+    }
+  ],
+  "iconicArc": {
+    "title": "Motor Europeo",
+    "summary": "Cerrar la brecha productiva del Este, reformar el mercado laboral y modernizar la matriz energética e industrial."
+  },
   "structuralModifiers": [
     {
-      "id": "deu_energy_dependence",
-      "name": "Dependencia energética importada",
-      "description": "La exposición a combustibles importados encarece la industria y eleva la volatilidad de precios.",
+      "id": "deu_east_gap_rigidity",
+      "name": "Brecha del Este y rigidez laboral",
+      "description": "El desempleo persistente y los costos de la reunificación lastran el potencial de crecimiento alemán al entrar en el euro.",
       "severity": 0.45,
       "effects": {
-        "investmentClimate": -5,
-        "inflationAnnual": 0.008,
-        "gdpGrowthAnnual": -0.003
+        "investmentClimate": -4,
+        "gdpGrowthAnnual": -0.004,
+        "stability": -1
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "deu_energy_transition",
-      "title": "Transición Energética",
-      "description": "Ampliar la generación renovable y la infraestructura eléctrica para reducir la dependencia externa.",
-      "category": "development",
+      "id": "deu_agenda_reform",
+      "title": "Agenda de Empleo y Competitividad",
+      "description": "Reducir el desempleo estructural por debajo del 6.5% y elevar el clima de inversión para relanzar el motor europeo.",
+      "category": "economy",
       "targetConditions": [
         {
-          "metric": "energy",
-          "operator": ">=",
-          "threshold": 80,
-          "label": "Infraestructura energética ≥ 80"
+          "metric": "unemploymentRate",
+          "operator": "<=",
+          "threshold": 0.065,
+          "label": "Desempleo ≤ 6.5%"
         },
         {
-          "metric": "inflationRate",
-          "operator": "<=",
-          "threshold": 0.03,
-          "label": "Inflación ≤ 3%"
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 76,
+          "label": "Clima de inversión ≥ 76"
         }
       ],
       "requiredWeeks": 24,
-      "removesModifierId": "deu_energy_dependence",
+      "removesModifierId": "deu_east_gap_rigidity",
       "rewardModifier": {
-        "id": "deu_green_industry",
-        "name": "Industria verde competitiva",
-        "description": "Energía asequible y renovable fortalece la competitividad industrial.",
+        "id": "deu_export_powerhouse",
+        "name": "Locomotora exportadora",
+        "description": "La reforma estructural impulsa el empleo formal y el liderazgo industrial europeo.",
         "severity": 0.4,
         "effects": {
           "investmentClimate": 4,
-          "gdpGrowthAnnual": 0.003
+          "gdpGrowthAnnual": 0.003,
+          "taxCollection": 0.004
         },
         "isRemovable": false
       }
     },
     {
-      "id": "deu_fiscal_consolidation",
-      "title": "Consolidación Fiscal",
-      "description": "Reducir la deuda y mantener el equilibrio presupuestario para preservar el espacio fiscal.",
+      "id": "deu_maastricht_discipline",
+      "title": "Pacto de Estabilidad del Euro",
+      "description": "Mantener la deuda bajo el 58% del PIB y la inflación anclada bajo el 2.5%.",
       "category": "fiscal",
       "targetConditions": [
         {
           "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 0.6,
-          "label": "Deuda ≤ 60% del PIB"
+          "threshold": 0.58,
+          "label": "Deuda ≤ 58% del PIB"
         },
         {
           "metric": "fiscalBalancePctGdp",
           "operator": ">=",
           "threshold": -0.02,
-          "label": "Déficit fiscal ≤ 2% del PIB"
+          "label": "Déficit ≤ 2% del PIB"
         }
       ],
-      "requiredWeeks": 16,
+      "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "deu_fiscal_buffer",
-        "name": "Colchón fiscal",
-        "description": "Un margen fiscal sólido amortigua shocks y sostiene la inversión pública.",
+        "id": "deu_triple_a_anchor",
+        "name": "Ancla de credibilidad europea",
+        "description": "Finanzas públicas impecables consolidan el menor costo de deuda de Europa.",
         "severity": 0.35,
         "effects": {
-          "stability": 2,
+          "stability": 3,
           "investmentClimate": 3
         },
         "isRemovable": false
@@ -222,8 +441,57 @@
     }
   ],
   "dataNotes": [
-    "arancel = TEC de la UE",
-    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 78.39% del PIB",
-    "tasa BC = BCE"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $2213.87B, pob 82.10M, desempleo 8.85%, IPC 0.59%, reservas $93.41B, I+D 2.33% PIB, defensa 1.38% PIB); FMI WEO (deuda general 60.35% PIB, gasto 48.22%, ingreso 46.61%); FRED ene-2000 (BCE 3.00%, Bund 10a 5.54%).",
+    "Bundestag 1998 (Wikipedia): SPD 298, CDU/CSU 245, Verdes 47, FDP 43, PDS 36 (669 escaños); coalición SPD-Verdes."
+  ],
+  "factions": [
+    {
+      "id": "spd",
+      "name": "SPD",
+      "ideology": {
+        "economic": -0.35,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.4709,
+      "upperSeatsShare": 0.4709,
+      "loyalty": 78,
+      "inCoalition": true
+    },
+    {
+      "id": "cdu_csu",
+      "name": "CDU/CSU",
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.3873,
+      "upperSeatsShare": 0.3873,
+      "loyalty": 42,
+      "inCoalition": false
+    },
+    {
+      "id": "gruene",
+      "name": "Alianza 90/Los Verdes",
+      "ideology": {
+        "economic": -0.4,
+        "institutional": -0.3
+      },
+      "lowerSeatsShare": 0.0741,
+      "upperSeatsShare": 0.0741,
+      "loyalty": 74,
+      "inCoalition": true
+    },
+    {
+      "id": "fdp",
+      "name": "FDP",
+      "ideology": {
+        "economic": 0.65,
+        "institutional": -0.05
+      },
+      "lowerSeatsShare": 0.0677,
+      "upperSeatsShare": 0.0677,
+      "loyalty": 48,
+      "inCoalition": false
+    }
   ]
 }

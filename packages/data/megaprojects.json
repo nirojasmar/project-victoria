@@ -1,0 +1,166 @@
+[
+  {
+    "id": "rail_corridor",
+    "name": "Corredor Ferroviario / Logístico",
+    "description": "Red troncal de carga y pasajeros que conecta regiones productivas y periféricas, reduciendo costos logísticos y consolidando presencia estatal.",
+    "idealTraits": ["agricultural_belt", "conflict_zone"],
+    "baseDurationWeeks": 96,
+    "baseCostBillionsUsd": 4.5,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0012,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 4,
+    "effects": {
+      "transport": 6,
+      "regionalOrder": 6,
+      "privateDevelopment": 5,
+      "gdpGrowthAnnual": 0.0015
+    },
+    "completionApprovalBonus": 3.5,
+    "variant": "standard"
+  },
+  {
+    "id": "megaport_hub",
+    "name": "Megapuerto / Hub Logístico",
+    "description": "Terminal intermodal de gran calado que multiplica la capacidad exportadora, atrae cadenas globales y dinamiza el comercio exterior.",
+    "idealTraits": ["deep_water_port"],
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 6.0,
+    "costPctGdpMultiplier": 0.01,
+    "annualMaintenancePctGdp": 0.0015,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 3,
+    "effects": {
+      "transport": 5,
+      "exportCapacity": 0.06,
+      "privateDevelopment": 8,
+      "taxCollection": 0.003,
+      "investmentClimate": 2.5
+    },
+    "completionApprovalBonus": 4.0,
+    "variant": "standard"
+  },
+  {
+    "id": "strategic_power_plant",
+    "name": "Central Energética Estratégica",
+    "description": "Complejo de generación eléctrica de gran escala (hidroeléctrico, térmico moderno, renovable o nuclear) que estabiliza la matriz energética y contiene presiones de costos.",
+    "idealTraits": ["energy_basin"],
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 5.5,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0014,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 4,
+    "effects": {
+      "energy": 8,
+      "inflationAnnual": -0.003,
+      "privateDevelopment": 5,
+      "investmentClimate": 2.0
+    },
+    "completionApprovalBonus": 3.5,
+    "variant": "standard"
+  },
+  {
+    "id": "tech_university_hub",
+    "name": "Polo Tecnológico y Universitario",
+    "description": "Ecosistema de investigación aplicada, universidades y parques de software que impulsa telecomunicaciones, innovación y empleo formal.",
+    "idealTraits": ["university_hub"],
+    "baseDurationWeeks": 96,
+    "baseCostBillionsUsd": 3.8,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0013,
+    "requiredBudgetMinLevel": "maintenance",
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 3,
+    "effects": {
+      "telecom": 7,
+      "privateDevelopment": 7,
+      "gdpGrowthAnnual": 0.0025,
+      "investmentClimate": 3.0,
+      "tierProgress": 15
+    },
+    "completionApprovalBonus": 3.5,
+    "variant": "standard"
+  },
+  {
+    "id": "special_economic_zone",
+    "name": "Zona Económica Especial (ZEE)",
+    "description": "Distrito aduanero y regulatorio ágil diseñado para atraer manufactura exportadora, acelerar el desarrollo privado regional y reducir el desempleo local.",
+    "idealTraits": ["border_corridor", "deep_water_port"],
+    "baseDurationWeeks": 72,
+    "baseCostBillionsUsd": 2.5,
+    "costPctGdpMultiplier": 0.005,
+    "annualMaintenancePctGdp": 0.0008,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 3,
+    "effects": {
+      "privateDevelopment": 12,
+      "investmentClimate": 3.5,
+      "exportCapacity": 0.04,
+      "gdpGrowthAnnual": 0.002
+    },
+    "completionApprovalBonus": 2.5,
+    "variant": "standard"
+  },
+  {
+    "id": "hospital_urban_complex",
+    "name": "Complejo Hospitalario y Urbano",
+    "description": "Red hospitalaria de alta complejidad y renovación urbana integral que eleva la calidad de vida, la estabilidad social y el ascenso de Tier urbano.",
+    "idealTraits": ["financial_center"],
+    "baseDurationWeeks": 72,
+    "baseCostBillionsUsd": 3.2,
+    "costPctGdpMultiplier": 0.006,
+    "annualMaintenancePctGdp": 0.0016,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 5,
+    "effects": {
+      "governmentApproval": 4.0,
+      "stability": 3.5,
+      "privateDevelopment": 4,
+      "tierProgress": 25
+    },
+    "completionApprovalBonus": 5.0,
+    "variant": "standard"
+  },
+  {
+    "id": "territorial_control_center",
+    "name": "Centro de Control Territorial",
+    "description": "Base integrada de seguridad, justicia rápida y logística estatal diseñada para pacificar regiones afectadas por violencia o economías ilícitas.",
+    "idealTraits": ["conflict_zone"],
+    "baseDurationWeeks": 72,
+    "baseCostBillionsUsd": 2.2,
+    "costPctGdpMultiplier": 0.0045,
+    "annualMaintenancePctGdp": 0.0015,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 4,
+    "effects": {
+      "regionalOrder": 14,
+      "securityIndex": 5,
+      "internalConflictSeverity": -0.15,
+      "stability": 2.5
+    },
+    "completionApprovalBonus": 3.0,
+    "variant": "standard"
+  },
+  {
+    "id": "digital_state_platform",
+    "name": "Plataforma de Estado Digital",
+    "description": "Infraestructura nacional de identidad digital, factura electrónica y contratación transparente que eleva la eficiencia recaudatoria y frena la corrupción.",
+    "idealTraits": ["financial_center", "university_hub"],
+    "requiresCapital": true,
+    "baseDurationWeeks": 96,
+    "baseCostBillionsUsd": 3.0,
+    "costPctGdpMultiplier": 0.0055,
+    "annualMaintenancePctGdp": 0.001,
+    "allowMultiplePerRegion": false,
+    "maxPerCountry": 1,
+    "effects": {
+      "telecom": 6,
+      "taxCollection": 0.008,
+      "investmentClimate": 3.0,
+      "stability": 2.0
+    },
+    "completionApprovalBonus": 3.0,
+    "variant": "standard"
+  }
+]
