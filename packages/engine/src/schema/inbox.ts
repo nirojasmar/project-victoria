@@ -4,8 +4,12 @@ import {
   NewsTemplateSeveritySchema,
 } from "./interactiveEvents";
 
-/** Categoría de mensaje del Buzón; incluye "minister" para memorandos de ministros IA. */
-export const InboxCategorySchema = NewsTemplateCategorySchema;
+/**
+ * Categoría de mensaje del Buzón; incluye "minister" para memorandos de
+ * ministros IA y "cabinet" para memorandos y escándalos del gabinete v2.
+ */
+export const INBOX_CATEGORIES = [...NewsTemplateCategorySchema.options, "cabinet"] as const;
+export const InboxCategorySchema = z.enum(INBOX_CATEGORIES);
 
 export type InboxCategory = z.infer<typeof InboxCategorySchema>;
 

@@ -1604,3 +1604,5 @@ export function stepCabinet(
   };
   return result;
 }
+
+export * from "./cabinetV2";
