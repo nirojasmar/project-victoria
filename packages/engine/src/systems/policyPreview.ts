@@ -12,6 +12,7 @@ import {
 } from "../schema/discretePolicies";
 import type { StructuralModifier } from "../schema/journal";
 import {
+  DEFAULT_ENACTED_LAWS,
   MacroReformLawSchema,
   type EnactedLaws,
   type MacroReformLaw,
@@ -68,7 +69,7 @@ export interface DiscretePolicyPreviewResult {
   fiscalBalanceBillionsUsd: number;
   realInterestRate: RealInterestRateDelta;
   inflationDirection: PreviewDirection;
-  /** Delta anualizado de la tasa de inflación (decimal, anual). */
+  /** Delta a un año de la tasa de inflación (decimal, anual). */
   inflationAnnualDelta: number;
   /** Cambio del índice de clima de inversión en el próximo tick. */
   investmentClimateDelta: number;
@@ -80,15 +81,6 @@ export interface DiscretePolicyPreviewResult {
   effectivePolicies: ResolvedEffectivePolicies;
   warnings: string[];
 }
-
-const DEFAULT_ENACTED_LAWS: EnactedLaws = {
-  tax_structure: "tax_mixed_balanced",
-  labor_regime: "labor_standard_protection",
-  monetary_institution: "monetary_balanced_mandate",
-  energy_doctrine: "energy_fossil_priority",
-  security_rule_of_law: "security_rights_based",
-  market_framework: "market_free_enterprise",
-};
 
 const LEVER_LABELS: Record<DiscretePolicyLeverId, string> = {
   taxLevel: "nivel de impuestos",
@@ -175,6 +167,7 @@ function decisionsFromResolved(resolved: ResolvedEffectivePolicies): PolicyDecis
 interface PipelineOutcome {
   fiscalBalanceMonthly: number;
   inflationRate: number;
+  inflationRateAfterYear: number;
   investmentClimate: number;
   securityEquilibrium: number;
 }
@@ -227,20 +220,23 @@ function runPolicyTickPipeline(
     {},
     { sectorProductivityMultipliers: resourceStep.sectorProductivityMultipliers },
   );
-  const inflation = stepInflation(
-    country,
-    {
-      monthlyGdpGrowth: economy.monthlyGdpGrowth,
-      energyBottleneck: infrastructure.bottlenecks.energy,
-      globalOilPriceIndex: world.global.globalOilPriceIndex,
-      exchangeRateDelta: trade.exchangeRateDelta,
-    },
-    config,
-  );
+  const inflationInputs = {
+    monthlyGdpGrowth: economy.monthlyGdpGrowth,
+    energyBottleneck: infrastructure.bottlenecks.energy,
+    globalOilPriceIndex: world.global.globalOilPriceIndex,
+    exchangeRateDelta: trade.exchangeRateDelta,
+  };
+  const inflation = stepInflation(country, inflationInputs, config);
+  // Convergencia semanal pura durante un año con las mismas entradas del tick.
+  let annualCountry = country;
+  for (let week = 0; week < config.time.ticksPerYear; week += 1) {
+    annualCountry = stepInflation(annualCountry, inflationInputs, config).country;
+  }
 
   return {
     fiscalBalanceMonthly: fiscal.fiscalBalanceMetric.value,
     inflationRate: inflation.inflationMetric.value,
+    inflationRateAfterYear: annualCountry.economy.inflationRate,
     investmentClimate: investment.metric.value,
     securityEquilibrium: computeSecurityEquilibrium(country, config),
   };
@@ -326,7 +322,7 @@ export function previewDiscretePolicyImpact(
     "previewDiscretePolicyImpact.fiscalBalanceBillionsUsd",
   );
   const inflationAnnualDelta = assertFinite(
-    (projectedOutcome.inflationRate - baseOutcome.inflationRate) * config.time.ticksPerYear,
+    projectedOutcome.inflationRateAfterYear - baseOutcome.inflationRateAfterYear,
     "previewDiscretePolicyImpact.inflationAnnualDelta",
   );
   const inflationDirection: PreviewDirection =

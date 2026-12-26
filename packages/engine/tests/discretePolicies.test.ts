@@ -38,7 +38,7 @@ const baseState = createInitialDiscretePolicies(colProfile);
 const openEnactedLaws: EnactedLaws = {
   tax_structure: "tax_mixed_balanced",
   labor_regime: "labor_standard_protection",
-  monetary_institution: "monetary_balanced_mandate",
+  monetary_institution: "monetary_dual_mandate",
   energy_doctrine: "energy_fossil_priority",
   security_rule_of_law: "security_rights_based",
   market_framework: "market_free_enterprise",

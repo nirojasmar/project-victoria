@@ -35,7 +35,7 @@ import {
   type RegionRuntimeState,
   type RegionTrait,
 } from "../schema/regions";
-import type { EnactedLaws, Party } from "../schema/reforms";
+import { DEFAULT_ENACTED_LAWS, type EnactedLaws, type Party } from "../schema/reforms";
 import type {
   CountryRuntimeState,
   PolicyDecisions,
@@ -427,15 +427,6 @@ export interface DiscreteAiDecisionResult {
   megaprojectProposal?: DiscreteAiMegaprojectProposal;
   reasons: string[];
 }
-
-const DEFAULT_ENACTED_LAWS: EnactedLaws = {
-  tax_structure: "tax_mixed_balanced",
-  labor_regime: "labor_standard_protection",
-  monetary_institution: "monetary_balanced_mandate",
-  energy_doctrine: "energy_mixed_transition",
-  security_rule_of_law: "security_rights_based",
-  market_framework: "market_mixed_economy",
-};
 
 const TAX_LEVEL_LABELS: Record<TaxLevel, string> = {
   minimal: "mínima",

@@ -13,7 +13,8 @@ import type {
   DiscretePoliciesState,
   DiscretePolicyPatch,
 } from "../src/schema/discretePolicies";
-import type { EnactedLaws, Party, PoliticsV2State } from "../src/schema/reforms";
+import { RAW_MACRO_REFORMS } from "@victoria/data";
+import { MacroReformLawSchema, type EnactedLaws, type Party, type PoliticsV2State } from "../src/schema/reforms";
 import type { PolicyDecisions } from "../src/schema/simulationState";
 import type { WorldState } from "../src/schema/worldState";
 import { computeSecurityEquilibrium } from "../src/systems/security";
@@ -33,7 +34,7 @@ const colLaws = colProfile.initialEnactedLaws as EnactedLaws;
 const openEnactedLaws: EnactedLaws = {
   tax_structure: "tax_mixed_balanced",
   labor_regime: "labor_standard_protection",
-  monetary_institution: "monetary_balanced_mandate",
+  monetary_institution: "monetary_dual_mandate",
   energy_doctrine: "energy_fossil_priority",
   security_rule_of_law: "security_rights_based",
   market_framework: "market_free_enterprise",
@@ -205,10 +206,10 @@ describe("previewDiscretePolicyImpact", () => {
       Math.abs(preview.fiscalBalanceBillionsUsd - realFiscalAnnual) / Math.abs(realFiscalAnnual),
     ).toBeLessThan(0.01);
 
-    const realInflationAnnual =
-      (scenario.economy.inflationRate - base.economy.inflationRate) * ticksPerYear;
-    expect(preview.inflationAnnualDelta).toBeCloseTo(realInflationAnnual, 8);
-    expect(preview.inflationDirection).toBe(realInflationAnnual < 0 ? "down" : "up");
+    const oneTickInflationDelta =
+      scenario.economy.inflationRate - base.economy.inflationRate;
+    expect(preview.inflationDirection).toBe(oneTickInflationDelta < 0 ? "down" : "up");
+    expect(Math.sign(preview.inflationAnnualDelta)).toBe(Math.sign(oneTickInflationDelta));
 
     const realInvestmentDelta = scenario.investmentClimate - base.investmentClimate;
     expect(preview.investmentClimateDelta).toBeCloseTo(realInvestmentDelta, 10);
@@ -226,6 +227,54 @@ describe("previewDiscretePolicyImpact", () => {
 
     expect(preview.megaprojectCapacityDelta).toBe(2);
     expect(preview.effectivePolicies.megaprojectCapacityFromInfra).toBe(2);
+  });
+
+  it("anualiza la inflación con la convergencia de stepInflation y coincide con 48 ticks reales", () => {
+    const world = withPolicyState(makeWorld());
+    const config = deterministicConfig();
+    const lawId = "monetary_executive_subordinated";
+    const law = MacroReformLawSchema.parse(
+      RAW_MACRO_REFORMS.find((item) => item.id === lawId),
+    );
+    const preview = previewDiscretePolicyImpact(world, "COL", {}, config, lawId);
+    const current = world.countries.COL!;
+    const baseDecisions = decisionsFromResolved(
+      resolveEffectivePolicies(current, world.discretePolicies!.COL!, colLaws, config),
+    );
+    const projectedDecisions = decisionsFromResolved(preview.effectivePolicies);
+
+    expect(preview.inflationAnnualDelta).toBeGreaterThan(0);
+
+    const reformWorld = clone(world);
+    const reformCountry = reformWorld.countries.COL!;
+    reformCountry.structuralModifiers = [
+      ...reformCountry.structuralModifiers,
+      {
+        id: `macro_reform:${law.id}`,
+        name: law.name,
+        description: law.description,
+        severity: 1,
+        effects: { ...law.effects },
+        isRemovable: false,
+      },
+    ];
+
+    const runTicks = (start: WorldState, decisions: PolicyDecisions): WorldState => {
+      let state = start;
+      for (let index = 0; index < config.time.ticksPerYear; index += 1) {
+        state = stepWorld(state, { COL: decisions }, createRng(`year-${index}`), { config }).world;
+      }
+      return state;
+    };
+    const baseAfterYear = runTicks(world, baseDecisions).countries.COL!;
+    const projectedAfterYear = runTicks(reformWorld, projectedDecisions).countries.COL!;
+    const realAnnualDelta =
+      projectedAfterYear.economy.inflationRate - baseAfterYear.economy.inflationRate;
+
+    expect(realAnnualDelta).toBeGreaterThan(0);
+    expect(
+      Math.abs(preview.inflationAnnualDelta - realAnnualDelta) / Math.abs(realAnnualDelta),
+    ).toBeLessThan(0.01);
   });
 
   it("bloquea la postura monetaria con banco central independiente y lo advierte", () => {
