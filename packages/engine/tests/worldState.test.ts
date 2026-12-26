@@ -245,8 +245,12 @@ describe("GameStatus y GameOverState", () => {
       reason: "Crisis de deuda soberana.",
       crisisType: "debt",
       tick: 42,
+      endTick: 9600,
     });
-    expect(GameOverStateSchema.parse({ status: "playing" })).toEqual({ status: "playing" });
+    expect(GameOverStateSchema.parse({ status: "playing" })).toEqual({
+      status: "playing",
+      endTick: 9600,
+    });
   });
 
   it("rechaza estados inválidos y campos extra", () => {

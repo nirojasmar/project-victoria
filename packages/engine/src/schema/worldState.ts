@@ -2,10 +2,12 @@ import { z } from "zod";
 import { assertFinite } from "../core/math";
 import type { TrackedMetric } from "../core/tracked";
 import type { DifficultyLevel } from "../config/difficulty";
-import type { CabinetState } from "./cabinet";
+import type { CabinetState, CabinetStateV2 } from "./cabinet";
 import { CrisisIdSchema, type CrisisId } from "./crises";
+import type { DiscretePoliciesState } from "./discretePolicies";
 import type { InboxMessage } from "./inbox";
 import type { ActiveBill, ParliamentState } from "./politicsLaws";
+import type { PoliticsV2State } from "./reforms";
 import type { CountryResourcesState, ResourcePriceMap } from "./resources";
 import type {
   ActiveTemporaryModifier,
@@ -76,30 +78,64 @@ export interface AiCountryMemory {
   lastReasons: string[];
 }
 
-/** Situación global de la partida. */
-export type GameStatus = "playing" | "defeat" | "milestone_reached";
+/** Año final por defecto de la simulación (horizonte 2000–2200). */
+export const DEFAULT_END_YEAR = 2200;
 
-/** Desenlace de la partida: derrota por colapso o hito de 10 años alcanzado. */
+/** Tick final por defecto: 200 años × 48 ticks/año. */
+export const DEFAULT_END_TICK = 9600;
+
+/** Situación global de la partida. */
+export type GameStatus =
+  | "playing"
+  | "defeat"
+  | "milestone_reached"
+  | "anarchy_civil_war"
+  | "economic_collapse";
+
+export const GameOverCauseSchema = z.enum([
+  "anarchy_civil_war",
+  "economic_collapse",
+  "milestone_reached",
+  "end_of_era_2200",
+]);
+export type GameOverCause = z.infer<typeof GameOverCauseSchema>;
+
+/** Desenlace de la partida: derrota por colapso, hito o fin de era 2200. */
 export interface GameOverState {
   status: GameStatus;
+  /** Causa estructurada del desenlace. */
+  cause?: GameOverCause;
   /** Explicación legible del desenlace, en español. */
   reason?: string;
   /** Crisis que provocó la derrota, si la hubo. */
   crisisType?: CrisisId;
   /** Tick en el que se alcanzó el desenlace. */
   tick?: number;
+  /** Tick del hito intermedio configurable. */
+  milestoneTick?: number;
+  /** Tick final de la era (por defecto año 2200 = 9600). */
+  endTick?: number;
 }
 
 /** Validación estricta del estado de la partida. */
-export const GameStatusSchema = z.enum(["playing", "defeat", "milestone_reached"]);
+export const GameStatusSchema = z.enum([
+  "playing",
+  "defeat",
+  "milestone_reached",
+  "anarchy_civil_war",
+  "economic_collapse",
+]);
 
 /** Validación estricta del desenlace de la partida. */
 export const GameOverStateSchema = z
   .object({
     status: GameStatusSchema,
+    cause: GameOverCauseSchema.optional(),
     reason: z.string().optional(),
     crisisType: CrisisIdSchema.optional(),
     tick: z.number().int().nonnegative().optional(),
+    milestoneTick: z.number().int().nonnegative().optional(),
+    endTick: z.number().int().positive().default(DEFAULT_END_TICK),
   })
   .strict();
 
@@ -148,6 +184,16 @@ export interface WorldState {
   activeBill?: Partial<Record<CountryId, ActiveBill>>;
   /** Gabinete de ministros por país. */
   cabinet?: Record<CountryId, CabinetState>;
+  /** Palancas discretas de Capa 1 por país. */
+  discretePolicies?: Record<CountryId, DiscretePoliciesState>;
+  /** Estado político v2 (partidos, promesas, reformas) por país. */
+  politicsV2?: Record<CountryId, PoliticsV2State>;
+  /** Gabinete v2 de 4 carteras de Capa 1 por país. */
+  cabinetV2?: Record<CountryId, CabinetStateV2>;
+  /** Tick del hito intermedio configurable. */
+  milestoneTick?: number;
+  /** Tick final de la era (por defecto 2200 = 9600). */
+  endTick?: number;
   /** País controlado por el jugador; su colapso decide la derrota. */
   playerCountryId?: CountryId;
 }
