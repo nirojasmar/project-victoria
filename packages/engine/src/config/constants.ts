@@ -1314,6 +1314,76 @@ export const ENGINE_CONFIG = {
     /** Penalización menor de aprobación al cancelar una obra. */
     cancellationApprovalPenalty: 2,
   },
+
+  politicsV2: {
+    /** Intervalo electoral por defecto en semanas (4 años = 192). */
+    defaultElectionIntervalWeeks: 192,
+    /** Cotas de `seatShare` por partido tras normalizar. */
+    minSeatShare: 0.02,
+    maxSeatShare: 0.85,
+    /** Mayoría estricta para gobernar en solitario. */
+    majorityThreshold: 0.5,
+    election: {
+      approvalWeight: 0.45,
+      growthWeight: 0.35,
+      growthSpan: 0.05,
+      inflationWeight: 0.3,
+      inflationNeutral: 0.03,
+      inflationSpan: 0.05,
+      unemploymentWeight: 0.3,
+      unemploymentNeutral: 0.08,
+      unemploymentSpan: 0.06,
+      securityWeight: 0.2,
+      securityNeutral: 60,
+      securitySpan: 20,
+      promiseFulfilledBonus: 0.25,
+      promiseBrokenPenalty: 0.35,
+      /** Promesa que sigue activa sin cumplirse al llegar a las elecciones. */
+      promiseUnfulfilledPenalty: 0.2,
+      scandalPenaltyPerScandal: 0.25,
+      governmentSensitivity: 0.55,
+      oppositionSensitivity: 0.45,
+      affinityWeight: 0.15,
+      minMultiplier: 0.25,
+      maxMultiplier: 2.5,
+      performanceMin: -2,
+      performanceMax: 2,
+    },
+    ideology: {
+      /** Eje económico a partir del cual el gobierno es socialdemócrata o liberal. */
+      economicExtremeThreshold: 0.25,
+      /** Eje institucional a partir del cual el gobierno es garantista o autoritario. */
+      institutionalThreshold: 0.3,
+      /** Coeficientes anuales: se aplican semanalmente divididos por `ticksPerYear` (48). */
+      violationApprovalPenaltyAnnual: 24,
+      violationStabilityPenaltyAnnual: 12,
+      violationAffinityPenaltyAnnual: 36,
+      alignmentApprovalBonusAnnual: 12,
+      alignmentStabilityBonusAnnual: 6,
+      alignmentAffinityBonusAnnual: 18,
+    },
+    promises: {
+      /** Número de promesas de mandato generadas por gobierno. */
+      count: 3,
+      fulfilledApprovalBonus: 2.5,
+      fulfilledStabilityBonus: 1.5,
+      fulfilledAffinityBonus: 4,
+      brokenApprovalPenalty: 3.5,
+      brokenStabilityPenalty: 2.5,
+      brokenAffinityPenalty: 6,
+      midtermApprovalPenalty: 1.2,
+      midtermStabilityPenalty: 0.8,
+      midtermAffinityPenalty: 2,
+      targets: {
+        unemploymentReduction: 0.01,
+        inflationReduction: 0.01,
+        gdpPerCapitaGrowthFactor: 1.05,
+        stabilityIncrease: 2,
+        debtReduction: 0.02,
+        securityIncrease: 2,
+      },
+    },
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
