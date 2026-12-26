@@ -2,6 +2,7 @@ import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { assertFinite, clamp, monthlyInertiaToWeekly } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
+import { aggregateRegionsToCountry } from "./regions";
 
 /** Resultado del paso semanal de seguridad interna. */
 export interface SecurityStepResult {
@@ -150,6 +151,31 @@ function computeSecurityPressures(
       ),
     },
   ];
+
+  const regions = country.regions;
+  if (regions !== undefined && regions.length > 0) {
+    const aggregates = aggregateRegionsToCountry(regions, config);
+    const { aggregation } = config.regions;
+    pressures.push({
+      id: "regional_order",
+      label: "Orden regional ponderado",
+      delta: assertFinite(
+        aggregation.securityOrderSensitivity *
+          (aggregates.weightedRegionalOrder - aggregation.neutralRegionalOrder),
+        `security(${country.id}).regionalOrder`,
+      ),
+    });
+    if (aggregates.securityIndex !== 0) {
+      pressures.push({
+        id: "regional_megaprojects",
+        label: "Megaproyectos de seguridad completados",
+        delta: assertFinite(
+          aggregation.securityMegaprojectSensitivity * aggregates.securityIndex,
+          `security(${country.id}).regionalMegaprojects`,
+        ),
+      });
+    }
+  }
 
   for (const modifier of country.structuralModifiers) {
     const effect = modifier.effects.securityIndex;

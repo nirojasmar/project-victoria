@@ -2,6 +2,7 @@ import type { EngineConfig } from "../config/constants";
 import { assertFinite, clamp } from "../core/math";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "../core/tracked";
 import type { CountryRuntimeState } from "../schema/simulationState";
+import { aggregateRegionsToCountry } from "./regions";
 
 /** Índices físicos de infraestructura, en `[0, 100]`. */
 export type InfrastructureId = keyof CountryRuntimeState["infrastructure"];
@@ -110,15 +111,69 @@ export function stepInfrastructure(
     ];
   });
 
-  const energy = stepIndex("energy", country.infrastructure.energy, country, config);
+  const regions = country.regions;
+  const regionalAggregates =
+    regions !== undefined && regions.length > 0
+      ? aggregateRegionsToCountry(regions, config)
+      : undefined;
+
+  const regionalDrivers = (id: InfrastructureId): Driver[] => {
+    if (regionalAggregates === undefined) {
+      return [];
+    }
+    const { aggregation } = config.regions;
+    const megaprojectDelta = assertFinite(
+      regionalAggregates[id] / config.time.ticksPerYear,
+      `infrastructure.${id}.regionalMegaprojects`,
+    );
+    const developmentScore =
+      regionalAggregates.weightedPrivateDevelopment +
+      (regionalAggregates.averageTier - 1) * aggregation.tierInfrastructureBonusPerTier;
+    const developmentSignal = clamp(
+      (developmentScore - aggregation.infrastructureDevelopmentNeutral) /
+        aggregation.infrastructureDevelopmentSpan,
+      -aggregation.infrastructureDevelopmentSignalBound,
+      aggregation.infrastructureDevelopmentSignalBound,
+    );
+    const developmentDelta = assertFinite(
+      aggregation.infrastructureDevelopmentWeeklySensitivity[id] * developmentSignal,
+      `infrastructure.${id}.regionalDevelopment`,
+    );
+    return [
+      {
+        id: "regional_megaprojects",
+        label: "Megaproyectos regionales completados",
+        delta: megaprojectDelta,
+      },
+      {
+        id: "regional_development",
+        label: "Desarrollo regional ponderado",
+        delta: developmentDelta,
+      },
+    ];
+  };
+
+  const energy = stepIndex(
+    "energy",
+    country.infrastructure.energy,
+    country,
+    config,
+    regionalDrivers("energy"),
+  );
   const transport = stepIndex(
     "transport",
     country.infrastructure.transport,
     country,
     config,
-    transportStructural,
+    [...transportStructural, ...regionalDrivers("transport")],
   );
-  const telecom = stepIndex("telecom", country.infrastructure.telecom, country, config);
+  const telecom = stepIndex(
+    "telecom",
+    country.infrastructure.telecom,
+    country,
+    config,
+    regionalDrivers("telecom"),
+  );
 
   return {
     country: {
