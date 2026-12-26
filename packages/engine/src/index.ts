@@ -48,6 +48,7 @@ export * from "./systems/megaprojects";
 export * from "./systems/policies";
 export * from "./systems/policyPreview";
 export * from "./systems/politics";
+export * from "./systems/politicsV2";
 export * from "./systems/regions";
 export * from "./systems/resources";
 export * from "./systems/security";
