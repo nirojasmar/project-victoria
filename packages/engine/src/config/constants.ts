@@ -46,6 +46,107 @@ export const ENGINE_CONFIG = {
     bottleneckThreshold: 50,
   },
 
+  regions: {
+    minIndex: 0,
+    maxIndex: 100,
+    /** Evolución semanal de `privateDevelopment` hacia su equilibrio. */
+    development: {
+      monthlyInertia: 0.72,
+      neutralTarget: 50,
+      neutralInvestmentClimate: 50,
+      investmentClimateWeight: 0.45,
+      orderLowThreshold: 45,
+      orderLowPenaltyPerPoint: 0.6,
+      taxLevelEquilibriumDelta: {
+        minimal: 6,
+        low: 3,
+        standard: 0,
+        high: -4,
+        extreme: -10,
+      },
+      taxLevelSpeedMultiplier: {
+        minimal: 1.12,
+        low: 1.06,
+        standard: 1,
+        high: 0.92,
+        extreme: 0.8,
+      },
+      /** Convierte `(privateDevSpeedMultiplier - 1)` de la ley de mercado en puntos de equilibrio. */
+      marketFrameworkEquilibriumScale: 30,
+      defaultMarketFrameworkSpeedMultiplier: 1,
+      maxSpeedMultiplier: 1.6,
+      traitBonuses: {
+        deep_water_port: 6,
+        energy_basin: 3,
+        university_hub: 6,
+        border_corridor: 3,
+        conflict_zone: -8,
+        industrial_heartland: 5,
+        agricultural_belt: 2,
+        financial_center: 7,
+      },
+    },
+    /** Evolución semanal de `regionalOrder` hacia su equilibrio. */
+    order: {
+      monthlyInertia: 0.68,
+      neutralTarget: 50,
+      stabilityNeutral: 50,
+      stabilitySpan: 50,
+      stabilitySensitivity: 8,
+      unemploymentNeutral: 0.08,
+      unemploymentSpan: 0.06,
+      unemploymentSensitivity: 8,
+      signalBound: 2,
+      budgetLevelDelta: {
+        austerity: -12,
+        maintenance: 0,
+        expansion: 10,
+        national_priority: 18,
+      },
+      securityRuleOfLawDelta: {
+        security_rights_based: 2,
+        security_integral: 5,
+        security_state_of_exception: 10,
+      },
+      defaultSecurityRuleOfLawDelta: 0,
+      traitBonuses: {
+        deep_water_port: 2,
+        energy_basin: 1,
+        university_hub: 3,
+        border_corridor: -3,
+        conflict_zone: -12,
+        industrial_heartland: 2,
+        agricultural_belt: 0,
+        financial_center: 2,
+      },
+    },
+    /** Umbrales de ascenso automático de Tier (1→2→3→4→5). */
+    tierThresholds: {
+      2: { minPrivateDevelopment: 55, minInfrastructure: 45, minYear: 0, requiredWeeks: 8 },
+      3: { minPrivateDevelopment: 68, minInfrastructure: 55, minYear: 2015, requiredWeeks: 16 },
+      4: { minPrivateDevelopment: 80, minInfrastructure: 65, minYear: 2050, requiredWeeks: 24 },
+      5: { minPrivateDevelopment: 90, minInfrastructure: 75, minYear: 2110, requiredWeeks: 32 },
+    },
+    maxTier: 5,
+    /** Puntos porcentuales de `tierProgress` que duplican la velocidad de ascenso. */
+    tierProgressScale: 100,
+    /** Acoplamiento Ciudad → País (índice de seguridad y bonos de infraestructura). */
+    aggregation: {
+      neutralRegionalOrder: 50,
+      securityOrderSensitivity: 0.45,
+      securityMegaprojectSensitivity: 0.5,
+      infrastructureDevelopmentNeutral: 50,
+      infrastructureDevelopmentSpan: 50,
+      infrastructureDevelopmentSignalBound: 2,
+      tierInfrastructureBonusPerTier: 2,
+      infrastructureDevelopmentWeeklySensitivity: {
+        energy: 0.05,
+        transport: 0.08,
+        telecom: 0.08,
+      },
+    },
+  },
+
   investmentClimate: {
     /** Weights must sum to 1. */
     weights: {
