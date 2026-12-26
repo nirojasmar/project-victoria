@@ -34,6 +34,7 @@ import {
   type RegionsStepResult,
 } from "../src/systems/regions";
 import { computeSecurityEquilibrium, stepSecurity } from "../src/systems/security";
+import { createDefaultMegaprojectCatalog } from "../src/systems/megaprojects";
 
 const colProfile = CountryProfileSchema.parse(COL);
 const rdmProfile = CountryProfileSchema.parse(RDM);
@@ -142,7 +143,7 @@ function completedProject(
     costOverrunMultiplier: 1,
     startedTick: 0,
     completedTick: 72,
-    hasIdealTraitBonus: true,
+    hasIdealTraitBonus: false,
     ...overrides,
   };
 }
@@ -253,6 +254,44 @@ describe("aggregateRegionsToCountry", () => {
     expect(aggregates.investmentClimate).toBeCloseTo(2.5 + 3 + 2, 10);
     expect(aggregates.inflationAnnual).toBeCloseTo(-0.003, 10);
     expect(aggregates.megaprojectBonuses.transport).toBe(aggregates.transport);
+  });
+
+  it("aplica +25% a los efectos permanentes cuando hasIdealTraitBonus es true", () => {
+    const baseRegion = makeRegion({
+      megaprojects: [
+        completedProject("rail_corridor", "r_test", { hasIdealTraitBonus: false }),
+      ],
+    });
+    const bonusRegion = makeRegion({
+      megaprojects: [
+        completedProject("rail_corridor", "r_test", { hasIdealTraitBonus: true }),
+      ],
+    });
+
+    const base = aggregateRegionsToCountry([baseRegion], ENGINE_CONFIG);
+    const bonus = aggregateRegionsToCountry([bonusRegion], ENGINE_CONFIG);
+
+    expect(bonus.transport).toBeCloseTo(base.transport * 1.25, 10);
+    expect(bonus.gdpGrowthAnnual).toBeCloseTo(base.gdpGrowthAnnual * 1.25, 10);
+  });
+
+  it("usa el catálogo personalizado inyectado en aggregateRegionsToCountry", () => {
+    const catalog = createDefaultMegaprojectCatalog();
+    const rail = catalog.rail_corridor;
+    if (rail === undefined) throw new Error("rail_corridor ausente");
+    catalog.rail_corridor = {
+      ...rail,
+      effects: { ...rail.effects, transport: 20 },
+    };
+    const region = makeRegion({
+      megaprojects: [completedProject("rail_corridor", "r_test")],
+    });
+
+    const defaultAggregates = aggregateRegionsToCountry([region], ENGINE_CONFIG);
+    const customAggregates = aggregateRegionsToCountry([region], ENGINE_CONFIG, catalog);
+
+    expect(defaultAggregates.transport).toBeCloseTo(6, 10);
+    expect(customAggregates.transport).toBeCloseTo(20, 10);
   });
 
   it("lista vacía devuelve agregados neutros en ceros", () => {
@@ -567,6 +606,54 @@ describe("stepRegions", () => {
     const baseWeek = weekOfTierUp(countryBase);
     const boostedWeek = weekOfTierUp(countryBoosted);
     expect(boostedWeek).toBeLessThan(baseWeek);
+  });
+
+  it("un megaproyecto con hasIdealTraitBonus aporta +25% en stepRegions respecto a uno sin bono", () => {
+    const baseRegion = makeRegion({
+      privateDevelopment: 30,
+      regionalOrder: 30,
+      traits: ["conflict_zone"],
+      megaprojects: [
+        completedProject("rail_corridor", "r_test", { hasIdealTraitBonus: false }),
+      ],
+    });
+    const bonusRegion = makeRegion({
+      privateDevelopment: 30,
+      regionalOrder: 30,
+      traits: ["conflict_zone"],
+      megaprojects: [
+        completedProject("rail_corridor", "r_test", { hasIdealTraitBonus: true }),
+      ],
+    });
+    const countryOverrides: Partial<CountryRuntimeState> = {
+      investmentClimate: 50,
+      politics: { ...baseCountry.politics, socialStability: 55 },
+      economy: { ...baseCountry.economy, unemploymentRate: 0.08 },
+    };
+    const context = makeContext({
+      discretePolicies: makePolicies({ taxLevel: "standard" }),
+      enactedLaws: makeLaws({ market_framework: "market_mixed_economy" }),
+    });
+
+    const baseResult = runRegionWeeks(
+      withRegions(baseCountry, [baseRegion], countryOverrides),
+      context,
+      2400,
+    );
+    const bonusResult = runRegionWeeks(
+      withRegions(baseCountry, [bonusRegion], countryOverrides),
+      context,
+      2400,
+    );
+
+    const baseDev = baseResult.regions[0]?.privateDevelopment ?? 0;
+    const bonusDev = bonusResult.regions[0]?.privateDevelopment ?? 0;
+    const baseOrder = baseResult.regions[0]?.regionalOrder ?? 0;
+    const bonusOrder = bonusResult.regions[0]?.regionalOrder ?? 0;
+
+    // rail_corridor: privateDevelopment 5 y regionalOrder 6 → bonos de +1.25 y +1.5.
+    expect(bonusDev - baseDev).toBeCloseTo(1.25, 2);
+    expect(bonusOrder - baseOrder).toBeCloseTo(1.5, 2);
   });
 
   it("es pura, inmutable y determinista", () => {

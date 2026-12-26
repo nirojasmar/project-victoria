@@ -191,6 +191,7 @@ function sumTraitBonuses(
 
 function completedMegaprojectTotals(
   region: RegionRuntimeState,
+  config: EngineConfig,
   catalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>,
 ): CompletedMegaprojectTotals {
   let privateDevelopment = 0;
@@ -204,9 +205,12 @@ function completedMegaprojectTotals(
     if (definition === undefined) {
       continue;
     }
-    privateDevelopment += definition.effects.privateDevelopment ?? 0;
-    regionalOrder += definition.effects.regionalOrder ?? 0;
-    tierProgress += definition.effects.tierProgress ?? 0;
+    const effectMultiplier = project.hasIdealTraitBonus
+      ? 1 + config.megaprojects.idealTraitEffectBonus
+      : 1;
+    privateDevelopment += (definition.effects.privateDevelopment ?? 0) * effectMultiplier;
+    regionalOrder += (definition.effects.regionalOrder ?? 0) * effectMultiplier;
+    tierProgress += (definition.effects.tierProgress ?? 0) * effectMultiplier;
   }
   return {
     privateDevelopment: assertFinite(
@@ -257,6 +261,7 @@ export function createInitialRegions(profile: CountryProfile): RegionRuntimeStat
 export function aggregateRegionsToCountry(
   regions: readonly RegionRuntimeState[],
   config: EngineConfig = ENGINE_CONFIG,
+  catalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>,
 ): RegionCountryAggregates {
   if (regions.length === 0) {
     return neutralAggregates();
@@ -309,20 +314,23 @@ export function aggregateRegionsToCountry(
       if (project.phase !== "completed") {
         continue;
       }
-      const definition = resolveMegaprojectDefinition(project.definitionId);
+      const definition = resolveMegaprojectDefinition(project.definitionId, catalog);
       if (definition === undefined) {
         continue;
       }
       const effects = definition.effects;
-      bonuses.transport += effects.transport ?? 0;
-      bonuses.energy += effects.energy ?? 0;
-      bonuses.telecom += effects.telecom ?? 0;
-      bonuses.securityIndex += effects.securityIndex ?? 0;
-      bonuses.gdpGrowthAnnual += effects.gdpGrowthAnnual ?? 0;
-      bonuses.taxCollection += effects.taxCollection ?? 0;
-      bonuses.exportCapacity += effects.exportCapacity ?? 0;
-      bonuses.investmentClimate += effects.investmentClimate ?? 0;
-      bonuses.inflationAnnual += effects.inflationAnnual ?? 0;
+      const effectMultiplier = project.hasIdealTraitBonus
+        ? 1 + config.megaprojects.idealTraitEffectBonus
+        : 1;
+      bonuses.transport += (effects.transport ?? 0) * effectMultiplier;
+      bonuses.energy += (effects.energy ?? 0) * effectMultiplier;
+      bonuses.telecom += (effects.telecom ?? 0) * effectMultiplier;
+      bonuses.securityIndex += (effects.securityIndex ?? 0) * effectMultiplier;
+      bonuses.gdpGrowthAnnual += (effects.gdpGrowthAnnual ?? 0) * effectMultiplier;
+      bonuses.taxCollection += (effects.taxCollection ?? 0) * effectMultiplier;
+      bonuses.exportCapacity += (effects.exportCapacity ?? 0) * effectMultiplier;
+      bonuses.investmentClimate += (effects.investmentClimate ?? 0) * effectMultiplier;
+      bonuses.inflationAnnual += (effects.inflationAnnual ?? 0) * effectMultiplier;
     }
   }
 
@@ -543,7 +551,7 @@ export function stepRegions(
     context.enactedLaws ?? country.politicsV2?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
   const catalog = context.megaprojectCatalog;
 
-  const previousAggregates = aggregateRegionsToCountry(inputRegions, config);
+  const previousAggregates = aggregateRegionsToCountry(inputRegions, config, catalog);
 
   let infrastructureTotal = 0;
   for (const key of INFRASTRUCTURE_KEYS) {
@@ -567,7 +575,7 @@ export function stepRegions(
       cloned.regionalOrder,
       `stepRegions(${country.id}, ${cloned.id}).regionalOrder`,
     );
-    const megaprojectTotals = completedMegaprojectTotals(cloned, catalog);
+    const megaprojectTotals = completedMegaprojectTotals(cloned, config, catalog);
 
     const developmentTarget = privateDevelopmentEquilibrium(
       cloned,
@@ -652,7 +660,7 @@ export function stepRegions(
     });
   }
 
-  const nextAggregates = aggregateRegionsToCountry(nextRegions, config);
+  const nextAggregates = aggregateRegionsToCountry(nextRegions, config, catalog);
   const regionalOrderDelta = assertFinite(
     nextAggregates.weightedRegionalOrder - previousAggregates.weightedRegionalOrder,
     `stepRegions(${country.id}).regionalOrderDelta`,
