@@ -47,6 +47,7 @@ export * from "./systems/legislation";
 export * from "./systems/policies";
 export * from "./systems/policyPreview";
 export * from "./systems/politics";
+export * from "./systems/regions";
 export * from "./systems/resources";
 export * from "./systems/security";
 export * from "./systems/worldResourceTrade";
