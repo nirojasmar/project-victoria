@@ -841,6 +841,94 @@ export const ENGINE_CONFIG = {
     tariffStep: 0.005,
     /** Recorte por revisión del arancel medio (decimal). */
     tariffCutStep: 0.01,
+    /**
+     * Parámetros de la IA discreta de Capa 1. Cada palanca usa umbrales de
+     * subida y bajada separados (banda muerta) para evitar flip-flop.
+     */
+    discrete: {
+      /** Carga tributaria: deuda/déficit alto sube; estímulo con cuentas sanas baja. */
+      taxLevel: {
+        /** Deuda/PIB desde la que se sube un nivel (decimal). */
+        raiseDebtToGdp: 0.85,
+        /** Déficit anualizado/PIB desde el que se sube un nivel (decimal). */
+        raiseDeficitToGdp: 0.05,
+        /** Deuda/PIB por debajo de la cual puede bajarse la carga (decimal). */
+        lowerDebtToGdp: 0.55,
+        /** Déficit anualizado/PIB por debajo del cual puede bajarse (decimal). */
+        lowerDeficitToGdp: 0.02,
+        /** Crecimiento mensual por debajo del cual hay recesión (decimal). */
+        stimulusGdpGrowthThreshold: 0,
+        /** Desempleo desde el que se justifica estímulo fiscal (decimal). */
+        stimulusUnemploymentThreshold: 0.12,
+        /** Niveles que puede saltar la IA en una emergencia aguda. */
+        emergencyStepLevels: 2,
+      },
+      /** Postura monetaria: inflación alta endurece; deflación/desempleo relaja. */
+      monetaryStance: {
+        /** Inflación desde la que se sube la postura (decimal). */
+        raiseInflationThreshold: 0.06,
+        /** Inflación hasta la que se baja la postura con desempleo alto (decimal). */
+        lowerInflationThreshold: 0.02,
+        /** Inflación en deflación que habilita estímulo aunque el desempleo sea bajo. */
+        deflationThreshold: 0,
+        /** Desempleo bajo que, junto a inflación alta, justifica endurecer. */
+        lowUnemploymentThreshold: 0.06,
+        /** Desempleo alto que, junto a inflación baja, justifica relajar. */
+        highUnemploymentThreshold: 0.12,
+        /** Inflación de shock que justifica subir dos niveles. */
+        shockInflationThreshold: 0.25,
+        /** Inflación de emergencia que ignora cooldown y permite doble salto. */
+        emergencyInflationThreshold: 0.2,
+        /** Niveles que puede saltar la IA en una emergencia aguda. */
+        emergencyStepLevels: 2,
+      },
+      /** Postura comercial: déficit crónico protege; superávit o inflación alta abren. */
+      tradeStance: {
+        /** Déficit comercial anualizado/PIB que justifica proteccionismo. */
+        raiseDeficitToGdp: 0.03,
+        /** Déficit comercial anualizado/PIB hasta el que se puede abrir más. */
+        lowerDeficitToGdp: 0.01,
+        /** Inflación máxima para subir aranceles (evita espiral de precios). */
+        raiseMaxInflation: 0.1,
+        /** Inflación alta desde la que se recortan aranceles para aliviar precios. */
+        highInflationOpenThreshold: 0.15,
+      },
+      /** Bloques presupuestarios: necesidad 0-100 con banda muerta y resguardo fiscal. */
+      budgetLevels: {
+        fiscalStress: {
+          /** Deuda/PIB que activa recorte presupuestario. */
+          debtToGdp: 0.85,
+          /** Déficit anualizado/PIB que activa recorte presupuestario. */
+          deficitToGdp: 0.05,
+        },
+        fiscalHeadroom: {
+          /** Deuda/PIB máxima para expandir bloques. */
+          debtToGdp: 0.6,
+          /** Déficit anualizado/PIB máximo para expandir bloques. */
+          deficitToGdp: 0.03,
+        },
+        blocks: {
+          infrastructure: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          welfare: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          educationScience: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          securityJustice: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          defense: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+        },
+      },
+      /** Propuesta de megaproyectos: salud fiscal, capacidad y slots libres. */
+      megaproject: {
+        /** Saldo fiscal anualizado/PIB mínimo para iniciar obra (decimal). */
+        minFiscalBalanceToGdp: -0.02,
+        /** Deuda/PIB máxima para iniciar obra (decimal). */
+        maxDebtToGdp: 0.75,
+        /** Puntos por coincidencia completa con rasgos ideales del catálogo. */
+        idealTraitBonus: 100,
+        /** Puntos máximos por necesidades del país/región (0-100 normalizado). */
+        needBonusScale: 40,
+        /** Puntaje mínimo para proponer un megaproyecto. */
+        minScore: 5,
+      },
+    },
   },
 
   cabinet: {

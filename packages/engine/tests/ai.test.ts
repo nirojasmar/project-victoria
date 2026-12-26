@@ -15,9 +15,17 @@ import USA from "../../data/countries/USA.json";
 import { ENGINE_CONFIG } from "../src/config/constants";
 import { createInitialWorldState } from "../src/core/initWorldState";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
+import type { DiscretePoliciesState } from "../src/schema/discretePolicies";
+import type { MegaprojectId, RegionRuntimeState, RegionTrait } from "../src/schema/regions";
+import { MegaprojectInstanceSchema } from "../src/schema/regions";
+import { PoliticsV2StateSchema, type EnactedLaws } from "../src/schema/reforms";
 import type { CountryRuntimeState } from "../src/schema/simulationState";
 import type { CountryId, WorldState } from "../src/schema/worldState";
-import { decideAiPolicies } from "../src/systems/ai";
+import {
+  decideAiPolicies,
+  decideDiscreteAiPolicies,
+} from "../src/systems/ai";
+import { createInitialDiscretePolicies } from "../src/systems/discretePolicies";
 import { applyPolicies, POLICY_LIMITS } from "../src/systems/policies";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
@@ -743,3 +751,576 @@ describe("decideAiPolicies — garantías del motor", () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// IA sobre palancas discretas (Capa 1)
+// ---------------------------------------------------------------------------
+
+const profileById = new Map(profiles.map((profile) => [profile.id, profile]));
+
+const FALLBACK_LAWS: EnactedLaws = {
+  tax_structure: "tax_mixed_balanced",
+  labor_regime: "labor_standard_protection",
+  monetary_institution: "monetary_executive_subordinated",
+  energy_doctrine: "energy_mixed_transition",
+  security_rule_of_law: "security_rights_based",
+  market_framework: "market_mixed_economy",
+};
+
+interface AttachDiscreteOptions {
+  discrete?: Partial<DiscretePoliciesState>;
+  budgetLevels?: Partial<DiscretePoliciesState["budgetLevels"]>;
+  regions?: RegionRuntimeState[];
+}
+
+const attachDiscrete = (
+  state: WorldState,
+  id: CountryId,
+  options: AttachDiscreteOptions = {},
+): WorldState => {
+  const profile = profileById.get(id);
+  if (profile === undefined) throw new Error(`Perfil ausente: ${id}`);
+  const country = getCountry(state, id);
+  const initial = createInitialDiscretePolicies(profile);
+  const discrete: DiscretePoliciesState = {
+    ...initial,
+    ...options.discrete,
+    budgetLevels: {
+      ...initial.budgetLevels,
+      ...options.discrete?.budgetLevels,
+      ...options.budgetLevels,
+    },
+    cooldowns: { ...initial.cooldowns, ...options.discrete?.cooldowns },
+  };
+  const regions: RegionRuntimeState[] =
+    options.regions ??
+    (profile.regions ?? []).map((region) => ({
+      ...region,
+      countryId: id,
+      tierProgressWeeks: 0,
+      megaprojects: region.megaprojects.map((project) => ({ ...project })),
+    }));
+  const politicsV2 = PoliticsV2StateSchema.parse({
+    regimeType: profile.regimeType,
+    parties: profile.parties ?? [],
+    enactedLaws: profile.initialEnactedLaws ?? FALLBACK_LAWS,
+    weeksUntilElection: 96,
+  });
+  const nextCountry: CountryRuntimeState = {
+    ...country,
+    regions,
+    discretePolicies: discrete,
+    politicsV2,
+  };
+  return {
+    ...state,
+    discretePolicies: { ...state.discretePolicies, [id]: discrete },
+    countries: { ...state.countries, [id]: nextCountry },
+  };
+};
+
+const getDiscreteState = (
+  state: WorldState,
+  id: CountryId,
+): DiscretePoliciesState => {
+  const discrete = state.discretePolicies?.[id] ?? getCountry(state, id).discretePolicies;
+  if (discrete === undefined) throw new Error(`Estado discreto ausente: ${id}`);
+  return discrete;
+};
+
+const setDiscreteState = (
+  state: WorldState,
+  id: CountryId,
+  nextDiscrete: DiscretePoliciesState,
+): WorldState => ({
+  ...state,
+  discretePolicies: { ...state.discretePolicies, [id]: nextDiscrete },
+  countries: {
+    ...state.countries,
+    [id]: {
+      ...getCountry(state, id),
+      discretePolicies: nextDiscrete,
+    },
+  },
+});
+
+interface MacroPatch {
+  debt?: number;
+  fiscalBalanceShare?: number;
+  tradeDeficitShare?: number;
+  inflation?: number;
+  unemployment?: number;
+  growth?: number;
+  reservesMonths?: number;
+}
+
+const withMacro = (
+  state: WorldState,
+  id: CountryId,
+  patch: MacroPatch,
+): WorldState =>
+  withCountry(state, id, (country) => {
+    const gdp = country.economy.gdpBillionsUsd;
+    const ticksPerYear = ENGINE_CONFIG.time.ticksPerYear;
+    const monthlyImports = country.trade.importsBillionsUsd / ENGINE_CONFIG.time.monthsPerYear;
+    return {
+      ...country,
+      economy: {
+        ...country.economy,
+        ...(patch.inflation !== undefined ? { inflationRate: patch.inflation } : {}),
+        ...(patch.unemployment !== undefined
+          ? { unemploymentRate: patch.unemployment }
+          : {}),
+      },
+      fiscal: {
+        ...country.fiscal,
+        ...(patch.debt !== undefined ? { debtToGdpRatio: patch.debt } : {}),
+        ...(patch.reservesMonths !== undefined
+          ? {
+              reservesBillionsUsd: patch.reservesMonths * monthlyImports,
+              isReserveCurrency: false,
+            }
+          : {}),
+      },
+      ...(patch.fiscalBalanceShare !== undefined
+        ? { lastFiscalBalanceBillions: (gdp * patch.fiscalBalanceShare) / ticksPerYear }
+        : {}),
+      ...(patch.tradeDeficitShare !== undefined
+        ? { lastTradeBalanceBillions: (-gdp * patch.tradeDeficitShare) / ticksPerYear }
+        : {}),
+      ...(patch.growth !== undefined ? { lastMonthlyGdpGrowth: patch.growth } : {}),
+    };
+  });
+
+const activateDebtCrisis = (state: WorldState, id: CountryId): WorldState =>
+  withCountry(state, id, (country) => ({
+    ...country,
+    crises: {
+      ...country.crises,
+      debt: { ...country.crises.debt, status: "active" },
+    },
+  }));
+
+// Métricas dentro de las bandas muertas: no deben disparar ningún cambio.
+const DEADBAND: MacroPatch = {
+  debt: 0.7,
+  fiscalBalanceShare: 0.015,
+  tradeDeficitShare: 0.02,
+  inflation: 0.035,
+  unemployment: 0.09,
+  growth: 0.01,
+  reservesMonths: 8,
+};
+
+const makeRegion = (
+  id: string,
+  name: string,
+  traits: RegionTrait[],
+  overrides: Partial<RegionRuntimeState> = {},
+): RegionRuntimeState => ({
+  id,
+  name,
+  countryId: "CHN",
+  isCapital: false,
+  coordinates: [0, 0],
+  populationWeight: 1,
+  traits,
+  tier: 2,
+  privateDevelopment: 50,
+  regionalOrder: 50,
+  megaprojects: [],
+  tierProgressWeeks: 0,
+  ...overrides,
+});
+
+const makeMegaproject = (
+  definitionId: MegaprojectId,
+  regionId: string,
+  options: { instanceId?: string; phase?: "phase_1_licensing" | "phase_2_construction" | "phase_3_commissioning" | "completed" } = {},
+) =>
+  MegaprojectInstanceSchema.parse({
+    instanceId: options.instanceId ?? `${definitionId}-${regionId}`,
+    definitionId,
+    regionId,
+    variant: "standard",
+    phase: options.phase ?? "phase_1_licensing",
+    progressPct: 0,
+    weeksElapsed: 0,
+    totalWeeks: 52,
+    costOverrunMultiplier: 1,
+    startedTick: 0,
+    hasIdealTraitBonus: false,
+  });
+
+const discreteWorldChn = (macro: MacroPatch = DEADBAND, options: AttachDiscreteOptions = {}) =>
+  withMacro(attachDiscrete(atTick(world, 0), "CHN", options), "CHN", macro);
+
+describe("decideDiscreteAiPolicies — transiciones discretas y razones", () => {
+  it("sube la carga tributaria ante deuda alta con razón legible en español", () => {
+    const state = discreteWorldChn(
+      { ...DEADBAND, debt: 0.9, fiscalBalanceShare: -0.03 },
+      { discrete: { taxLevel: "standard" } },
+    );
+    const result = decideDiscreteAiPolicies(state, "CHN");
+    expect(result.applied).toBe(true);
+    expect(result.patch.taxLevel).toBe("high");
+    expect(result.nextDiscretePolicies.taxLevel).toBe("high");
+    expect(result.reasons.some((reason) => /carga tributaria/i.test(reason))).toBe(true);
+  });
+
+  it("baja la carga tributaria solo con cuentas sanas y estímulo justificado", () => {
+    const state = discreteWorldChn(
+      {
+        ...DEADBAND,
+        debt: 0.4,
+        fiscalBalanceShare: -0.01,
+        growth: -0.02,
+      },
+      { discrete: { taxLevel: "high" } },
+    );
+    const result = decideDiscreteAiPolicies(state, "CHN");
+    expect(result.patch.taxLevel).toBe("standard");
+    expect(result.reasons.some((reason) => /baja la carga tributaria/i.test(reason))).toBe(true);
+  });
+
+  it("endurece la postura monetaria con inflación alta y la relaja con desempleo alto", () => {
+    const tightWorld = discreteWorldChn(
+      { ...DEADBAND, inflation: 0.08, unemployment: 0.05 },
+      { discrete: { monetaryStance: "neutral" } },
+    );
+    const tight = decideDiscreteAiPolicies(tightWorld, "CHN");
+    expect(tight.patch.monetaryStance).toBe("restrictive");
+    expect(tight.reasons.some((reason) => /endurece la postura monetaria/i.test(reason))).toBe(true);
+
+    const looseWorld = discreteWorldChn(
+      { ...DEADBAND, inflation: 0.01, unemployment: 0.15 },
+      { discrete: { monetaryStance: "restrictive" } },
+    );
+    const loose = decideDiscreteAiPolicies(looseWorld, "CHN");
+    expect(loose.patch.monetaryStance).toBe("neutral");
+    expect(loose.reasons.some((reason) => /relaja la postura monetaria/i.test(reason))).toBe(true);
+  });
+
+  it("nunca intenta mover la postura monetaria con banca central independiente", () => {
+    const state = withMacro(
+      attachDiscrete(atTick(world, 0), "COL", {
+        discrete: { monetaryStance: "neutral" },
+      }),
+      "COL",
+      { ...DEADBAND, inflation: 0.3, unemployment: 0.05 },
+    );
+    expect(getCountry(state, "COL").politicsV2?.enactedLaws.monetary_institution).toBe(
+      "monetary_independent_cb",
+    );
+    const result = decideDiscreteAiPolicies(state, "COL");
+    expect(result.patch.monetaryStance).toBeUndefined();
+    expect(result.nextDiscretePolicies.monetaryStance).toBe("neutral");
+    expect(result.reasons.some((reason) => /postura monetaria/i.test(reason))).toBe(false);
+  });
+
+  it("sube la postura comercial ante déficit crónico y la abre con inflación alta", () => {
+    const protectWorld = discreteWorldChn(
+      { ...DEADBAND, tradeDeficitShare: 0.05, inflation: 0.04 },
+      { discrete: { tradeStance: "selective_openness" } },
+    );
+    const protect = decideDiscreteAiPolicies(protectWorld, "CHN");
+    expect(protect.patch.tradeStance).toBe("protectionism");
+    expect(protect.reasons.some((reason) => /Déficit comercial/i.test(reason))).toBe(true);
+
+    const openWorld = discreteWorldChn(
+      { ...DEADBAND, tradeDeficitShare: 0.05, inflation: 0.18 },
+      { discrete: { tradeStance: "protectionism" } },
+    );
+    const open = decideDiscreteAiPolicies(openWorld, "CHN");
+    expect(open.patch.tradeStance).toBe("selective_openness");
+    expect(open.reasons.some((reason) => /abre el comercio/i.test(reason))).toBe(true);
+  });
+
+  it("expande bloques con holgura fiscal y necesidad alta, y recorta con estrés fiscal", () => {
+    const headroom = withCountry(
+      discreteWorldChn(
+        {
+          ...DEADBAND,
+          debt: 0.5,
+          fiscalBalanceShare: 0.01,
+          inflation: 0.035,
+          unemployment: 0.05,
+        },
+        { budgetLevels: { infrastructure: "maintenance" } },
+      ),
+      "CHN",
+      (country) => ({
+        ...country,
+        infrastructure: { ...country.infrastructure, energy: 20, transport: 20, telecom: 20 },
+      }),
+    );
+    const expand = decideDiscreteAiPolicies(headroom, "CHN");
+    expect(expand.patch.budgetLevels?.infrastructure).toBe("expansion");
+    expect(expand.nextDiscretePolicies.budgetLevels.infrastructure).toBe("expansion");
+    expect(expand.reasons.some((reason) => /Infraestructura y Energía/i.test(reason))).toBe(true);
+
+    const stress = discreteWorldChn(
+      { ...DEADBAND, debt: 0.95, fiscalBalanceShare: -0.03 },
+      { budgetLevels: { welfare: "expansion" } },
+    );
+    const cut = decideDiscreteAiPolicies(stress, "CHN");
+    expect(cut.patch.budgetLevels?.welfare).toBe("maintenance");
+    expect(cut.reasons.some((reason) => /Bienestar y Salud/i.test(reason))).toBe(true);
+  });
+});
+
+describe("decideDiscreteAiPolicies — cooldowns y anti-oscilación", () => {
+  it("respeta el cooldown de 24 semanas y lo omite ante crisis activa", () => {
+    let state = discreteWorldChn(
+      {
+        ...DEADBAND,
+        debt: 0.95,
+        fiscalBalanceShare: -0.06,
+        inflation: 0.04,
+        unemployment: 0.05,
+      },
+      { discrete: { taxLevel: "standard" } },
+    );
+    const first = decideDiscreteAiPolicies(state, "CHN");
+    expect(first.patch.taxLevel).toBe("high");
+    expect(first.nextDiscretePolicies.cooldowns.taxLevel).toBe(
+      ENGINE_CONFIG.discretePolicies.cooldownWeeks,
+    );
+
+    state = atTick(setDiscreteState(state, "CHN", first.nextDiscretePolicies), 5);
+    const blocked = decideDiscreteAiPolicies(state, "CHN");
+    expect(blocked.patch.taxLevel).toBeUndefined();
+    expect(blocked.nextDiscretePolicies.taxLevel).toBe("high");
+
+    const crisisState = activateDebtCrisis(state, "CHN");
+    const bypassed = decideDiscreteAiPolicies(crisisState, "CHN");
+    expect(bypassed.patch.taxLevel).toBe("extreme");
+    expect(bypassed.nextDiscretePolicies.taxLevel).toBe("extreme");
+
+    const later = atTick(state, ENGINE_CONFIG.discretePolicies.cooldownWeeks);
+    const allowed = decideDiscreteAiPolicies(later, "CHN");
+    expect(allowed.patch.taxLevel).toBe("extreme");
+  });
+
+  it("no alterna palancas al simular decenas de ticks dentro de las bandas muertas", () => {
+    let state = discreteWorldChn(DEADBAND, {
+      discrete: { taxLevel: "standard" },
+      regions: [],
+    });
+    const initial = getDiscreteState(state, "CHN");
+    let changes = 0;
+    let previous = initial;
+    for (let tick = 1; tick <= 72; tick += 1) {
+      const jitter = tick % 2 === 0 ? 0.003 : -0.003;
+      state = withMacro(state, "CHN", {
+        debt: 0.7 + jitter,
+        fiscalBalanceShare: 0.015 + jitter / 10,
+        tradeDeficitShare: 0.02 + jitter / 10,
+        inflation: 0.035 + jitter / 10,
+        unemployment: 0.09 + jitter / 10,
+        growth: 0.01,
+        reservesMonths: 8,
+      });
+      state = atTick(state, tick);
+      const result = decideDiscreteAiPolicies(state, "CHN");
+      expect(result.applied).toBe(false);
+      expect(result.patch).toEqual({});
+      state = setDiscreteState(state, "CHN", result.nextDiscretePolicies);
+      const next = result.nextDiscretePolicies;
+      if (JSON.stringify(next) !== JSON.stringify(previous)) changes += 1;
+      previous = next;
+    }
+    expect(changes).toBe(0);
+  });
+
+  it("sube una vez por estrés y no revierte al volver a métricas en banda muerta", () => {
+    let state = discreteWorldChn(
+      { ...DEADBAND, debt: 0.9, fiscalBalanceShare: -0.03 },
+      { discrete: { taxLevel: "standard" } },
+    );
+    const trigger = decideDiscreteAiPolicies(state, "CHN");
+    expect(trigger.nextDiscretePolicies.taxLevel).toBe("high");
+    state = setDiscreteState(state, "CHN", trigger.nextDiscretePolicies);
+    let taxChanges = 0;
+    let previousLevel = getDiscreteState(state, "CHN").taxLevel;
+    for (let tick = 1; tick <= 60; tick += 1) {
+      state = atTick(withMacro(state, "CHN", DEADBAND), tick);
+      const result = decideDiscreteAiPolicies(state, "CHN");
+      state = setDiscreteState(state, "CHN", result.nextDiscretePolicies);
+      const level = result.nextDiscretePolicies.taxLevel;
+      if (level !== previousLevel) taxChanges += 1;
+      previousLevel = level;
+    }
+    expect(taxChanges).toBe(0);
+    expect(getDiscreteState(state, "CHN").taxLevel).toBe("high");
+  });
+});
+
+describe("decideDiscreteAiPolicies — propuesta de megaproyecto", () => {
+  const proposalWorld = (region: RegionRuntimeState, macro: MacroPatch = DEADBAND) =>
+    discreteWorldChn(macro, { regions: [region] });
+
+  it("prioriza rasgos ideales: conflicto, puerto profundo y cuenca energética", () => {
+    const conflict = decideDiscreteAiPolicies(
+      proposalWorld(
+        makeRegion("r_conflict", "Región Conflicto", ["conflict_zone"], {
+          regionalOrder: 20,
+          privateDevelopment: 30,
+        }),
+      ),
+      "CHN",
+    );
+    expect(conflict.megaprojectProposal?.definitionId).toBe("territorial_control_center");
+    expect(conflict.megaprojectProposal?.regionId).toBe("r_conflict");
+    expect(conflict.megaprojectProposal?.reason).toMatch(/conflicto|zona en conflicto/i);
+    expect(conflict.patch).toEqual({});
+    expect(conflict.applied).toBe(true);
+    expect(conflict.reasons.some((reason) => /Propone .* en Región Conflicto/.test(reason))).toBe(
+      true,
+    );
+
+    const port = decideDiscreteAiPolicies(
+      proposalWorld(makeRegion("r_port", "Puerto Norte", ["deep_water_port"])),
+      "CHN",
+    );
+    expect(port.megaprojectProposal?.definitionId).toBe("megaport_hub");
+
+    const energy = decideDiscreteAiPolicies(
+      proposalWorld(makeRegion("r_energy", "Cuenca Sur", ["energy_basin"])),
+      "CHN",
+    );
+    expect(energy.megaprojectProposal?.definitionId).toBe("strategic_power_plant");
+  });
+
+  it("es determinista y no propone si la salud fiscal o la capacidad no alcanzan", () => {
+    const worldOk = proposalWorld(
+      makeRegion("r_conflict", "Región Conflicto", ["conflict_zone"]),
+    );
+    expect(decideDiscreteAiPolicies(worldOk, "CHN")).toEqual(
+      decideDiscreteAiPolicies(worldOk, "CHN"),
+    );
+
+    const highDeficit = proposalWorld(
+      makeRegion("r_conflict", "Región Conflicto", ["conflict_zone"]),
+      { ...DEADBAND, fiscalBalanceShare: -0.05 },
+    );
+    expect(
+      decideDiscreteAiPolicies(highDeficit, "CHN").megaprojectProposal,
+    ).toBeUndefined();
+
+    const highDebt = proposalWorld(
+      makeRegion("r_conflict", "Región Conflicto", ["conflict_zone"]),
+      { ...DEADBAND, debt: 0.8 },
+    );
+    expect(decideDiscreteAiPolicies(highDebt, "CHN").megaprojectProposal).toBeUndefined();
+
+    const noCapacity = discreteWorldChn(DEADBAND, {
+      budgetLevels: { infrastructure: "maintenance" },
+      regions: [
+        makeRegion("r_cap", "Región Llena", ["conflict_zone"], {
+          megaprojects: [makeMegaproject("rail_corridor", "r_cap")],
+        }),
+      ],
+    });
+    expect(decideDiscreteAiPolicies(noCapacity, "CHN").megaprojectProposal).toBeUndefined();
+  });
+
+  it("omite la propuesta cuando todas las regiones tienen sus slots ocupados", () => {
+    const fullSlots = discreteWorldChn(DEADBAND, {
+      budgetLevels: { infrastructure: "expansion" },
+      regions: [
+        makeRegion("r_slots", "Región Saturada", ["conflict_zone"], {
+          tier: 1,
+          megaprojects: [
+            makeMegaproject("rail_corridor", "r_slots", {
+              instanceId: "inst-1",
+              phase: "completed",
+            }),
+            makeMegaproject("megaport_hub", "r_slots", {
+              instanceId: "inst-2",
+              phase: "completed",
+            }),
+          ],
+        }),
+      ],
+    });
+    const result = decideDiscreteAiPolicies(fullSlots, "CHN");
+    expect(result.megaprojectProposal).toBeUndefined();
+  });
+});
+
+describe("decideDiscreteAiPolicies — pureza, determinismo y compatibilidad", () => {
+  it("no muta el mundo, ignora países no jugables y es independiente del ID", () => {
+    const base = proposalWorldForPureza();
+    const snapshot = JSON.stringify(base);
+    const originalState = base.discretePolicies?.CHN;
+    const result = decideDiscreteAiPolicies(base, "CHN");
+    expect(JSON.stringify(base)).toBe(snapshot);
+    expect(result.nextDiscretePolicies).not.toBe(originalState);
+    expect(result.nextDiscretePolicies.budgetLevels).not.toBe(originalState?.budgetLevels);
+
+    expect(decideDiscreteAiPolicies(world, "RDM")).toMatchObject({
+      applied: false,
+      patch: {},
+      reasons: [],
+    });
+    expect(decideDiscreteAiPolicies(world, "XXX" as CountryId)).toMatchObject({
+      applied: false,
+      patch: {},
+      reasons: [],
+    });
+
+    const country = getCountry(base, "CHN");
+    const baseDiscrete = getDiscreteState(base, "CHN");
+    const stateFor = (_id: CountryId) => ({
+      ...baseDiscrete,
+      cooldowns: { ...baseDiscrete.cooldowns },
+      budgetLevels: { ...baseDiscrete.budgetLevels },
+    });
+    const cloneCountry = (id: CountryId): CountryRuntimeState => ({
+      ...country,
+      id,
+      discretePolicies: stateFor(id),
+    });
+    const symmetric: WorldState = {
+      ...base,
+      countries: {
+        ...base.countries,
+        AAA: cloneCountry("AAA" as CountryId),
+        ZZZ: cloneCountry("ZZZ" as CountryId),
+      },
+      discretePolicies: {
+        ...base.discretePolicies,
+        AAA: stateFor("AAA" as CountryId),
+        ZZZ: stateFor("ZZZ" as CountryId),
+      },
+    };
+    expect(decideDiscreteAiPolicies(symmetric, "AAA" as CountryId)).toEqual(
+      decideDiscreteAiPolicies(symmetric, "ZZZ" as CountryId),
+    );
+  });
+
+  it("decideAiPolicies enruta a la IA discreta cuando el país tiene palancas Capa 1", () => {
+    const state = discreteWorldChn(
+      { ...DEADBAND, debt: 0.95, fiscalBalanceShare: -0.03 },
+      { discrete: { taxLevel: "standard" } },
+    );
+    const direct = decideDiscreteAiPolicies(state, "CHN");
+    const routed = decideAiPolicies(state, "CHN");
+    expect(direct.applied).toBe(true);
+    expect(routed.applied).toBe(true);
+    expect(routed.decisions.discretePolicyPatch).toEqual(direct.patch);
+    expect(routed.decisions.centralBankRate).toBeUndefined();
+    expect(routed.reasons).toEqual(direct.reasons);
+  });
+});
+
+function proposalWorldForPureza() {
+  return discreteWorldChn(
+    { ...DEADBAND, debt: 0.9, fiscalBalanceShare: -0.03 },
+    {
+      discrete: { taxLevel: "standard" },
+      regions: [makeRegion("r_pure", "Región Pura", ["conflict_zone"])],
+    },
+  );
+}
