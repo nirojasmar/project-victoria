@@ -251,7 +251,7 @@ function readCountryPolicyContext(
   enactedLaws: EnactedLaws;
   parties: readonly Party[];
 } {
-  const politics = country.politicsV2 ?? world.politicsV2?.[countryId];
+  const politics = world.politicsV2?.[countryId] ?? country.politicsV2;
   return {
     discreteState:
       world.discretePolicies?.[countryId] ??

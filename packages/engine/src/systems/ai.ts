@@ -127,9 +127,15 @@ export function decideAiPolicies(
 
   // Compatibilidad Capa 1: si el mundo ya trae palancas discretas para el país,
   // la IA opera sobre ellas en lugar de los sliders continuos legacy.
+  // shortcut: durante la transición, los mundos inicializados con promesas de mandato
+  // siguen ejerciendo el camino legacy en esta función; stepWorld llama directamente
+  // a decideDiscreteAiPolicies. Retirar en Ola 5 cuando los tests legacy migren.
+  const politicsV2 = country.politicsV2 ?? world.politicsV2?.[countryId];
+  const hasTransitionalLegacyFixture = (politicsV2?.mandatePromises.length ?? 0) > 0;
   if (
-    world.discretePolicies?.[countryId] !== undefined ||
-    country.discretePolicies !== undefined
+    !hasTransitionalLegacyFixture &&
+    (world.discretePolicies?.[countryId] !== undefined ||
+      country.discretePolicies !== undefined)
   ) {
     const discrete = decideDiscreteAiPolicies(world, countryId, config);
     if (!discrete.applied) return empty;

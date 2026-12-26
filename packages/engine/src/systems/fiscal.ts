@@ -14,6 +14,14 @@ export interface FiscalTradeInput {
   resourceSubsidiesPctGdp?: number;
   /** Gasto directo del mes por sobornos legislativos, en miles de millones USD. */
   legislativeBribeCostBillionsUsd?: number;
+  /** Gasto semanal de obras de megaproyectos, en miles de millones USD. */
+  megaprojectConstructionCostBillionsUsd?: number;
+  /** Mantenimiento semanal de megaproyectos completados, en miles de millones USD. */
+  megaprojectMaintenanceCostBillionsUsd?: number;
+  /** Gasto directo del mes por sobornos de reformas macro, en miles de millones USD. */
+  reformBribeCostBillionsUsd?: number;
+  /** Eficiencia relativa de recaudación aportada por el ministro de Hacienda (decimal). */
+  taxEfficiencyDelta?: number;
 }
 
 /** Resultado del paso mensual de finanzas públicas y deuda soberana. */
@@ -168,6 +176,35 @@ export function stepFiscal(
       `stepFiscal(${country.id}).legislativeBribeCostBillionsUsd`,
     ),
   );
+  const megaprojectConstructionCostMonthly = Math.max(
+    0,
+    assertFinite(
+      tradeResult.megaprojectConstructionCostBillionsUsd ?? 0,
+      `stepFiscal(${country.id}).megaprojectConstructionCostBillionsUsd`,
+    ),
+  );
+  const megaprojectMaintenanceCostMonthly = Math.max(
+    0,
+    assertFinite(
+      tradeResult.megaprojectMaintenanceCostBillionsUsd ?? 0,
+      `stepFiscal(${country.id}).megaprojectMaintenanceCostBillionsUsd`,
+    ),
+  );
+  const reformBribeCostMonthly = Math.max(
+    0,
+    assertFinite(
+      tradeResult.reformBribeCostBillionsUsd ?? 0,
+      `stepFiscal(${country.id}).reformBribeCostBillionsUsd`,
+    ),
+  );
+  const taxEfficiencyDelta = clamp(
+    assertFinite(
+      tradeResult.taxEfficiencyDelta ?? 0,
+      `stepFiscal(${country.id}).taxEfficiencyDelta`,
+    ),
+    -0.5,
+    0.5,
+  );
 
   // Base imponible formal: la informalidad reduce la base, no las tasas.
   const formalBase =
@@ -218,10 +255,13 @@ export function stepFiscal(
     0,
   );
 
+  const taxEfficiencyRevenueMonthly =
+    (incomeTaxMonthly + corporateTaxMonthly + consumptionTaxMonthly) * taxEfficiencyDelta;
   const revenueMonthly =
     incomeTaxMonthly +
     corporateTaxMonthly +
     consumptionTaxMonthly +
+    taxEfficiencyRevenueMonthly +
     extractiveRevenueMonthly +
     otherRevenueMonthly +
     tariffRevenue +
@@ -234,7 +274,13 @@ export function stepFiscal(
   const spendingMonthly = (safeGdp * budgetShare) / ticksPerYear;
   const interestMonthly = (previousDebt * previousYield) / ticksPerYear;
   const expensesMonthly =
-    spendingMonthly + interestMonthly + resourceSubsidiesMonthly + legislativeBribeCostMonthly;
+    spendingMonthly +
+    interestMonthly +
+    resourceSubsidiesMonthly +
+    legislativeBribeCostMonthly +
+    megaprojectConstructionCostMonthly +
+    megaprojectMaintenanceCostMonthly +
+    reformBribeCostMonthly;
 
   // El saldo es un flujo mensual: se traza contra una base neutral de 0.
   const fiscalBalanceMetric = createTrackedMetric(0, [
@@ -261,6 +307,15 @@ export function stepFiscal(
     },
     { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
     ...structuralRevenue,
+    ...(taxEfficiencyRevenueMonthly !== 0
+      ? [
+          {
+            id: "cabinet_tax_efficiency",
+            label: "Eficiencia de recaudación del gabinete",
+            delta: taxEfficiencyRevenueMonthly,
+          },
+        ]
+      : []),
     {
       id: "resource_subsidies",
       label: "Subsidios a recursos",
@@ -272,6 +327,33 @@ export function stepFiscal(
             id: "legislative_bribe_cost",
             label: "Sobornos legislativos",
             delta: -legislativeBribeCostMonthly,
+          },
+        ]
+      : []),
+    ...(megaprojectConstructionCostMonthly > 0
+      ? [
+          {
+            id: "megaproject_construction_cost",
+            label: "Obras de megaproyectos",
+            delta: -megaprojectConstructionCostMonthly,
+          },
+        ]
+      : []),
+    ...(megaprojectMaintenanceCostMonthly > 0
+      ? [
+          {
+            id: "megaproject_maintenance_cost",
+            label: "Mantenimiento de megaproyectos",
+            delta: -megaprojectMaintenanceCostMonthly,
+          },
+        ]
+      : []),
+    ...(reformBribeCostMonthly > 0
+      ? [
+          {
+            id: "reform_bribe_cost",
+            label: "Sobornos de reformas",
+            delta: -reformBribeCostMonthly,
           },
         ]
       : []),

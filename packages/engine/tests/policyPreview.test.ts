@@ -103,6 +103,12 @@ function withPolicyState(
   const parties = options.parties ?? testParties;
   world.discretePolicies = { COL: state };
   world.politicsV2 = { COL: politicsStub(parties, enactedLaws) };
+  const col = world.countries.COL;
+  if (col !== undefined) {
+    col.structuralModifiers = col.structuralModifiers.filter(
+      (modifier) => !modifier.id.startsWith("macro_reform:"),
+    );
+  }
   return world;
 }
 
@@ -387,6 +393,12 @@ describe("previewDiscretePolicyImpact", () => {
 
   it("deriva un estado base determinista cuando faltan datos discretos sin mutar el mundo", () => {
     const world = makeWorld();
+    delete world.discretePolicies;
+    delete world.politicsV2;
+    for (const country of Object.values(world.countries)) {
+      delete country.discretePolicies;
+      delete country.politicsV2;
+    }
     const snapshot = clone(world);
     const config = deterministicConfig();
     const preview = previewDiscretePolicyImpact(world, "COL", {
