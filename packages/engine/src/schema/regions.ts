@@ -178,44 +178,87 @@ export const RegionRuntimeStateSchema = z
   .strict();
 export type RegionRuntimeState = z.infer<typeof RegionRuntimeStateSchema>;
 
+interface RegionListInvariantEntry {
+  id: string;
+  isCapital: boolean;
+  populationWeight: number;
+}
+
+function refineRegionListInvariants(
+  regions: readonly RegionListInvariantEntry[],
+  ctx: z.RefinementCtx,
+): void {
+  if (regions.length === 0) return;
+
+  const seen = new Set<string>();
+  let capitals = 0;
+  let weightSum = 0;
+  regions.forEach((region, position) => {
+    if (seen.has(region.id)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `El ID de región "${region.id}" está duplicado`,
+        path: [position, "id"],
+      });
+    }
+    seen.add(region.id);
+    if (region.isCapital) capitals += 1;
+    weightSum += region.populationWeight;
+  });
+
+  if (capitals !== 1) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: `Debe existir exactamente una región capital (recibidas ${capitals})`,
+      path: ["isCapital"],
+    });
+  }
+  if (Math.abs(weightSum - 1) > POPULATION_WEIGHT_SUM_TOLERANCE) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Los populationWeight de las regiones deben sumar 1.0 (tolerancia 1e-4)",
+      path: ["populationWeight"],
+    });
+  }
+}
+
 /**
  * Lista de regiones de un país. Si hay regiones exige IDs únicos, exactamente
  * una capital y pesos de población que sumen 1.0 (tolerancia 1e-4).
  */
 export const RegionsProfileListSchema = z
   .array(RegionProfileSchema)
-  .superRefine((regions, ctx) => {
-    if (regions.length === 0) return;
-
-    const seen = new Set<string>();
-    let capitals = 0;
-    let weightSum = 0;
-    regions.forEach((region, position) => {
-      if (seen.has(region.id)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `El ID de región "${region.id}" está duplicado`,
-          path: [position, "id"],
-        });
-      }
-      seen.add(region.id);
-      if (region.isCapital) capitals += 1;
-      weightSum += region.populationWeight;
-    });
-
-    if (capitals !== 1) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: `Debe existir exactamente una región capital (recibidas ${capitals})`,
-        path: ["isCapital"],
-      });
-    }
-    if (Math.abs(weightSum - 1) > POPULATION_WEIGHT_SUM_TOLERANCE) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Los populationWeight de las regiones deben sumar 1.0 (tolerancia 1e-4)",
-        path: ["populationWeight"],
-      });
-    }
-  });
+  .superRefine((regions, ctx) => refineRegionListInvariants(regions, ctx));
 export type RegionsProfileList = z.infer<typeof RegionsProfileListSchema>;
+
+/**
+ * Lista runtime de regiones de un país. Además de los invariantes de perfil,
+ * exige que cada megaproyecto apunte a su propia región y use `instanceId`
+ * únicos dentro del país.
+ */
+export const RegionsRuntimeListSchema = z
+  .array(RegionRuntimeStateSchema)
+  .superRefine((regions, ctx) => {
+    refineRegionListInvariants(regions, ctx);
+    const seenInstances = new Set<string>();
+    regions.forEach((region, position) => {
+      region.megaprojects.forEach((megaproject, projectPosition) => {
+        if (megaproject.regionId !== region.id) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `El megaproyecto "${megaproject.instanceId}" debe pertenecer a la región "${region.id}"`,
+            path: [position, "megaprojects", projectPosition, "regionId"],
+          });
+        }
+        if (seenInstances.has(megaproject.instanceId)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `El instanceId "${megaproject.instanceId}" está duplicado en el país`,
+            path: [position, "megaprojects", projectPosition, "instanceId"],
+          });
+        }
+        seenInstances.add(megaproject.instanceId);
+      });
+    });
+  });
+export type RegionsRuntimeList = z.infer<typeof RegionsRuntimeListSchema>;

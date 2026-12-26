@@ -23,6 +23,7 @@ import {
   RegionProfileSchema,
   RegionRuntimeStateSchema,
   RegionsProfileListSchema,
+  RegionsRuntimeListSchema,
   VALID_MANDATES_BY_PORTFOLIO_V2,
 } from "../src/index";
 
@@ -248,6 +249,70 @@ describe("Capa 1 — regiones", () => {
     expect(MegaprojectInstanceSchema.safeParse({ ...validMegaprojectInstance, progressPct: 101 }).success).toBe(false);
     expect(MegaprojectInstanceSchema.safeParse({ ...validMegaprojectInstance, costOverrunMultiplier: 0 }).success).toBe(false);
     expect(MegaprojectInstanceSchema.safeParse({ ...validMegaprojectInstance, extra: true }).success).toBe(false);
+  });
+
+  it("RegionsRuntimeListSchema exige pesos, capital única y megaproyectos coherentes", () => {
+    const runtimeRegion = (overrides: Num = {}): Num => ({
+      ...makeRegion(overrides),
+      countryId: "ARG",
+      ...overrides,
+    });
+    const baseRegions = [
+      runtimeRegion({
+        id: "r1",
+        isCapital: true,
+        populationWeight: 0.6,
+        megaprojects: [validMegaprojectInstance],
+      }),
+      runtimeRegion({ id: "r2", isCapital: false, populationWeight: 0.4 }),
+    ];
+    expect(RegionsRuntimeListSchema.safeParse(baseRegions).success).toBe(true);
+    expect(RegionsRuntimeListSchema.safeParse([]).success).toBe(true);
+
+    const badSum = [
+      runtimeRegion({ id: "r1", isCapital: true, populationWeight: 0.5 }),
+      runtimeRegion({ id: "r2", isCapital: false, populationWeight: 0.4 }),
+    ];
+    expect(RegionsRuntimeListSchema.safeParse(badSum).success).toBe(false);
+
+    const noCapital = [
+      runtimeRegion({ id: "r1", isCapital: false, populationWeight: 0.5 }),
+      runtimeRegion({ id: "r2", isCapital: false, populationWeight: 0.5 }),
+    ];
+    expect(RegionsRuntimeListSchema.safeParse(noCapital).success).toBe(false);
+
+    const twoCapitals = [
+      runtimeRegion({ id: "r1", isCapital: true, populationWeight: 0.5 }),
+      runtimeRegion({ id: "r2", isCapital: true, populationWeight: 0.5 }),
+    ];
+    expect(RegionsRuntimeListSchema.safeParse(twoCapitals).success).toBe(false);
+
+    const wrongRegion = [
+      runtimeRegion({
+        id: "r1",
+        isCapital: true,
+        populationWeight: 0.6,
+        megaprojects: [{ ...validMegaprojectInstance, regionId: "r2" }],
+      }),
+      runtimeRegion({ id: "r2", isCapital: false, populationWeight: 0.4 }),
+    ];
+    expect(RegionsRuntimeListSchema.safeParse(wrongRegion).success).toBe(false);
+
+    const duplicateInstance = [
+      runtimeRegion({
+        id: "r1",
+        isCapital: true,
+        populationWeight: 0.6,
+        megaprojects: [validMegaprojectInstance],
+      }),
+      runtimeRegion({
+        id: "r2",
+        isCapital: false,
+        populationWeight: 0.4,
+        megaprojects: [{ ...validMegaprojectInstance, regionId: "r2" }],
+      }),
+    ];
+    expect(RegionsRuntimeListSchema.safeParse(duplicateInstance).success).toBe(false);
   });
 });
 

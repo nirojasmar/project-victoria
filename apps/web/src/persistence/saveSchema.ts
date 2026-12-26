@@ -17,7 +17,7 @@ import {
   PendingInteractiveEventSchema,
   PoliticsV2StateSchema,
   RESOURCE_IDS,
-  RegionRuntimeStateSchema,
+  RegionsRuntimeListSchema,
   ResourceEndowmentMapSchema,
   ResourcePolicyMapSchema,
   ResourcePriceMapSchema,
@@ -241,21 +241,16 @@ function isCabinetEntry(value: unknown): boolean {
 /** Bloques v2 opcionales de Capa 1: ausentes en Ola 0, estrictos si aparecen. */
 function hasValidCountryV2Blocks(country: Record<string, unknown>, countryId: string): boolean {
   if (country.regions !== undefined) {
-    if (!Array.isArray(country.regions)) {
+    if (
+      !Array.isArray(country.regions) ||
+      !RegionsRuntimeListSchema.safeParse(country.regions).success
+    ) {
       return false;
     }
-    const seen = new Set<string>();
     for (const region of country.regions) {
-      if (
-        !RegionRuntimeStateSchema.safeParse(region).success ||
-        !isRecord(region) ||
-        region.countryId !== countryId ||
-        typeof region.id !== "string" ||
-        seen.has(region.id)
-      ) {
+      if (!isRecord(region) || region.countryId !== countryId) {
         return false;
       }
-      seen.add(region.id);
     }
   }
   if (

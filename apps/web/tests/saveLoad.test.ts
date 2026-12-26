@@ -570,6 +570,26 @@ describe("determinismo de guardado y carga", () => {
       copy.world.countries.COL!.regions![0]!.countryId = "ARG";
     });
     expectRejected((copy) => {
+      copy.world.countries.COL!.regions![0]!.populationWeight = 0.5;
+    });
+    expectRejected((copy) => {
+      copy.world.countries.COL!.regions![0]!.isCapital = false;
+    });
+    expectRejected((copy) => {
+      copy.world.countries.COL!.regions![1]!.isCapital = true;
+    });
+    expectRejected((copy) => {
+      copy.world.countries.COL!.regions![0]!.megaprojects[0]!.regionId = "COL-north";
+    });
+    expectRejected((copy) => {
+      const regions = copy.world.countries.COL!.regions!;
+      const megaproject = JSON.parse(
+        JSON.stringify(regions[0]!.megaprojects[0]),
+      ) as RegionRuntimeState["megaprojects"][number];
+      megaproject.regionId = regions[1]!.id;
+      regions[1]!.megaprojects.push(megaproject);
+    });
+    expectRejected((copy) => {
       Object.assign(copy.world.discretePolicies!.COL!, { taxLevel: "bogus" });
     });
     expectRejected((copy) => {
