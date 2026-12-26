@@ -1314,6 +1314,75 @@ export const ENGINE_CONFIG = {
     /** Penalización menor de aprobación al cancelar una obra. */
     cancellationApprovalPenalty: 2,
   },
+
+  reforms: {
+    /** Duración de fase de estudio en democracia/híbrido (clamp 4-8 sem). */
+    democracyStudyMinWeeks: 4,
+    democracyStudyMaxWeeks: 8,
+    /** Duración de fase de debate en democracia/híbrido (clamp 8-16 sem). */
+    democracyDebateMinWeeks: 8,
+    democracyDebateMaxWeeks: 16,
+    /** Factor de velocidad de fases en autocracia (0.6 = 40% más rápida). */
+    autocraticSpeedMultiplier: 0.6,
+    /** Suelo de duración por fase en autocracia (semanas). */
+    autocraticMinPhaseWeeks: 1,
+    /** Semanas de la fase de votación final. */
+    votePhaseWeeks: 1,
+    /** Cohesión ponderada mínima de facciones para aprobar en autocracia. */
+    autocraticCohesionThreshold: 0.45,
+    /** Desgaste de estabilidad al promulgar por decreto/cohesión en autocracia. */
+    autocraticDecreeStabilityPenalty: 6,
+    /** Desgaste de aprobación al promulgar por decreto/cohesión en autocracia. */
+    autocraticDecreeApprovalPenalty: 3,
+
+    /** Pesos de proyección de voto por partido (escala 0-100). */
+    basePartySupportPct: 50,
+    ideologyWeightPct: 40,
+    ideologyEconomicWeight: 0.6,
+    ideologyInstitutionalWeight: 0.4,
+    affinityNeutral: 50,
+    affinityWeightPct: 20,
+    coalitionBonusPct: 8,
+    approvalNeutral: 50,
+    approvalWeightPerPointPct: 0.2,
+    supportBonusWeightPct: 100,
+    cabinetAlignmentWeightPct: 8,
+    /** Umbrales de aprobación en democracia/híbrido. */
+    majorityThresholdShare: 0.5,
+    supermajorityThresholdShare: 0.6,
+    minSupportPct: 0,
+    maxSupportPct: 100,
+
+    /** Concesión política durante el debate. */
+    concessionVoteBonus: 0.05,
+    concessionDurationWeeks: 24,
+    concessionAffinityBonus: 6,
+
+    /** Soborno / fondos reservados durante el debate. */
+    bribeSupportBonus: 0.12,
+    maxBribesPerReform: 3,
+    bribeCostGdpShare: 0.002,
+    bribeMinCostBillionsUsd: 0.05,
+    bribeScandalRiskIncrement: 0.18,
+    /** Integridad de gabinete neutra (0-100) y multiplicadores de riesgo. */
+    bribeCabinetIntegrityNeutral: 50,
+    bribeLowIntegrityRiskMultiplier: 1,
+    bribeHighIntegrityRiskReduction: 0.5,
+    bribeMinIntegrityRiskMultiplier: 0.25,
+    /** Reducción máxima del riesgo si existe Plataforma de Estado Digital. */
+    digitalStatePlatformScandalRiskReduction: 0.5,
+
+    /** Escándalo semanal durante el debate. */
+    scandalWeeklyProbabilityScale: 0.35,
+    scandalApprovalPenalty: 12,
+    scandalStabilityPenalty: 8,
+    scandalPartyAffinityPenalty: 10,
+    scandalRiskAfterEruption: 0,
+
+    /** Penalizaciones de aprobación por rechazo o retirada. */
+    rejectionApprovalPenalty: 3,
+    withdrawApprovalPenalty: 1,
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
