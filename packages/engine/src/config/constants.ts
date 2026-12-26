@@ -1166,6 +1166,53 @@ export const ENGINE_CONFIG = {
       },
     },
   },
+
+  megaprojects: {
+    /** Capacidad simultánea de obras activas (1-3) según PIB y bloque Infraestructura. */
+    minCapacity: 1,
+    maxCapacity: 3,
+    /** PIB (miles de millones USD) que suma 1 a la capacidad base. */
+    gdpTier2Billions: 150,
+    /** PIB (miles de millones USD) que suma 2 a la capacidad base. */
+    gdpTier3Billions: 500,
+    /** Aporte de cada nivel del bloque Infraestructura y Energía a la capacidad. */
+    infrastructureContribution: {
+      austerity: 0,
+      maintenance: 0,
+      expansion: 1,
+      national_priority: 2,
+    },
+    /** Bono por rasgo regional ideal: +25% velocidad y +25% efecto. */
+    idealTraitSpeedBonus: 0.25,
+    idealTraitEffectBonus: 0.25,
+    /** Fronteras de fase en porcentaje de progreso. */
+    phase1EndPct: 25,
+    phase2EndPct: 85,
+    completionPct: 100,
+    /** Porcentaje del costo total pagado al iniciar la obra. */
+    upfrontPct: 0.2,
+    /** Incremento del multiplicador de sobrecosto al dispararse una señal. */
+    overrunMultiplierIncrement: 0.1,
+    /** Tope superior del multiplicador de sobrecosto. */
+    overrunMaxMultiplier: 2,
+    /** Competencia neutral (1-5) y bono de velocidad semanal por punto del Ministro de Infraestructura. */
+    ministerNeutralCompetence: 3,
+    ministerSpeedBonusPerPoint: 0.05,
+    /** Señales semanales de Fase 2 evaluadas vía rng inyectado. */
+    overrunBaseWeeklyProb: 0.01,
+    corruptionBaseWeeklyProb: 0.008,
+    /** Peso adicional por cada punto de integridad por debajo de 5 (0..1 por punto). */
+    corruptionIntegrityWeightPerPoint: 0.5,
+    /** Multiplicador de probabilidad si el ministro tiene rasgo hidden_corrupt. */
+    corruptionHiddenCorruptMultiplier: 2,
+    sabotageBaseWeeklyProb: 0.012,
+    /** Umbral estricto de orden regional bajo el cual puede haber sabotaje. */
+    sabotageOrderThreshold: 45,
+    /** Reembolso del costo inicial al cancelar solo durante Fase 1 (licencias). */
+    cancellationRefundPct: 0.25,
+    /** Penalización menor de aprobación al cancelar una obra. */
+    cancellationApprovalPenalty: 2,
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
