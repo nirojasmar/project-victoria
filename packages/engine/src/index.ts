@@ -28,6 +28,7 @@ export * from "./schema/worldEvents";
 export * from "./schema/worldState";
 export * from "./systems/ai";
 export * from "./systems/cabinet";
+export * from "./systems/cabinetV2";
 export * from "./systems/crises";
 export * from "./systems/demographics";
 export * from "./systems/discretePolicies";

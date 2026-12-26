@@ -1532,6 +1532,187 @@ export const ENGINE_CONFIG = {
     rejectionApprovalPenalty: 3,
     withdrawApprovalPenalty: 1,
   },
+
+  cabinetV2: {
+    /** Año de inicio del horizonte 2000–2200 usado para fechar memorandos desde `tick`. */
+    startYear: 2000,
+    /** Semanas entre acciones ordinarias de un ministro delegado (1 trimestre). */
+    cadenceWeeks: 12,
+    roundingDecimals: 6,
+    changeEpsilon: 1e-6,
+    competence: {
+      min: 1,
+      max: 5,
+      neutral: 3,
+    },
+    defaultMandates: {
+      finance: "balanced_growth",
+      infrastructure: "megaproject_push",
+      interior: "rule_of_law",
+      foreignTrade: "selective_balance",
+    },
+    dismissal: {
+      partyAffinityPenalty: 4,
+      approvalPenalty: 2,
+      seatShareScale: 2,
+      seatShareMinMultiplier: 0.5,
+      seatShareMaxMultiplier: 1.5,
+    },
+    bonuses: {
+      finance: {
+        taxEfficiency: {
+          perCompetencePoint: 0.02,
+          perIntegrityPoint: 0.01,
+          traitBonuses: {
+            technocrat: 0.02,
+            populist: -0.015,
+            hawk: 0,
+            reformer: 0.01,
+            hidden_corrupt: -0.03,
+            visionary: 0.01,
+          },
+          min: -0.15,
+          max: 0.15,
+        },
+        investmentClimate: {
+          perCompetencePoint: 0.5,
+          perIntegrityPoint: 0.25,
+          perEconomicIdeology: 1.5,
+          traitBonuses: {
+            technocrat: 0.75,
+            populist: -0.75,
+            hawk: -0.25,
+            reformer: 0.5,
+            hidden_corrupt: -1.25,
+            visionary: 1,
+          },
+          min: -4,
+          max: 4,
+        },
+      },
+      infrastructure: {
+        speedMultiplier: {
+          neutral: 1,
+          perCompetencePoint: 0.03,
+          perIntegrityPoint: 0.01,
+          traitBonuses: {
+            technocrat: 0.03,
+            populist: -0.02,
+            hawk: 0,
+            reformer: 0,
+            hidden_corrupt: -0.03,
+            visionary: 0.05,
+          },
+          min: 0.9,
+          max: 1.15,
+        },
+      },
+      interior: {
+        regionalOrder: {
+          perCompetencePoint: 1.5,
+          perIntegrityPoint: 0.5,
+          perInstitutionalIdeology: 1,
+          traitBonuses: {
+            technocrat: 0.5,
+            populist: -1,
+            hawk: 3,
+            reformer: 1,
+            hidden_corrupt: -2,
+            visionary: 0,
+          },
+          min: -10,
+          max: 10,
+        },
+        security: {
+          perCompetencePoint: 1,
+          perIntegrityPoint: 0.5,
+          perInstitutionalIdeology: 0.5,
+          traitBonuses: {
+            technocrat: 0.5,
+            populist: -0.5,
+            hawk: 4,
+            reformer: 0,
+            hidden_corrupt: -2,
+            visionary: 0.25,
+          },
+          min: -8,
+          max: 8,
+        },
+      },
+      foreignTrade: {
+        exportCompetitiveness: {
+          perCompetencePoint: 0.01,
+          perIntegrityPoint: 0.005,
+          perEconomicIdeology: 0.01,
+          traitBonuses: {
+            technocrat: 0.01,
+            populist: -0.005,
+            hawk: 0,
+            reformer: 0.005,
+            hidden_corrupt: -0.01,
+            visionary: 0.01,
+          },
+          min: -0.08,
+          max: 0.08,
+        },
+      },
+    },
+    reform: {
+      ideologyEconomicWeight: 0.6,
+      ideologyInstitutionalWeight: 0.4,
+      perMinisterSupportPct: 1.25,
+      reformerBonusPct: 0.5,
+      populistPenaltyPct: 0.25,
+      minSupportPct: -8,
+      maxSupportPct: 8,
+    },
+    scandal: {
+      /** Riesgo semanal de escándalo por nivel de integridad (índices 1..5). */
+      integrityWeeklyRiskByIntegrity: [0, 0.06, 0.03, 0.005, 0, 0],
+      hiddenCorruptWeeklyRisk: 0.04,
+      digitalPlatformMitigationMultiplier: 0.5,
+      approvalPenalty: 3,
+      stabilityPenalty: 2,
+      partyAffinityPenalty: 6,
+    },
+    delegation: {
+      finance: {
+        targetDeficitShare: 0.03,
+        balancedRaiseDeficitShare: 0.04,
+        healthyDeficitShare: 0.02,
+        highDebtToGdp: 0.7,
+        healthyDebtToGdp: 0.45,
+        proInvestmentMaxDebtToGdp: 0.75,
+        proInvestmentMaxDeficitShare: 0.05,
+        inflationHigh: 0.06,
+        inflationLow: 0.02,
+        unemploymentHigh: 0.12,
+      },
+      infrastructure: {
+        infraTargetIndex: 60,
+        infraWeights: { energy: 0.4, transport: 0.35, telecom: 0.25 },
+        stabilityThreshold: 45,
+      },
+      interior: {
+        securityTargetIndex: 65,
+        conflictThreshold: 0.35,
+        stabilityThreshold: 50,
+      },
+      foreignTrade: {
+        tradeDeficitShare: 0.02,
+        tradeSurplusShare: 0.02,
+      },
+      emergencies: {
+        deficitToGdpThreshold: 0.06,
+        inflationThreshold: 0.15,
+        socialStabilityThreshold: 25,
+        securityIndexThreshold: 40,
+        internalConflictThreshold: 0.6,
+        infrastructureIndexThreshold: 35,
+        tradeDeficitToGdpThreshold: 0.06,
+      },
+    },
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;
