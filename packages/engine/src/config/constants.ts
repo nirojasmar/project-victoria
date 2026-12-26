@@ -1314,6 +1314,405 @@ export const ENGINE_CONFIG = {
     /** Penalización menor de aprobación al cancelar una obra. */
     cancellationApprovalPenalty: 2,
   },
+
+  politicsV2: {
+    /** Intervalo electoral por defecto en semanas (4 años = 192). */
+    defaultElectionIntervalWeeks: 192,
+    /** Cotas de `seatShare` por partido tras normalizar. */
+    minSeatShare: 0.02,
+    maxSeatShare: 0.85,
+    /** Mayoría estricta para gobernar en solitario. */
+    majorityThreshold: 0.5,
+    election: {
+      approvalWeight: 0.45,
+      growthWeight: 0.35,
+      growthSpan: 0.05,
+      inflationWeight: 0.3,
+      inflationNeutral: 0.03,
+      inflationSpan: 0.05,
+      unemploymentWeight: 0.3,
+      unemploymentNeutral: 0.08,
+      unemploymentSpan: 0.06,
+      securityWeight: 0.2,
+      securityNeutral: 60,
+      securitySpan: 20,
+      promiseFulfilledBonus: 0.25,
+      promiseBrokenPenalty: 0.35,
+      /** Promesa que sigue activa sin cumplirse al llegar a las elecciones. */
+      promiseUnfulfilledPenalty: 0.2,
+      scandalPenaltyPerScandal: 0.25,
+      governmentSensitivity: 0.55,
+      oppositionSensitivity: 0.45,
+      affinityWeight: 0.15,
+      minMultiplier: 0.25,
+      maxMultiplier: 2.5,
+      performanceMin: -2,
+      performanceMax: 2,
+    },
+    ideology: {
+      /** Eje económico a partir del cual el gobierno es socialdemócrata o liberal. */
+      economicExtremeThreshold: 0.25,
+      /** Eje institucional a partir del cual el gobierno es garantista o autoritario. */
+      institutionalThreshold: 0.3,
+      /** Coeficientes anuales: se aplican semanalmente divididos por `ticksPerYear` (48). */
+      violationApprovalPenaltyAnnual: 24,
+      violationStabilityPenaltyAnnual: 12,
+      violationAffinityPenaltyAnnual: 36,
+      alignmentApprovalBonusAnnual: 12,
+      alignmentStabilityBonusAnnual: 6,
+      alignmentAffinityBonusAnnual: 18,
+    },
+    promises: {
+      /** Número de promesas de mandato generadas por gobierno. */
+      count: 3,
+      fulfilledApprovalBonus: 2.5,
+      fulfilledStabilityBonus: 1.5,
+      fulfilledAffinityBonus: 4,
+      brokenApprovalPenalty: 3.5,
+      brokenStabilityPenalty: 2.5,
+      brokenAffinityPenalty: 6,
+      midtermApprovalPenalty: 1.2,
+      midtermStabilityPenalty: 0.8,
+      midtermAffinityPenalty: 2,
+      targets: {
+        unemploymentReduction: 0.01,
+        inflationReduction: 0.01,
+        gdpPerCapitaGrowthFactor: 1.05,
+        stabilityIncrease: 2,
+        debtReduction: 0.02,
+        securityIncrease: 2,
+      },
+    },
+  },
+
+  regimeAndCivilWar: {
+    drift: {
+      min: 0,
+      max: 100,
+      /** Deriva semanal por punto de `autocraticDriftDelta` de las leyes vigentes. */
+      lawWeeklyScale: 0.02,
+      /** Caída inmediata de la deriva al ejecutar retroceso institucional. */
+      rollbackDelta: 25,
+    },
+    thresholds: {
+      /** Deriva mínima para habilitar la consolidación explícita de régimen. */
+      consolidateAutocracy: 80,
+      /** Deriva sostenida que consolida automáticamente un escalón. */
+      autoConsolidateAutocracy: 90,
+      /** Deriva por debajo de la cual se desescala el régimen si venía de arriba. */
+      restoreDemocracy: 30,
+      /** Deriva alta que activa el riesgo de Guerra Civil durante la transición. */
+      civilWarTriggerDrift: 55,
+      /** Estabilidad estrictamente inferior a este umbral dispara Guerra Civil. */
+      civilWarStability: 30,
+      /** Polarización crítica de partidos. */
+      civilWarPolarization: 70,
+      /** Estabilidad por debajo de la cual la polarización crítica es letal. */
+      civilWarPolarizationStability: 45,
+      /** Estabilidad mínima para contener la Guerra Civil. */
+      containmentStability: 45,
+      /** Seguridad mínima para contener la Guerra Civil. */
+      containmentSecurity: 60,
+    },
+    polarization: {
+      /** Distancia ideológica máxima en el plano [-1,1]² (`sqrt(2)`). */
+      maxIdeologyDistance: 1.4142135623730951,
+      dispersionWeight: 0.5,
+      alienationWeight: 0.5,
+    },
+    civilWar: {
+      /** Cuenta regresiva visible antes de la derrota por `anarchy_civil_war`. */
+      initialCountdownWeeks: 16,
+      stabilityWeeklyDelta: 3,
+      investmentClimateWeeklyDelta: 2.5,
+      securityWeeklyDelta: 2.5,
+      /** Contracción anualizada del PIB mientras hay Guerra Civil. */
+      gdpGrowthAnnual: -0.12,
+      /** Cota inferior del crecimiento semanal por Guerra Civil. */
+      minWeeklyGrowthDelta: -0.2,
+    },
+    externalFriction: {
+      highDriftThreshold: 55,
+      highDriftSurcharge: 0.1,
+    },
+    /** Trade-off calibrado entre regímenes. */
+    regimeModifiers: {
+      democracy: {
+        privateDevMultiplier: 1.08,
+        corruptionDelta: -3,
+        legislativeSpeedMultiplier: 1,
+        reformSpeedMultiplier: 1,
+        externalFrictionPenalty: 0,
+        authoritarianLawFriction: 0.05,
+      },
+      hybrid: {
+        privateDevMultiplier: 0.96,
+        corruptionDelta: 1,
+        legislativeSpeedMultiplier: 1.05,
+        reformSpeedMultiplier: 1.15,
+        externalFrictionPenalty: 0.02,
+        authoritarianLawFriction: 0.12,
+      },
+      autocracy: {
+        privateDevMultiplier: 0.88,
+        corruptionDelta: 5,
+        legislativeSpeedMultiplier: 1.25,
+        reformSpeedMultiplier: 1.4,
+        externalFrictionPenalty: 0.05,
+        authoritarianLawFriction: 0.2,
+      },
+    },
+  },
+
+  reforms: {
+    /** Duración de fase de estudio en democracia/híbrido (clamp 4-8 sem). */
+    democracyStudyMinWeeks: 4,
+    democracyStudyMaxWeeks: 8,
+    /** Duración de fase de debate en democracia/híbrido (clamp 8-16 sem). */
+    democracyDebateMinWeeks: 8,
+    democracyDebateMaxWeeks: 16,
+    /** Factor de velocidad de fases en autocracia (0.6 = 40% más rápida). */
+    autocraticSpeedMultiplier: 0.6,
+    /** Suelo de duración por fase en autocracia (semanas). */
+    autocraticMinPhaseWeeks: 1,
+    /** Semanas de la fase de votación final. */
+    votePhaseWeeks: 1,
+    /** Cohesión ponderada mínima de facciones para aprobar en autocracia. */
+    autocraticCohesionThreshold: 0.45,
+    /** Desgaste de estabilidad al promulgar por decreto/cohesión en autocracia. */
+    autocraticDecreeStabilityPenalty: 6,
+    /** Desgaste de aprobación al promulgar por decreto/cohesión en autocracia. */
+    autocraticDecreeApprovalPenalty: 3,
+
+    /** Pesos de proyección de voto por partido (escala 0-100). */
+    basePartySupportPct: 50,
+    ideologyWeightPct: 40,
+    ideologyEconomicWeight: 0.6,
+    ideologyInstitutionalWeight: 0.4,
+    affinityNeutral: 50,
+    affinityWeightPct: 20,
+    coalitionBonusPct: 8,
+    approvalNeutral: 50,
+    approvalWeightPerPointPct: 0.2,
+    supportBonusWeightPct: 100,
+    cabinetAlignmentWeightPct: 8,
+    /** Umbrales de aprobación en democracia/híbrido. */
+    majorityThresholdShare: 0.5,
+    supermajorityThresholdShare: 0.6,
+    minSupportPct: 0,
+    maxSupportPct: 100,
+
+    /** Concesión política durante el debate. */
+    concessionVoteBonus: 0.05,
+    concessionDurationWeeks: 24,
+    concessionAffinityBonus: 6,
+
+    /** Soborno / fondos reservados durante el debate. */
+    bribeSupportBonus: 0.12,
+    maxBribesPerReform: 3,
+    bribeCostGdpShare: 0.002,
+    bribeMinCostBillionsUsd: 0.05,
+    bribeScandalRiskIncrement: 0.18,
+    /** Integridad de gabinete neutra (0-100) y multiplicadores de riesgo. */
+    bribeCabinetIntegrityNeutral: 50,
+    bribeLowIntegrityRiskMultiplier: 1,
+    bribeHighIntegrityRiskReduction: 0.5,
+    bribeMinIntegrityRiskMultiplier: 0.25,
+    /** Reducción máxima del riesgo si existe Plataforma de Estado Digital. */
+    digitalStatePlatformScandalRiskReduction: 0.5,
+
+    /** Escándalo semanal durante el debate. */
+    scandalWeeklyProbabilityScale: 0.35,
+    scandalApprovalPenalty: 12,
+    scandalStabilityPenalty: 8,
+    scandalPartyAffinityPenalty: 10,
+    scandalRiskAfterEruption: 0,
+
+    /** Penalizaciones de aprobación por rechazo o retirada. */
+    rejectionApprovalPenalty: 3,
+    withdrawApprovalPenalty: 1,
+  },
+
+  cabinetV2: {
+    /** Año de inicio del horizonte 2000–2200 usado para fechar memorandos desde `tick`. */
+    startYear: 2000,
+    /** Semanas entre acciones ordinarias de un ministro delegado (1 trimestre). */
+    cadenceWeeks: 12,
+    roundingDecimals: 6,
+    changeEpsilon: 1e-6,
+    competence: {
+      min: 1,
+      max: 5,
+      neutral: 3,
+    },
+    defaultMandates: {
+      finance: "balanced_growth",
+      infrastructure: "megaproject_push",
+      interior: "rule_of_law",
+      foreignTrade: "selective_balance",
+    },
+    dismissal: {
+      partyAffinityPenalty: 4,
+      approvalPenalty: 2,
+      seatShareScale: 2,
+      seatShareMinMultiplier: 0.5,
+      seatShareMaxMultiplier: 1.5,
+    },
+    bonuses: {
+      finance: {
+        taxEfficiency: {
+          perCompetencePoint: 0.02,
+          perIntegrityPoint: 0.01,
+          traitBonuses: {
+            technocrat: 0.02,
+            populist: -0.015,
+            hawk: 0,
+            reformer: 0.01,
+            hidden_corrupt: -0.03,
+            visionary: 0.01,
+          },
+          min: -0.15,
+          max: 0.15,
+        },
+        investmentClimate: {
+          perCompetencePoint: 0.5,
+          perIntegrityPoint: 0.25,
+          perEconomicIdeology: 1.5,
+          traitBonuses: {
+            technocrat: 0.75,
+            populist: -0.75,
+            hawk: -0.25,
+            reformer: 0.5,
+            hidden_corrupt: -1.25,
+            visionary: 1,
+          },
+          min: -4,
+          max: 4,
+        },
+      },
+      infrastructure: {
+        speedMultiplier: {
+          neutral: 1,
+          perCompetencePoint: 0.03,
+          perIntegrityPoint: 0.01,
+          traitBonuses: {
+            technocrat: 0.03,
+            populist: -0.02,
+            hawk: 0,
+            reformer: 0,
+            hidden_corrupt: -0.03,
+            visionary: 0.05,
+          },
+          min: 0.9,
+          max: 1.15,
+        },
+      },
+      interior: {
+        regionalOrder: {
+          perCompetencePoint: 1.5,
+          perIntegrityPoint: 0.5,
+          perInstitutionalIdeology: 1,
+          traitBonuses: {
+            technocrat: 0.5,
+            populist: -1,
+            hawk: 3,
+            reformer: 1,
+            hidden_corrupt: -2,
+            visionary: 0,
+          },
+          min: -10,
+          max: 10,
+        },
+        security: {
+          perCompetencePoint: 1,
+          perIntegrityPoint: 0.5,
+          perInstitutionalIdeology: 0.5,
+          traitBonuses: {
+            technocrat: 0.5,
+            populist: -0.5,
+            hawk: 4,
+            reformer: 0,
+            hidden_corrupt: -2,
+            visionary: 0.25,
+          },
+          min: -8,
+          max: 8,
+        },
+      },
+      foreignTrade: {
+        exportCompetitiveness: {
+          perCompetencePoint: 0.01,
+          perIntegrityPoint: 0.005,
+          perEconomicIdeology: 0.01,
+          traitBonuses: {
+            technocrat: 0.01,
+            populist: -0.005,
+            hawk: 0,
+            reformer: 0.005,
+            hidden_corrupt: -0.01,
+            visionary: 0.01,
+          },
+          min: -0.08,
+          max: 0.08,
+        },
+      },
+    },
+    reform: {
+      ideologyEconomicWeight: 0.6,
+      ideologyInstitutionalWeight: 0.4,
+      perMinisterSupportPct: 1.25,
+      reformerBonusPct: 0.5,
+      populistPenaltyPct: 0.25,
+      minSupportPct: -8,
+      maxSupportPct: 8,
+    },
+    scandal: {
+      /** Riesgo semanal de escándalo por nivel de integridad (índices 1..5). */
+      integrityWeeklyRiskByIntegrity: [0, 0.06, 0.03, 0.005, 0, 0],
+      hiddenCorruptWeeklyRisk: 0.04,
+      digitalPlatformMitigationMultiplier: 0.5,
+      approvalPenalty: 3,
+      stabilityPenalty: 2,
+      partyAffinityPenalty: 6,
+    },
+    delegation: {
+      finance: {
+        targetDeficitShare: 0.03,
+        balancedRaiseDeficitShare: 0.04,
+        healthyDeficitShare: 0.02,
+        highDebtToGdp: 0.7,
+        healthyDebtToGdp: 0.45,
+        proInvestmentMaxDebtToGdp: 0.75,
+        proInvestmentMaxDeficitShare: 0.05,
+        inflationHigh: 0.06,
+        inflationLow: 0.02,
+        unemploymentHigh: 0.12,
+      },
+      infrastructure: {
+        infraTargetIndex: 60,
+        infraWeights: { energy: 0.4, transport: 0.35, telecom: 0.25 },
+        stabilityThreshold: 45,
+      },
+      interior: {
+        securityTargetIndex: 65,
+        conflictThreshold: 0.35,
+        stabilityThreshold: 50,
+      },
+      foreignTrade: {
+        tradeDeficitShare: 0.02,
+        tradeSurplusShare: 0.02,
+      },
+      emergencies: {
+        deficitToGdpThreshold: 0.06,
+        inflationThreshold: 0.15,
+        socialStabilityThreshold: 25,
+        securityIndexThreshold: 40,
+        internalConflictThreshold: 0.6,
+        infrastructureIndexThreshold: 35,
+        tradeDeficitToGdpThreshold: 0.06,
+      },
+    },
+  },
 } as const;
 
 export type EngineConfig = typeof ENGINE_CONFIG;

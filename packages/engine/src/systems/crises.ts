@@ -11,6 +11,7 @@ import {
   type TrackedMetric,
 } from "../core/tracked";
 import {
+  CRISIS_IDS,
   CRISIS_LABELS,
   type CountryCrisesState,
   type CrisisAlert,
@@ -19,6 +20,7 @@ import {
   type CrisisStatus,
 } from "../schema/crises";
 import type { CountryRuntimeState } from "../schema/simulationState";
+import type { GameOverState } from "../schema/worldState";
 
 /** Métricas trazables de los canales que las crisis modifican directamente. */
 export interface CrisisEffectMetrics {
@@ -111,6 +113,94 @@ export function getCrisisDefeatWindow(
     defeatWeeks,
     totalWeeks: activationWeeks + defeatWeeks - 1,
   };
+}
+
+/** Causa de derrota Capa 1 asociada a cada crisis aguda. */
+export type AcuteCrisisDefeatCause = "economic_collapse" | "anarchy_civil_war";
+
+/** Cuenta regresiva visible de una crisis en aviso o activa. */
+export interface ActiveCrisisCountdown {
+  crisis: CrisisId;
+  label: string;
+  status: Exclude<CrisisStatus, "inactive">;
+  severityWeeks: number;
+  weeksRemaining: number;
+  totalDefeatWeeks: number;
+  defeatCause: AcuteCrisisDefeatCause;
+}
+
+/** Deuda, reservas e hiperinflación derrotan por colapso económico; lo social, por anarquía. */
+export function crisisDefeatCause(crisis: CrisisId): AcuteCrisisDefeatCause {
+  return crisis === "social" ? "anarchy_civil_war" : "economic_collapse";
+}
+
+/**
+ * Temporizadores visibles de las crisis en aviso o activas, ordenados por
+ * `CRISIS_IDS`. La ventana de derrota coincide con la usada por `stepWorld`.
+ */
+export function getActiveCrisisCountdowns(
+  crises: CountryCrisesState,
+  config: EngineConfig = ENGINE_CONFIG,
+  difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+): ActiveCrisisCountdown[] {
+  const window = getCrisisDefeatWindow(config, difficulty);
+  const countdowns: ActiveCrisisCountdown[] = [];
+  for (const id of CRISIS_IDS) {
+    const state = crises[id];
+    if (state.status === "inactive") {
+      continue;
+    }
+    const severityWeeks = assertFinite(
+      state.severityWeeks,
+      `getActiveCrisisCountdowns(${id}).severityWeeks`,
+    );
+    countdowns.push({
+      crisis: id,
+      label: CRISIS_LABELS[id],
+      status: state.status,
+      severityWeeks,
+      weeksRemaining: Math.max(0, window.totalWeeks - severityWeeks),
+      totalDefeatWeeks: window.totalWeeks,
+      defeatCause: crisisDefeatCause(id),
+    });
+  }
+  return countdowns;
+}
+
+/**
+ * Evalúa la derrota por crisis aguda con las causas estructuradas de Capa 1:
+ * `economic_collapse` (deuda/reservas/hiperinflación) o `anarchy_civil_war`
+ * (estallido social). Devuelve `undefined` si ninguna alcanzó su ventana.
+ */
+export function evaluateAcuteCrisisDefeat(
+  crises: CountryCrisesState,
+  tick: number,
+  config: EngineConfig = ENGINE_CONFIG,
+  difficulty: DifficultyLevel = DEFAULT_DIFFICULTY,
+): GameOverState | undefined {
+  assertFinite(tick, "evaluateAcuteCrisisDefeat(tick)");
+  const window = getCrisisDefeatWindow(config, difficulty);
+  for (const id of CRISIS_IDS) {
+    const state = crises[id];
+    if (state.status !== "active") {
+      continue;
+    }
+    const severityWeeks = assertFinite(
+      state.severityWeeks,
+      `evaluateAcuteCrisisDefeat(${id}).severityWeeks`,
+    );
+    if (severityWeeks >= window.totalWeeks) {
+      const cause = crisisDefeatCause(id);
+      return {
+        status: cause,
+        cause,
+        reason: `${CRISIS_LABELS[id]} se mantuvo activa durante ${severityWeeks} semanas consecutivas.`,
+        crisisType: id,
+        tick,
+      };
+    }
+  }
+  return undefined;
 }
 
 function effectMagnitude(effect: EffectRange, status: CrisisStatus): number {
