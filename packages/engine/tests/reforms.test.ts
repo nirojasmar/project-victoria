@@ -131,7 +131,10 @@ function makeCabinet(integrity: number, ideology = { economic: 0, institutional:
   return CabinetStateV2Schema.parse(cabinet);
 }
 
-function withDigitalPlatform(country: CountryRuntimeState): CountryRuntimeState {
+function withDigitalPlatform(
+  country: CountryRuntimeState,
+  phase: "phase_1_licensing" | "phase_2_construction" | "phase_3_commissioning" | "completed" = "completed",
+): CountryRuntimeState {
   return {
     ...country,
     regions: [
@@ -152,13 +155,13 @@ function withDigitalPlatform(country: CountryRuntimeState): CountryRuntimeState 
             instanceId: "digital-1",
             definitionId: "digital_state_platform",
             regionId: "capital",
-            phase: "completed",
-            progressPct: 100,
-            weeksElapsed: 96,
+            phase,
+            progressPct: phase === "completed" ? 100 : 0,
+            weeksElapsed: phase === "completed" ? 96 : 0,
             totalWeeks: 96,
             costOverrunMultiplier: 1,
             startedTick: 0,
-            completedTick: 96,
+            ...(phase === "completed" ? { completedTick: 96 } : {}),
             hasIdealTraitBonus: false,
           }),
         ],
@@ -436,10 +439,7 @@ describe("reforms — acciones del jugador / IA", () => {
     expect(offered.concession?.expiresTick).toBe(
       100 + ENGINE_CONFIG.reforms.concessionDurationWeeks,
     );
-    expect(offered.activeReform?.supportBonus).toBeCloseTo(
-      ENGINE_CONFIG.reforms.concessionVoteBonus,
-      6,
-    );
+    expect(offered.activeReform?.supportBonus).toBe(0);
     expect(offered.activeReform?.concessions).toHaveLength(1);
     const updatedParty = offered.politicsV2.parties.find((p) => p.id === "p2")!;
     expect(updatedParty.affinity).toBeCloseTo(
@@ -466,6 +466,15 @@ describe("reforms — acciones del jugador / IA", () => {
     const p2After = after.parties.find((p) => p.partyId === "p2")!;
     expect(p2After.supportPct).toBeGreaterThan(p2Before.supportPct);
     expect(after.votesInFavorShare).toBeGreaterThan(before.votesInFavorShare);
+    // La concesión no otorga bono de apoyo a partidos no destinatarios.
+    for (const partyId of ["p1", "p3"]) {
+      const partyBefore = before.parties.find((p) => p.partyId === partyId)!;
+      const partyAfter = after.parties.find((p) => p.partyId === partyId)!;
+      expect(partyAfter.supportPct).toBeCloseTo(partyBefore.supportPct, 6);
+      expect(
+        partyAfter.drivers.some((driver) => driver.id === "targeted_concessions"),
+      ).toBe(false);
+    }
   });
 
   it("sobornos: coste fiscal, tope de sobornos, riesgo con integridad y Estado Digital", () => {
@@ -542,6 +551,28 @@ describe("reforms — acciones del jugador / IA", () => {
     });
     expect(withDigital).toBeCloseTo(explicitDigital, 6);
     expect(withDigital).toBeLessThan(neutralIntegrity);
+
+    // Solo cuenta la plataforma completada; fases previas no atenúan.
+    for (const phase of ["phase_1_licensing", "phase_2_construction"] as const) {
+      expect(computeBribeScandalRiskIncrement(withDigitalPlatform(country, phase))).toBeCloseTo(
+        neutralIntegrity,
+        6,
+      );
+    }
+
+    // Efecto neto exacto: (1 - reducción), no su cuadrado.
+    const reduction = ENGINE_CONFIG.reforms.digitalStatePlatformScandalRiskReduction;
+    expect(withDigital).toBeCloseTo(neutralIntegrity * (1 - reduction), 6);
+
+    const bribedWithDigital = bribeForReform(
+      politics,
+      withDigitalPlatform(country),
+      50,
+    );
+    expect(bribedWithDigital.activeReform?.scandalRisk).toBeCloseTo(
+      neutralIntegrity * (1 - reduction),
+      6,
+    );
   });
 
   it("retirar la reforma limpia activeReform y reporta penalización de aprobación", () => {
@@ -774,34 +805,55 @@ describe("reforms — avance semanal, fases y promulgación", () => {
     expect(calls).toBe(0);
   });
 
-  it("la Plataforma de Estado Digital reduce la probabilidad de escándalo", () => {
+  it("la Plataforma de Estado Digital reduce el riesgo de escándalo una sola vez", () => {
     const law = lawById("tax_progressive_direct");
-    const politics = makePolitics("democracy", threeParties(law.ideologyTarget, 60), {
-      activeReform: makeActiveReform(law, { phase: "debate", targetPhaseWeeks: 8, scandalRisk: 1 }),
-    });
     const country = makeCountry({
       politics: { ...baseCountry.politics, governmentApproval: 70, socialStability: 70 },
+      cabinetV2: makeCabinet(3),
     });
-    // Busca una tirada en [0.175, 0.35): dispara sin plataforma, no con plataforma.
+    const withoutPolitics = makePolitics("democracy", threeParties(law.ideologyTarget, 60), {
+      activeReform: makeActiveReform(law, { phase: "debate" }),
+    });
+    const withDigitalPolitics = makePolitics("democracy", threeParties(law.ideologyTarget, 60), {
+      activeReform: makeActiveReform(law, { phase: "debate" }),
+    });
+
+    const without = bribeForReform(withoutPolitics, country, 10);
+    const mitigated = bribeForReform(withDigitalPolitics, withDigitalPlatform(country), 10);
+    const baseRisk = without.activeReform?.scandalRisk ?? 0;
+    const mitigatedRisk = mitigated.activeReform?.scandalRisk ?? 0;
+    const reduction = ENGINE_CONFIG.reforms.digitalStatePlatformScandalRiskReduction;
+    expect(baseRisk).toBeGreaterThan(0);
+    expect(mitigatedRisk).toBeCloseTo(baseRisk * (1 - reduction), 6);
+
+    const scale = ENGINE_CONFIG.reforms.scandalWeeklyProbabilityScale;
+    const baseProbability = Math.min(1, baseRisk * scale);
+    const mitigatedProbability = Math.min(1, mitigatedRisk * scale);
     let seed: string | undefined;
-    for (let i = 0; i < 500; i += 1) {
+    for (let i = 0; i < 1000; i += 1) {
       const roll = createRng(`digital-${i}`).next();
-      if (roll >= 0.175 && roll < 0.35) {
+      if (roll >= mitigatedProbability && roll < baseProbability) {
         seed = `digital-${i}`;
         break;
       }
     }
     expect(seed).toBeDefined();
-    const without = stepMacroReform(country, politics, 10, createRng(seed!), {
-      catalog,
-      hasDigitalStatePlatform: false,
-    });
-    const withPlatform = stepMacroReform(country, politics, 10, createRng(seed!), {
-      catalog,
-      hasDigitalStatePlatform: true,
-    });
-    expect(without.scandalTriggered).toBe(true);
-    expect(withPlatform.scandalTriggered).toBe(false);
+    const withoutStep = stepMacroReform(
+      country,
+      without.politicsV2,
+      10,
+      createRng(seed!),
+      { catalog },
+    );
+    const mitigatedStep = stepMacroReform(
+      withDigitalPlatform(country),
+      mitigated.politicsV2,
+      10,
+      createRng(seed!),
+      { catalog },
+    );
+    expect(withoutStep.scandalTriggered).toBe(true);
+    expect(mitigatedStep.scandalTriggered).toBe(false);
   });
 
   it("determinismo exacto entre dos corridas con la misma semilla", () => {

@@ -342,8 +342,6 @@ export function stepRegimeAndCivilWar(
 
   const driftMetric = computeDrift(previousDrift, politicsV2, options, config);
   const drift = driftMetric.value;
-  const canConsolidateAutocracy =
-    drift >= thresholds.consolidateAutocracy && politicsV2.regimeType !== "autocracy";
   const transition = advanceRegime(
     politicsV2.regimeType,
     drift,
@@ -352,6 +350,8 @@ export function stepRegimeAndCivilWar(
     config,
   );
   const regimeType = transition.regimeType;
+  const canConsolidateAutocracy =
+    drift >= thresholds.consolidateAutocracy && regimeType !== "autocracy";
   const polarization = computePolarization(politicsV2.parties, config);
 
   const wasActive = politicsV2.civilWarActive;

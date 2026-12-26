@@ -1066,12 +1066,15 @@ export function stepCabinetV2(
   const calendar = calendarFromTick(safeTick, config);
   const date = historyDate(calendar.year, calendar.month, calendar.week);
 
-  const bonuses = computeCabinetV2Bonuses(cabinet, {
-    config,
-    ...(options.hasDigitalStatePlatform !== undefined
-      ? { hasDigitalStatePlatform: options.hasDigitalStatePlatform }
-      : {}),
-  });
+  const hasDigitalStatePlatform =
+    options.hasDigitalStatePlatform ??
+    (country.regions?.some((region) =>
+      region.megaprojects.some(
+        (project) =>
+          project.definitionId === "digital_state_platform" && project.phase === "completed",
+      ),
+    ) ?? false);
+  const bonuses = computeCabinetV2Bonuses(cabinet, { config, hasDigitalStatePlatform });
 
   let nextCabinet: CabinetStateV2 = { ...cabinet };
   let workingDiscrete = discretePolicies;

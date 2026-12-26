@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import COL from "../../data/countries/COL.json";
 import RDM from "../../data/countries/RDM.json";
+import { MegaprojectInstanceSchema } from "../src/schema/regions";
 import {
   CABINET_PORTFOLIO_IDS,
   CabinetStateV2Schema,
@@ -108,6 +109,45 @@ function makeScenarioCountry(overrides: Partial<CountryRuntimeState> = {}): Coun
   country.security.internalConflictSeverity = 0;
   country.infrastructure = { energy: 60, transport: 60, telecom: 60 };
   return { ...country, ...overrides };
+}
+
+function withDigitalPlatformPhase(
+  country: CountryRuntimeState,
+  phase: "phase_1_licensing" | "phase_2_construction" | "phase_3_commissioning" | "completed",
+): CountryRuntimeState {
+  return {
+    ...country,
+    regions: [
+      {
+        id: "capital",
+        countryId: country.id,
+        name: "Capital",
+        isCapital: true,
+        coordinates: [-74, 4.6],
+        populationWeight: 1,
+        traits: ["financial_center"],
+        tier: 3,
+        privateDevelopment: 60,
+        regionalOrder: 70,
+        tierProgressWeeks: 0,
+        megaprojects: [
+          MegaprojectInstanceSchema.parse({
+            instanceId: "digital-1",
+            definitionId: "digital_state_platform",
+            regionId: "capital",
+            phase,
+            progressPct: phase === "completed" ? 100 : 0,
+            weeksElapsed: phase === "completed" ? 96 : 0,
+            totalWeeks: 96,
+            costOverrunMultiplier: 1,
+            startedTick: 0,
+            ...(phase === "completed" ? { completedTick: 96 } : {}),
+            hasIdealTraitBonus: false,
+          }),
+        ],
+      },
+    ],
+  };
 }
 
 function expectMetricIdentity(metric: TrackedMetric): void {
@@ -549,6 +589,54 @@ describe("Tarea 3.4 — Bonos, reformas y riesgo de escándalo", () => {
     }
     const viaBonuses = computeCabinetV2Bonuses(riskyCabinet, { hasDigitalStatePlatform: true });
     expect(viaBonuses.scandalRiskByPortfolio).toEqual(mitigated);
+  });
+
+  it("stepCabinetV2 autodetecta la plataforma digital completada y no atenúa en construcción", () => {
+    const cabinet = makeCabinet({
+      finance: { minister: makeMinister("finance", { integrity: 1 }) },
+    });
+    const discrete = createInitialDiscretePolicies();
+    const politics = makePoliticsV2();
+    const baseRisk = scandalRiskByPortfolio(cabinet).finance;
+    const mitigatedRisk = scandalRiskByPortfolio(cabinet, {
+      hasDigitalStatePlatform: true,
+    }).finance;
+    expect(baseRisk).toBeGreaterThan(mitigatedRisk);
+
+    let seed = -1;
+    for (let candidate = 0; candidate < 5000; candidate += 1) {
+      const roll = createRng(candidate).next();
+      if (roll >= mitigatedRisk && roll < baseRisk) {
+        seed = candidate;
+        break;
+      }
+    }
+    expect(seed).toBeGreaterThanOrEqual(0);
+
+    const completedCountry = withDigitalPlatformPhase(makeScenarioCountry(), "completed");
+    const completed = stepCabinetV2(
+      completedCountry,
+      cabinet,
+      discrete,
+      politics,
+      0,
+      createRng(seed),
+    );
+    expect(completed.scandalsTriggered).toHaveLength(0);
+
+    const constructionCountry = withDigitalPlatformPhase(
+      makeScenarioCountry(),
+      "phase_2_construction",
+    );
+    const construction = stepCabinetV2(
+      constructionCountry,
+      cabinet,
+      discrete,
+      politics,
+      0,
+      createRng(seed),
+    );
+    expect(construction.scandalsTriggered).toHaveLength(1);
   });
 });
 

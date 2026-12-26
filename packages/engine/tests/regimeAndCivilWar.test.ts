@@ -237,6 +237,22 @@ describe("stepRegimeAndCivilWar — deriva y transición", () => {
     expect(toAutocracy.civilWarActive).toBe(false);
   });
 
+  it("tras consolidar híbrido a autocracia, canConsolidateAutocracy es false", () => {
+    const politics = makePolitics(
+      { regimeType: "hybrid", autocraticDrift: 79.5 },
+      authoritarianLaws,
+    );
+    const result = stepRegimeAndCivilWar(
+      withState(baseCountry, { stability: 75, security: 75 }),
+      politics,
+      1,
+      { consolidateRegimeTransition: true },
+    );
+    expect(result.regimeType).toBe("autocracy");
+    expect(result.regimeTransitioned).toBe(true);
+    expect(result.canConsolidateAutocracy).toBe(false);
+  });
+
   it("bloquea la consolidación explícita por debajo de 80 y consolida automáticamente en deriva sostenida", () => {
     const low = makePolitics({ autocraticDrift: 40 }, authoritarianLaws);
     const blocked = consolidateAutocracy(

@@ -246,7 +246,10 @@ function averageCabinetIntegrity(cabinet?: CabinetStateV2): number | undefined {
 function hasDigitalStatePlatform(country: CountryRuntimeState): boolean {
   return (
     country.regions?.some((region) =>
-      region.megaprojects.some((project) => project.definitionId === "digital_state_platform"),
+      region.megaprojects.some(
+        (project) =>
+          project.definitionId === "digital_state_platform" && project.phase === "completed",
+      ),
     ) ?? false
   );
 }
@@ -565,10 +568,6 @@ export function offerReformConcession(
     expiresTick: safeTick + durationWeeks,
   };
   const activeReform = copyActiveReform(nextPolitics.activeReform ?? politicsV2.activeReform);
-  activeReform.supportBonus = assertFinite(
-    activeReform.supportBonus + voteBonus,
-    `activeReform(${activeReform.lawId}).supportBonus`,
-  );
   activeReform.concessions = [...activeReform.concessions, concession];
   nextPolitics.activeReform = activeReform;
 
@@ -750,7 +749,6 @@ export interface MacroReformStepOptions {
   catalog?: MacroReformCatalog;
   cabinetV2?: CabinetStateV2;
   config?: EngineConfig;
-  hasDigitalStatePlatform?: boolean;
   date?: string;
 }
 
@@ -829,22 +827,8 @@ function evaluateDebateScandal(
   if (risk <= 0) {
     return { country, politicsV2, activeReform };
   }
-  const digital =
-    options.hasDigitalStatePlatform === true ||
-    (options.hasDigitalStatePlatform === undefined && hasDigitalStatePlatform(country));
-  const digitalReduction = digital
-    ? clamp(
-        assertFinite(
-          config.reforms.digitalStatePlatformScandalRiskReduction,
-          "reforms.digitalStatePlatformScandalRiskReduction",
-        ),
-        0,
-        1,
-      )
-    : 0;
   const probability = clamp(
     risk *
-      (1 - digitalReduction) *
       assertFinite(
         config.reforms.scandalWeeklyProbabilityScale,
         "reforms.scandalWeeklyProbabilityScale",
