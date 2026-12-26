@@ -27,6 +27,7 @@ import {
 } from "../systems/resources";
 import { computeSecurityEquilibrium } from "../systems/security";
 import { stepTrade } from "../systems/trade";
+import { aggregateRegionsToCountry } from "../systems/regions";
 
 /** Dirección estimada de una variable tras aplicar las políticas preparadas. */
 export type PreviewDirection = "up" | "down" | "neutral";
@@ -228,6 +229,28 @@ export function computeInfrastructureEquilibrium(
     (total, modifier) => total + (modifier.effects.transport ?? 0) / time.ticksPerYear,
     0,
   );
+  const regions = country.regions;
+  const regionalAggregates =
+    regions !== undefined && regions.length > 0
+      ? aggregateRegionsToCountry(regions, config)
+      : undefined;
+  const regionalWeekly = (id: InfrastructureId, baseStructural: number): number => {
+    if (regionalAggregates === undefined) return baseStructural;
+    const { aggregation } = config.regions;
+    const megaprojectDelta = regionalAggregates[id] / time.ticksPerYear;
+    const developmentScore =
+      regionalAggregates.weightedPrivateDevelopment +
+      (regionalAggregates.averageTier - 1) * aggregation.tierInfrastructureBonusPerTier;
+    const developmentSignal = clamp(
+      (developmentScore - aggregation.infrastructureDevelopmentNeutral) /
+        aggregation.infrastructureDevelopmentSpan,
+      -aggregation.infrastructureDevelopmentSignalBound,
+      aggregation.infrastructureDevelopmentSignalBound,
+    );
+    const developmentDelta =
+      aggregation.infrastructureDevelopmentWeeklySensitivity[id] * developmentSignal;
+    return baseStructural + megaprojectDelta + developmentDelta;
+  };
 
   const result: Record<InfrastructureId, number> = {
     energy: infrastructure.minIndex,
@@ -240,7 +263,7 @@ export function computeInfrastructureEquilibrium(
       (infrastructure.spendingEfficiency[id] / time.weeksPerMonth) *
       country.fiscal.budgetPctGdp.infrastructure *
       corruptionEfficiency;
-    const structural = id === "transport" ? structuralWeekly : 0;
+    const structural = regionalWeekly(id, id === "transport" ? structuralWeekly : 0);
     let equilibrium: number;
     if (investmentCoefficient <= 0) {
       const netStructuralWeekly =

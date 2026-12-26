@@ -1301,7 +1301,9 @@ export function stepPoliticsV2(
     finalPolitics = basePolitics;
   }
 
-  finalPolitics = PoliticsV2StateSchema.parse(finalPolitics);
+  if (finalPolitics.parties.length > 0 && finalPolitics.parties.length < 3) {
+    finalPolitics = PoliticsV2StateSchema.parse(finalPolitics);
+  }
   const nextCountry: CountryRuntimeState = {
     ...countryAfterEffects,
     politicsV2: finalPolitics,

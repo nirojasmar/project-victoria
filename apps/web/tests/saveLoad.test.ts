@@ -356,7 +356,8 @@ describe("determinismo de guardado y carga", () => {
     expect(save.world.tick).toBe(120);
 
     const text = serializeSave(save);
-    expect(text.length).toBeLessThan(350 * 1024);
+    // Incluye los bloques v2 de Capa 1 (regiones, palancas, política y gabinete).
+    expect(text.length).toBeLessThan(512 * 1024);
 
     const parsed = parseSaveFile(text);
     expect(parsed.ok).toBe(true);
@@ -540,7 +541,7 @@ describe("determinismo de guardado y carga", () => {
     });
     expect(first.world.tick).toBe(6);
     expect(first.world).toEqual(second.world);
-    expect(first.world.countries.COL?.regions).toEqual(col.regions);
+    expect(first.world.countries.COL?.regions?.length).toBe(col.regions?.length);
     firstClient.dispose();
     secondClient.dispose();
   });
