@@ -841,6 +841,94 @@ export const ENGINE_CONFIG = {
     tariffStep: 0.005,
     /** Recorte por revisión del arancel medio (decimal). */
     tariffCutStep: 0.01,
+    /**
+     * Parámetros de la IA discreta de Capa 1. Cada palanca usa umbrales de
+     * subida y bajada separados (banda muerta) para evitar flip-flop.
+     */
+    discrete: {
+      /** Carga tributaria: deuda/déficit alto sube; estímulo con cuentas sanas baja. */
+      taxLevel: {
+        /** Deuda/PIB desde la que se sube un nivel (decimal). */
+        raiseDebtToGdp: 0.85,
+        /** Déficit anualizado/PIB desde el que se sube un nivel (decimal). */
+        raiseDeficitToGdp: 0.05,
+        /** Deuda/PIB por debajo de la cual puede bajarse la carga (decimal). */
+        lowerDebtToGdp: 0.55,
+        /** Déficit anualizado/PIB por debajo del cual puede bajarse (decimal). */
+        lowerDeficitToGdp: 0.02,
+        /** Crecimiento mensual por debajo del cual hay recesión (decimal). */
+        stimulusGdpGrowthThreshold: 0,
+        /** Desempleo desde el que se justifica estímulo fiscal (decimal). */
+        stimulusUnemploymentThreshold: 0.12,
+        /** Niveles que puede saltar la IA en una emergencia aguda. */
+        emergencyStepLevels: 2,
+      },
+      /** Postura monetaria: inflación alta endurece; deflación/desempleo relaja. */
+      monetaryStance: {
+        /** Inflación desde la que se sube la postura (decimal). */
+        raiseInflationThreshold: 0.06,
+        /** Inflación hasta la que se baja la postura con desempleo alto (decimal). */
+        lowerInflationThreshold: 0.02,
+        /** Inflación en deflación que habilita estímulo aunque el desempleo sea bajo. */
+        deflationThreshold: 0,
+        /** Desempleo bajo que, junto a inflación alta, justifica endurecer. */
+        lowUnemploymentThreshold: 0.06,
+        /** Desempleo alto que, junto a inflación baja, justifica relajar. */
+        highUnemploymentThreshold: 0.12,
+        /** Inflación de shock que justifica subir dos niveles. */
+        shockInflationThreshold: 0.25,
+        /** Inflación de emergencia que ignora cooldown y permite doble salto. */
+        emergencyInflationThreshold: 0.2,
+        /** Niveles que puede saltar la IA en una emergencia aguda. */
+        emergencyStepLevels: 2,
+      },
+      /** Postura comercial: déficit crónico protege; superávit o inflación alta abren. */
+      tradeStance: {
+        /** Déficit comercial anualizado/PIB que justifica proteccionismo. */
+        raiseDeficitToGdp: 0.03,
+        /** Déficit comercial anualizado/PIB hasta el que se puede abrir más. */
+        lowerDeficitToGdp: 0.01,
+        /** Inflación máxima para subir aranceles (evita espiral de precios). */
+        raiseMaxInflation: 0.1,
+        /** Inflación alta desde la que se recortan aranceles para aliviar precios. */
+        highInflationOpenThreshold: 0.15,
+      },
+      /** Bloques presupuestarios: necesidad 0-100 con banda muerta y resguardo fiscal. */
+      budgetLevels: {
+        fiscalStress: {
+          /** Deuda/PIB que activa recorte presupuestario. */
+          debtToGdp: 0.85,
+          /** Déficit anualizado/PIB que activa recorte presupuestario. */
+          deficitToGdp: 0.05,
+        },
+        fiscalHeadroom: {
+          /** Deuda/PIB máxima para expandir bloques. */
+          debtToGdp: 0.6,
+          /** Déficit anualizado/PIB máximo para expandir bloques. */
+          deficitToGdp: 0.03,
+        },
+        blocks: {
+          infrastructure: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          welfare: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          educationScience: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          securityJustice: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          defense: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+        },
+      },
+      /** Propuesta de megaproyectos: salud fiscal, capacidad y slots libres. */
+      megaproject: {
+        /** Saldo fiscal anualizado/PIB mínimo para iniciar obra (decimal). */
+        minFiscalBalanceToGdp: -0.02,
+        /** Deuda/PIB máxima para iniciar obra (decimal). */
+        maxDebtToGdp: 0.75,
+        /** Puntos por coincidencia completa con rasgos ideales del catálogo. */
+        idealTraitBonus: 100,
+        /** Puntos máximos por necesidades del país/región (0-100 normalizado). */
+        needBonusScale: 40,
+        /** Puntaje mínimo para proponer un megaproyecto. */
+        minScore: 5,
+      },
+    },
   },
 
   cabinet: {
@@ -944,6 +1032,138 @@ export const ENGINE_CONFIG = {
       neutralIdeology: 0,
       ideologyMin: -1,
       ideologyMax: 1,
+    },
+  },
+  discretePolicies: {
+    /** Semanas de enfriamiento tras cambiar una palanca discreta. */
+    cooldownWeeks: 24,
+    /** Carga tributaria total objetivo por nivel antes de repartir por estructura. */
+    taxLevelScales: {
+      minimal: 0.2,
+      low: 0.36,
+      standard: 0.52,
+      high: 0.68,
+      extreme: 0.84,
+    },
+    /** Mezcla (renta, sociedades, consumo) por ley de estructura tributaria. */
+    taxStructureMixes: {
+      tax_indirect_regressive: { income: 0.15, corporate: 0.3, consumption: 0.55 },
+      tax_mixed_balanced: { income: 0.3, corporate: 0.4, consumption: 0.3 },
+      tax_progressive_direct: { income: 0.5, corporate: 0.35, consumption: 0.15 },
+      tax_pro_corporate_investment: { income: 0.3, corporate: 0.1, consumption: 0.6 },
+    },
+    /** Spread real objetivo sobre la inflación por postura monetaria. */
+    monetaryRealSpreads: {
+      aggressive_stimulus: -0.02,
+      expansive: -0.005,
+      neutral: 0.01,
+      restrictive: 0.025,
+      anti_inflation_shock: 0.05,
+    },
+    /** Leyes de institución monetaria que bloquean el control manual de la postura. */
+    monetaryStanceLockLaws: ["monetary_independent_cb"],
+    /** Umbrales discretos de la regla de Taylor aplicada por banca central independiente. */
+    taylorRule: {
+      shockInflation: 0.25,
+      highInflation: 0.08,
+      deflation: 0,
+      crisisUnemployment: 0.2,
+      highUnemployment: 0.12,
+    },
+    tradeStances: {
+      free_trade: {
+        tariff: 0.015,
+        competitivenessDelta: 0.04,
+        diplomaticFrictionDelta: -0.05,
+      },
+      selective_openness: {
+        tariff: 0.05,
+        competitivenessDelta: 0,
+        diplomaticFrictionDelta: 0,
+      },
+      protectionism: {
+        tariff: 0.14,
+        competitivenessDelta: -0.05,
+        diplomaticFrictionDelta: 0.08,
+      },
+      autarky: {
+        tariff: 0.3,
+        competitivenessDelta: -0.12,
+        diplomaticFrictionDelta: 0.2,
+      },
+    },
+    /** Participación en % del PIB por bloque presupuestario y nivel de esfuerzo. */
+    budgetBlockShares: {
+      infrastructure: {
+        austerity: { infrastructure: 0.015 },
+        maintenance: { infrastructure: 0.032 },
+        expansion: { infrastructure: 0.055 },
+        national_priority: { infrastructure: 0.08 },
+      },
+      welfare: {
+        austerity: { healthAndSocial: 0.075 },
+        maintenance: { healthAndSocial: 0.135 },
+        expansion: { healthAndSocial: 0.205 },
+        national_priority: { healthAndSocial: 0.28 },
+      },
+      educationScience: {
+        austerity: { education: 0.018, researchAndDev: 0.006 },
+        maintenance: { education: 0.036, researchAndDev: 0.012 },
+        expansion: { education: 0.06, researchAndDev: 0.02 },
+        national_priority: { education: 0.086, researchAndDev: 0.029 },
+      },
+      securityJustice: {
+        austerity: { adminAndJustice: 0.032 },
+        maintenance: { adminAndJustice: 0.052 },
+        expansion: { adminAndJustice: 0.072 },
+        national_priority: { adminAndJustice: 0.095 },
+      },
+      defense: {
+        austerity: { defense: 0.012 },
+        maintenance: { defense: 0.024 },
+        expansion: { defense: 0.04 },
+        national_priority: { defense: 0.06 },
+      },
+    },
+    /** Capacidad máxima de megaproyectos simultáneos según el nivel de infraestructura. */
+    megaprojectCapacityByInfraLevel: {
+      austerity: 0,
+      maintenance: 1,
+      expansion: 2,
+      national_priority: 3,
+    },
+    /** Reacción de afinidad partidaria: eje económico [-1 izquierda, +1 derecha]. */
+    partyAffinityReaction: {
+      ideologicalSensitivity: 6,
+      constraintViolationPenalty: 12,
+      levers: {
+        taxLevel: { minimal: 1, low: 0.5, standard: 0, high: -0.5, extreme: -1 },
+        monetaryStance: {
+          aggressive_stimulus: -1,
+          expansive: -0.5,
+          neutral: 0,
+          restrictive: 0.5,
+          anti_inflation_shock: 1,
+        },
+        tradeStance: { free_trade: 1, selective_openness: 0.33, protectionism: -0.33, autarky: -1 },
+        budgetLevels: { austerity: 1, maintenance: 0, expansion: -0.5, national_priority: -1 },
+      },
+    },
+    /** Impacto inmediato en aprobación del gobierno por cambio de palanca. */
+    approvalImpact: {
+      constraintViolationPenalty: 2,
+      levers: {
+        taxLevel: { minimal: 1.5, low: 0.75, standard: 0, high: -1, extreme: -2.5 },
+        monetaryStance: {
+          aggressive_stimulus: 0.25,
+          expansive: 0.15,
+          neutral: 0,
+          restrictive: -0.1,
+          anti_inflation_shock: -0.4,
+        },
+        tradeStance: { free_trade: 0.5, selective_openness: 0, protectionism: -0.3, autarky: -1 },
+        budgetLevels: { austerity: -1.5, maintenance: 0, expansion: 1, national_priority: 1.5 },
+      },
     },
   },
 } as const;

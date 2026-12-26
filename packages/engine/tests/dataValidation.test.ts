@@ -10,7 +10,11 @@ import {
 } from "@victoria/data";
 import { CABINET_PORTFOLIO_IDS, MINISTRY_IDS, MinisterSchema, MinisterV2Schema } from "../src/schema/cabinet";
 import { ReformCategoryIdSchema, ReformLawSchema } from "../src/schema/politicsLaws";
-import { MACRO_REFORM_CATEGORIES, MacroReformLawSchema } from "../src/schema/reforms";
+import {
+  DEFAULT_ENACTED_LAWS,
+  MACRO_REFORM_CATEGORIES,
+  MacroReformLawSchema,
+} from "../src/schema/reforms";
 import { MEGAPROJECT_IDS, MegaprojectDefinitionSchema } from "../src/schema/regions";
 import {
   RESOURCE_IDS,
@@ -527,6 +531,18 @@ describe("Dataset Año 2000 y Catálogos Capa 1 — Tarea 0.3", () => {
     for (const category of MACRO_REFORM_CATEGORIES) {
       const lawsInCategory = parsed.filter((law) => law.category === category);
       expect(lawsInCategory.length, category).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("DEFAULT_ENACTED_LAWS referencia leyes reales del catálogo en su categoría", () => {
+    const lawsById = new Map(
+      RAW_MACRO_REFORMS.map((raw) => MacroReformLawSchema.parse(raw)).map((law) => [law.id, law]),
+    );
+    for (const category of MACRO_REFORM_CATEGORIES) {
+      const lawId = DEFAULT_ENACTED_LAWS[category];
+      const law = lawsById.get(lawId);
+      expect(law, `${category}: ${lawId}`).toBeDefined();
+      expect(law?.category, `${category}: ${lawId}`).toBe(category);
     }
   });
 

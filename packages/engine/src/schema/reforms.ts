@@ -140,6 +140,16 @@ export const EnactedLawsSchema = z
   .strict();
 export type EnactedLaws = z.infer<typeof EnactedLawsSchema>;
 
+/** Leyes vigentes por defecto: IDs reales del catálogo `reforms.json`. */
+export const DEFAULT_ENACTED_LAWS: Readonly<EnactedLaws> = {
+  tax_structure: "tax_mixed_balanced",
+  labor_regime: "labor_standard_protection",
+  monetary_institution: "monetary_dual_mandate",
+  energy_doctrine: "energy_mixed_transition",
+  security_rule_of_law: "security_integral",
+  market_framework: "market_mixed_economy",
+};
+
 /** Concesión política ofrecida durante el debate de una Reforma Macro. */
 export const ActiveReformConcessionSchema = z
   .object({
