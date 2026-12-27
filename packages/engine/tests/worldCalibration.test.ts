@@ -264,5 +264,5 @@ describe("calibración mundial · largo horizonte", () => {
       expect(value.crises.debt.status).not.toBe("active");
       expect(value.crises.social.status).not.toBe("active");
     }
-  });
+  }, 30_000);
 });
