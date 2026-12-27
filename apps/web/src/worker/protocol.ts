@@ -1,14 +1,24 @@
-import type {
-  CabinetAction,
-  CountryId,
-  DifficultyLevel,
-  LegislativeAction,
-  RngState,
-  SimulationMode,
-  WorldDecisions,
-  WorldHistorySeries,
-  WorldMonthlyReport,
-  WorldState,
+import {
+  BudgetBlockIdSchema,
+  BudgetLevelSchema,
+  DiscretePolicyPatchSchema,
+  MegaprojectIdSchema,
+  isCabinetPortfolioId,
+  type BudgetBlockId,
+  type BudgetLevel,
+  type CabinetAction,
+  type CabinetPortfolioId,
+  type CountryId,
+  type DifficultyLevel,
+  type DiscretePolicyPatch,
+  type LegislativeAction,
+  type MegaprojectId,
+  type RngState,
+  type SimulationMode,
+  type WorldDecisions,
+  type WorldHistorySeries,
+  type WorldMonthlyReport,
+  type WorldState,
 } from "@victoria/engine";
 
 /** Meses de informes que conserva la ventana deslizante de causalidad. */
@@ -55,6 +65,81 @@ export interface StepMonthsPayload {
   playerDecisions?: WorldDecisions;
   /** Elección por `instanceId` para eventos interactivos pendientes. */
   eventChoices?: Record<string, string>;
+}
+
+/** Datos de `STEP_WEEKS` (alias semántico de `STEP_MONTHS`). */
+export type StepWeeksPayload = StepMonthsPayload;
+
+/** Datos de `APPLY_DISCRETE_POLICY`. */
+export interface ApplyDiscretePolicyPayload {
+  patch: DiscretePolicyPatch;
+}
+
+/** Datos de `START_MEGAPROJECT`. */
+export interface StartMegaprojectPayload {
+  regionId: string;
+  definitionId: MegaprojectId;
+}
+
+/** Datos de `CANCEL_MEGAPROJECT`. */
+export interface CancelMegaprojectPayload {
+  regionId: string;
+  instanceId: string;
+}
+
+/** Datos de `START_REFORM`. */
+export interface StartReformPayload {
+  lawId: string;
+}
+
+/** Acción sobre la reforma macro activa. */
+export type ReformAction =
+  | {
+      type: "concession";
+      partyId: string;
+      budgetBlock: BudgetBlockId;
+      minBudgetLevel: BudgetLevel;
+    }
+  | { type: "bribe" }
+  | { type: "withdraw" };
+
+/** Datos de `REFORM_ACTION`. */
+export interface ReformActionPayload {
+  action: ReformAction;
+}
+
+/** Datos de `APPOINT_MINISTER`. */
+export interface AppointMinisterPayload {
+  portfolio: CabinetPortfolioId;
+  ministerId: string;
+  mandate?: string;
+  delegated?: boolean;
+}
+
+/** Datos de `DISMISS_MINISTER`. */
+export interface DismissMinisterPayload {
+  portfolio: CabinetPortfolioId;
+}
+
+/** Datos de `SET_MINISTER_MANDATE`. */
+export interface SetMinisterMandatePayload {
+  portfolio: CabinetPortfolioId;
+  mandate: string;
+}
+
+/** Datos de `SET_MINISTER_DELEGATION`. */
+export interface SetMinisterDelegationPayload {
+  portfolio: CabinetPortfolioId;
+  delegated: boolean;
+}
+
+/** Datos de `CONSOLIDATE_REGIME` y `ROLLBACK_AUTOCRATIC_MEASURES`. */
+export type RegimeActionPayload = Record<string, never>;
+
+/** Datos de `RESOLVE_EVENT`. */
+export interface ResolveEventPayload {
+  instanceId: string;
+  optionId: string;
 }
 
 /** Datos de `MARK_INBOX_READ`. */
@@ -118,6 +203,84 @@ export type ApplyCabinetActionRequest = {
   payload: ApplyCabinetActionPayload;
 };
 
+export type StepWeeksRequest = {
+  type: "STEP_WEEKS";
+  requestId: string;
+  payload: StepWeeksPayload;
+};
+
+export type ApplyDiscretePolicyRequest = {
+  type: "APPLY_DISCRETE_POLICY";
+  requestId: string;
+  payload: ApplyDiscretePolicyPayload;
+};
+
+export type StartMegaprojectRequest = {
+  type: "START_MEGAPROJECT";
+  requestId: string;
+  payload: StartMegaprojectPayload;
+};
+
+export type CancelMegaprojectRequest = {
+  type: "CANCEL_MEGAPROJECT";
+  requestId: string;
+  payload: CancelMegaprojectPayload;
+};
+
+export type StartReformRequest = {
+  type: "START_REFORM";
+  requestId: string;
+  payload: StartReformPayload;
+};
+
+export type ReformActionRequest = {
+  type: "REFORM_ACTION";
+  requestId: string;
+  payload: ReformActionPayload;
+};
+
+export type AppointMinisterRequest = {
+  type: "APPOINT_MINISTER";
+  requestId: string;
+  payload: AppointMinisterPayload;
+};
+
+export type DismissMinisterRequest = {
+  type: "DISMISS_MINISTER";
+  requestId: string;
+  payload: DismissMinisterPayload;
+};
+
+export type SetMinisterMandateRequest = {
+  type: "SET_MINISTER_MANDATE";
+  requestId: string;
+  payload: SetMinisterMandatePayload;
+};
+
+export type SetMinisterDelegationRequest = {
+  type: "SET_MINISTER_DELEGATION";
+  requestId: string;
+  payload: SetMinisterDelegationPayload;
+};
+
+export type ConsolidateRegimeRequest = {
+  type: "CONSOLIDATE_REGIME";
+  requestId: string;
+  payload: RegimeActionPayload;
+};
+
+export type RollbackAutocraticMeasuresRequest = {
+  type: "ROLLBACK_AUTOCRATIC_MEASURES";
+  requestId: string;
+  payload: RegimeActionPayload;
+};
+
+export type ResolveEventRequest = {
+  type: "RESOLVE_EVENT";
+  requestId: string;
+  payload: ResolveEventPayload;
+};
+
 export type SimulationRequest =
   | InitWorldRequest
   | StepMonthsRequest
@@ -126,7 +289,20 @@ export type SimulationRequest =
   | MarkInboxReadRequest
   | ContinueGameRequest
   | ApplyLegislativeActionRequest
-  | ApplyCabinetActionRequest;
+  | ApplyCabinetActionRequest
+  | StepWeeksRequest
+  | ApplyDiscretePolicyRequest
+  | StartMegaprojectRequest
+  | CancelMegaprojectRequest
+  | StartReformRequest
+  | ReformActionRequest
+  | AppointMinisterRequest
+  | DismissMinisterRequest
+  | SetMinisterMandateRequest
+  | SetMinisterDelegationRequest
+  | ConsolidateRegimeRequest
+  | RollbackAutocraticMeasuresRequest
+  | ResolveEventRequest;
 
 /** El worker está cargado y listo para recibir peticiones. */
 export interface ReadyResponse {
@@ -170,7 +346,86 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set([
   "CONTINUE_GAME",
   "APPLY_LEGISLATIVE_ACTION",
   "APPLY_CABINET_ACTION",
+  "STEP_WEEKS",
+  "APPLY_DISCRETE_POLICY",
+  "START_MEGAPROJECT",
+  "CANCEL_MEGAPROJECT",
+  "START_REFORM",
+  "REFORM_ACTION",
+  "APPOINT_MINISTER",
+  "DISMISS_MINISTER",
+  "SET_MINISTER_MANDATE",
+  "SET_MINISTER_DELEGATION",
+  "CONSOLIDATE_REGIME",
+  "ROLLBACK_AUTOCRATIC_MEASURES",
+  "RESOLVE_EVENT",
 ]);
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isOptionalStringRecord(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (isRecord(value) && Object.values(value).every((entry) => typeof entry === "string"))
+  );
+}
+
+function isValidNewPayload(type: string, payload: Record<string, unknown>): boolean {
+  switch (type) {
+    case "STEP_WEEKS":
+      return (
+        typeof payload.count === "number" &&
+        Number.isInteger(payload.count) &&
+        payload.count >= 1 &&
+        (payload.playerDecisions === undefined || isRecord(payload.playerDecisions)) &&
+        (payload.eventChoices === undefined || isOptionalStringRecord(payload.eventChoices))
+      );
+    case "APPLY_DISCRETE_POLICY":
+      return DiscretePolicyPatchSchema.safeParse(payload.patch).success;
+    case "START_MEGAPROJECT":
+      return (
+        isNonEmptyString(payload.regionId) &&
+        MegaprojectIdSchema.safeParse(payload.definitionId).success
+      );
+    case "CANCEL_MEGAPROJECT":
+      return isNonEmptyString(payload.regionId) && isNonEmptyString(payload.instanceId);
+    case "START_REFORM":
+      return isNonEmptyString(payload.lawId);
+    case "REFORM_ACTION": {
+      if (!isRecord(payload.action)) return false;
+      const action = payload.action;
+      if (action.type === "bribe" || action.type === "withdraw") return true;
+      if (action.type !== "concession") return false;
+      return (
+        isNonEmptyString(action.partyId) &&
+        BudgetBlockIdSchema.safeParse(action.budgetBlock).success &&
+        BudgetLevelSchema.safeParse(action.minBudgetLevel).success
+      );
+    }
+    case "APPOINT_MINISTER":
+      return (
+        isCabinetPortfolioId(payload.portfolio) &&
+        isNonEmptyString(payload.ministerId) &&
+        (payload.mandate === undefined || typeof payload.mandate === "string") &&
+        (payload.delegated === undefined || typeof payload.delegated === "boolean")
+      );
+    case "DISMISS_MINISTER":
+      return isCabinetPortfolioId(payload.portfolio);
+    case "SET_MINISTER_MANDATE":
+      return isCabinetPortfolioId(payload.portfolio) && typeof payload.mandate === "string";
+    case "SET_MINISTER_DELEGATION":
+      return isCabinetPortfolioId(payload.portfolio) && typeof payload.delegated === "boolean";
+    case "CONSOLIDATE_REGIME":
+    case "ROLLBACK_AUTOCRATIC_MEASURES":
+      return true;
+    case "RESOLVE_EVENT":
+      return isNonEmptyString(payload.instanceId) && isNonEmptyString(payload.optionId);
+    default:
+      return true;
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -187,11 +442,11 @@ export function isSimulationRequest(value: unknown): value is SimulationRequest 
   ) {
     return false;
   }
-  return (
-    value.type === "GET_SAVE_SNAPSHOT" ||
-    value.type === "CONTINUE_GAME" ||
-    isRecord(value.payload)
-  );
+  if (value.type === "GET_SAVE_SNAPSHOT" || value.type === "CONTINUE_GAME") {
+    return true;
+  }
+  if (!isRecord(value.payload)) return false;
+  return isValidNewPayload(value.type, value.payload);
 }
 
 /** Valida la forma externa de una respuesta antes de correlacionarla. */

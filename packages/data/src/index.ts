@@ -14,6 +14,7 @@ import USA from "../countries/USA.json";
 import EVENTS_2022 from "../events_2022.json";
 import EVENTS_2022_2026 from "../events_2022_2026.json";
 import DYNAMIC_EVENTS from "../dynamic_events.json";
+import EVENTS_2000_ERA1 from "../events_2000_era1.json";
 import NEWS_TEMPLATES from "../news_templates.json";
 import RESOURCES from "../resources.json";
 import REFORMS from "../reforms.json";
@@ -46,6 +47,9 @@ export const RAW_EVENTS_2022_2026: typeof EVENTS_2022_2026 = EVENTS_2022_2026;
 
 /** Catálogo crudo de eventos dinámicos con decisiones, sin validar. */
 export const RAW_DYNAMIC_EVENTS: typeof DYNAMIC_EVENTS = DYNAMIC_EVENTS;
+
+/** Catálogo crudo de arcos icónicos del Año 2000 y cadenas sistémicas universales, sin validar. */
+export const RAW_EVENTS_2000_ERA1: typeof EVENTS_2000_ERA1 = EVENTS_2000_ERA1;
 
 /** Catálogo crudo de plantillas de noticias y ministerios, sin validar. */
 export const RAW_NEWS_TEMPLATES: typeof NEWS_TEMPLATES = NEWS_TEMPLATES;

@@ -57,6 +57,10 @@ export interface RegionsStepContext {
   discretePolicies?: DiscretePoliciesState;
   enactedLaws?: EnactedLaws;
   megaprojectCatalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>;
+  /** Multiplicador de velocidad de desarrollo privado por régimen (1 = neutral). */
+  privateDevSpeedMultiplier?: number;
+  /** Delta de equilibrio de orden regional aportado por el gabinete v2. */
+  regionalOrderEquilibriumDelta?: number;
 }
 
 export interface RegionsStepResult {
@@ -423,6 +427,7 @@ function regionalOrderEquilibrium(
   enactedLaws: EnactedLaws,
   megaprojectTotals: CompletedMegaprojectTotals,
   config: EngineConfig,
+  equilibriumDelta = 0,
 ): number {
   const { order } = config.regions;
   const stability = assertFinite(
@@ -454,7 +459,8 @@ function regionalOrderEquilibrium(
     stabilitySignal * order.stabilitySensitivity -
     unemploymentSignal * order.unemploymentSensitivity +
     traitDelta +
-    megaprojectTotals.regionalOrder;
+    megaprojectTotals.regionalOrder +
+    assertFinite(equilibriumDelta, `regions(${region.id}).regionalOrderEquilibriumDelta`);
 
   return clamp(
     assertFinite(rawTarget, `regions(${region.id}).orderTarget`),
@@ -591,7 +597,11 @@ export function stepRegions(
     );
     const developmentSpeed = clamp(
       config.regions.development.taxLevelSpeedMultiplier[policies.taxLevel] *
-        marketMultiplier,
+        marketMultiplier *
+        assertFinite(
+          context.privateDevSpeedMultiplier ?? 1,
+          `stepRegions(${country.id}).privateDevSpeedMultiplier`,
+        ),
       0,
       config.regions.development.maxSpeedMultiplier,
     );
@@ -621,6 +631,7 @@ export function stepRegions(
       enactedLaws,
       megaprojectTotals,
       config,
+      context.regionalOrderEquilibriumDelta ?? 0,
     );
     const orderRate = clamp(
       assertFinite(

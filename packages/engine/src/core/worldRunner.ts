@@ -42,6 +42,10 @@ export interface WorldRunOptions {
   newsTemplates?: NewsTemplateCatalog;
   /** Elecciones del jugador reutilizadas en cada tick. */
   eventChoices?: Record<string, string>;
+  /** Tick del hito configurable; por defecto `config.gameStatus.milestoneTicks`. */
+  milestoneTick?: number;
+  /** Tick de cierre de era; por defecto 9600 (año 2200). */
+  endTick?: number;
   config?: EngineConfig;
 }
 
@@ -72,6 +76,8 @@ export function runWorldSimulation(
     difficulty: options.difficulty,
     config,
     playerCountryId: options.playerCountryId,
+    ...(options.milestoneTick !== undefined ? { milestoneTick: options.milestoneTick } : {}),
+    ...(options.endTick !== undefined ? { endTick: options.endTick } : {}),
   });
   const history = createWorldHistorySeries(world.countryOrder);
   appendWorldHistoryPoint(history, world);

@@ -1,3 +1,4 @@
+import { RAW_MACRO_REFORMS } from "@victoria/data";
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { getDifficultyPreset } from "../config/difficulty";
 import { CRISIS_LABELS, type CrisisId } from "../schema/crises";
@@ -17,8 +18,20 @@ import type {
 } from "../schema/interactiveEvents";
 import type { InboxMessage } from "../schema/inbox";
 import type { ActiveBill, ParliamentState } from "../schema/politicsLaws";
-import type { CabinetState, Minister } from "../schema/cabinet";
+import type { CabinetPortfolioId, CabinetState, CabinetStateV2, Minister } from "../schema/cabinet";
 import type { WorldEventCatalog } from "../schema/worldEvents";
+import {
+  BudgetBlockIdSchema,
+  BudgetLevelSchema,
+  DiscretePolicyPatchSchema,
+  type DiscretePoliciesState,
+} from "../schema/discretePolicies";
+import {
+  DEFAULT_ENACTED_LAWS,
+  type EnactedLaws,
+  type PoliticsV2State,
+} from "../schema/reforms";
+import type { MegaprojectDefinition, MegaprojectId, RegionRuntimeState } from "../schema/regions";
 import {
   RESOURCE_IDS,
   createDefaultResourcePolicyMap,
@@ -31,20 +44,57 @@ import {
 } from "../schema/resources";
 import {
   assertCountryId,
+  DEFAULT_END_TICK,
   type CountryId,
   type GameOverState,
   type WorldDecisions,
   type WorldMonthlyReport,
   type WorldState,
 } from "../schema/worldState";
-import { decideAiPolicies } from "../systems/ai";
+import { decideAiPolicies, decideDiscreteAiPolicies } from "../systems/ai";
+import {
+  applyDiscretePolicyPatch,
+  createInitialDiscretePolicies,
+  resolveEffectivePolicies,
+} from "../systems/discretePolicies";
+import {
+  offerReformConcession,
+  bribeForReform,
+  startMacroReform,
+  stepMacroReform,
+  withdrawMacroReform,
+  createDefaultMacroReformCatalog,
+  type MacroReformCatalog,
+} from "../systems/reforms";
+import {
+  getRegimeModifiers,
+  stepRegimeAndCivilWar,
+} from "../systems/regimeAndCivilWar";
+import { stepPoliticsV2 } from "../systems/politicsV2";
+import {
+  computeCabinetV2Bonuses,
+  stepCabinetV2,
+  type CabinetV2Bonuses,
+} from "../systems/cabinetV2";
+import { aggregateRegionsToCountry, stepRegions } from "../systems/regions";
+import {
+  cancelMegaproject,
+  createDefaultMegaprojectCatalog,
+  startMegaproject,
+  stepMegaprojects,
+} from "../systems/megaprojects";
 import {
   applyCabinetAction,
   createDefaultMinistersPool,
   isCabinetAction,
   stepCabinet,
 } from "../systems/cabinet";
-import { getCrisisDefeatWindow, stepCrises } from "../systems/crises";
+import {
+  crisisDefeatCause,
+  evaluateAcuteCrisisDefeat,
+  getCrisisDefeatWindow,
+  stepCrises,
+} from "../systems/crises";
 import { stepDemographics } from "../systems/demographics";
 import { stepElections } from "../systems/elections";
 import { stepEconomy, type EconomyStepResult } from "../systems/economy";
@@ -70,7 +120,7 @@ import {
   stepLegislation,
   type ReformCatalog,
 } from "../systems/legislation";
-import { applyPolicies } from "../systems/policies";
+import { applyPolicies, POLICY_LIMITS } from "../systems/policies";
 import { stepPolitics } from "../systems/politics";
 import {
   createDefaultResourceCatalogMap,
@@ -84,8 +134,8 @@ import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldResourceTrade } from "../systems/worldResourceTrade";
 import { stepWorldTrade } from "../systems/worldTrade";
 import { historyDate } from "./history";
-import { annualToWeeklyRate, assertFinite } from "./math";
-import type { Rng } from "./rng";
+import { annualToWeeklyRate, assertFinite, clamp } from "./math";
+import { createRng, type Rng } from "./rng";
 import { averageInfrastructureMetric } from "./step";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
 
@@ -108,6 +158,10 @@ export interface WorldStepOptions {
   reformCatalog?: ReformCatalog;
   /** Pool de ministros para acciones de gabinete; sin él se usa el pool por defecto. */
   ministersPool?: readonly Minister[];
+  /** Catálogo de Reformas Macro; sin él se usa el catálogo por defecto. */
+  macroReformCatalog?: MacroReformCatalog;
+  /** Catálogo de megaproyectos; sin él se usa el catálogo por defecto. */
+  megaprojectCatalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>;
 }
 
 /** Resultado de un tick mundial. */
@@ -163,6 +217,10 @@ interface PreTradeBase {
 
 /** Crisis cuya actividad sostenida termina la partida del jugador. */
 const DEFEAT_CRISES: readonly CrisisId[] = ["debt", "social"];
+
+const AUTOCRATIC_LAW_IDS: ReadonlySet<string> = new Set(
+  RAW_MACRO_REFORMS.filter((law) => law.autocraticDriftDelta > 0).map((law) => law.id),
+);
 
 const DEFAULT_RESOURCE_CATALOG = createDefaultResourceCatalogMap();
 const DEFAULT_REFORM_CATALOG = createDefaultReformCatalog();
@@ -387,14 +445,16 @@ function mergeInteractiveEffects(
   }
 }
 
-/** Derrota si una crisis letal sigue activa; hito de 10 años si no la hay. */
+/** Derrota si una crisis letal sigue activa; hito o fin de era si no la hay. */
 function resolveGameStatus(
   previous: GameOverState,
   playerCountry: CountryRuntimeState | undefined,
   activationThresholdWeeks: number,
   defeatThresholdWeeks: number,
   milestoneTicks: number,
+  endTick: number,
   nextTick: number,
+  defeatOutcome: GameOverState | undefined,
 ): GameOverState {
   if (previous.status === "defeat") {
     return previous;
@@ -408,6 +468,7 @@ function resolveGameStatus(
       if (crisis.status === "active" && weeksSinceActivation >= defeatThresholdWeeks) {
         return {
           status: "defeat",
+          cause: crisisDefeatCause(crisisType),
           reason: `${CRISIS_LABELS[crisisType]} se mantuvo activa durante ${weeksSinceActivation} semanas consecutivas.`,
           crisisType,
           tick: nextTick,
@@ -415,14 +476,92 @@ function resolveGameStatus(
       }
     }
   }
-  if (nextTick === milestoneTicks && previous.status === "playing") {
+  if (defeatOutcome !== undefined) {
+    const cause = defeatOutcome.cause ?? "economic_collapse";
     return {
-      status: "milestone_reached",
-      reason: `Se alcanzaron 10 años de simulación (tick ${nextTick}). El mundo puede continuar en modo sandbox.`,
+      status: "defeat",
+      cause,
+      reason:
+        defeatOutcome.reason ??
+        (cause === "anarchy_civil_war"
+          ? "La Guerra Civil alcanzó su cuenta regresiva final."
+          : "El colapso económico se mantuvo activo hasta la derrota."),
+      ...(defeatOutcome.crisisType !== undefined
+        ? { crisisType: defeatOutcome.crisisType }
+        : {}),
       tick: nextTick,
     };
   }
+  if (nextTick === milestoneTicks && previous.status === "playing") {
+    return {
+      status: "milestone_reached",
+      cause: "milestone_reached",
+      reason: `Se alcanzaron 10 años de simulación (tick ${nextTick}). El mundo puede continuar en modo sandbox.`,
+      tick: nextTick,
+      milestoneTick: milestoneTicks,
+      endTick,
+    };
+  }
+  if (nextTick >= endTick) {
+    return {
+      status: "milestone_reached",
+      cause: "end_of_era_2200",
+      reason: `Se alcanzó el fin de la era en el año 2200 (tick ${nextTick}).`,
+      tick: nextTick,
+      milestoneTick: milestoneTicks,
+      endTick,
+    };
+  }
   return previous;
+}
+
+/** Aplica un delta de aprobación o estabilidad y devuelve su métrica trazable. */
+function applyPoliticsDelta(
+  country: CountryRuntimeState,
+  field: "governmentApproval" | "socialStability",
+  delta: number,
+  driverId: string,
+  label: string,
+  config: EngineConfig,
+): { country: CountryRuntimeState; metric: TrackedMetric | undefined } {
+  if (delta === 0) return { country, metric: undefined };
+  const range = [config.politics.minIndex, config.politics.maxIndex] as const;
+  const previous = country.politics[field];
+  const metric = createTrackedMetric(
+    previous,
+    [{ id: driverId, label, delta }],
+    range,
+  );
+  return {
+    country: {
+      ...country,
+      politics: { ...country.politics, [field]: metric.value },
+    },
+    metric,
+  };
+}
+
+/** Construye un mensaje del Buzón válido para eventos de Capa 1. */
+function makeInboxMessage(
+  id: string,
+  tick: number,
+  date: string,
+  title: string,
+  body: string,
+  severity: InboxMessage["severity"],
+  sender: string,
+): InboxMessage {
+  return {
+    id,
+    tick,
+    date,
+    category: "news",
+    sender,
+    title,
+    body,
+    severity,
+    read: false,
+  };
 }
 
 /** Quita del país y de sus temporizadores los modificadores ya vencidos al iniciar el tick. */
@@ -491,7 +630,170 @@ function assertValidDecisions(decisions: WorldDecisions): void {
       `stepWorld.decisions(${id}).legislativeActions`,
       isLegislativeAction,
     );
+    const raw = decision as unknown as Record<string, unknown>;
+    if (raw.discretePolicyPatch !== undefined) {
+      const parsed = DiscretePolicyPatchSchema.safeParse(raw.discretePolicyPatch);
+      if (!parsed.success) {
+        throw new RangeError(
+          `stepWorld.decisions(${id}).discretePolicyPatch no es un parche válido`,
+        );
+      }
+    }
+    if (raw.startMegaproject !== undefined) {
+      const value = raw.startMegaproject;
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        Array.isArray(value) ||
+        typeof (value as Record<string, unknown>).regionId !== "string" ||
+        typeof (value as Record<string, unknown>).definitionId !== "string"
+      ) {
+        throw new RangeError(
+          `stepWorld.decisions(${id}).startMegaproject requiere regionId y definitionId`,
+        );
+      }
+    }
+    if (raw.cancelMegaproject !== undefined) {
+      const value = raw.cancelMegaproject;
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        Array.isArray(value) ||
+        typeof (value as Record<string, unknown>).instanceId !== "string" ||
+        ((value as Record<string, unknown>).regionId !== undefined &&
+          typeof (value as Record<string, unknown>).regionId !== "string")
+      ) {
+        throw new RangeError(
+          `stepWorld.decisions(${id}).cancelMegaproject requiere instanceId`,
+        );
+      }
+    }
+    if (raw.startReform !== undefined && (typeof raw.startReform !== "string" || raw.startReform.length === 0)) {
+      throw new RangeError(`stepWorld.decisions(${id}).startReform debe ser un ID de ley`);
+    }
+    if (raw.reformConcession !== undefined) {
+      const value = raw.reformConcession;
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        Array.isArray(value) ||
+        typeof (value as Record<string, unknown>).partyId !== "string" ||
+        !BudgetBlockIdSchema.safeParse((value as Record<string, unknown>).budgetBlock).success ||
+        !BudgetLevelSchema.safeParse((value as Record<string, unknown>).minBudgetLevel).success
+      ) {
+        throw new RangeError(
+          `stepWorld.decisions(${id}).reformConcession no es una concesión válida`,
+        );
+      }
+    }
+    for (const key of [
+      "reformBribe",
+      "withdrawReform",
+      "consolidateAutocracy",
+      "restoreDemocracy",
+    ] as const) {
+      if (raw[key] !== undefined && typeof raw[key] !== "boolean") {
+        throw new RangeError(`stepWorld.decisions(${id}).${key} debe ser booleano`);
+      }
+    }
   }
+}
+
+/** Normaliza estados políticos v2 legacy/incompletos sin romper contratos actuales. */
+function normalizePoliticsV2(state: PoliticsV2State): PoliticsV2State {
+  const raw = state as unknown as Record<string, unknown>;
+  const valid =
+    (raw.regimeType === "democracy" || raw.regimeType === "hybrid" || raw.regimeType === "autocracy") &&
+    Array.isArray(state.mandatePromises) &&
+    typeof raw.electionIntervalWeeks === "number" &&
+    raw.electionIntervalWeeks > 0 &&
+    typeof raw.weeksUntilElection === "number" &&
+    raw.weeksUntilElection >= 0 &&
+    typeof raw.autocraticDrift === "number" &&
+    Number.isFinite(raw.autocraticDrift) &&
+    typeof raw.civilWarActive === "boolean" &&
+    typeof raw.recentScandals === "number" &&
+    raw.recentScandals >= 0;
+  if (valid) return state;
+  const regimeType =
+    raw.regimeType === "democracy" || raw.regimeType === "hybrid" || raw.regimeType === "autocracy"
+      ? raw.regimeType
+      : "democracy";
+  return {
+    ...state,
+    regimeType,
+    mandatePromises: Array.isArray(state.mandatePromises) ? state.mandatePromises : [],
+    electionIntervalWeeks:
+      typeof raw.electionIntervalWeeks === "number" && raw.electionIntervalWeeks > 0
+        ? raw.electionIntervalWeeks
+        : 192,
+    weeksUntilElection:
+      typeof raw.weeksUntilElection === "number" && raw.weeksUntilElection >= 0
+        ? raw.weeksUntilElection
+        : 0,
+    autocraticDrift:
+      typeof raw.autocraticDrift === "number" && Number.isFinite(raw.autocraticDrift)
+        ? raw.autocraticDrift
+        : 0,
+    civilWarActive: raw.civilWarActive === true,
+    recentScandals:
+      typeof raw.recentScandals === "number" && raw.recentScandals >= 0
+        ? raw.recentScandals
+        : 0,
+  };
+}
+
+/** Aplica deltas de afinidad partidaria devueltos por palancas o gabinete v2. */
+function applyPartyAffinityDeltas(
+  politics: PoliticsV2State,
+  deltas: readonly { partyId: string; delta: number }[],
+): PoliticsV2State {
+  if (deltas.length === 0) return politics;
+  const totals = new Map<string, number>();
+  for (const entry of deltas) {
+    totals.set(entry.partyId, (totals.get(entry.partyId) ?? 0) + entry.delta);
+  }
+  return {
+    ...politics,
+    parties: politics.parties.map((party) => {
+      const delta = totals.get(party.id) ?? 0;
+      if (delta === 0) return party;
+      return {
+        ...party,
+        affinity: clamp(party.affinity + delta, 0, 100),
+      };
+    }),
+  };
+}
+
+/** Combina los parámetros efectivos v2 con los overrides legacy explícitos. */
+function mergeEffectivePolicies(
+  resolved: ReturnType<typeof resolveEffectivePolicies>,
+  explicit: PolicyDecisions,
+  currentBudget: CountryRuntimeState["fiscal"]["budgetPctGdp"],
+): PolicyDecisions {
+  let budgetPctGdp = resolved.budgetPctGdp;
+  if (explicit.budgetPctGdp !== undefined) {
+    const overlayed = { ...resolved.budgetPctGdp, ...explicit.budgetPctGdp };
+    const total = Object.values(overlayed).reduce((sum, value) => sum + value, 0);
+    // Si superar el tope obligaría a reescalar, el override legacy parte del
+    // presupuesto vigente del país para respetar las partidas no mencionadas.
+    budgetPctGdp =
+      total > POLICY_LIMITS.budgetTotalMax
+        ? { ...currentBudget, ...explicit.budgetPctGdp }
+        : overlayed;
+  }
+  const merged: PolicyDecisions = {
+    taxRates: explicit.taxRates ?? resolved.taxRates,
+    centralBankRate: explicit.centralBankRate ?? resolved.centralBankRate,
+    budgetPctGdp,
+    avgTariffRate: explicit.avgTariffRate ?? resolved.avgTariffRate,
+  };
+  if (explicit.resourcePolicies !== undefined) merged.resourcePolicies = explicit.resourcePolicies;
+  if (explicit.legislativeActions !== undefined) merged.legislativeActions = explicit.legislativeActions;
+  if (explicit.cabinetActions !== undefined) merged.cabinetActions = explicit.cabinetActions;
+  if (explicit.discretePolicyPatch !== undefined) merged.discretePolicyPatch = explicit.discretePolicyPatch;
+  return merged;
 }
 
 /**
@@ -553,8 +855,8 @@ export function stepWorld(
       };
   const stochastic = sampleGlobalStochastics(rng, config, 1);
 
-  // 2. Decisiones: acciones de gabinete, ministros IA delegados y decisiones
-  // del jugador/IA nacional, con prioridad del jugador palanca por palanca.
+  // 2. Decisiones (Capa 1): acciones del jugador, gabinete v2 delegado,
+  // palancas discretas, reformas, megaproyectos y decisiones IA.
   const decisions: Record<CountryId, PolicyDecisions> = {};
   const aiActions: WorldMonthlyReport["aiActions"] = {};
   const aiMemory = { ...world.aiMemory };
@@ -563,8 +865,244 @@ export function stepWorld(
   const cabinetIntegrityByCountry: Record<CountryId, number> = {};
   const cabinetMemos: InboxMessage[] = [];
 
+  const decisionCountries: Record<CountryId, CountryRuntimeState> = {};
+  const discreteByCountry: Record<CountryId, DiscretePoliciesState> = {};
+  const hasDiscreteByCountry: Record<CountryId, boolean> = {};
+  const politicsV2ByCountry: Record<CountryId, PoliticsV2State | undefined> = {};
+  const hasPoliticsV2ByCountry: Record<CountryId, boolean> = {};
+  const cabinetV2ByCountry: Record<CountryId, CabinetStateV2> = {};
+  const hasCabinetV2ByCountry: Record<CountryId, boolean> = {};
+  const regionsByCountry: Record<CountryId, RegionRuntimeState[]> = {};
+  const hasRegionsByCountry: Record<CountryId, boolean> = {};
+  const politicsV2OperableByCountry: Record<CountryId, boolean> = {};
+  const pendingApprovalDelta: Record<CountryId, number> = {};
+  const pendingStabilityDelta: Record<CountryId, number> = {};
+  const pendingConsolidate: Record<CountryId, boolean> = {};
+  const pendingRestore: Record<CountryId, boolean> = {};
+  const upfrontMegaprojectCost: Record<CountryId, number> = {};
+  const reformBribeCost: Record<CountryId, number> = {};
+  const v2InboxMessages: InboxMessage[] = [];
+  const overrideFlagsToAdd: Record<CountryId, string[]> = {};
+  const overrideFlagsToRemove: Record<CountryId, string[]> = {};
+  const LEGACY_OVERRIDE_KEYS = [
+    "taxRates",
+    "centralBankRate",
+    "budgetPctGdp",
+    "avgTariffRate",
+  ] as const;
+  const LEGACY_OVERRIDE_PREFIX = "legacy_override:";
+
+  const megaprojectCatalog =
+    options.megaprojectCatalog ?? createDefaultMegaprojectCatalog();
+  const v2Rng = config.stochastic.enabled
+    ? rng
+    : createRng(`cap1-stochastic-disabled:${world.tick}`);
+  const macroReformCatalog = options.macroReformCatalog ?? createDefaultMacroReformCatalog();
+  const inboxDate = historyDate(world.year, world.month, world.week);
+
   for (const id of events.world.countryOrder) {
+    const baseCountry = events.world.countries[id];
+    if (!baseCountry) {
+      throw new RangeError(`stepWorld: país desconocido "${id}"`);
+    }
+    const rawDiscrete = events.world.discretePolicies?.[id] ?? baseCountry.discretePolicies;
+    const rawPoliticsRaw = events.world.politicsV2?.[id] ?? baseCountry.politicsV2;
+    const rawPolitics = rawPoliticsRaw !== undefined ? normalizePoliticsV2(rawPoliticsRaw) : undefined;
+    const rawCabinetV2 = events.world.cabinetV2?.[id] ?? baseCountry.cabinetV2;
+    const rawRegions = baseCountry.regions;
+    let decisionCountry = baseCountry;
+    let discreteState = rawDiscrete ?? createInitialDiscretePolicies();
+    let politicsState = rawPolitics;
+    let cabinetV2State = rawCabinetV2 ?? {};
+    let regionsState = rawRegions !== undefined ? rawRegions.map((region) => ({
+      ...region,
+      traits: [...region.traits],
+      megaprojects: region.megaprojects.map((project) => ({ ...project })),
+    })) : [];
+    let hasDiscrete = rawDiscrete !== undefined;
+    const hasRegions = rawRegions !== undefined;
+    const politicsV2Operable =
+      rawPolitics === undefined ||
+      rawPolitics.parties.length === 0 ||
+      (rawPolitics.parties.length >= 3 && rawPolitics.parties.length <= 5);
+
     const playerDecision = playerDecisions[id];
+    const initialFlags = events.world.eventFlags[id] ?? [];
+    const existingOverrideFlags = initialFlags.filter((flag) =>
+      flag.startsWith(LEGACY_OVERRIDE_PREFIX),
+    );
+    const clearedOverrideFlags =
+      playerDecision?.discretePolicyPatch !== undefined ? existingOverrideFlags : [];
+    const persistedLegacyKeys = new Set(
+      existingOverrideFlags
+        .filter((flag) => !clearedOverrideFlags.includes(flag))
+        .map((flag) => flag.slice(LEGACY_OVERRIDE_PREFIX.length))
+        .filter((key) => (LEGACY_OVERRIDE_KEYS as readonly string[]).includes(key)),
+    );
+    const newOverrideFlags: string[] = [];
+    if (playerDecision !== undefined) {
+      for (const key of LEGACY_OVERRIDE_KEYS) {
+        if (playerDecision[key] !== undefined) {
+          persistedLegacyKeys.delete(key);
+          const flag = `${LEGACY_OVERRIDE_PREFIX}${key}`;
+          if (!newOverrideFlags.includes(flag)) newOverrideFlags.push(flag);
+        }
+      }
+    }
+    overrideFlagsToAdd[id] = newOverrideFlags;
+    overrideFlagsToRemove[id] = clearedOverrideFlags;
+    const enactedForActions = politicsState?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+    const completedDigitalPlatform = regionsState.some((region) =>
+      region.megaprojects.some(
+        (project) =>
+          project.definitionId === "digital_state_platform" && project.phase === "completed",
+      ),
+    );
+
+    // 2a. Acciones del jugador sobre Capa 1 (antes de la IA y del gabinete v2).
+    if (playerDecision !== undefined && playerDecision.discretePolicyPatch !== undefined) {
+      hasDiscrete = true;
+      const patchResult = applyDiscretePolicyPatch(
+        decisionCountry,
+        discreteState,
+        enactedForActions,
+        playerDecision.discretePolicyPatch,
+        {
+          tick: world.tick,
+          ...(politicsState !== undefined ? { parties: politicsState.parties } : {}),
+        },
+        config,
+      );
+      discreteState = patchResult.state;
+      pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) + patchResult.approvalImmediateDelta;
+      if (politicsState !== undefined && patchResult.partyAffinityDeltas.length > 0) {
+        politicsState = applyPartyAffinityDeltas(politicsState, patchResult.partyAffinityDeltas);
+      }
+    }
+    if (playerDecision?.startMegaproject !== undefined && hasRegions) {
+      const started = startMegaproject(
+        decisionCountry,
+        regionsState,
+        playerDecision.startMegaproject,
+        {
+          tick: world.tick,
+          discretePolicies: discreteState,
+          enactedLaws: enactedForActions,
+          catalog: megaprojectCatalog,
+        },
+        config,
+      );
+      if (started.ok) {
+        regionsState = started.regions;
+        upfrontMegaprojectCost[id] =
+          (upfrontMegaprojectCost[id] ?? 0) + started.upfrontCostBillions;
+        if (id === playerCountryId) {
+          const definition = megaprojectCatalog[started.instance.definitionId];
+          v2InboxMessages.push(
+            makeInboxMessage(
+              `megaproject_started:${id}:${world.tick}:${started.instance.instanceId}`,
+              world.tick,
+              inboxDate,
+              `Inicio de megaproyecto: ${definition?.name ?? started.instance.definitionId}`,
+              `${definition?.name ?? started.instance.definitionId} inició obras en la región ${started.instance.regionId}.`,
+              "info",
+              "infrastructure",
+            ),
+          );
+        }
+      }
+    }
+    if (playerDecision?.cancelMegaproject !== undefined && hasRegions) {
+      const cancelled = cancelMegaproject(
+        regionsState,
+        playerDecision.cancelMegaproject.instanceId,
+        config,
+      );
+      if (cancelled.cancelled) {
+        regionsState = cancelled.regions;
+        pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) - cancelled.approvalPenalty;
+      }
+    }
+    if (politicsState !== undefined) {
+      if (playerDecision?.startReform !== undefined) {
+        const result = startMacroReform(
+          politicsState,
+          playerDecision.startReform,
+          world.tick,
+          macroReformCatalog,
+          config,
+        );
+        if (result.applied) politicsState = result.politicsV2;
+      }
+      if (playerDecision?.reformConcession !== undefined) {
+        const result = offerReformConcession(
+          politicsState,
+          playerDecision.reformConcession.partyId,
+          playerDecision.reformConcession.budgetBlock,
+          playerDecision.reformConcession.minBudgetLevel,
+          world.tick,
+          config,
+        );
+        if (result.applied) politicsState = result.politicsV2;
+      }
+      if (playerDecision?.reformBribe === true) {
+        const result = bribeForReform(
+          politicsState,
+          { ...decisionCountry, cabinetV2: cabinetV2State },
+          world.tick,
+          config,
+          { hasDigitalStatePlatform: completedDigitalPlatform },
+        );
+        if (result.applied) {
+          politicsState = result.politicsV2;
+          reformBribeCost[id] =
+            (reformBribeCost[id] ?? 0) + (result.fiscalCostBillionsUsd ?? 0);
+        }
+      }
+      if (playerDecision?.withdrawReform === true) {
+        const result = withdrawMacroReform(politicsState, config);
+        if (result.applied) {
+          politicsState = result.politicsV2;
+          pendingApprovalDelta[id] =
+            (pendingApprovalDelta[id] ?? 0) - (result.approvalPenalty ?? 0);
+        }
+      }
+    }
+    if (playerDecision?.consolidateAutocracy === true) pendingConsolidate[id] = true;
+    if (playerDecision?.restoreDemocracy === true) pendingRestore[id] = true;
+
+    // 2b. Gabinete v2 (escándalos siempre; acciones delegadas trimestrales/emergencia).
+    const shouldStepCabinetV2 =
+      rawCabinetV2 !== undefined && Object.keys(cabinetV2State).length > 0;
+    if (shouldStepCabinetV2) {
+      const cabinetV2Result = stepCabinetV2(
+        decisionCountry,
+        cabinetV2State,
+        discreteState,
+        politicsState,
+        world.tick,
+        v2Rng,
+        { config, ...(politicsState !== undefined ? { enactedLaws: politicsState.enactedLaws } : {}) },
+      );
+      cabinetV2State = cabinetV2Result.cabinet;
+      discreteState = cabinetV2Result.discretePolicies;
+      pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) + cabinetV2Result.approvalDelta;
+      pendingStabilityDelta[id] =
+        (pendingStabilityDelta[id] ?? 0) + cabinetV2Result.stabilityDelta;
+      if (cabinetV2Result.scandalsTriggered.length > 0 && politicsState !== undefined) {
+        politicsState = {
+          ...politicsState,
+          recentScandals:
+            politicsState.recentScandals + cabinetV2Result.scandalsTriggered.length,
+        };
+      }
+      if (politicsState !== undefined && cabinetV2Result.partyAffinityDeltas.length > 0) {
+        politicsState = applyPartyAffinityDeltas(politicsState, cabinetV2Result.partyAffinityDeltas);
+      }
+      if (id === playerCountryId) v2InboxMessages.push(...cabinetV2Result.messages);
+    }
+
+    // 2c. Legacy: acciones de gabinete y ministros IA del gabinete clásico.
     const currentCabinet = events.world.cabinet?.[id] ?? {};
     let cabinetAfterActions: CabinetState = currentCabinet;
     for (const action of playerDecision?.cabinetActions ?? []) {
@@ -613,34 +1151,107 @@ export function stepWorld(
       cabinetDecisions.budgetPctGdp !== undefined ||
       cabinetDecisions.avgTariffRate !== undefined ||
       cabinetDecisions.resourcePolicies !== undefined;
+
+    let baseDecision: PolicyDecisions;
     if (playerDecision !== undefined) {
-      const merged = cabinetHasDecisions
+      baseDecision = cabinetHasDecisions
         ? mergePolicyDecisions(cabinetDecisions, playerDecision)
         : playerDecision;
-      decisions[id] = merged;
       aiActions[id] = {
         applied: false,
-        decisions: merged,
+        decisions: baseDecision,
         reasons: ["Decisión del jugador"],
       };
-      continue;
-    }
-
-    const country = events.world.countries[id];
-    if (country?.playable) {
-      const ai = decideAiPolicies(events.world, id, config);
-      const merged = cabinetHasDecisions
+    } else if (baseCountry.playable) {
+      let ai: ReturnType<typeof decideAiPolicies>;
+      if (hasDiscrete) {
+        const discreteAi = decideDiscreteAiPolicies(events.world, id, config);
+        if (discreteAi.applied) {
+          discreteState = discreteAi.nextDiscretePolicies;
+          if (discreteAi.megaprojectProposal !== undefined && hasRegions) {
+            const started = startMegaproject(
+              decisionCountry,
+              regionsState,
+              {
+                regionId: discreteAi.megaprojectProposal.regionId,
+                definitionId: discreteAi.megaprojectProposal.definitionId,
+              },
+              {
+                tick: world.tick,
+                discretePolicies: discreteState,
+                enactedLaws: enactedForActions,
+                catalog: megaprojectCatalog,
+              },
+              config,
+            );
+            if (started.ok) {
+              regionsState = started.regions;
+              upfrontMegaprojectCost[id] =
+                (upfrontMegaprojectCost[id] ?? 0) + started.upfrontCostBillions;
+            }
+          }
+        }
+        const aiDecisions: PolicyDecisions =
+          Object.keys(discreteAi.patch).length > 0
+            ? { discretePolicyPatch: discreteAi.patch }
+            : {};
+        ai = {
+          applied: Object.keys(discreteAi.patch).length > 0,
+          decisions: aiDecisions,
+          reasons: discreteAi.reasons,
+        };
+      } else {
+        ai = decideAiPolicies(events.world, id, config);
+      }
+      baseDecision = cabinetHasDecisions
         ? mergePolicyDecisions(ai.decisions, cabinetDecisions)
         : ai.decisions;
-      decisions[id] = merged;
-      aiActions[id] = cabinetHasDecisions ? { ...ai, decisions: merged } : ai;
-      if (ai.applied) {
+      aiActions[id] = cabinetHasDecisions ? { ...ai, decisions: baseDecision } : ai;
+      if (ai.applied || ai.reasons.length > 0) {
         aiMemory[id] = { lastActionTick: events.world.tick, lastReasons: ai.reasons };
       }
     } else {
-      decisions[id] = cabinetDecisions;
+      baseDecision = cabinetDecisions;
       aiActions[id] = { applied: false, decisions: cabinetDecisions, reasons: [] };
     }
+
+    // 2d. Resolver palancas discretas a parámetros efectivos; los overrides
+    // legacy explícitos del mismo tick tienen prioridad retrocompatible.
+    let decision: PolicyDecisions = baseDecision;
+    if (hasDiscrete) {
+      const resolved = resolveEffectivePolicies(
+        decisionCountry,
+        discreteState,
+        politicsState?.enactedLaws ?? DEFAULT_ENACTED_LAWS,
+        config,
+      );
+      decision = mergeEffectivePolicies(resolved, baseDecision, decisionCountry.fiscal.budgetPctGdp);
+      // Los overrides legacy explícitos persisten entre ticks hasta que una
+      // palanca discreta o un nuevo override los reemplace.
+      for (const key of persistedLegacyKeys) {
+        if (key === "taxRates") {
+          decision.taxRates = { ...decisionCountry.fiscal.taxRates };
+        } else if (key === "budgetPctGdp") {
+          decision.budgetPctGdp = { ...decisionCountry.fiscal.budgetPctGdp };
+        } else if (key === "centralBankRate") {
+          decision.centralBankRate = decisionCountry.economy.centralBankRate;
+        } else if (key === "avgTariffRate") {
+          decision.avgTariffRate = decisionCountry.trade.avgTariffRate;
+        }
+      }
+    }
+    decisions[id] = decision;
+
+    decisionCountries[id] = decisionCountry;
+    discreteByCountry[id] = discreteState;
+    hasDiscreteByCountry[id] = hasDiscrete;
+    politicsV2ByCountry[id] = politicsState;
+    hasPoliticsV2ByCountry[id] = rawPolitics !== undefined;
+    cabinetV2ByCountry[id] = cabinetV2State;
+    hasCabinetV2ByCountry[id] = rawCabinetV2 !== undefined;
+    regionsByCountry[id] = regionsState;
+    hasRegionsByCountry[id] = hasRegions;
+    politicsV2OperableByCountry[id] = politicsV2Operable;
   }
 
   // 3a. Bloque interno por país antes del comercio de recursos: políticas,
@@ -650,14 +1261,149 @@ export function stepWorld(
   const resourcesBeforeTrade: Record<CountryId, CountryResourcesState> = {};
   const previousResourcePrices =
     events.world.global.resourcePrices ?? createDefaultResourcePriceMap();
+  const cabinetBonusesByCountry: Record<CountryId, CabinetV2Bonuses | undefined> = {};
+  const megaprojectConstructionCost: Record<CountryId, number> = {};
+  const megaprojectMaintenanceCost: Record<CountryId, number> = {};
 
   for (const id of events.world.countryOrder) {
-    const country = events.world.countries[id];
-    if (!country) {
+    const baseCountry = decisionCountries[id] ?? events.world.countries[id];
+    if (!baseCountry) {
       throw new RangeError(`stepWorld: país desconocido "${id}"`);
     }
+    const discreteState = discreteByCountry[id] ?? createInitialDiscretePolicies();
+    const politicsState = politicsV2ByCountry[id];
+    const cabinetV2State = cabinetV2ByCountry[id] ?? {};
+    const hasRegions = hasRegionsByCountry[id] === true;
+    const hasDiscrete = hasDiscreteByCountry[id] === true;
+    const hasCabinetV2 = hasCabinetV2ByCountry[id] === true;
+    const hasPoliticsV2 = hasPoliticsV2ByCountry[id] === true;
+    const enacted = politicsState?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+    const completedDigitalPlatform = (regionsByCountry[id] ?? []).some((region) =>
+      region.megaprojects.some(
+        (project) =>
+          project.definitionId === "digital_state_platform" && project.phase === "completed",
+      ),
+    );
+    const bonuses = computeCabinetV2Bonuses(cabinetV2State, {
+      config,
+      hasDigitalStatePlatform: completedDigitalPlatform,
+    });
+    cabinetBonusesByCountry[id] = bonuses;
+    const bonusesForSim = bonuses;
 
-    const policy = applyPolicies(country, decisions[id]);
+    let regionsState = regionsByCountry[id] ?? [];
+    const countryForV2: CountryRuntimeState = {
+      ...baseCountry,
+      ...(hasRegions ? { regions: regionsState } : {}),
+      ...(hasDiscrete ? { discretePolicies: discreteState } : {}),
+      ...(politicsState !== undefined ? { politicsV2: politicsState } : {}),
+      ...(hasCabinetV2 ? { cabinetV2: cabinetV2State } : {}),
+    };
+
+    // 3. Regiones y megaproyectos antes de infraestructura/seguridad.
+    if (
+      hasRegions &&
+      regionsState.length > 0 &&
+      politicsV2OperableByCountry[id] !== false
+    ) {
+      const infrastructureMinister = hasCabinetV2
+        ? cabinetV2State.infrastructure?.minister
+        : undefined;
+      const hasAnyMegaproject = regionsState.some((region) => region.megaprojects.length > 0);
+      const megaprojects = hasAnyMegaproject
+        ? stepMegaprojects(
+            countryForV2,
+            regionsState,
+            {
+              tick: world.tick,
+              discretePolicies: discreteState,
+              enactedLaws: enacted,
+              catalog: megaprojectCatalog,
+              megaprojectSpeedMultiplier: bonusesForSim?.megaprojectSpeedMultiplier.value ?? 1,
+              ...(infrastructureMinister !== undefined ? { infrastructureMinister } : {}),
+            },
+            v2Rng,
+            config,
+          )
+        : undefined;
+      if (megaprojects !== undefined) regionsState = megaprojects.regions;
+      megaprojectConstructionCost[id] =
+        (megaprojects?.weeklyConstructionCostBillions ?? 0) + (upfrontMegaprojectCost[id] ?? 0);
+      megaprojectMaintenanceCost[id] = megaprojects?.weeklyMaintenanceCostBillions ?? 0;
+      pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) + (megaprojects?.approvalBonus ?? 0);
+      if (id === playerCountryId && megaprojects !== undefined) {
+        for (const signal of megaprojects.signals) {
+          v2InboxMessages.push(
+            makeInboxMessage(
+              `megaproject_signal:${id}:${world.tick}:${signal.instanceId}:${signal.type}`,
+              world.tick,
+              inboxDate,
+              `Señal en megaproyecto (${signal.type})`,
+              signal.message,
+              signal.type === "sabotage" ? "critical" : "warning",
+              "infrastructure",
+            ),
+          );
+        }
+        for (const event of megaprojects.completedEvents) {
+          v2InboxMessages.push(
+            makeInboxMessage(
+              `megaproject_completed:${id}:${world.tick}:${event.instanceId}`,
+              world.tick,
+              inboxDate,
+              event.title,
+              event.message,
+              "info",
+              "infrastructure",
+            ),
+          );
+        }
+      }
+      const regimeModifiers = getRegimeModifiers(
+        politicsState?.regimeType ?? "democracy",
+        {
+          enactedLaws: enacted,
+          autocraticDrift: politicsState?.autocraticDrift ?? 0,
+        },
+        config,
+      );
+      const regional = stepRegions(
+        { ...countryForV2, regions: regionsState },
+        {
+          year: world.year,
+          tick: world.tick,
+          discretePolicies: discreteState,
+          enactedLaws: enacted,
+          megaprojectCatalog,
+          privateDevSpeedMultiplier: regimeModifiers.privateDevMultiplier,
+          regionalOrderEquilibriumDelta: bonusesForSim?.regionalOrderEquilibriumDelta.value ?? 0,
+        },
+        config,
+      );
+      regionsState = regional.regions;
+      if (id === playerCountryId) {
+        for (const tierUp of regional.tierUpEvents) {
+          v2InboxMessages.push(
+            makeInboxMessage(
+              `region_tier_up:${id}:${world.tick}:${tierUp.regionId}`,
+              world.tick,
+              inboxDate,
+              `Ascenso de Tier: ${tierUp.regionName}`,
+              `${tierUp.regionName} ascendió del Tier ${tierUp.previousTier} al Tier ${tierUp.nextTier} y desbloqueó ${tierUp.unlockedSlots} espacio(s) de megaproyecto.`,
+              "info",
+              "interior_seguridad",
+            ),
+          );
+        }
+      }
+      regionsByCountry[id] = regionsState;
+    }
+
+    const countryWithV2: CountryRuntimeState = {
+      ...countryForV2,
+      ...(hasRegions ? { regions: regionsState } : {}),
+    };
+    const policy = applyPolicies(countryWithV2, decisions[id]);
     const demographics = stepDemographics(policy.country);
     const infrastructure = stepInfrastructure(demographics, config);
     const investment = stepInvestmentClimate(infrastructure.country, infrastructure, config);
@@ -772,7 +1518,9 @@ export function stepWorld(
   const extraInboxMessages: InboxMessage[] = [];
   const newTemporaryModifiers: ActiveTemporaryModifier[] = [];
   const countryReports: Record<CountryId, MonthlyReport> = {};
+  const civilWarDefeatByCountry: Record<CountryId, GameOverState> = {};
   const tickDate = historyDate(world.year, world.month, world.week);
+  const nextTick = world.tick + 1;
 
   for (const id of events.world.countryOrder) {
     const country = trade.countries[id];
@@ -801,8 +1549,14 @@ export function stepWorld(
     let parliamentAfterLegislation = baseParliament;
     let activeBill = events.world.activeBill?.[id];
     let bribeCostBillions = 0;
-    const existingFlags = events.world.eventFlags[id] ?? [];
-    let flags: readonly string[] = existingFlags;
+    const baseFlags = events.world.eventFlags[id] ?? [];
+    const removedFlags = overrideFlagsToRemove[id] ?? [];
+    const keptBaseFlags = baseFlags.filter((flag) => !removedFlags.includes(flag));
+    const addedOverrideFlags = overrideFlagsToAdd[id] ?? [];
+    let flags: readonly string[] = [
+      ...keptBaseFlags,
+      ...addedOverrideFlags.filter((flag) => !keptBaseFlags.includes(flag)),
+    ];
     const legislativeApprovalMetrics: TrackedMetric[] = [];
     const legislativeStabilityMetrics: TrackedMetric[] = [];
 
@@ -880,6 +1634,14 @@ export function stepWorld(
       parliamentAfterLegislation = workingParliament;
     }
 
+    const constructionCost = megaprojectConstructionCost[id] ?? 0;
+    const maintenanceCost = megaprojectMaintenanceCost[id] ?? 0;
+    const reformCost = reformBribeCost[id] ?? 0;
+    const cabinetBonuses = cabinetBonusesByCountry[id];
+    const taxEfficiencyDelta =
+      hasCabinetV2ByCountry[id] === true && cabinetBonuses !== undefined
+        ? cabinetBonuses.taxEfficiencyDelta.value
+        : 0;
     const fiscal = stepFiscal(
       legislationCountry,
       markets.global,
@@ -889,6 +1651,14 @@ export function stepWorld(
         ...(bribeCostBillions > 0
           ? { legislativeBribeCostBillionsUsd: bribeCostBillions }
           : {}),
+        ...(constructionCost > 0
+          ? { megaprojectConstructionCostBillionsUsd: constructionCost }
+          : {}),
+        ...(maintenanceCost > 0
+          ? { megaprojectMaintenanceCostBillionsUsd: maintenanceCost }
+          : {}),
+        ...(reformCost > 0 ? { reformBribeCostBillionsUsd: reformCost } : {}),
+        taxEfficiencyDelta,
       },
       config,
       isPlayer ? { fiscalToleranceBonus: -difficultyPreset.riskPremiumDelta } : {},
@@ -915,11 +1685,50 @@ export function stepWorld(
         : {},
     );
 
-    let countryAfterElections = politics.country;
+    const politicsRange = [config.politics.minIndex, config.politics.maxIndex] as const;
+    const approvalMetrics: TrackedMetric[] = [
+      ...legislativeApprovalMetrics,
+      politics.governmentApproval,
+    ];
+    const stabilityMetrics: TrackedMetric[] = [
+      ...legislativeStabilityMetrics,
+      politics.socialStability,
+    ];
+    let countryAfterPolitics = politics.country;
+
+    // Efectos inmediatos acumulados de decisiones Capa 1 (aprobación/estabilidad).
+    const pendingApproval = pendingApprovalDelta[id] ?? 0;
+    if (pendingApproval !== 0) {
+      const deltaResult = applyPoliticsDelta(
+        countryAfterPolitics,
+        "governmentApproval",
+        pendingApproval,
+        "v2_decisions_approval",
+        "Decisiones de Capa 1 sobre aprobación",
+        config,
+      );
+      countryAfterPolitics = deltaResult.country;
+      if (deltaResult.metric !== undefined) approvalMetrics.push(deltaResult.metric);
+    }
+    const pendingStability = pendingStabilityDelta[id] ?? 0;
+    if (pendingStability !== 0) {
+      const deltaResult = applyPoliticsDelta(
+        countryAfterPolitics,
+        "socialStability",
+        pendingStability,
+        "v2_decisions_stability",
+        "Decisiones de Capa 1 sobre estabilidad",
+        config,
+      );
+      countryAfterPolitics = deltaResult.country;
+      if (deltaResult.metric !== undefined) stabilityMetrics.push(deltaResult.metric);
+    }
+
+    let countryAfterElections = countryAfterPolitics;
     if (baseParliament !== undefined && parliamentAfterLegislation !== undefined) {
       const recentScandal = flags.includes(LEGISLATIVE_CORRUPTION_ELECTION_FLAG);
       const elections = stepElections(
-        politics.country,
+        countryAfterPolitics,
         parliamentAfterLegislation,
         rng,
         config,
@@ -939,32 +1748,147 @@ export function stepWorld(
     finalEventFlags[id] = flags;
 
     const security = stepSecurity(countryAfterElections, config);
+
+    // 6. Política v2, Reformas Macro, Deriva/Guerra Civil, Crisis y Journal.
+    let countryAfterV2 = security.country;
+    let activePoliticsV2 = politicsV2ByCountry[id];
+    const discreteForCountry = discreteByCountry[id] ?? createInitialDiscretePolicies();
+
+    const politicsV2Operable =
+      activePoliticsV2 !== undefined && politicsV2OperableByCountry[id] !== false;
+    if (activePoliticsV2 !== undefined && politicsV2Operable) {
+      const politicsV2Step = stepPoliticsV2(
+        countryAfterV2,
+        activePoliticsV2,
+        discreteForCountry,
+        world.tick,
+        config,
+      );
+      countryAfterV2 = politicsV2Step.country;
+      activePoliticsV2 = politicsV2Step.politicsV2;
+      politicsV2ByCountry[id] = activePoliticsV2;
+      if (politicsV2Step.approval.drivers.length > 0) approvalMetrics.push(politicsV2Step.approval);
+      if (politicsV2Step.stability.drivers.length > 0) stabilityMetrics.push(politicsV2Step.stability);
+      if (politicsV2Step.electionOccurred && politicsV2Step.electionSummary !== undefined && isPlayer) {
+        extraInboxMessages.push(politicsV2Step.electionSummary.inboxMessage);
+      }
+      if (
+        activePoliticsV2.activeReform !== undefined &&
+        Object.hasOwn(macroReformCatalog, activePoliticsV2.activeReform.lawId)
+      ) {
+        const reformStep = stepMacroReform(
+          countryAfterV2,
+          activePoliticsV2,
+          world.tick,
+          v2Rng,
+          {
+            config,
+            catalog: macroReformCatalog,
+            cabinetV2: cabinetV2ByCountry[id] ?? {},
+            date: tickDate,
+          },
+        );
+        countryAfterV2 = reformStep.country;
+        activePoliticsV2 = reformStep.politicsV2;
+        politicsV2ByCountry[id] = activePoliticsV2;
+        if (reformStep.approvalMetric !== undefined) approvalMetrics.push(reformStep.approvalMetric);
+        if (reformStep.stabilityMetric !== undefined) stabilityMetrics.push(reformStep.stabilityMetric);
+        if (reformStep.message !== undefined && isPlayer) extraInboxMessages.push(reformStep.message);
+      }
+    }
+
+    let countryBeforeCrises = countryAfterV2;
+    let regimeResult: ReturnType<typeof stepRegimeAndCivilWar> | undefined;
+    const regimeNeedsStep =
+      activePoliticsV2 !== undefined &&
+      (activePoliticsV2.civilWarActive ||
+        pendingConsolidate[id] === true ||
+        pendingRestore[id] === true ||
+        activePoliticsV2.autocraticDrift > 0 ||
+        activePoliticsV2.regimeType !== "democracy" ||
+        Object.values(activePoliticsV2.enactedLaws).some((lawId) =>
+          AUTOCRATIC_LAW_IDS.has(lawId),
+        ));
+    if (activePoliticsV2 !== undefined && politicsV2Operable && regimeNeedsStep) {
+      regimeResult = stepRegimeAndCivilWar(
+        countryBeforeCrises,
+        activePoliticsV2,
+        world.tick,
+        {
+          config,
+          difficulty: isPlayer ? world.difficulty : "standard",
+          ...(pendingConsolidate[id] === true ? { consolidateRegimeTransition: true } : {}),
+          ...(pendingRestore[id] === true ? { rollbackAutocraticMeasures: true } : {}),
+        },
+      );
+      countryBeforeCrises = regimeResult.country;
+      activePoliticsV2 = regimeResult.politicsV2;
+      politicsV2ByCountry[id] = activePoliticsV2;
+      if (regimeResult.defeatState !== undefined) {
+        civilWarDefeatByCountry[id] = regimeResult.defeatState;
+      }
+    }
+
     const crises = stepCrises(
-      security.country,
+      countryBeforeCrises,
       config,
       isPlayer ? world.difficulty : "standard",
       { interestServiceBillions: fiscal.interestServiceBillions },
     );
     const journal = stepJournal(crises.country, config);
 
-    finalCountries[id] = journal.country;
-    const politicsRange = [config.politics.minIndex, config.politics.maxIndex] as const;
-    const approvalAfterPolitics = [
-      ...legislativeApprovalMetrics,
-      politics.governmentApproval,
-    ].reduce((merged, metric) => mergeCrisisMetric(merged, metric, politicsRange));
-    const stabilityAfterPolitics = [
-      ...legislativeStabilityMetrics,
-      politics.socialStability,
-    ].reduce((merged, metric) => mergeCrisisMetric(merged, metric, politicsRange));
+    const hasRegionsForCountry = hasRegionsByCountry[id] === true;
+    const hasDiscreteForCountry = hasDiscreteByCountry[id] === true;
+    const hasCabinetV2ForCountry = hasCabinetV2ByCountry[id] === true;
+    finalCountries[id] = {
+      ...journal.country,
+      ...(hasRegionsForCountry ? { regions: regionsByCountry[id] ?? [] } : {}),
+      ...(hasDiscreteForCountry ? { discretePolicies: discreteForCountry } : {}),
+      ...(activePoliticsV2 !== undefined ? { politicsV2: activePoliticsV2 } : {}),
+      ...(hasCabinetV2ForCountry ? { cabinetV2: cabinetV2ByCountry[id] ?? {} } : {}),
+    };
+
+    const approvalAfterPolitics = approvalMetrics.reduce((merged, metric) =>
+      mergeCrisisMetric(merged, metric, politicsRange),
+    );
+    const stabilityAfterPolitics = stabilityMetrics.reduce((merged, metric) =>
+      mergeCrisisMetric(merged, metric, politicsRange),
+    );
+    const gdpMetrics = [
+      stage.economy.gdpMetric,
+      ...(regimeResult !== undefined ? [regimeResult.metrics.gdp] : []),
+    ];
+    const gdpAfterRegime = gdpMetrics.reduce((merged, metric) => mergeCrisisMetric(merged, metric));
+    const investmentMetrics = [
+      stage.investmentClimate,
+      ...(regimeResult !== undefined ? [regimeResult.metrics.investmentClimate] : []),
+    ];
+    const investmentAfterRegime = investmentMetrics.reduce((merged, metric) =>
+      mergeCrisisMetric(merged, metric, [
+        config.investmentClimate.minIndex,
+        config.investmentClimate.maxIndex,
+      ]),
+    );
+    const securityAfterRegime =
+      regimeResult !== undefined
+        ? mergeCrisisMetric(security.securityMetric, regimeResult.metrics.securityIndex, [
+            config.security.minIndex,
+            config.security.maxIndex,
+          ])
+        : security.securityMetric;
+    const stabilityWithRegime =
+      regimeResult !== undefined
+        ? mergeCrisisMetric(stabilityAfterPolitics, regimeResult.metrics.socialStability, politicsRange)
+        : stabilityAfterPolitics;
+
     countryReports[id] = {
-      gdp: mergeCrisisMetric(stage.economy.gdpMetric, crises.metrics.gdp),
+      gdp: mergeCrisisMetric(gdpAfterRegime, crises.metrics.gdp),
       inflationRate: inflation.inflationMetric,
       unemploymentRate: stage.labor.unemploymentMetric,
       informalityRate: stage.labor.informalityMetric,
       debtToGdpRatio: fiscal.debtToGdpRatioMetric,
       investmentClimate: mergeCrisisMetric(
-        stage.investmentClimate,
+        investmentAfterRegime,
         crises.metrics.investmentClimate,
         [config.investmentClimate.minIndex, config.investmentClimate.maxIndex],
       ),
@@ -974,7 +1898,7 @@ export function stepWorld(
         politicsRange,
       ),
       socialStability: mergeCrisisMetric(
-        stabilityAfterPolitics,
+        stabilityWithRegime,
         crises.metrics.socialStability,
         politicsRange,
       ),
@@ -996,7 +1920,7 @@ export function stepWorld(
         crises.metrics.bondYield10y,
         [0, config.crises.maxBondYield],
       ),
-      securityIndex: security.securityMetric,
+      securityIndex: securityAfterRegime,
       crisisAlerts: crises.alerts,
       newlyCompletedJournalIds: journal.newlyCompletedEntries.map((entry) => entry.id),
     };
@@ -1110,18 +2034,40 @@ export function stepWorld(
   const month = isMonthEnd ? (world.month % monthsPerYear) + 1 : world.month;
   const year = isMonthEnd && world.month === monthsPerYear ? world.year + 1 : world.year;
 
-  const nextTick = world.tick + 1;
   const defeatWindow = getCrisisDefeatWindow(
     config,
     playerCountryId === undefined ? "standard" : world.difficulty,
   );
+  const playerFinalCountry =
+    playerCountryId === undefined ? undefined : finalCountries[playerCountryId];
+  const rawAcuteDefeat =
+    playerFinalCountry === undefined
+      ? undefined
+      : evaluateAcuteCrisisDefeat(
+          playerFinalCountry.crises,
+          nextTick,
+          config,
+          world.difficulty,
+        );
+  const acuteDefeat =
+    rawAcuteDefeat !== undefined &&
+    (rawAcuteDefeat.crisisType === "debt" || rawAcuteDefeat.crisisType === "social")
+      ? rawAcuteDefeat
+      : undefined;
+  const civilWarDefeat =
+    playerCountryId === undefined ? undefined : civilWarDefeatByCountry[playerCountryId];
+  const defeatOutcome = civilWarDefeat ?? acuteDefeat;
+  const milestoneTick = world.milestoneTick ?? config.gameStatus.milestoneTicks;
+  const endTick = world.endTick ?? DEFAULT_END_TICK;
   const gameStatus = resolveGameStatus(
     previousGameStatus,
-    playerCountryId === undefined ? undefined : finalCountries[playerCountryId],
+    playerFinalCountry,
     defeatWindow.activationWeeks,
     defeatWindow.defeatWeeks,
-    config.gameStatus.milestoneTicks,
+    milestoneTick,
+    endTick,
     nextTick,
+    defeatOutcome,
   );
 
   const mergedEventFlags: Record<CountryId, readonly string[]> = {};
@@ -1147,6 +2093,22 @@ export function stepWorld(
   const existingActiveModifiers =
     interactiveWorld.activeTemporaryModifiers ?? events.world.activeTemporaryModifiers;
 
+  const finalDiscretePolicies: Record<CountryId, DiscretePoliciesState> = {};
+  const finalPoliticsV2: Record<CountryId, PoliticsV2State> = {};
+  const finalCabinetV2: Record<CountryId, CabinetStateV2> = {};
+  for (const id of world.countryOrder) {
+    if (hasDiscreteByCountry[id] === true) {
+      finalDiscretePolicies[id] = discreteByCountry[id] ?? createInitialDiscretePolicies();
+    }
+    const politics = politicsV2ByCountry[id];
+    if (hasPoliticsV2ByCountry[id] === true && politics !== undefined) {
+      finalPoliticsV2[id] = politics;
+    }
+    if (hasCabinetV2ByCountry[id] === true) {
+      finalCabinetV2[id] = cabinetV2ByCountry[id] ?? {};
+    }
+  }
+
   const finalWorld: WorldState = {
     ...interactiveWorld,
     global,
@@ -1165,6 +2127,13 @@ export function stepWorld(
     month,
     week,
     gameStatus,
+    milestoneTick,
+    endTick,
+    ...(hasDiscreteByCountry !== undefined
+      ? { discretePolicies: finalDiscretePolicies }
+      : {}),
+    politicsV2: finalPoliticsV2,
+    cabinetV2: finalCabinetV2,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 
@@ -1183,7 +2152,12 @@ export function stepWorld(
     config,
   });
 
-  const combinedInbox = [...inbox.inbox, ...cabinetMemos, ...extraInboxMessages];
+  const combinedInbox = [
+    ...inbox.inbox,
+    ...cabinetMemos,
+    ...v2InboxMessages,
+    ...extraInboxMessages,
+  ];
   const boundedInbox = trimInboxPreservingPending(
     combinedInbox,
     finalWorld.pendingEvents,

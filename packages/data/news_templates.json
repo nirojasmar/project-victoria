@@ -290,6 +290,156 @@
       "severity": "warning",
       "cooldownWeeks": 6,
       "tags": ["contagio", "externo"]
+    },
+    {
+      "id": "minister_delegated_memo_finance",
+      "category": "minister",
+      "sender": "hacienda",
+      "title": "Memorando de cartera delegada — {date}",
+      "body": "Ministro de Hacienda: informe de gestión delegada de la semana {week}. Saldo fiscal en {value} mil millones de USD, deuda en {metric}% del PIB; se propone mantener la trayectoria hacia los objetivos de {policy}.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["delegación", "memorando", "hacienda"]
+    },
+    {
+      "id": "minister_delegated_memo_economy",
+      "category": "minister",
+      "sender": "economia",
+      "title": "Ministro de Economía: parte semanal de gestión",
+      "body": "La cartera económica informa que el crecimiento anual se sitúa en {value}% y el índice de clima de inversión en {metric}/100. Ajustes discretos aplicados esta semana: {policy}. Próxima revisión dentro de 24 semanas.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["delegación", "memorando", "economia"]
+    },
+    {
+      "id": "minister_delegated_memo_interior",
+      "category": "minister",
+      "sender": "interior_seguridad",
+      "title": "Memorando de Seguridad Interior — {region}",
+      "body": "Parte semanal de la cartera de Interior y Seguridad: índice de seguridad en {value}/100 y orden regional en {region} bajo seguimiento. Se recomienda sostener la presencia en el terreno durante {week} semanas.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["delegación", "memorando", "seguridad"]
+    },
+    {
+      "id": "minister_delegated_memo_trade",
+      "category": "minister",
+      "sender": "comercio",
+      "title": "Ministro de Comercio: informe de cartera",
+      "body": "La cartera de Comercio reporta exportaciones por {value} mil millones de USD hacia {partner}. La postura comercial vigente es {policy} y se vigila el impacto arancelario sobre {sector}.",
+      "severity": "info",
+      "cooldownWeeks": 4,
+      "tags": ["delegación", "memorando", "comercio"]
+    },
+    {
+      "id": "minister_resignation_letter",
+      "category": "minister",
+      "sender": "interior_seguridad",
+      "title": "Dimisión en el gabinete: carta del ministro",
+      "body": "El titular de la cartera presenta su renuncia por discrepancias con el rumbo de {policy}. El gabinete se reúne esta semana para designar reemplazo y calmar los mercados.",
+      "severity": "warning",
+      "cooldownWeeks": 24,
+      "tags": ["gabinete", "renuncia"]
+    },
+    {
+      "id": "news_megaproject_groundbreaking",
+      "category": "news",
+      "sender": "economia",
+      "title": "Inauguración: {policy} en {region}",
+      "body": "Se inaugura {policy} en {region} tras una inversión de {value} mil millones de USD. La obra eleva la infraestructura local y la confianza inversora de {country}.",
+      "severity": "info",
+      "cooldownWeeks": 12,
+      "tags": ["megaproyecto", "inauguración"]
+    },
+    {
+      "id": "news_megaproject_phase",
+      "category": "news",
+      "sender": "economia",
+      "title": "Avance de obra de {policy}: {value}%",
+      "body": "El megaproyecto {policy} en {region} alcanzó el {value}% de ejecución. El equipo de obra reporta un estado de fase estable y prevé nuevos hitos antes de {year}.",
+      "severity": "info",
+      "cooldownWeeks": 8,
+      "tags": ["megaproyecto", "obra"]
+    },
+    {
+      "id": "news_city_tier_upgrade",
+      "category": "journal",
+      "sender": "economia",
+      "title": "Ascenso urbano: {region} sube de Tier",
+      "body": "La región {region} asciende de Tier urbano tras sostener niveles de desarrollo privado e infraestructura. {country} suma nuevos espacios de inversión y mayor atractivo para {sector}.",
+      "severity": "info",
+      "cooldownWeeks": 12,
+      "tags": ["ciudad", "tier", "desarrollo"]
+    },
+    {
+      "id": "news_election_results",
+      "category": "news",
+      "sender": "prensa_internacional",
+      "title": "Resultado electoral en {country}",
+      "body": "Con el {value}% de los votos escrutados, las elecciones de {year} reconfiguran el parlamento de {country}. La coalición vencedora deberá definir sus promesas de mandato para el periodo {year}.",
+      "severity": "info",
+      "cooldownWeeks": 48,
+      "tags": ["elecciones", "parlamento"]
+    },
+    {
+      "id": "news_coalition_change",
+      "category": "news",
+      "sender": "prensa_internacional",
+      "title": "Cambio de coalición y nuevo rumbo para {country}",
+      "body": "Tras la cita electoral, {country} estrena coalición de gobierno. Analistas esperan cambios en {policy} y en la agenda de {sector} durante el próximo mandato.",
+      "severity": "warning",
+      "cooldownWeeks": 48,
+      "tags": ["coalición", "gobierno"]
+    },
+    {
+      "id": "foreign_impact_global_shock",
+      "category": "foreign_impact",
+      "sender": "prensa_internacional",
+      "title": "Shock global: {commodity} se mueve {value}%",
+      "body": "Los mercados internacionales reaccionan a un shock en {commodity}. El impacto se transmite a {country} vía comercio y financiamiento durante {week} semanas.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["shock", "global", "commodity"]
+    },
+    {
+      "id": "foreign_impact_contagion_chain",
+      "category": "foreign_impact",
+      "sender": "comercio",
+      "title": "Contagio de cadena de suministro desde {partner}",
+      "body": "Una disrupción logística en {partner} encarece insumos de {sector} para {country}. El impacto estimado en el comercio bilateral es de {value}%.",
+      "severity": "warning",
+      "cooldownWeeks": 8,
+      "tags": ["suministro", "contagio"]
+    },
+    {
+      "id": "crisis_autocratic_drift_alert",
+      "category": "crisis",
+      "sender": "interior_seguridad",
+      "title": "Alerta de deriva autocrática en {country}",
+      "body": "La concentración de poder acumulada eleva el riesgo institucional. La estabilidad social de {country} se sitúa en {value}/100; la oposición advierte de una escalada autoritaria si no se restablecen los contrapesos.",
+      "severity": "warning",
+      "cooldownWeeks": 12,
+      "tags": ["deriva", "institucional", "alerta"]
+    },
+    {
+      "id": "crisis_civil_war_countdown",
+      "category": "crisis",
+      "sender": "interior_seguridad",
+      "title": "Cuenta regresiva: crisis de guerra civil en {country}",
+      "body": "La inestabilidad ha superado el umbral crítico. Quedan {week} semanas para contener el conflicto interior antes de que {country} caiga en anarquía; se requieren concesiones, seguridad o un retroceso institucional urgente.",
+      "severity": "critical",
+      "cooldownWeeks": 4,
+      "tags": ["crisis", "guerra civil", "cuenta regresiva"]
+    },
+    {
+      "id": "crisis_economic_collapse_countdown",
+      "category": "crisis",
+      "sender": "hacienda",
+      "title": "Cuenta regresiva: colapso económico en {country}",
+      "body": "Reservas y confianza en mínimos. El país dispone de {week} semanas para estabilizar la economía antes de declarar el colapso; indicador crítico: {metric} en {value}.",
+      "severity": "critical",
+      "cooldownWeeks": 4,
+      "tags": ["crisis", "colapso", "cuenta regresiva"]
     }
   ]
 }

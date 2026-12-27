@@ -480,6 +480,8 @@ export interface MegaprojectCompletedEvent {
 
 export interface StepMegaprojectsContext extends MegaprojectStartContext {
   infrastructureMinister?: MinisterV2;
+  /** Multiplicador de velocidad aportado por el gabinete v2 (1 = neutral). */
+  megaprojectSpeedMultiplier?: number;
 }
 
 export interface StepMegaprojectsResult {
@@ -541,7 +543,14 @@ export function stepMegaprojects(
 
   const competence = minister?.competence ?? config.megaprojects.ministerNeutralCompetence;
   const progressFactor =
-    1 + (competence - config.megaprojects.ministerNeutralCompetence) * config.megaprojects.ministerSpeedBonusPerPoint;
+    context.megaprojectSpeedMultiplier !== undefined
+      ? assertFinite(
+          context.megaprojectSpeedMultiplier,
+          "stepMegaprojects.megaprojectSpeedMultiplier",
+        )
+      : 1 +
+        (competence - config.megaprojects.ministerNeutralCompetence) *
+          config.megaprojects.ministerSpeedBonusPerPoint;
 
   const integrity = minister?.integrity ?? 5;
   const integrityMultiplier =

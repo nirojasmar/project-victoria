@@ -530,6 +530,32 @@ describe("megaprojects — rasgo ideal, fases y señal de inauguración", () => 
     expect(regionById(fast.regions, "col_bogota").megaprojects[0]?.progressPct).toBeCloseTo(1.1, 6);
     expect(regionById(slow.regions, "col_bogota").megaprojects[0]?.progressPct).toBeCloseTo(0.9, 6);
   });
+
+  it("no duplica el bono de competencia cuando se pasa megaprojectSpeedMultiplier", () => {
+    const country = makeCountry();
+    const definition = simpleDefinition({ baseDurationWeeks: 100 });
+    const catalog = catalogWith(definition);
+    const started = startOrThrow(
+      country,
+      cloneRegions(),
+      { definitionId: definition.id, regionId: "col_bogota" },
+      context({ tick: 1, catalog }),
+      NO_SIGNALS,
+    );
+    const result = stepMegaprojects(
+      country,
+      started.regions,
+      stepContext({
+        tick: 2,
+        catalog,
+        infrastructureMinister: { ...minister(5, "technocrat"), competence: 5 },
+        megaprojectSpeedMultiplier: 0.9,
+      }),
+      createRng("no-double-count"),
+      NO_SIGNALS,
+    );
+    expect(regionById(result.regions, "col_bogota").megaprojects[0]?.progressPct).toBeCloseTo(0.9, 6);
+  });
 });
 
 describe("megaprojects — impacto fiscal durante obra y mantenimiento", () => {

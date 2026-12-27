@@ -1,7 +1,9 @@
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { DEFAULT_DIFFICULTY, type DifficultyLevel } from "../config/difficulty";
-import type { CabinetState } from "../schema/cabinet";
+import type { CabinetState, CabinetStateV2 } from "../schema/cabinet";
 import type { CountryProfile } from "../schema/countryProfile";
+import type { DiscretePoliciesState } from "../schema/discretePolicies";
+import type { PoliticsV2State } from "../schema/reforms";
 import type { ActiveBill, ParliamentState } from "../schema/politicsLaws";
 import type { CountryResourcesState } from "../schema/resources";
 import {
@@ -19,6 +21,7 @@ import {
   type GlobalMarketState,
   type SimulationMode,
   type WorldState,
+  DEFAULT_END_TICK,
 } from "../schema/worldState";
 import {
   createDefaultResourceCatalogMap,
@@ -26,6 +29,12 @@ import {
   type ResourceCatalogMap,
 } from "../systems/resources";
 import { applyActiveLawModifiers } from "../systems/legislation";
+import { createInitialCabinetV2FromPool } from "../systems/cabinetV2";
+import { createInitialDiscretePolicies } from "../systems/discretePolicies";
+import { createInitialPoliticsV2 } from "../systems/politicsV2";
+import { computeEnactedLawsSummary } from "../systems/reforms";
+import type { RegionRuntimeState } from "../schema/regions";
+import { createInitialRegions } from "../systems/regions";
 import { buildInitialBilateralTradeMatrix } from "../systems/worldTradeInit";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "./initState";
 import { assertFinite } from "./math";
@@ -38,6 +47,10 @@ export interface WorldInitOptions {
   playerCountryId?: CountryId;
   /** Catálogo de recursos para inicializar los estados productivos. */
   resourceCatalog?: ResourceCatalogMap;
+  /** Tick del hito de 10 años; por defecto `config.gameStatus.milestoneTicks`. */
+  milestoneTick?: number;
+  /** Tick de cierre de era 2200; por defecto 9600. */
+  endTick?: number;
 }
 
 const EMPTY_SECTOR_GDP: SectorGdpBillions = {
@@ -227,9 +240,21 @@ export function createInitialWorldState(
     resourcePrices: createDefaultResourcePriceMap(),
   };
 
+  const milestoneTick = options?.milestoneTick ?? config.gameStatus.milestoneTicks;
+  const endTick = options?.endTick ?? DEFAULT_END_TICK;
+  if (!Number.isInteger(milestoneTick) || milestoneTick <= 0) {
+    throw new RangeError(`WorldInitOptions.milestoneTick inválido: ${milestoneTick}`);
+  }
+  if (!Number.isInteger(endTick) || endTick <= 0) {
+    throw new RangeError(`WorldInitOptions.endTick inválido: ${endTick}`);
+  }
+
   const aiMemory: WorldState["aiMemory"] = {};
   const eventFlags: WorldState["eventFlags"] = {};
   const resources: Record<CountryId, CountryResourcesState> = {};
+  const discretePolicies: Record<CountryId, DiscretePoliciesState> = {};
+  const politicsV2: Record<CountryId, PoliticsV2State> = {};
+  const cabinetV2: Record<CountryId, CabinetStateV2> = {};
   const parliament: Record<CountryId, ParliamentState> = {};
   const activeBill: Partial<Record<CountryId, ActiveBill>> = {};
   const cabinet: Record<CountryId, CabinetState> = {};
@@ -263,8 +288,39 @@ export function createInitialWorldState(
       })),
       activeLaws,
     };
+    const discrete = createInitialDiscretePolicies(profile);
+    discretePolicies[id] = discrete;
+    const regions: RegionRuntimeState[] = profile.playable
+      ? createInitialRegions(profile)
+      : [];
+    const politics = createInitialPoliticsV2(profile, runtimeCountry, config);
+    politicsV2[id] = politics;
+    const cabinetV2State = createInitialCabinetV2FromPool(profile.cabinetPool ?? []);
+    cabinetV2[id] = cabinetV2State;
     if (runtimeCountry !== undefined) {
-      countries[id] = applyActiveLawModifiers(runtimeCountry, activeLaws);
+      let nextCountry = applyActiveLawModifiers(runtimeCountry, activeLaws);
+      // Efectos estructurales de las leyes macro ya vigentes al inicio de la era.
+      const summary = computeEnactedLawsSummary(politics.enactedLaws);
+      const macroModifiers = summary.laws.map((law) => ({
+        id: `macro_reform:${law.id}`,
+        name: law.name,
+        description: law.description,
+        severity: 1,
+        effects: { ...law.effects },
+        isRemovable: false,
+      }));
+      const existingModifiers = nextCountry.structuralModifiers.filter(
+        (modifier) => !macroModifiers.some((macro) => macro.id === modifier.id),
+      );
+      nextCountry = {
+        ...nextCountry,
+        regions,
+        discretePolicies: discrete,
+        politicsV2: politics,
+        cabinetV2: cabinetV2State,
+        structuralModifiers: [...existingModifiers, ...macroModifiers],
+      };
+      countries[id] = nextCountry;
     }
     cabinet[id] = {};
   });
@@ -291,11 +347,16 @@ export function createInitialWorldState(
     scheduledChainEvents: [],
     inbox: [],
     inboxCooldowns: {},
-    gameStatus: { status: "playing" },
+    gameStatus: { status: "playing", milestoneTick, endTick },
+    milestoneTick,
+    endTick,
     resources,
     parliament,
     activeBill,
     cabinet,
+    discretePolicies,
+    politicsV2,
+    cabinetV2,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 }

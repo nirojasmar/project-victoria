@@ -1,23 +1,48 @@
 import {
   RAW_COUNTRY_PROFILES,
   RAW_DYNAMIC_EVENTS,
+  RAW_EVENTS_2000_ERA1,
   RAW_EVENTS_2022_2026,
   RAW_NEWS_TEMPLATES,
 } from "@victoria/data";
 import {
   applyCabinetAction,
+  applyDiscretePolicyPatch,
   applyLegislativeAction,
+  appointMinisterV2,
+  bribeForReform,
+  BudgetBlockIdSchema,
+  BudgetLevelSchema,
+  cancelMegaproject,
+  clamp,
+  consolidateAutocracy,
   CountryProfileSchema,
+  createDefaultMacroReformCatalog,
+  createDefaultMegaprojectCatalog,
   createDefaultMinistersPool,
   createDefaultReformCatalog,
+  dismissMinisterV2,
+  DiscretePolicyPatchSchema,
   DynamicEventCatalogSchema,
+  isCabinetPortfolioId,
+  MegaprojectIdSchema,
   NewsTemplateCatalogSchema,
+  offerReformConcession,
+  restoreDemocracy,
+  setMinisterDelegationV2,
+  setMinisterMandateV2,
+  startMacroReform,
+  startMegaproject,
+  stepInteractiveEvents,
+  withdrawMacroReform,
   WorldEventCatalogSchema,
   appendWorldHistoryPoint,
   createInitialWorldState,
   createRng,
   createWorldHistorySeries,
   DEFAULT_DIFFICULTY,
+  DEFAULT_ENACTED_LAWS,
+  ENGINE_CONFIG,
   isCabinetAction,
   isDifficultyLevel,
   isLegislativeAction,
@@ -27,8 +52,12 @@ import {
   computeCabinetPassives,
   stepWorld,
   type ActiveTemporaryModifier,
+  type CabinetPortfolioId,
+  type CabinetStateV2,
+  type DiscretePoliciesState,
   type DynamicEventCatalog,
   type NewsTemplateCatalog,
+  type PoliticsV2State,
   type Rng,
   type WorldDecisions,
   type WorldEventCatalog,
@@ -40,16 +69,27 @@ import { isCausalLog, isWorldState } from "../persistence/saveSchema";
 import {
   CAUSAL_LOG_MONTHS,
   isSimulationRequest,
+  type AppointMinisterPayload,
   type ApplyCabinetActionPayload,
+  type ApplyDiscretePolicyPayload,
   type ApplyLegislativeActionPayload,
+  type CancelMegaprojectPayload,
+  type DismissMinisterPayload,
   type InitWorldPayload,
   type MarkInboxReadPayload,
+  type ReformActionPayload,
+  type ResolveEventPayload,
+  type SetMinisterDelegationPayload,
+  type SetMinisterMandatePayload,
   type SimulationErrorCode,
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSavePayload,
   type SimulationStatePayload,
+  type StartMegaprojectPayload,
+  type StartReformPayload,
   type StepMonthsPayload,
+  type StepWeeksPayload,
 } from "./protocol";
 
 /** Perfiles validados una sola vez al cargar el módulo del worker. */
@@ -61,12 +101,66 @@ const COUNTRY_PROFILES = Object.freeze(
 const EVENT_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026);
 
 /** Eventos interactivos y plantillas del Buzón, validados una sola vez. */
-const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog =
-  DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog = DynamicEventCatalogSchema.parse({
+  description: RAW_DYNAMIC_EVENTS.description,
+  events: [...RAW_DYNAMIC_EVENTS.events, ...RAW_EVENTS_2000_ERA1.events],
+});
 const NEWS_TEMPLATE_CATALOG: NewsTemplateCatalog =
   NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
 const REFORM_CATALOG = createDefaultReformCatalog();
 const MINISTERS_POOL = createDefaultMinistersPool();
+const PROFILE_BY_ID = new Map(COUNTRY_PROFILES.map((profile) => [profile.id, profile]));
+
+function applyPartyAffinityDeltas(
+  politics: PoliticsV2State,
+  deltas: readonly { partyId: string; delta: number }[],
+): PoliticsV2State {
+  if (deltas.length === 0) return politics;
+  const totals = new Map<string, number>();
+  for (const entry of deltas) {
+    totals.set(entry.partyId, (totals.get(entry.partyId) ?? 0) + entry.delta);
+  }
+  return {
+    ...politics,
+    parties: politics.parties.map((party) => {
+      const delta = totals.get(party.id) ?? 0;
+      return delta === 0
+        ? party
+        : { ...party, affinity: clamp(party.affinity + delta, 0, 100) };
+    }),
+  };
+}
+
+function applyFiscalCost(country: WorldState["countries"][string], cost: number) {
+  if (!(cost > 0)) return country;
+  const newDebt = Math.max(0, country.fiscal.debtBillionsUsd + cost);
+  const gdp = country.economy.gdpBillionsUsd;
+  return {
+    ...country,
+    fiscal: {
+      ...country.fiscal,
+      debtBillionsUsd: newDebt,
+      debtToGdpRatio: gdp > 0 ? newDebt / gdp : country.fiscal.debtToGdpRatio,
+    },
+    lastFiscalBalanceBillions: country.lastFiscalBalanceBillions - cost,
+  };
+}
+
+function applyIndexDelta(
+  country: WorldState["countries"][string],
+  field: "governmentApproval" | "socialStability",
+  delta: number,
+) {
+  if (delta === 0) return country;
+  const range = [ENGINE_CONFIG.politics.minIndex, ENGINE_CONFIG.politics.maxIndex] as const;
+  return {
+    ...country,
+    politics: {
+      ...country.politics,
+      [field]: clamp(country.politics[field] + delta, range[0], range[1]),
+    },
+  };
+}
 
 /** Error controlado que el worker traduce a una respuesta `ERROR`. */
 export class SimulationSessionError extends Error {
@@ -289,34 +383,42 @@ export class SimulationSession {
   }
 
   stepMonths(payload: StepMonthsPayload): SimulationStatePayload {
+    return this.stepAdvance(payload, "STEP_MONTHS");
+  }
+
+  stepWeeks(payload: StepWeeksPayload): SimulationStatePayload {
+    return this.stepAdvance(payload, "STEP_WEEKS");
+  }
+
+  private stepAdvance(payload: StepMonthsPayload, label: string): SimulationStatePayload {
     const active = this.requireActive();
     if (!isRecord(payload) || !Number.isInteger(payload.count) || payload.count <= 0) {
-      throw invalid("STEP_MONTHS.count debe ser un entero ≥ 1");
+      throw invalid(`${label}.count debe ser un entero ≥ 1`);
     }
     if (payload.playerDecisions !== undefined && !isRecord(payload.playerDecisions)) {
-      throw invalid("STEP_MONTHS.playerDecisions debe ser un objeto");
+      throw invalid(`${label}.playerDecisions debe ser un objeto`);
     }
     if (
       payload.eventChoices !== undefined &&
       (!isRecord(payload.eventChoices) ||
         Object.values(payload.eventChoices).some((value) => typeof value !== "string"))
     ) {
-      throw invalid("STEP_MONTHS.eventChoices debe ser un objeto de textos");
+      throw invalid(`${label}.eventChoices debe ser un objeto de textos`);
     }
 
     const playerDecisions = payload.playerDecisions ?? {};
     for (const [countryId, decision] of Object.entries(playerDecisions)) {
       if (!isRecord(decision)) {
-        throw invalid(`STEP_MONTHS.playerDecisions.${countryId} debe ser un objeto`);
+        throw invalid(`${label}.playerDecisions.${countryId} debe ser un objeto`);
       }
       assertValidActionArray(
         decision.cabinetActions,
-        `STEP_MONTHS.playerDecisions.${countryId}.cabinetActions`,
+        `${label}.playerDecisions.${countryId}.cabinetActions`,
         isCabinetAction,
       );
       assertValidActionArray(
         decision.legislativeActions,
-        `STEP_MONTHS.playerDecisions.${countryId}.legislativeActions`,
+        `${label}.playerDecisions.${countryId}.legislativeActions`,
         isLegislativeAction,
       );
     }
@@ -483,13 +585,503 @@ export class SimulationSession {
     return toStatePayload(active);
   }
 
+  applyDiscretePolicy(payload: ApplyDiscretePolicyPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload)) throw invalid("APPLY_DISCRETE_POLICY requiere un payload");
+    const parsed = DiscretePolicyPatchSchema.safeParse(payload.patch);
+    if (!parsed.success) throw invalid("APPLY_DISCRETE_POLICY.patch no es un parche válido");
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    const discrete =
+      countryId !== undefined
+        ? active.world.discretePolicies?.[countryId] ?? country?.discretePolicies
+        : undefined;
+    if (countryId === undefined || country === undefined || discrete === undefined) {
+      throw invalid("No hay país jugador con palancas discretas inicializadas");
+    }
+    const politics = active.world.politicsV2?.[countryId] ?? country.politicsV2;
+    const enacted = politics?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+    const result = applyDiscretePolicyPatch(
+      country,
+      discrete,
+      enacted,
+      parsed.data,
+      {
+        tick: active.world.tick,
+        ...(politics !== undefined ? { parties: politics.parties } : {}),
+      },
+      ENGINE_CONFIG,
+    );
+    if (result.appliedLevers.length === 0) {
+      const detail = result.blockedLevers
+        .map((entry) => `${entry.lever}:${entry.reason}`)
+        .join(", ");
+      throw invalid(`Cambio de política rechazado: ${detail || "sin cambios"}`);
+    }
+    let nextCountry = applyIndexDelta(
+      country,
+      "governmentApproval",
+      result.approvalImmediateDelta,
+    );
+    let nextPolitics = politics;
+    if (politics !== undefined && result.partyAffinityDeltas.length > 0) {
+      nextPolitics = applyPartyAffinityDeltas(politics, result.partyAffinityDeltas);
+    }
+    nextCountry = {
+      ...nextCountry,
+      economy: { ...nextCountry.economy, centralBankRate: result.resolved.centralBankRate },
+      fiscal: {
+        ...nextCountry.fiscal,
+        taxRates: { ...result.resolved.taxRates },
+        budgetPctGdp: { ...result.resolved.budgetPctGdp },
+      },
+      trade: { ...nextCountry.trade, avgTariffRate: result.resolved.avgTariffRate },
+      discretePolicies: result.state,
+      ...(nextPolitics !== undefined ? { politicsV2: nextPolitics } : {}),
+    };
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+      eventFlags: {
+        ...active.world.eventFlags,
+        [countryId]: (active.world.eventFlags[countryId] ?? []).filter(
+          (flag) => !flag.startsWith("legacy_override:"),
+        ),
+      },
+      discretePolicies: {
+        ...(active.world.discretePolicies ?? {}),
+        [countryId]: result.state,
+      },
+      ...(nextPolitics !== undefined
+        ? {
+            politicsV2: {
+              ...(active.world.politicsV2 ?? {}),
+              [countryId]: nextPolitics,
+            },
+          }
+        : {}),
+    };
+    return toStatePayload(active);
+  }
+
+  startMegaproject(payload: StartMegaprojectPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      typeof payload.regionId !== "string" ||
+      payload.regionId.length === 0 ||
+      !MegaprojectIdSchema.safeParse(payload.definitionId).success
+    ) {
+      throw invalid("START_MEGAPROJECT requiere regionId y definitionId válidos");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined || country.regions === undefined) {
+      throw invalid("No hay país jugador con regiones inicializadas");
+    }
+    const discrete =
+      active.world.discretePolicies?.[countryId] ?? country.discretePolicies;
+    const enacted = (active.world.politicsV2?.[countryId] ?? country.politicsV2)?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+    const result = startMegaproject(
+      country,
+      country.regions,
+      { regionId: payload.regionId, definitionId: payload.definitionId },
+      {
+        tick: active.world.tick,
+        ...(discrete !== undefined ? { discretePolicies: discrete } : {}),
+        enactedLaws: enacted,
+        catalog: createDefaultMegaprojectCatalog(),
+      },
+      ENGINE_CONFIG,
+    );
+    if (!result.ok) throw invalid(`Megaproyecto rechazado: ${result.message}`);
+    const nextCountry = applyFiscalCost(
+      { ...country, regions: result.regions },
+      result.upfrontCostBillions,
+    );
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+    };
+    return toStatePayload(active);
+  }
+
+  cancelMegaproject(payload: CancelMegaprojectPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      typeof payload.regionId !== "string" ||
+      payload.regionId.length === 0 ||
+      typeof payload.instanceId !== "string" ||
+      payload.instanceId.length === 0
+    ) {
+      throw invalid("CANCEL_MEGAPROJECT requiere regionId e instanceId");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined || country.regions === undefined) {
+      throw invalid("No hay país jugador con regiones inicializadas");
+    }
+    const region = country.regions.find((candidate) => candidate.id === payload.regionId);
+    if (region === undefined) throw invalid(`Región desconocida: "${payload.regionId}"`);
+    const result = cancelMegaproject(country.regions, payload.instanceId, ENGINE_CONFIG);
+    if (!result.cancelled) throw invalid(`No se pudo cancelar el megaproyecto "${payload.instanceId}"`);
+    const nextCountry = applyIndexDelta(
+      { ...country, regions: result.regions },
+      "governmentApproval",
+      -result.approvalPenalty,
+    );
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+    };
+    return toStatePayload(active);
+  }
+
+  startReform(payload: StartReformPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload) || typeof payload.lawId !== "string" || payload.lawId.length === 0) {
+      throw invalid("START_REFORM requiere lawId");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    const politics = countryId !== undefined
+      ? active.world.politicsV2?.[countryId] ?? country?.politicsV2
+      : undefined;
+    if (countryId === undefined || country === undefined || politics === undefined) {
+      throw invalid("No hay país jugador con política v2 inicializada");
+    }
+    const result = startMacroReform(
+      politics,
+      payload.lawId,
+      active.world.tick,
+      createDefaultMacroReformCatalog(),
+      ENGINE_CONFIG,
+    );
+    if (!result.applied) {
+      throw invalid(`Reforma rechazada: ${result.reason ?? "desconocida"}`);
+    }
+    this.commitPoliticsV2(active, countryId, result.politicsV2);
+    return toStatePayload(active);
+  }
+
+  reformAction(payload: ReformActionPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload) || !isRecord(payload.action) || typeof payload.action.type !== "string") {
+      throw invalid("REFORM_ACTION requiere una acción válida");
+    }
+    const action = payload.action;
+    const countryId = active.world.playerCountryId;
+    let country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    const politics = countryId !== undefined
+      ? active.world.politicsV2?.[countryId] ?? country?.politicsV2
+      : undefined;
+    if (countryId === undefined || country === undefined || politics === undefined) {
+      throw invalid("No hay país jugador con reforma macro disponible");
+    }
+    if (action.type === "concession") {
+      if (
+        typeof action.partyId !== "string" ||
+        !BudgetBlockIdSchema.safeParse(action.budgetBlock).success ||
+        !BudgetLevelSchema.safeParse(action.minBudgetLevel).success
+      ) {
+        throw invalid("REFORM_ACTION concesión malformada");
+      }
+      const result = offerReformConcession(
+        politics,
+        action.partyId,
+        action.budgetBlock,
+        action.minBudgetLevel,
+        active.world.tick,
+        ENGINE_CONFIG,
+      );
+      if (!result.applied) throw invalid(`Concesión rechazada: ${result.reason ?? "desconocida"}`);
+      this.commitPoliticsV2(active, countryId, result.politicsV2);
+      return toStatePayload(active);
+    }
+    if (action.type === "bribe") {
+      const hasDigitalStatePlatform = (country.regions ?? []).some((region) =>
+        region.megaprojects.some(
+          (project) =>
+            project.definitionId === "digital_state_platform" && project.phase === "completed",
+        ),
+      );
+      const cabinet = active.world.cabinetV2?.[countryId] ?? country.cabinetV2;
+      const countryForBribe =
+        cabinet !== undefined ? { ...country, cabinetV2: cabinet } : country;
+      const result = bribeForReform(politics, countryForBribe, active.world.tick, ENGINE_CONFIG, {
+        hasDigitalStatePlatform,
+      });
+      if (!result.applied) throw invalid(`Soborno rechazado: ${result.reason ?? "desconocida"}`);
+      country = applyFiscalCost(country, result.fiscalCostBillionsUsd ?? 0);
+      active.world = {
+        ...active.world,
+        countries: { ...active.world.countries, [countryId]: country },
+      };
+      this.commitPoliticsV2(active, countryId, result.politicsV2);
+      return toStatePayload(active);
+    }
+    if (action.type === "withdraw") {
+      const result = withdrawMacroReform(politics, ENGINE_CONFIG);
+      if (!result.applied) throw invalid(`Retirada rechazada: ${result.reason ?? "desconocida"}`);
+      const nextCountry = applyIndexDelta(
+        country,
+        "governmentApproval",
+        -(result.approvalPenalty ?? 0),
+      );
+      active.world = {
+        ...active.world,
+        countries: { ...active.world.countries, [countryId]: nextCountry },
+      };
+      this.commitPoliticsV2(active, countryId, result.politicsV2);
+      return toStatePayload(active);
+    }
+    throw invalid("REFORM_ACTION desconocida");
+  }
+
+  appointMinister(payload: AppointMinisterPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      !isCabinetPortfolioId(payload.portfolio) ||
+      typeof payload.ministerId !== "string" ||
+      payload.ministerId.length === 0 ||
+      (payload.mandate !== undefined && typeof payload.mandate !== "string") ||
+      (payload.delegated !== undefined && typeof payload.delegated !== "boolean")
+    ) {
+      throw invalid("APPOINT_MINISTER requiere portfolio y ministerId válidos");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const pool = PROFILE_BY_ID.get(countryId)?.cabinetPool ?? [];
+    const cabinet = active.world.cabinetV2?.[countryId] ?? country.cabinetV2 ?? {};
+    const result = appointMinisterV2(cabinet, payload.portfolio, payload.ministerId, pool, {
+      ...(payload.mandate !== undefined ? { mandate: payload.mandate } : {}),
+      ...(payload.delegated !== undefined ? { delegated: payload.delegated } : {}),
+    });
+    if (!result.applied) throw invalid(`Nombramiento rechazado: ${result.reason ?? "desconocido"}`);
+    this.commitCabinetV2(active, countryId, result.cabinet);
+    return toStatePayload(active);
+  }
+
+  dismissMinister(payload: DismissMinisterPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload) || !isCabinetPortfolioId(payload.portfolio)) {
+      throw invalid("DISMISS_MINISTER requiere un portfolio válido");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const politics = active.world.politicsV2?.[countryId] ?? country.politicsV2;
+    const cabinet = active.world.cabinetV2?.[countryId] ?? country.cabinetV2 ?? {};
+    const result = dismissMinisterV2(cabinet, payload.portfolio, politics, ENGINE_CONFIG);
+    if (!result.applied) throw invalid(`Destitución rechazada: ${result.reason ?? "desconocida"}`);
+    let nextCountry = applyIndexDelta(country, "governmentApproval", result.approvalDelta);
+    let nextPolitics = politics;
+    if (
+      politics !== undefined &&
+      result.partyId !== undefined &&
+      result.partyAffinityDelta !== 0
+    ) {
+      nextPolitics = applyPartyAffinityDeltas(politics, [
+        { partyId: result.partyId, delta: result.partyAffinityDelta },
+      ]);
+    }
+    nextCountry = {
+      ...nextCountry,
+      cabinetV2: result.cabinet,
+      ...(nextPolitics !== undefined ? { politicsV2: nextPolitics } : {}),
+    };
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+      cabinetV2: { ...(active.world.cabinetV2 ?? {}), [countryId]: result.cabinet },
+      ...(nextPolitics !== undefined
+        ? { politicsV2: { ...(active.world.politicsV2 ?? {}), [countryId]: nextPolitics } }
+        : {}),
+    };
+    return toStatePayload(active);
+  }
+
+  setMinisterMandate(payload: SetMinisterMandatePayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      !isCabinetPortfolioId(payload.portfolio) ||
+      typeof payload.mandate !== "string"
+    ) {
+      throw invalid("SET_MINISTER_MANDATE requiere portfolio y mandate válidos");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const cabinet = active.world.cabinetV2?.[countryId] ?? country.cabinetV2 ?? {};
+    const result = setMinisterMandateV2(cabinet, payload.portfolio, payload.mandate);
+    if (!result.applied) throw invalid(`Mandato rechazado: ${result.reason ?? "desconocido"}`);
+    this.commitCabinetV2(active, countryId, result.cabinet);
+    return toStatePayload(active);
+  }
+
+  setMinisterDelegation(payload: SetMinisterDelegationPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      !isCabinetPortfolioId(payload.portfolio) ||
+      typeof payload.delegated !== "boolean"
+    ) {
+      throw invalid("SET_MINISTER_DELEGATION requiere portfolio y delegated booleano");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const cabinet = active.world.cabinetV2?.[countryId] ?? country.cabinetV2 ?? {};
+    const result = setMinisterDelegationV2(cabinet, payload.portfolio, payload.delegated);
+    if (!result.applied) throw invalid(`Delegación rechazada: ${result.reason ?? "desconocida"}`);
+    this.commitCabinetV2(active, countryId, result.cabinet);
+    return toStatePayload(active);
+  }
+
+  consolidateRegime(payload: unknown): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload)) throw invalid("CONSOLIDATE_REGIME requiere un payload");
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    const politics = countryId !== undefined
+      ? active.world.politicsV2?.[countryId] ?? country?.politicsV2
+      : undefined;
+    if (countryId === undefined || country === undefined || politics === undefined) {
+      throw invalid("No hay país jugador con política v2 inicializada");
+    }
+    const result = consolidateAutocracy(country, politics, active.world.tick, {
+      config: ENGINE_CONFIG,
+      difficulty: active.world.difficulty,
+    });
+    if (result.consolidationBlocked) {
+      throw invalid("La deriva autocrática es insuficiente para consolidar el régimen");
+    }
+    let nextCountry = {
+      ...result.country,
+      politicsV2: result.politicsV2,
+    };
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+      politicsV2: { ...(active.world.politicsV2 ?? {}), [countryId]: result.politicsV2 },
+    };
+    return toStatePayload(active);
+  }
+
+  rollbackAutocraticMeasures(payload: unknown): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload)) throw invalid("ROLLBACK_AUTOCRATIC_MEASURES requiere un payload");
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    const politics = countryId !== undefined
+      ? active.world.politicsV2?.[countryId] ?? country?.politicsV2
+      : undefined;
+    if (countryId === undefined || country === undefined || politics === undefined) {
+      throw invalid("No hay país jugador con política v2 inicializada");
+    }
+    const result = restoreDemocracy(country, politics, active.world.tick, {
+      config: ENGINE_CONFIG,
+      difficulty: active.world.difficulty,
+    });
+    const nextCountry = { ...result.country, politicsV2: result.politicsV2 };
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+      politicsV2: { ...(active.world.politicsV2 ?? {}), [countryId]: result.politicsV2 },
+    };
+    return toStatePayload(active);
+  }
+
+  resolveEvent(payload: ResolveEventPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      typeof payload.instanceId !== "string" ||
+      payload.instanceId.length === 0 ||
+      typeof payload.optionId !== "string" ||
+      payload.optionId.length === 0
+    ) {
+      throw invalid("RESOLVE_EVENT requiere instanceId y optionId");
+    }
+    const pending = active.world.pendingEvents.find(
+      (event) => event.instanceId === payload.instanceId,
+    );
+    if (pending === undefined) {
+      throw invalid(`Evento pendiente desconocido: "${payload.instanceId}"`);
+    }
+    if (!pending.options.some((option) => option.id === payload.optionId)) {
+      throw invalid(`Opción desconocida para el evento "${payload.instanceId}"`);
+    }
+    const resolved = stepInteractiveEvents(
+      active.world,
+      {
+        eventChoices: { [payload.instanceId]: payload.optionId },
+        ...(active.world.playerCountryId !== undefined
+          ? { playerCountryId: active.world.playerCountryId }
+          : {}),
+        config: ENGINE_CONFIG,
+      },
+      active.rng,
+    );
+    active.world = resolved.world;
+    return toStatePayload(active);
+  }
+
+  private commitPoliticsV2(
+    active: ActiveSimulation,
+    countryId: string,
+    politics: PoliticsV2State,
+  ): void {
+    const country = active.world.countries[countryId];
+    if (country === undefined) return;
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: { ...country, politicsV2: politics } },
+      politicsV2: { ...(active.world.politicsV2 ?? {}), [countryId]: politics },
+    };
+  }
+
+  private commitCabinetV2(
+    active: ActiveSimulation,
+    countryId: string,
+    cabinet: CabinetStateV2,
+  ): void {
+    const country = active.world.countries[countryId];
+    if (country === undefined) return;
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: { ...country, cabinetV2: cabinet } },
+      cabinetV2: { ...(active.world.cabinetV2 ?? {}), [countryId]: cabinet },
+    };
+  }
+
   continueAfterMilestone(): SimulationStatePayload {
     const active = this.requireActive();
     if (active.world.gameStatus.status !== "milestone_reached") {
       throw invalid("CONTINUE_GAME solo está disponible tras alcanzar el hito");
     }
     // Semana 480 ya quedó atrás: el hito no vuelve a dispararse.
-    active.world = { ...active.world, gameStatus: { status: "playing" } };
+    const { milestoneTick, endTick } = active.world;
+    active.world = {
+      ...active.world,
+      gameStatus: {
+        status: "playing",
+        ...(milestoneTick !== undefined ? { milestoneTick } : {}),
+        ...(endTick !== undefined ? { endTick } : {}),
+      },
+    };
     return toStatePayload(active);
   }
 
@@ -579,6 +1171,84 @@ export function handleSimulationRequest(
           requestId: request.requestId,
           payload: session.applyCabinetAction(request.payload),
         };
+      case "STEP_WEEKS":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.stepWeeks(request.payload),
+        };
+      case "APPLY_DISCRETE_POLICY":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.applyDiscretePolicy(request.payload),
+        };
+      case "START_MEGAPROJECT":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.startMegaproject(request.payload),
+        };
+      case "CANCEL_MEGAPROJECT":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.cancelMegaproject(request.payload),
+        };
+      case "START_REFORM":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.startReform(request.payload),
+        };
+      case "REFORM_ACTION":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.reformAction(request.payload),
+        };
+      case "APPOINT_MINISTER":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.appointMinister(request.payload),
+        };
+      case "DISMISS_MINISTER":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.dismissMinister(request.payload),
+        };
+      case "SET_MINISTER_MANDATE":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.setMinisterMandate(request.payload),
+        };
+      case "SET_MINISTER_DELEGATION":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.setMinisterDelegation(request.payload),
+        };
+      case "CONSOLIDATE_REGIME":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.consolidateRegime(request.payload),
+        };
+      case "ROLLBACK_AUTOCRATIC_MEASURES":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.rollbackAutocraticMeasures(request.payload),
+        };
+      case "RESOLVE_EVENT":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.resolveEvent(request.payload),
+        };
       case "GET_SAVE_SNAPSHOT":
         return {
           type: "SAVE_SNAPSHOT",
@@ -589,6 +1259,7 @@ export function handleSimulationRequest(
   } catch (error) {
     return toErrorResponse(requestId, error);
   }
+  return toErrorResponse(requestId, invalid("Tipo de petición no soportado"));
 }
 
 /** Tipo de petición aceptado por el handler, reexportado para el worker. */

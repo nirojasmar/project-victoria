@@ -1067,6 +1067,19 @@ describe("decideDiscreteAiPolicies — transiciones discretas y razones", () => 
     expect(cut.patch.budgetLevels?.welfare).toBe("maintenance");
     expect(cut.reasons.some((reason) => /Bienestar y Salud/i.test(reason))).toBe(true);
   });
+
+  it("no introduce violaciones ideológicas del gobierno vigente", () => {
+    const stress = withMacro(
+      attachDiscrete(atTick(world, 0), "DEU", {
+        budgetLevels: { welfare: "maintenance" },
+      }),
+      "DEU",
+      { ...DEADBAND, debt: 0.95, fiscalBalanceShare: -0.03 },
+    );
+    const result = decideDiscreteAiPolicies(stress, "DEU");
+    expect(result.patch.budgetLevels?.welfare).toBeUndefined();
+    expect(result.nextDiscretePolicies.budgetLevels.welfare).toBe("maintenance");
+  });
 });
 
 describe("decideDiscreteAiPolicies — cooldowns y anti-oscilación", () => {

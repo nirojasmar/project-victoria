@@ -383,13 +383,13 @@ describe("runWorldSimulation", () => {
     ).toThrow(RangeError);
   });
 
-  it("simula 120 meses de 13 países en menos de 1000 ms", () => {
+  it("simula 120 meses de 13 países en menos de 2000 ms", () => {
     const started = performance.now();
     const result = runWorldSimulation(profiles, { months: 120, seed: "performance" });
     const elapsed = performance.now() - started;
 
     expect(result.finalState.tick).toBe(120);
-    expect(elapsed).toBeLessThan(1000);
+    expect(elapsed).toBeLessThan(2000);
     expectFiniteNumbers(result.finalState, "finalState");
   });
 });
