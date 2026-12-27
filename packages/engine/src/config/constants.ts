@@ -403,6 +403,8 @@ export const ENGINE_CONFIG = {
     deficitPremiumCoefficient: 0.15,
     yieldSmoothing: 0.25,
     minDebtBillions: 0,
+    /** Techo soberano de deuda/PIB: dispara reestructuración y acota el acumulador a 9.600 ticks. */
+    maxDebtToGdpRatio: 5,
     /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
     bestCreditRatingScore: 1,
     worstCreditRatingScore: 18,

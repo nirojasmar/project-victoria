@@ -17,7 +17,7 @@ const PENDING_EVENT: PendingInteractiveEvent = {
   eventId: "recession",
   countryId: "COL",
   tick: 0,
-  date: "2022-01-S1",
+  date: "2000-01-S1",
   title: "Recesión industrial",
   description: "La industria pide una respuesta urgente.",
   category: "economy",
@@ -45,7 +45,7 @@ function eventMessage(): InboxMessage {
   return {
     id: "0:event:recession",
     tick: 0,
-    date: "2022-01-S1",
+    date: "2000-01-S1",
     category: "event",
     sender: "economia",
     title: "Decisión industrial",
@@ -77,14 +77,14 @@ async function advanceStore(months: number): Promise<void> {
   });
 }
 
-/** Recorre las 5 misiones usando las condiciones reales del motor y la UI. */
+/** Recorre las 5 misiones usando las condiciones reales del motor y los cajones de MapShell. */
 async function completeTutorialMissions(): Promise<void> {
-  // Misión 1: abrir un desglose causal en la barra de KPIs.
+  // Misión 1: abrir un desglose causal en la TopBar.
   fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
   await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
   fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
 
-  // Misión 2: tasa real positiva + 4 semanas (inflación COL año 2000 ≈ 10.9%).
+  // Misión 2: tasa real positiva + 4 semanas.
   await act(async () => {
     state().stagePolicyChange({ centralBankRate: 0.16 });
     await state().advanceMonths(4);
@@ -100,16 +100,16 @@ async function completeTutorialMissions(): Promise<void> {
   });
   await waitFor(() => expect(missionStatus("fiscal-balance")).toBe("completed"));
 
-  // Misión 4: más presupuesto de infraestructura y visita al Journal.
+  // Misión 4: más presupuesto de infraestructura y visita al cajón Journal.
   await act(async () => {
     state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.05 } });
   });
   await advanceStore(1);
-  fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+  fireEvent.click(screen.getByTestId("drawer-button-journal"));
   await waitFor(() => expect(missionStatus("security-investment")).toBe("completed"));
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar Journal" }));
 
-  // Misión 5: resolver un evento interactivo real desde el Buzón. Se inyecta
-  // el evento en el snapshot para que lo resuelva el propio motor, no la UI.
+  // Misión 5: resolver un evento interactivo real desde el cajón del Buzón.
   const snapshot = await state().exportSaveSnapshot();
   if (!snapshot) {
     throw new Error("No se pudo exportar el snapshot de la partida tutorial");
@@ -145,8 +145,8 @@ async function completeTutorialMissions(): Promise<void> {
       },
     });
   });
-  fireEvent.click(screen.getByRole("tab", { name: /^Buzón/ }));
-  await screen.findByLabelText("Buzón");
+  fireEvent.click(screen.getByTestId("drawer-button-inbox"));
+  await screen.findByTestId("inbox-drawer");
   fireEvent.click(await screen.findByRole("button", { name: /Decisión industrial/ }));
   fireEvent.click(await screen.findByRole("button", { name: /Estímulo fiscal/ }));
 
@@ -194,6 +194,7 @@ describe("modo Partida Tutorial", () => {
     expect(screen.getByTestId("tutorial-progress")).toHaveTextContent("0 / 5");
     expect(missionStatus("causal-insight")).toBe("active");
     expect(missionStatus("inflation-control")).toBe("pending");
+    expect(screen.getByTestId("world-map")).toBeInTheDocument();
   });
 
   it("recorre las 5 misiones encadenadas y permite continuar en partida libre", async () => {
@@ -215,8 +216,9 @@ describe("modo Partida Tutorial", () => {
     client = await startTutorialFromMenu();
 
     // Visitar el Journal durante la Misión 1 deja la señal de UI encendida.
-    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+    fireEvent.click(screen.getByTestId("drawer-button-journal"));
     expect(state().tutorialProgress.signals["journal-visited"]).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar Journal" }));
 
     // Misión 1.
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
@@ -251,7 +253,7 @@ describe("modo Partida Tutorial", () => {
     expect(missionStatus("security-investment")).toBe("active");
 
     // Entrar al Journal estando en la Misión 4 sí la completa.
-    fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+    fireEvent.click(screen.getByTestId("drawer-button-journal"));
     await waitFor(() => expect(missionStatus("security-investment")).toBe("completed"));
   }, 30_000);
 

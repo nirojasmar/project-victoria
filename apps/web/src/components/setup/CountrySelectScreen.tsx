@@ -5,6 +5,7 @@ import {
   type CountryId,
   type CountryProfile,
   type DifficultyLevel,
+  type RegimeType,
   type SimulationMode,
   type StructuralModifier,
 } from "@victoria/engine";
@@ -50,6 +51,12 @@ const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
 };
 
 const DIFFICULTY_ORDER: readonly DifficultyLevel[] = ["easy", "standard", "hard"];
+
+const REGIME_LABELS: Record<RegimeType, string> = {
+  democracy: "Democracia",
+  hybrid: "Híbrido",
+  autocracy: "Autocracia",
+};
 
 const STRUCTURAL_EFFECT_LABELS: Record<keyof StructuralModifier["effects"], string> = {
   investmentClimate: "Clima de inversión",
@@ -248,14 +255,14 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
     <main className="min-h-screen bg-slate-950 px-4 py-8 text-slate-100 sm:px-6 lg:px-10">
       <header className="mx-auto mb-8 max-w-7xl">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-sky-400">
-          Project Victoria · Escenario 2022
+          NeoWorld · Escenario Año 2000
         </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-50 sm:text-4xl">
-          Elige tu país y asume el gobierno
+          Elige tu país y asume el gobierno en el año 2000
         </h1>
         <p className="mt-3 max-w-3xl text-sm text-slate-400">
-          {PLAYABLE_COUNTRY_PROFILES.length} economías jugables con datos macroeconómicos de
-          2021. Compara su punto de partida antes de firmar el decreto de investidura.
+          {PLAYABLE_COUNTRY_PROFILES.length} países jugables con base 1999 y horizonte 2000–2200.
+          Compara su régimen inicial, regiones clave y arco icónico antes de asumir el gobierno.
         </p>
       </header>
 
@@ -325,6 +332,29 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                       </span>
                     </span>
                     <span className="mt-0.5 block text-xs text-sky-300">{profile.region}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <span
+                        data-testid="country-regime-badge"
+                        className="rounded-full border border-slate-600 bg-slate-950/70 px-2 py-0.5 font-semibold text-slate-200"
+                      >
+                        {REGIME_LABELS[profile.regimeType ?? "democracy"]}
+                      </span>
+                      <span className="text-slate-400">
+                        {profile.regions?.length ?? 0} regiones clave
+                      </span>
+                    </span>
+                    <span
+                      data-testid="country-regions"
+                      className="mt-1 block text-[11px] leading-snug text-slate-400"
+                    >
+                      {(profile.regions ?? []).map((region) => region.name).join(" · ") || "Sin regiones"}
+                    </span>
+                    <span
+                      data-testid="country-iconic-arc"
+                      className="mt-1 block text-[11px] font-medium text-violet-300"
+                    >
+                      Arco: {profile.iconicArc?.title ?? "—"}
+                    </span>
                     {profile.structuralModifiers.length > 0 ? (
                       <span
                         data-testid="structural-badge"
@@ -340,7 +370,7 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                     ) : null}
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                       <div>
-                        <dt className="text-slate-500">PIB 2021</dt>
+                        <dt className="text-slate-500">PIB 1999</dt>
                         <dd className="font-medium text-slate-200">
                           {formatBillionsUsd(profile.economy.gdpBillionsUsd)}
                         </dd>
@@ -400,7 +430,49 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                 <p className="text-sm text-slate-400">
                   {selectedProfile.region} · {selectedProfile.id} · base {selectedProfile.baselineYear}
                 </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    data-testid="detail-regime-badge"
+                    className="rounded-full border border-slate-600 bg-slate-950/70 px-2 py-0.5 font-semibold text-slate-200"
+                  >
+                    Régimen inicial: {REGIME_LABELS[selectedProfile.regimeType ?? "democracy"]}
+                  </span>
+                  <span data-testid="detail-regions" className="text-slate-400">
+                    {selectedProfile.regions?.length ?? 0} regiones clave
+                  </span>
+                </div>
+                <ul
+                  data-testid="detail-regions-list"
+                  className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-slate-300"
+                >
+                  {(selectedProfile.regions ?? []).map((region) => (
+                    <li
+                      key={region.id}
+                      className="rounded-full border border-slate-700 bg-slate-950/60 px-2 py-0.5"
+                    >
+                      {region.name}
+                      {region.isCapital ? " (capital)" : ""}
+                    </li>
+                  ))}
+                </ul>
               </div>
+
+              {selectedProfile.iconicArc ? (
+                <section
+                  data-testid="detail-iconic-arc"
+                  className="rounded-lg border border-violet-800/60 bg-violet-950/20 p-3"
+                >
+                  <h3 className="text-xs font-semibold uppercase tracking-widest text-violet-300">
+                    Arco icónico
+                  </h3>
+                  <p className="mt-1 text-sm font-semibold text-slate-100">
+                    {selectedProfile.iconicArc.title}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    {selectedProfile.iconicArc.summary}
+                  </p>
+                </section>
+              ) : null}
 
               <p className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-sm leading-relaxed text-slate-300">
                 {selectedProfile.politics.startingSituation}
@@ -544,9 +616,9 @@ export function CountrySelectScreen({ onOpenLoadModal }: CountrySelectScreenProp
                     className="mt-1 accent-sky-500"
                   />
                   <span>
-                    <span className="font-medium text-slate-100">Historia Real 2022</span>
+                    <span className="font-medium text-slate-100">Historia Guiada 2000</span>
                     <span className="block text-xs text-slate-500">
-                      Dispara los 8 shocks históricos de 2022 (energía, inflación, tipos…).
+                      Activa los eventos y cadenas históricas de la era 2000–2200.
                     </span>
                   </span>
                 </label>

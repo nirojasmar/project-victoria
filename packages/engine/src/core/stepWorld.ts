@@ -1537,6 +1537,8 @@ export function stepWorld(
         monthlyGdpGrowth: stage.economy.monthlyGdpGrowth,
         energyBottleneck: stage.infrastructure.bottlenecks.energy,
         globalOilPriceIndex: markets.global.globalOilPriceIndex,
+        previousGlobalOilPriceIndex:
+          markets.global.globalOilPriceMetric?.previous ?? world.global.globalOilPriceIndex,
         exchangeRateDelta: detail.exchangeRateDelta,
       },
       config,

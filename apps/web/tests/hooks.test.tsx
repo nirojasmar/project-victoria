@@ -2,7 +2,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RngState, WorldHistorySeries, WorldMonthlyReport, WorldState } from "@victoria/engine";
 import { useAutosave } from "../src/hooks/useAutosave";
-import { useSimulationClock } from "../src/hooks/useSimulationClock";
+import { SIMULATION_INTERVAL_MS, useSimulationClock } from "../src/hooks/useSimulationClock";
 import { AUTOSAVE_KEY, defaultSaveAdapter } from "../src/persistence/storage";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import type { SimulationClient } from "../src/worker/simulationClient";
@@ -105,6 +105,10 @@ afterEach(() => {
 });
 
 describe("useSimulationClock", () => {
+  it("calibra las velocidades 1x–5x del reloj", () => {
+    expect(SIMULATION_INTERVAL_MS).toEqual({ 1: 1450, 2: 670, 3: 330, 4: 165, 5: 85 });
+  });
+
   it("no avanza si la partida se pausa antes de que corra el intervalo", async () => {
     const intervalSpy = vi.spyOn(globalThis, "setInterval");
     const client = createSyntheticClient();

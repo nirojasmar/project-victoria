@@ -1,9 +1,11 @@
 import { create } from "zustand";
-import { DEFAULT_DIFFICULTY } from "@victoria/engine";
+import { DEFAULT_DIFFICULTY, ENGINE_CONFIG, getActiveCrisisCountdowns } from "@victoria/engine";
 import type {
   CabinetAction,
+  CabinetPortfolioId,
   CountryId,
   DifficultyLevel,
+  DiscretePolicyPatch,
   LegislativeAction,
   PolicyDecisions,
   ResourceId,
@@ -14,7 +16,12 @@ import type {
   WorldState,
 } from "@victoria/engine";
 import { createSimulationClient, SimulationClientError, type SimulationClient } from "../worker/simulationClient";
-import type { SimulationSavePayload, SimulationStatePayload } from "../worker/protocol";
+import type {
+  ReformAction,
+  SimulationSavePayload,
+  SimulationStatePayload,
+  StepMonthsPayload,
+} from "../worker/protocol";
 import {
   createInitialTutorialProgress,
   evaluateTutorialProgress,
@@ -38,7 +45,7 @@ export type DashboardTab =
   | "journal"
   | "charts"
   | "cabinet";
-export type SimulationSpeed = 1 | 2 | 4;
+export type SimulationSpeed = 1 | 2 | 3 | 4 | 5;
 
 /** Datos necesarios para iniciar una partida nueva. */
 export interface NewGameConfig {
@@ -128,6 +135,37 @@ export interface GameActions {
   recordTutorialSignal: (signal: TutorialSignal) => void;
   /** Oculta el tutorial y deja seguir la misma partida libremente. */
   continueFreePlayFromTutorial: () => void;
+  /** Envía un parche de palancas discretas de Capa 1 al motor. */
+  applyDiscretePolicy: (patch: DiscretePolicyPatch) => Promise<void>;
+  /** Inicia un megaproyecto en una región del país jugador. */
+  startMegaproject: (regionId: string, definitionId: Parameters<NonNullable<SimulationClient["startMegaproject"]>>[0]["definitionId"]) => Promise<void>;
+  /** Cancela un megaproyecto en obra. */
+  cancelMegaproject: (regionId: string, instanceId: string) => Promise<void>;
+  /** Inicia una Reforma Macro por ley del catálogo. */
+  startReform: (lawId: string) => Promise<void>;
+  /** Ejecuta una acción de la reforma activa (concesión, soborno o retirada). */
+  reformAction: (action: ReformAction) => Promise<void>;
+  /** Nombra o reemplaza un ministro v2 en su cartera. */
+  appointMinister: (payload: {
+    portfolio: CabinetPortfolioId;
+    ministerId: string;
+    mandate?: string;
+    delegated?: boolean;
+  }) => Promise<void>;
+  /** Destituye al ministro titular de una cartera. */
+  dismissMinister: (portfolio: CabinetPortfolioId) => Promise<void>;
+  /** Cambia el mandato de una cartera v2. */
+  setMinisterMandate: (portfolio: CabinetPortfolioId, mandate: string) => Promise<void>;
+  /** Alterna la delegación de una cartera v2 al ministro IA. */
+  setMinisterDelegation: (portfolio: CabinetPortfolioId, delegated: boolean) => Promise<void>;
+  /** Consolida la transición de régimen si la deriva autocrática lo permite. */
+  consolidateRegime: () => Promise<void>;
+  /** Retrocede las medidas autoritarias y contiene la Guerra Civil. */
+  rollbackAutocraticMeasures: () => Promise<void>;
+  /** Resuelve directamente un evento interactivo pendiente sin avanzar el reloj. */
+  resolveEvent: (instanceId: string, optionId: string) => Promise<void>;
+  /** Avanza semanas usando `STEP_WEEKS` (o `STEP_MONTHS` si el cliente no lo expone). */
+  stepWeeks: (count?: number) => Promise<void>;
 }
 
 export type GameState = GameData & GameActions;
@@ -235,7 +273,92 @@ function hasPlayerPendingEvent(
 
 /** El reloj no debe avanzar cuando la partida terminó o alcanzó el objetivo. */
 function isTerminalStatus(world: WorldState | null): boolean {
-  return world?.gameStatus?.status === "defeat" || world?.gameStatus?.status === "milestone_reached";
+  const status = world?.gameStatus?.status;
+  return status !== undefined && status !== "playing";
+}
+
+type GetGameState = () => GameState;
+type SetGameState = (
+  partial: Partial<GameState> | ((state: GameState) => Partial<GameState>),
+) => void;
+
+/** Motivos de auto-pausa de Capa 1 derivados de cambios reales del mundo. */
+function shouldAutoPauseAfterStep(
+  previousWorld: WorldState | null,
+  nextWorld: WorldState,
+  playerCountryId: CountryId | null,
+  difficulty: DifficultyLevel,
+): boolean {
+  if (!previousWorld || !playerCountryId) {
+    return false;
+  }
+  if (hasPlayerPendingEvent(nextWorld, playerCountryId)) {
+    return true;
+  }
+  const prevCountry = previousWorld.countries?.[playerCountryId];
+  const nextCountry = nextWorld.countries?.[playerCountryId];
+  if (!prevCountry || !nextCountry) {
+    return false;
+  }
+  if (prevCountry.crises && nextCountry.crises) {
+    const before = new Set(
+      getActiveCrisisCountdowns(prevCountry.crises, ENGINE_CONFIG, difficulty)
+        .filter((entry) => entry.status === "active")
+        .map((entry) => entry.crisis),
+    );
+    const appeared = getActiveCrisisCountdowns(
+      nextCountry.crises,
+      ENGINE_CONFIG,
+      difficulty,
+    ).some((entry) => entry.status === "active" && !before.has(entry.crisis));
+    if (appeared) return true;
+  }
+  const prevPolitics = previousWorld.politicsV2?.[playerCountryId] ?? prevCountry.politicsV2;
+  const nextPolitics = nextWorld.politicsV2?.[playerCountryId] ?? nextCountry.politicsV2;
+  if (nextPolitics?.civilWarActive && !prevPolitics?.civilWarActive) {
+    return true;
+  }
+  if (
+    prevPolitics &&
+    nextPolitics &&
+    prevPolitics.weeksUntilElection <= 1 &&
+    nextPolitics.weeksUntilElection > 1
+  ) {
+    return true;
+  }
+  const completedBefore = new Set<string>();
+  for (const region of prevCountry.regions ?? []) {
+    for (const project of region.megaprojects) {
+      if (project.phase === "completed") completedBefore.add(project.instanceId);
+    }
+  }
+  for (const region of nextCountry.regions ?? []) {
+    for (const project of region.megaprojects) {
+      if (project.phase === "completed" && !completedBefore.has(project.instanceId)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Ejecuta una acción v2 del cliente correlacionando la sesión activa. */
+async function runClientStateAction(
+  get: GetGameState,
+  set: SetGameState,
+  run: (client: SimulationClient) => Promise<SimulationStatePayload>,
+): Promise<void> {
+  if (!get().world) return;
+  const epoch = sessionEpoch;
+  try {
+    const payload = await run(requireClient());
+    if (epoch !== sessionEpoch) return;
+    set({ ...stateData(payload), error: null });
+  } catch (error) {
+    if (epoch !== sessionEpoch) return;
+    releaseOwnedClientAfterFatal(error);
+    set({ error: describeError(error) });
+  }
 }
 
 /** Fusión inmutable de un parche de políticas sobre el borrador actual. */
@@ -353,6 +476,91 @@ function withoutSubmittedPolicies(
     delete next.cabinetActions;
   }
   return next;
+}
+
+
+async function performAdvance(
+  get: GetGameState,
+  set: SetGameState,
+  count: number,
+  options: { eventChoices?: Record<string, string> } | undefined,
+  useStepWeeks: boolean,
+): Promise<void> {
+  const state = get();
+  if (state.isSimulating || !state.world || !state.playerCountryId) {
+    return;
+  }
+  if (isTerminalStatus(state.world) || !Number.isInteger(count) || count <= 0) {
+    return;
+  }
+  if (
+    state.autoPauseOnEvent &&
+    !options?.eventChoices &&
+    hasPlayerPendingEvent(state.world, state.playerCountryId)
+  ) {
+    set({ isPlaying: false });
+    return;
+  }
+
+  set({ isSimulating: true, error: null });
+  const staged = state.stagedPolicies;
+  const epoch = sessionEpoch;
+  const worldBefore = state.world;
+  pendingSteps += 1;
+  try {
+    const request: StepMonthsPayload = {
+      count,
+      playerDecisions: { [state.playerCountryId]: staged },
+      ...(options?.eventChoices ? { eventChoices: options.eventChoices } : {}),
+    };
+    const client = requireClient();
+    const payload =
+      useStepWeeks && typeof client.stepWeeks === "function"
+        ? await client.stepWeeks(request)
+        : await client.stepMonths(request);
+    if (epoch !== sessionEpoch) {
+      return;
+    }
+    pendingSteps = Math.max(0, pendingSteps - 1);
+    set((current) => {
+      const reachedGoal =
+        !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_WEEKS;
+      const pauseForAutoPause =
+        current.autoPauseOnEvent &&
+        shouldAutoPauseAfterStep(
+          worldBefore,
+          payload.world,
+          current.playerCountryId,
+          current.difficulty,
+        );
+      return {
+        ...stateData(payload),
+        stagedPolicies: withoutSubmittedPolicies(current.stagedPolicies, staged),
+        isSimulating: false,
+        mvpGoalReached: current.mvpGoalReached || reachedGoal,
+        simulationStepsApplied: current.simulationStepsApplied + 1,
+        ...(current.isTutorialMode && current.playerCountryId
+          ? {
+              tutorialProgress: evaluateTutorialProgress({
+                world: payload.world,
+                playerCountryId: current.playerCountryId,
+                progress: current.tutorialProgress,
+              }),
+            }
+          : {}),
+        ...(reachedGoal || pauseForAutoPause || isTerminalStatus(payload.world)
+          ? { isPlaying: false }
+          : {}),
+      };
+    });
+  } catch (error) {
+    if (epoch !== sessionEpoch) {
+      return;
+    }
+    pendingSteps = Math.max(0, pendingSteps - 1);
+    releaseOwnedClientAfterFatal(error);
+    set({ isSimulating: false, isPlaying: false, error: describeError(error) });
+  }
 }
 
 export const useGameStore = create<GameState>()((set, get) => ({
@@ -482,74 +690,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
     });
   },
 
-  advanceMonths: async (count, options) => {
-    const state = get();
-    if (state.isSimulating || !state.world || !state.playerCountryId) {
-      return;
-    }
-    if (isTerminalStatus(state.world) || !Number.isInteger(count) || count <= 0) {
-      return;
-    }
-    // Con auto-pausa activa, un evento pendiente del jugador bloquea el avance
-    // manual (salvo al resolverlo vía `eventChoices`, p. ej. desde el Buzón).
-    if (
-      state.autoPauseOnEvent &&
-      !options?.eventChoices &&
-      hasPlayerPendingEvent(state.world, state.playerCountryId)
-    ) {
-      set({ isPlaying: false });
-      return;
-    }
+  advanceMonths: (count, options) => performAdvance(get, set, count, options, false),
 
-    set({ isSimulating: true, error: null });
-    const staged = state.stagedPolicies;
-    const epoch = sessionEpoch;
-    pendingSteps += 1;
-    try {
-      const payload = await requireClient().stepMonths({
-        count,
-        playerDecisions: { [state.playerCountryId]: staged },
-        ...(options?.eventChoices ? { eventChoices: options.eventChoices } : {}),
-      });
-      if (epoch !== sessionEpoch) {
-        return;
-      }
-      pendingSteps = Math.max(0, pendingSteps - 1);
-      set((current) => {
-        const reachedGoal =
-          !current.mvpGoalAcknowledged && payload.world.tick >= MVP_GOAL_WEEKS;
-        const pauseForEvent =
-          current.autoPauseOnEvent &&
-          hasPlayerPendingEvent(payload.world, current.playerCountryId);
-        return {
-          ...stateData(payload),
-          stagedPolicies: withoutSubmittedPolicies(current.stagedPolicies, staged),
-          isSimulating: false,
-          mvpGoalReached: current.mvpGoalReached || reachedGoal,
-          simulationStepsApplied: current.simulationStepsApplied + 1,
-          ...(current.isTutorialMode && current.playerCountryId
-            ? {
-                tutorialProgress: evaluateTutorialProgress({
-                  world: payload.world,
-                  playerCountryId: current.playerCountryId,
-                  progress: current.tutorialProgress,
-                }),
-              }
-            : {}),
-          ...(reachedGoal || pauseForEvent || isTerminalStatus(payload.world)
-            ? { isPlaying: false }
-            : {}),
-        };
-      });
-    } catch (error) {
-      if (epoch !== sessionEpoch) {
-        return;
-      }
-      pendingSteps = Math.max(0, pendingSteps - 1);
-      releaseOwnedClientAfterFatal(error);
-      set({ isSimulating: false, isPlaying: false, error: describeError(error) });
-    }
-  },
+  stepWeeks: (count = 1) => performAdvance(get, set, count, undefined, true),
 
   setPlaying: (playing) => {
     const { world, playerCountryId, mvpGoalReached, autoPauseOnEvent } = get();
@@ -746,6 +889,114 @@ export const useGameStore = create<GameState>()((set, get) => ({
       set({ error: describeError(error) });
       return null;
     }
+  },
+
+  applyDiscretePolicy: async (patch) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.applyDiscretePolicy) {
+        throw new Error("El cliente de simulación no soporta palancas discretas");
+      }
+      return client.applyDiscretePolicy({ patch });
+    });
+  },
+
+  startMegaproject: async (regionId, definitionId) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.startMegaproject) {
+        throw new Error("El cliente de simulación no soporta megaproyectos");
+      }
+      return client.startMegaproject({ regionId, definitionId });
+    });
+  },
+
+  cancelMegaproject: async (regionId, instanceId) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.cancelMegaproject) {
+        throw new Error("El cliente de simulación no soporta cancelar megaproyectos");
+      }
+      return client.cancelMegaproject({ regionId, instanceId });
+    });
+  },
+
+  startReform: async (lawId) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.startReform) {
+        throw new Error("El cliente de simulación no soporta reformas macro");
+      }
+      return client.startReform({ lawId });
+    });
+  },
+
+  reformAction: async (action) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.reformAction) {
+        throw new Error("El cliente de simulación no soporta acciones de reforma");
+      }
+      return client.reformAction({ action });
+    });
+  },
+
+  appointMinister: async (payload) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.appointMinister) {
+        throw new Error("El cliente de simulación no soporta nombramientos");
+      }
+      return client.appointMinister(payload);
+    });
+  },
+
+  dismissMinister: async (portfolio) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.dismissMinister) {
+        throw new Error("El cliente de simulación no soporta destituciones");
+      }
+      return client.dismissMinister({ portfolio });
+    });
+  },
+
+  setMinisterMandate: async (portfolio, mandate) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.setMinisterMandate) {
+        throw new Error("El cliente de simulación no soporta mandatos de gabinete");
+      }
+      return client.setMinisterMandate({ portfolio, mandate });
+    });
+  },
+
+  setMinisterDelegation: async (portfolio, delegated) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.setMinisterDelegation) {
+        throw new Error("El cliente de simulación no soporta delegación de carteras");
+      }
+      return client.setMinisterDelegation({ portfolio, delegated });
+    });
+  },
+
+  consolidateRegime: async () => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.consolidateRegime) {
+        throw new Error("El cliente de simulación no soporta consolidar el régimen");
+      }
+      return client.consolidateRegime();
+    });
+  },
+
+  rollbackAutocraticMeasures: async () => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.rollbackAutocraticMeasures) {
+        throw new Error("El cliente de simulación no soporta retroceso institucional");
+      }
+      return client.rollbackAutocraticMeasures();
+    });
+  },
+
+  resolveEvent: async (instanceId, optionId) => {
+    const client = requireClient();
+    if (!client.resolveEvent) {
+      await get().resolveInboxEvent(instanceId, optionId);
+      return;
+    }
+    await runClientStateAction(get, set, (c) => c.resolveEvent!({ instanceId, optionId }));
   },
 
   acknowledgeMvpGoal: () => {
