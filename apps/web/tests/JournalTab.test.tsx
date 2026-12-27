@@ -18,7 +18,7 @@ async function startGame(playerCountryId = "COL"): Promise<void> {
   await state().startNewGame({ playerCountryId, mode: "sandbox", seed: "prueba-tarea-5-2" });
   render(<App />);
   await waitFor(() => expect(screen.getByTestId("topbar-country")).toBeInTheDocument());
-  fireEvent.click(screen.getByRole("tab", { name: "Journal" }));
+  fireEvent.click(screen.getByTestId("drawer-button-journal"));
 }
 
 async function clickAdvance(label: string, expectedTick: number): Promise<void> {
@@ -101,7 +101,7 @@ describe("JournalTab — objetivos", () => {
 
   it("refleja el progreso que reporta el motor tras avanzar la semana", async () => {
     await startGame();
-    await clickAdvance("+1 Sem", 1);
+    await clickAdvance("+1 sem", 1);
 
     const entry = state()
       .world!.countries.COL!.journalEntries.find((item) => item.id === "col_pacification")!;
@@ -155,7 +155,7 @@ describe("JournalTab — objetivos", () => {
 describe("JournalTab — índice de seguridad", () => {
   it("muestra el índice y los drivers del motor en el desglose causal", async () => {
     await startGame();
-    await clickAdvance("+1 Sem", 1);
+    await clickAdvance("+1 sem", 1);
 
     const report = state().causalLog[state().causalLog.length - 1]!.countries.COL!;
     expect(screen.getByTestId("security-index-value")).toHaveTextContent(

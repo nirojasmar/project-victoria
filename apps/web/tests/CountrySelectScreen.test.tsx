@@ -46,14 +46,41 @@ afterEach(() => {
 });
 
 describe("CountrySelectScreen", () => {
-  it("muestra los 12 países jugables y excluye RDM", () => {
+  it("muestra el Escenario Año 2000 con 12 países jugables y excluye RDM", () => {
     render(<CountrySelectScreen />);
 
+    expect(screen.getByText("NeoWorld · Escenario Año 2000")).toBeInTheDocument();
     const ids = cardIds();
     expect(ids).toHaveLength(12);
     expect(ids).not.toContain("RDM");
     expect(ids).toEqual(expect.arrayContaining(PROFILES.map((profile) => profile.id)));
     expect(screen.queryByText("Resto del Mundo")).not.toBeInTheDocument();
+  });
+
+  it("muestra régimen inicial, regiones clave y arco icónico en tarjeta y detalle", () => {
+    render(<CountrySelectScreen />);
+
+    const autocracy = PROFILES.find((profile) => profile.regimeType === "autocracy")!;
+    const card = screen
+      .getAllByTestId("country-card")
+      .find((element) => element.getAttribute("data-country-id") === autocracy.id);
+    expect(card).toBeDefined();
+    expect(card).toHaveTextContent("Autocracia");
+    expect(card).toHaveTextContent(`${autocracy.regions?.length ?? 0} regiones clave`);
+    expect(card).toHaveTextContent(autocracy.iconicArc!.title);
+    for (const region of autocracy.regions ?? []) {
+      expect(card).toHaveTextContent(region.name);
+    }
+
+    selectCountry(autocracy.id);
+    const detail = screen.getByTestId("country-detail");
+    expect(detail).toHaveTextContent("Régimen inicial: Autocracia");
+    expect(detail).toHaveTextContent(`${autocracy.regions?.length ?? 0} regiones clave`);
+    expect(detail).toHaveTextContent(autocracy.iconicArc!.title);
+    expect(detail).toHaveTextContent(autocracy.iconicArc!.summary);
+    for (const region of autocracy.regions ?? []) {
+      expect(detail).toHaveTextContent(region.name);
+    }
   });
 
   it("filtra por las regiones derivadas de los datos", () => {
@@ -94,10 +121,10 @@ describe("CountrySelectScreen", () => {
   it("cambia de modo, edita la semilla y genera una semilla aleatoria", () => {
     render(<CountrySelectScreen />);
 
-    const historical = screen.getByLabelText(/Historia Real 2022/) as HTMLInputElement;
+    const historical = screen.getByLabelText(/Historia Guiada 2000/) as HTMLInputElement;
     fireEvent.click(historical);
     expect(historical.checked).toBe(true);
-    expect(screen.getByText(/8 shocks históricos de 2022/)).toBeInTheDocument();
+    expect(screen.getByText(/eventos y cadenas históricas de la era 2000–2200/)).toBeInTheDocument();
 
     const seed = screen.getByLabelText("Semilla reproducible") as HTMLInputElement;
     fireEvent.change(seed, { target: { value: "mi-semilla" } });
@@ -113,7 +140,7 @@ describe("CountrySelectScreen", () => {
     setSimulationClient(client);
     render(<CountrySelectScreen />);
 
-    fireEvent.click(screen.getByLabelText(/Historia Real 2022/));
+    fireEvent.click(screen.getByLabelText(/Historia Guiada 2000/));
     fireEvent.change(screen.getByLabelText("Semilla reproducible"), {
       target: { value: "semilla-prueba" },
     });
