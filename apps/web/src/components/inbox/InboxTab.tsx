@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { InboxMessage, NewsTemplateCategory } from "@victoria/engine";
+import type { InboxMessage } from "@victoria/engine";
 import { formatDateLabel } from "../../lib/formatters";
 import { selectors, useGameStore } from "../../store/useGameStore";
 
-const FILTERS: ReadonlyArray<{ id: NewsTemplateCategory | "all"; label: string }> = [
+const FILTERS: ReadonlyArray<{ id: InboxMessage["category"] | "all"; label: string }> = [
   { id: "all", label: "Todos" },
+  { id: "cabinet", label: "Gabinete" },
   { id: "minister", label: "Ministerios" },
   { id: "event", label: "Eventos" },
   { id: "crisis", label: "Crisis" },
@@ -32,7 +33,9 @@ function senderLabel(sender: string): string {
 }
 
 function categoryLabel(category: InboxMessage["category"]): string {
-  return category === "minister" ? "Ministerio" : category.replace("_", " ");
+  if (category === "minister") return "Ministerio";
+  if (category === "cabinet") return "Gabinete";
+  return category.replace("_", " ");
 }
 
 export function InboxTab() {
@@ -44,7 +47,7 @@ export function InboxTab() {
   const setAutoPauseOnEvent = useGameStore((state) => state.setAutoPauseOnEvent);
   const markInboxRead = useGameStore((state) => state.markInboxRead);
   const resolveInboxEvent = useGameStore((state) => state.resolveInboxEvent);
-  const [filter, setFilter] = useState<NewsTemplateCategory | "all">("all");
+  const [filter, setFilter] = useState<InboxMessage["category"] | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const inbox = world?.inbox ?? [];
