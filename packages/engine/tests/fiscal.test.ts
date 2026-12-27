@@ -423,6 +423,37 @@ describe("stepFiscal — bordes y propiedades del motor", () => {
     expect(fiscal.creditRatingScore).toBe(18);
   });
 
+  it("acota debtToGdpRatio al techo soberano con driver debt_restructuring_cap trazable", () => {
+    const gdp = baseCountry.economy.gdpBillionsUsd;
+    const cappedRatio = ENGINE_CONFIG.fiscal.maxDebtToGdpRatio;
+    const atCap = withTaxRates(withBudget(baseCountry, 0.1), 0, 0, 0);
+    let country = withDebt(atCap, cappedRatio * gdp, cappedRatio);
+    let result = stepFiscal(country, baseGlobal, NO_TARIFFS, ENGINE_CONFIG);
+
+    // Un mes de déficit intenta superar el techo: debe quedar acotado a 5× PIB.
+    const capDriver = result.debtToGdpRatioMetric.drivers.find(
+      (driver) => driver.id === "debt_restructuring_cap",
+    );
+    expect(capDriver).toBeDefined();
+    expect(capDriver?.delta).toBeLessThan(0);
+    expect(result.country.fiscal.debtToGdpRatio).toBeLessThanOrEqual(cappedRatio);
+    expect(result.country.fiscal.debtToGdpRatio).toBeCloseTo(cappedRatio, 9);
+    expect(
+      Math.abs(
+        driverSum(result.debtToGdpRatioMetric) -
+          (result.debtToGdpRatioMetric.value - result.debtToGdpRatioMetric.previous),
+      ),
+    ).toBeLessThan(1e-6);
+
+    // Bajo el techo el driver no aparece y el ratio se comporta como siempre.
+    country = withDebt(baseCountry, 0.5 * gdp, 0.5);
+    result = stepFiscal(country, baseGlobal, NO_TARIFFS, ENGINE_CONFIG);
+    expect(
+      result.debtToGdpRatioMetric.drivers.some((driver) => driver.id === "debt_restructuring_cap"),
+    ).toBe(false);
+    expect(result.country.fiscal.debtToGdpRatio).toBeLessThan(cappedRatio);
+  });
+
   it("un PIB no positivo no produce NaN ni Infinity", () => {
     const collapsed: CountryRuntimeState = {
       ...baseCountry,

@@ -364,19 +364,36 @@ export function stepFiscal(
   // Un superávit amortiza deuda; el piso impide valores negativos.
   const deficit = expensesMonthly - revenueMonthly;
   const rawDebt = previousDebt + deficit;
-  const debtBillionsUsd = Math.max(fiscal.minDebtBillions, rawDebt);
+  const maxDebtBillions = safeGdp * fiscal.maxDebtToGdpRatio;
+  const flooredDebt = Math.max(fiscal.minDebtBillions, rawDebt);
+  const debtBillionsUsd = Math.min(maxDebtBillions, flooredDebt);
   const rawRatio = rawDebt / safeGdp;
-  const debtRatio = debtBillionsUsd / safeGdp;
+  const debtRatio = Math.min(fiscal.maxDebtToGdpRatio, debtBillionsUsd / safeGdp);
 
-  const debtToGdpRatioMetric = createTrackedMetric(previousRatio, [
+  const debtRatioDrivers = [
     {
       id: "gdp_denominator",
       label: "Efecto del PIB",
       delta: previousDebt / safeGdp - previousRatio,
     },
     { id: "fiscal_deficit", label: "Déficit del mes", delta: deficit / safeGdp },
-    { id: "debt_floor", label: "Piso de deuda", delta: debtRatio - rawRatio },
-  ]);
+    { id: "debt_floor", label: "Piso de deuda", delta: flooredDebt / safeGdp - rawRatio },
+  ];
+  if (debtBillionsUsd < flooredDebt) {
+    // El ajuste absorbe además el redondeo acumulado para que el ratio quede en el techo exacto.
+    let preCap = previousRatio;
+    for (const driver of debtRatioDrivers) preCap += driver.delta;
+    debtRatioDrivers.push({
+      id: "debt_restructuring_cap",
+      label: "Reestructuración soberana de deuda",
+      delta: debtRatio - preCap,
+    });
+  }
+  const debtToGdpRatioMetric = createTrackedMetric(
+    previousRatio,
+    debtRatioDrivers,
+    [-Number.MAX_VALUE, fiscal.maxDebtToGdpRatio],
+  );
 
   // Prima no lineal por deuda, más inflación y déficit anualizados.
   const debtExcess = Math.max(0, debtRatio - fiscal.debtPremiumThreshold);

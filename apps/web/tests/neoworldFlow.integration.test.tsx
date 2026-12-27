@@ -154,8 +154,18 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
     expect(within(drawer).getByTestId("policy-option-monetaryStance-expansive")).toBeDisabled();
     expect(within(drawer).getByTestId("policy-option-monetaryStance-neutral")).toBeDisabled();
 
+    // Hover previsualiza causalmente en vivo pero NO habilita confirmar sin clic.
+    const highOption = within(drawer).getByTestId("policy-option-taxLevel-high");
+    expect(highOption).not.toHaveAttribute("data-staged");
+    fireEvent.mouseEnter(highOption);
+    expect(within(drawer).getByTestId("preview-fiscal-balance")).toHaveTextContent(/MM US\$/);
+    expect(within(drawer).getByTestId("confirm-policy-change")).toBeDisabled();
+    fireEvent.mouseLeave(highOption);
+
     // Previsión causal en vivo al seleccionar Carga Tributaria Alta.
-    fireEvent.click(within(drawer).getByTestId("policy-option-taxLevel-high"));
+    fireEvent.click(highOption);
+    expect(highOption).toHaveAttribute("data-staged", "true");
+    expect(within(drawer).getByTestId("confirm-policy-change")).not.toBeDisabled();
     expect(within(drawer).getByTestId("preview-fiscal-balance")).toHaveTextContent(/MM US\$/);
     expect(within(drawer).getByTestId("preview-real-rate")).toHaveTextContent(/%/);
     expect(within(drawer).getByTestId("preview-inflation-direction")).toBeInTheDocument();

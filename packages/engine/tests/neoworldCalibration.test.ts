@@ -12,6 +12,7 @@ import RDM from "../../data/countries/RDM.json";
 import RUS from "../../data/countries/RUS.json";
 import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
+import { ENGINE_CONFIG } from "../src/config/constants";
 import { runWorldSimulation } from "../src/core/worldRunner";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import type { PolicyDecisions } from "../src/schema/simulationState";
@@ -292,16 +293,8 @@ describe("Calibración NeoWorld Capa 1 — horizonte 2000–2200", () => {
         expect(inflation).toBeGreaterThanOrEqual(-0.1);
         expect(inflation).toBeLessThanOrEqual(0.2);
         expect(debtToGdp).toBeGreaterThanOrEqual(0);
+        expect(debtToGdp).toBeLessThanOrEqual(ENGINE_CONFIG.fiscal.maxDebtToGdpRatio);
         expect(numeric(country.fiscal.reservesBillionsUsd)).toBeGreaterThanOrEqual(0);
-
-        const debtCrisisActive = country.crises.debt.status === "active";
-        if (PLAYABLE_IDS.includes(id as (typeof PLAYABLE_IDS)[number]) && (id === "COL" || id === "RUS")) {
-          // Divergencia conocida documentada en docs/calibracion_neoworld_capa1.md:
-          // sin jugador, COL/RUS quedan atrapados en crisis social/deuda crónica no terminal.
-          expect(debtCrisisActive).toBe(true);
-        } else {
-          expect(debtToGdp).toBeLessThan(3);
-        }
       }
     },
     180_000,

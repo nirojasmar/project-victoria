@@ -62,7 +62,7 @@ Comando de prueba: `runWorldSimulation(PROFILES, { months: 9600, seed: 42 })` de
 - **Finitud numérica:** 0 valores `NaN` / `Infinity` en todo el `WorldState` final (países, regiones, megaproyectos, partidos, deuda, inflación, reservas, matrices comerciales y fricciones).
 - **Conservación comercial:** `|ΣX - ΣM| < 1e-6`, flujos `≥ 0` y diagonal `0` verificados con `validateBilateralTradeMatrix` y `validateTradeFrictionMatrix`.
 - **Elecciones e invariantes:** tras 50 ciclos electorales (200 años), `Σ populationWeight = 1.000000` y `Σ seatShare = 1.000000` en los 12 países jugables; `RDM` conserva `populationWeight`/`seatShare` en 0 por ser entidad residual no política.
-- **Estabilidad macro:** en los actores sin crisis crónica activa, la inflación final queda entre -5 % y 1.9 % y la deuda/PIB termina por debajo de 3.0 (la mayoría en 0 %); las reservas son finitas y no negativas.
+- **Estabilidad macro:** la inflación final queda entre 0 % y 3.8 % en los 13 actores y la deuda/PIB queda acotada a `≤ 500 %` del PIB en todos (los 11 actores sin crisis crónica en 0 % salvo `GBR` con 0.6 %; `COL` y `RUS` en 5.000); las reservas son finitas y no negativas.
 
 Métricas finales observadas a 2200 (seed 42):
 
@@ -78,8 +78,8 @@ Métricas finales observadas a 2200 (seed 42):
 | BRA | 8.711e7 | 1.90 % | 4.9 % | 0.000 | 1.10e7 | 78.9 | 0.0 | — |
 | ARG | 6.249e7 | 1.35 % | 1.4 % | 0.000 | 8.99e6 | 88.3 | 96.5 | — |
 | SAU | 6.220e7 | 1.43 % | 3.0 % | 0.000 | 6.12e7 | 100.0 | 100.0 | — |
-| COL | 3.613e-11 | 2.62 % | 10.9 % | 2.495e84 | 1.06e2 | 0.0 | 0.0 | deuda (8101 sem) + social (9315 sem) |
-| RUS | 1.994e-21 | -5.00 % | 20.8 % | 3.896e95 | 2.23e2 | 0.0 | 0.0 | deuda (8271 sem) + social (9083 sem) |
+| COL | 3.623e-11 | 2.62 % | 10.9 % | 5.000 | 1.06e2 | 0.0 | 0.0 | deuda (`active`, 8100 sem) + social (9315 sem) |
+| RUS | 7.222e-18 | 3.83 % | 20.8 % | 5.000 | 2.24e2 | 0.0 | 0.0 | deuda (`warning`, 2 sem) + social (9083 sem) |
 | RDM | 6.569e8 | 1.46 % | 4.2 % | 0.000 | 2.55e7 | 94.5 | 100.0 | reservas (`warning`, 2 sem) |
 
 Mundo: PIB `2.255e10` MM USD y comercio `2.709e9` MM USD al cierre de 2200; todos finitos.
@@ -95,11 +95,20 @@ Corrección mínima (cambio de calibración en `ENGINE_CONFIG`/fórmula, sin rom
 - `packages/engine/src/systems/inflation.ts`: nuevo campo opcional `previousGlobalOilPriceIndex` en `InflationInputs`. Si se informa, la presión energética usa la variación relativa `oilIndex / previousOilIndex - 1`; si se omite (llamadas unitarias/legacy y tests existentes), se conserva el comportamiento por nivel.
 - `packages/engine/src/core/stepWorld.ts`: pasa `previousGlobalOilPriceMetric.previous ?? world.global.globalOilPriceIndex`.
 
-Resultado tras la corrección: inflación final acotada en los 13 actores (máximo histórico observado 20.8 % en `RUS`, finales entre -5 % y 1.9 %) y deuda/PIB acotada en 11 de 13 actores. La prueba de 200 años pasa.
+Resultado tras la corrección: inflación final acotada en los 13 actores (máximo histórico observado 20.8 % en `RUS`, finales entre 0 % y 3.8 %). La prueba de 200 años pasa.
 
-### 2.2. Divergencia conocida (no bloqueante para Capa 1, documentada para Capa 2)
+### 2.2. Techo soberano de reestructuración de deuda
 
-`COL` y `RUS` sin jugador quedan atrapados en crisis social y de deuda crónicas (sin mecanismo de derrota/default para países IA y sin salida endógena de la crisis): la deuda/PIB diverge a `1e84`/`1e95` y el PIB tiende a cero, aunque **sin `NaN`/`Infinity`**. El test `neoworldCalibration.test.ts` acota deuda/PIB < 3.0 para los 11 actores sin crisis crónica y verifica que `COL`/`RUS` permanezcan finitos con crisis activa. Queda como deuda de diseño para Capa 2 (resolución/restructuración de crisis para IA, o defeat/colapso controlado).
+La corrida de 9 600 ticks seguía mostrando `debtToGdpRatio` divergente en `COL`/`RUS` (`1e84`/`1e95`) porque el acumulador de deuda no tenía cota superior. Corrección:
+
+- `packages/engine/src/config/constants.ts`: `ENGINE_CONFIG.fiscal.maxDebtToGdpRatio = 5` (techo del 500 % del PIB).
+- `packages/engine/src/systems/fiscal.ts`: `debtBillionsUsd` se acota a `[minDebtBillions, safeGdp * maxDebtToGdpRatio]`; el exceso sobre el techo se registra como driver trazable `debt_restructuring_cap` en `debtToGdpRatioMetric`, y el ratio resultante se limita a `maxDebtToGdpRatio`. Para países con deuda/PIB `≤ 5` la fórmula y el resultado son idénticos bit a bit a la versión previa.
+- `packages/engine/tests/neoworldCalibration.test.ts`: se elimina la exención de `COL`/`RUS` y se verifica `debtToGdp <= maxDebtToGdpRatio` en los 13 actores tras 9 600 ticks.
+- Resultado: deuda/PIB final `5.000` exacto en `COL` y `RUS`, `0.006` en `GBR` y `0.000` en el resto; inflación final acotada y 0 valores no finitos.
+
+### 2.3. Deuda de diseño conocida (no bloqueante para Capa 1, documentada para Capa 2)
+
+`COL` y `RUS` sin jugador quedan atrapados en crisis social crónica (sin mecanismo de derrota para países IA y sin salida endógena de la crisis): su PIB tiende a cero aunque **sin `NaN`/`Infinity`** y con deuda/PIB acotada al 500 % por la reestructuración soberana. Queda como deuda de diseño para Capa 2 (resolución de crisis para IA o defeat/colapso controlado).
 
 Además, el crecimiento a 200 años es muy alto en las economías estables (CAGR compuesto ~7 % anual) y las reservas de la mayoría de países crecen a `1e7`–`1e8` MM USD por cuenta de capital; no hay `NaN`, pero la calibración de crecimiento/ahorro de largo plazo queda fuera de Capa 1.
 
@@ -190,4 +199,4 @@ Objetivo: validar la experiencia de NeoWorld Capa 1 (Escenario Año 2000) antes 
 - `docs/calibracion_neoworld_capa1.md` — este documento.
 - `docs/progress.md` — cierre de Olas 0–5 de Capa 1 y estado del Playtest Gate.
 - `README.md` — descripción actualizada de NeoWorld Capa 1.
-- Corrección mínima de motor: `packages/engine/src/systems/inflation.ts` y `packages/engine/src/core/stepWorld.ts` (pass-through del petróleo como choque relativo en modo mundial).
+- Correcciones mínimas de motor: `packages/engine/src/systems/inflation.ts` y `packages/engine/src/core/stepWorld.ts` (pass-through del petróleo como choque relativo en modo mundial); `packages/engine/src/systems/fiscal.ts` y `packages/engine/src/config/constants.ts` (techo soberano de deuda/PIB y driver `debt_restructuring_cap`).

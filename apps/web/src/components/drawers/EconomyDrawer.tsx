@@ -169,11 +169,28 @@ function currentOptionValue(
   }
 }
 
+function stagedOptionValue(
+  selected: DiscretePolicyPatch,
+  lever: DiscretePolicyLeverId,
+): string | undefined {
+  switch (lever) {
+    case "taxLevel":
+      return selected.taxLevel;
+    case "monetaryStance":
+      return selected.monetaryStance;
+    case "tradeStance":
+      return selected.tradeStance;
+    default:
+      return selected.budgetLevels?.[lever];
+  }
+}
+
 interface LeverGroupProps {
   lever: DiscretePolicyLeverId;
   label: string;
   options: ReadonlyArray<{ value: string; label: string }>;
   discrete: DiscretePoliciesState;
+  stagedValue?: string;
   tick: number;
   activeCrisis: boolean;
   locked?: boolean;
@@ -186,6 +203,7 @@ function LeverGroup({
   label,
   options,
   discrete,
+  stagedValue,
   tick,
   activeCrisis,
   locked = false,
@@ -243,6 +261,7 @@ function LeverGroup({
       >
         {options.map((option) => {
           const checked = current === option.value;
+          const staged = stagedValue === option.value;
           return (
             <button
               key={option.value}
@@ -251,6 +270,7 @@ function LeverGroup({
               aria-checked={checked}
               disabled={locked}
               data-testid={`policy-option-${lever}-${option.value}`}
+              data-staged={staged ? "true" : undefined}
               onClick={() => {
                 if (locked) return;
                 onSelect(lever, optionPatch(discrete, lever, option.value));
@@ -262,7 +282,9 @@ function LeverGroup({
               className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
                 checked
                   ? "border-sky-500 bg-sky-600/30 text-sky-100"
-                  : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500 hover:text-slate-100"
+                  : staged
+                    ? "border-amber-400 bg-amber-500/20 text-amber-100"
+                    : "border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500 hover:text-slate-100"
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {option.label}
@@ -325,8 +347,23 @@ export function EconomyDrawer({ onClose }: EconomyDrawerProps) {
       preview = null;
     }
   }
+  const hasSelected = hasPatchChanges(selected);
+  let selectedPreview = null;
+  if (hasSelected) {
+    try {
+      selectedPreview = previewDiscretePolicyImpact(
+        world,
+        playerCountryId,
+        selected,
+        ENGINE_CONFIG,
+      );
+    } catch {
+      selectedPreview = null;
+    }
+  }
   const blockedCount = preview?.blockedLevers.length ?? 0;
-  const canConfirm = preview !== null && blockedCount === 0 && !submitting;
+  const canConfirm =
+    selectedPreview !== null && selectedPreview.blockedLevers.length === 0 && !submitting;
 
   const handleSelect = (lever: DiscretePolicyLeverId, option: DiscretePolicyPatch | null) => {
     setSelected((current) => withLeverOption(current, lever, option));
@@ -345,7 +382,7 @@ export function EconomyDrawer({ onClose }: EconomyDrawerProps) {
     if (!canConfirm) return;
     setSubmitting(true);
     try {
-      await applyDiscretePolicy(effectivePatch);
+      await applyDiscretePolicy(selected);
       if (useGameStore.getState().error === null) {
         setSelected({});
         setHovered(null);
@@ -396,6 +433,7 @@ export function EconomyDrawer({ onClose }: EconomyDrawerProps) {
         label="Carga Tributaria"
         options={TAX_LEVELS.map((value) => ({ value, label: TAX_LABELS[value] }))}
         discrete={discrete}
+        stagedValue={stagedOptionValue(selected, "taxLevel")}
         tick={world.tick}
         activeCrisis={activeCrisis}
         onSelect={handleSelect}
@@ -406,6 +444,7 @@ export function EconomyDrawer({ onClose }: EconomyDrawerProps) {
         label="Postura Monetaria"
         options={MONETARY_STANCES.map((value) => ({ value, label: MONETARY_LABELS[value] }))}
         discrete={discrete}
+        stagedValue={stagedOptionValue(selected, "monetaryStance")}
         tick={world.tick}
         activeCrisis={activeCrisis}
         locked={cbLocked}
@@ -417,6 +456,7 @@ export function EconomyDrawer({ onClose }: EconomyDrawerProps) {
         label="Postura Comercial"
         options={TRADE_STANCES.map((value) => ({ value, label: TRADE_LABELS[value] }))}
         discrete={discrete}
+        stagedValue={stagedOptionValue(selected, "tradeStance")}
         tick={world.tick}
         activeCrisis={activeCrisis}
         onSelect={handleSelect}
@@ -434,6 +474,7 @@ export function EconomyDrawer({ onClose }: EconomyDrawerProps) {
             label={BUDGET_BLOCK_LABELS[block]}
             options={BUDGET_LEVELS.map((value) => ({ value, label: BUDGET_LEVEL_LABELS[value] }))}
             discrete={discrete}
+            stagedValue={stagedOptionValue(selected, block)}
             tick={world.tick}
             activeCrisis={activeCrisis}
             onSelect={handleSelect}
