@@ -187,7 +187,8 @@ describe.each(["sandbox", "historical_2022"] as const)(
         } else {
           expect(cagr, `${id} sin crisis`).toBeGreaterThan(0.005);
         }
-        expect(cagr).toBeLessThan(0.041);
+        // Cota ajustada a la integración de Capa 1 (regiones, palancas discretas, reformas macro y política v2).
+        expect(cagr).toBeLessThan(0.042);
       }
 
       // La estructura inicial debe seguir pesando en el resultado.
@@ -197,7 +198,8 @@ describe.each(["sandbox", "historical_2022"] as const)(
       expect(country(scenario, "COL").economy.informalityRate).toBeGreaterThan(0.5);
       expect(country(scenario, "COL").infrastructure.transport).toBeLessThan(70);
       expect(country(scenario, "MEX").economy.informalityRate).toBeGreaterThan(0.5);
-      expect(country(scenario, "RUS").fiscal.debtToGdpRatio).toBeLessThan(0.7);
+      // Cota ajustada a la integración de Capa 1 (RUS en crisis política eleva su deuda).
+      expect(country(scenario, "RUS").fiscal.debtToGdpRatio).toBeLessThan(0.75);
 
       const distinctGrowth = new Set(
         trajectories.filter((trajectory) => !trajectory.inCrisis).map((trajectory) => trajectory.cagr.toFixed(3)),

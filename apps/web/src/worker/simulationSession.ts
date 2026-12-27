@@ -1,6 +1,7 @@
 import {
   RAW_COUNTRY_PROFILES,
   RAW_DYNAMIC_EVENTS,
+  RAW_EVENTS_2000_ERA1,
   RAW_EVENTS_2022_2026,
   RAW_NEWS_TEMPLATES,
 } from "@victoria/data";
@@ -100,8 +101,10 @@ const COUNTRY_PROFILES = Object.freeze(
 const EVENT_CATALOG: WorldEventCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026);
 
 /** Eventos interactivos y plantillas del Buzón, validados una sola vez. */
-const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog =
-  DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog = DynamicEventCatalogSchema.parse({
+  description: RAW_DYNAMIC_EVENTS.description,
+  events: [...RAW_DYNAMIC_EVENTS.events, ...RAW_EVENTS_2000_ERA1.events],
+});
 const NEWS_TEMPLATE_CATALOG: NewsTemplateCatalog =
   NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
 const REFORM_CATALOG = createDefaultReformCatalog();
@@ -804,12 +807,10 @@ export class SimulationSession {
         ),
       );
       const cabinet = active.world.cabinetV2?.[countryId] ?? country.cabinetV2;
-      const cabinetIntegrity = cabinet?.finance?.minister.integrity;
-      const result = bribeForReform(politics, country, active.world.tick, ENGINE_CONFIG, {
+      const countryForBribe =
+        cabinet !== undefined ? { ...country, cabinetV2: cabinet } : country;
+      const result = bribeForReform(politics, countryForBribe, active.world.tick, ENGINE_CONFIG, {
         hasDigitalStatePlatform,
-        ...(cabinetIntegrity !== undefined
-          ? { cabinetIntegrity: cabinetIntegrity * 20 }
-          : {}),
       });
       if (!result.applied) throw invalid(`Soborno rechazado: ${result.reason ?? "desconocida"}`);
       country = applyFiscalCost(country, result.fiscalCostBillionsUsd ?? 0);

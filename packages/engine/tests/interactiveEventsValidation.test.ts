@@ -510,6 +510,25 @@ describe("Cadenas de eventos ramificadas — catálogo real", () => {
   });
 });
 
+describe("RAW_EVENTS_2000_ERA1 — combinación con el catálogo dinámico", () => {
+  it("valida sin IDs duplicados ni nextEventId huérfanos", () => {
+    const combined = DynamicEventCatalogSchema.parse({
+      description: RAW_DYNAMIC_EVENTS.description,
+      events: [...RAW_DYNAMIC_EVENTS.events, ...RAW_EVENTS_2000_ERA1.events],
+    });
+    const ids = combined.events.map((event) => event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const idSet = new Set(ids);
+    for (const event of combined.events) {
+      for (const option of event.options) {
+        if (option.nextEventId !== undefined) {
+          expect(idSet.has(option.nextEventId), `${event.id}/${option.id}`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
 describe("RAW_EVENTS_2000_ERA1 — arcos icónicos y cadenas sistémicas", () => {
   const ICONIC_CHAIN_IDS = [
     "arc_pacification_2000",

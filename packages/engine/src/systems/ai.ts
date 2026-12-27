@@ -46,6 +46,7 @@ import {
   createInitialDiscretePolicies,
 } from "./discretePolicies";
 import { POLICY_LIMITS } from "./policies";
+import { evaluateGovernmentIdeologyModifiers } from "./politicsV2";
 
 /** Cambios de política decididos por la IA, alineados con `WorldMonthlyReport`. */
 export interface AiDecisionResult {
@@ -696,11 +697,9 @@ export function decideDiscreteAiPolicies(
   const state = cloneDiscreteState(
     existingWorldState ?? country.discretePolicies ?? createInitialDiscretePolicies(),
   );
-  const enactedLaws =
-    world.politicsV2?.[countryId]?.enactedLaws ??
-    country.politicsV2?.enactedLaws ??
-    DEFAULT_ENACTED_LAWS;
-  const parties = world.politicsV2?.[countryId]?.parties ?? country.politicsV2?.parties;
+  const politicsV2State = world.politicsV2?.[countryId] ?? country.politicsV2;
+  const enactedLaws = politicsV2State?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+  const parties = politicsV2State?.parties;
 
   const gdp = country.economy.gdpBillionsUsd;
   const inflation = country.economy.inflationRate;
@@ -912,6 +911,47 @@ export function decideDiscreteAiPolicies(
   }
   if (Object.keys(requestedBudgetLevels).length > 0) {
     requested.budgetLevels = requestedBudgetLevels;
+  }
+
+  // No introducir violaciones ideológicas del gobierno vigente (mismo criterio
+  // que `politicsV2`): un AI que ignora las líneas rojas de su coalición entra
+  // en una espiral permanente de penalizaciones de aprobación y estabilidad.
+  if (politicsV2State !== undefined) {
+    const violationCount = (candidate: DiscretePoliciesState): number =>
+      evaluateGovernmentIdeologyModifiers(politicsV2State, candidate, config).violations.length;
+    let workingState: DiscretePoliciesState = state;
+    let currentViolations = violationCount(workingState);
+    if (requested.taxLevel !== undefined) {
+      const candidate: DiscretePoliciesState = { ...workingState, taxLevel: requested.taxLevel };
+      const nextViolations = violationCount(candidate);
+      if (nextViolations > currentViolations) {
+        delete requested.taxLevel;
+      } else {
+        workingState = candidate;
+        currentViolations = nextViolations;
+      }
+    }
+    if (requested.budgetLevels !== undefined) {
+      const acceptedBudgetLevels: Partial<Record<BudgetBlockId, BudgetLevel>> = {};
+      for (const block of BUDGET_BLOCK_IDS) {
+        const level = requested.budgetLevels[block];
+        if (level === undefined || level === workingState.budgetLevels[block]) continue;
+        const candidate: DiscretePoliciesState = {
+          ...workingState,
+          budgetLevels: { ...workingState.budgetLevels, [block]: level },
+        };
+        const nextViolations = violationCount(candidate);
+        if (nextViolations > currentViolations) continue;
+        acceptedBudgetLevels[block] = level;
+        workingState = candidate;
+        currentViolations = nextViolations;
+      }
+      if (Object.keys(acceptedBudgetLevels).length > 0) {
+        requested.budgetLevels = acceptedBudgetLevels;
+      } else {
+        delete requested.budgetLevels;
+      }
+    }
   }
 
   const patchResult = applyDiscretePolicyPatch(

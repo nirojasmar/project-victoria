@@ -543,11 +543,14 @@ export function stepMegaprojects(
 
   const competence = minister?.competence ?? config.megaprojects.ministerNeutralCompetence;
   const progressFactor =
-    (1 + (competence - config.megaprojects.ministerNeutralCompetence) * config.megaprojects.ministerSpeedBonusPerPoint) *
-    assertFinite(
-      context.megaprojectSpeedMultiplier ?? 1,
-      "stepMegaprojects.megaprojectSpeedMultiplier",
-    );
+    context.megaprojectSpeedMultiplier !== undefined
+      ? assertFinite(
+          context.megaprojectSpeedMultiplier,
+          "stepMegaprojects.megaprojectSpeedMultiplier",
+        )
+      : 1 +
+        (competence - config.megaprojects.ministerNeutralCompetence) *
+          config.megaprojects.ministerSpeedBonusPerPoint;
 
   const integrity = minister?.integrity ?? 5;
   const integrityMultiplier =

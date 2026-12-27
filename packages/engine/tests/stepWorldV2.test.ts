@@ -8,7 +8,7 @@ import { createRng } from "../src/core/rng";
 import { stepWorld } from "../src/core/stepWorld";
 import { CountryProfileSchema, type CountryProfile } from "../src/schema/countryProfile";
 import { MegaprojectInstanceSchema } from "../src/schema/regions";
-import type { PoliticsV2State } from "../src/schema/reforms";
+import type { MandatePromise, PoliticsV2State } from "../src/schema/reforms";
 import type { WorldState } from "../src/schema/worldState";
 import { canStartMegaproject, createDefaultMegaprojectCatalog } from "../src/systems/megaprojects";
 
@@ -204,6 +204,94 @@ describe("stepWorld v2 — Capa 1", () => {
     expect(
       completed.world.inbox.some((message) => message.id.startsWith("megaproject_completed:")),
     ).toBe(true);
+  });
+
+  it("evalúa escándalos de ministros no delegados e incrementa recentScandals", () => {
+    const world = makeWorld([USA_PROFILE, RDM_PROFILE], { playerCountryId: "USA" });
+    const baseConfig = deterministicConfig();
+    const config: EngineConfig = {
+      ...baseConfig,
+      cabinetV2: {
+        ...baseConfig.cabinetV2,
+        scandal: { ...baseConfig.cabinetV2.scandal, hiddenCorruptWeeklyRisk: 1 },
+      },
+    } as unknown as EngineConfig;
+    const usa = world.countries.USA!;
+    const cabinet = world.cabinetV2!.USA!;
+    const corruptCabinet = {
+      ...cabinet,
+      finance: {
+        ...cabinet.finance!,
+        delegated: false,
+        lastActionTick: -1,
+        minister: {
+          ...cabinet.finance!.minister,
+          integrity: 5,
+          trait: "hidden_corrupt" as const,
+        },
+      },
+    };
+    const prepared: WorldState = {
+      ...world,
+      cabinetV2: { ...world.cabinetV2, USA: corruptCabinet },
+      countries: {
+        ...world.countries,
+        USA: { ...usa, cabinetV2: corruptCabinet },
+      },
+    };
+    const result = stepWorld(prepared, { USA: {} }, createRng("v2-scandal-nondelegated"), {
+      config,
+      playerCountryId: "USA",
+    });
+    expect(result.world.cabinetV2?.USA?.finance?.lastActionTick).toBe(-1);
+    expect(result.world.politicsV2?.USA?.recentScandals).toBe(1);
+    expect(
+      result.world.inbox.some((message) => message.id.startsWith("cabinetV2:scandal:USA:")),
+    ).toBe(true);
+  });
+
+  it("aplica cambios de política v2 y expone sus drivers de aprobación en el informe", () => {
+    const world = makeWorld([USA_PROFILE, RDM_PROFILE], { playerCountryId: "USA" });
+    const config = deterministicConfig();
+    const promiseId = "test_promise_education";
+    const promise: MandatePromise = {
+      id: promiseId,
+      title: "Promesa de prueba",
+      description: "Mantener expansión en educación y ciencia",
+      requiredBudgetBlock: "educationScience",
+      requiredBudgetMinLevel: "expansion",
+      deadlineTick: 100,
+      status: "active",
+    };
+    const basePolitics = world.politicsV2!.USA!;
+    const politicsWithPromise: PoliticsV2State = {
+      ...basePolitics,
+      mandatePromises: [promise],
+    };
+    const usa = world.countries.USA!;
+    const prepared: WorldState = {
+      ...world,
+      politicsV2: { ...world.politicsV2, USA: politicsWithPromise },
+      countries: {
+        ...world.countries,
+        USA: {
+          ...usa,
+          politicsV2: politicsWithPromise,
+          politics: { ...usa.politics, governmentApproval: 50, socialStability: 50 },
+        },
+      },
+    };
+    const result = stepWorld(prepared, { USA: {} }, createRng("v2-politics-trace"), {
+      config,
+      playerCountryId: "USA",
+    });
+    expect(result.world.politicsV2?.USA?.mandatePromises[0]?.status).toBe("fulfilled");
+    const approval = result.report.countries.USA?.governmentApproval;
+    const driver = approval?.drivers.find(
+      (entry) => entry.id === `promise_fulfilled:${promiseId}`,
+    );
+    expect(driver?.delta).toBe(ENGINE_CONFIG.politicsV2.promises.fulfilledApprovalBonus);
+    expect(result.world.countries.USA?.politics.governmentApproval).toBe(approval?.value);
   });
 
   it("ejecuta el gabinete v2 delegado con memorandos y cooldowns", () => {

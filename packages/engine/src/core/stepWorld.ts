@@ -894,7 +894,9 @@ export function stepWorld(
 
   const megaprojectCatalog =
     options.megaprojectCatalog ?? createDefaultMegaprojectCatalog();
-  const v2Rng = config.stochastic.enabled ? rng : createRng("cap1-stochastic-disabled");
+  const v2Rng = config.stochastic.enabled
+    ? rng
+    : createRng(`cap1-stochastic-disabled:${world.tick}`);
   const macroReformCatalog = options.macroReformCatalog ?? createDefaultMacroReformCatalog();
   const inboxDate = historyDate(world.year, world.month, world.week);
 
@@ -1044,10 +1046,13 @@ export function stepWorld(
         if (result.applied) politicsState = result.politicsV2;
       }
       if (playerDecision?.reformBribe === true) {
-        const result = bribeForReform(politicsState, decisionCountry, world.tick, config, {
-          hasDigitalStatePlatform: completedDigitalPlatform,
-          cabinetIntegrity: cabinetIntegrityByCountry[id] ?? config.cabinet.passives.neutralIntegrity,
-        });
+        const result = bribeForReform(
+          politicsState,
+          { ...decisionCountry, cabinetV2: cabinetV2State },
+          world.tick,
+          config,
+          { hasDigitalStatePlatform: completedDigitalPlatform },
+        );
         if (result.applied) {
           politicsState = result.politicsV2;
           reformBribeCost[id] =
@@ -1066,11 +1071,10 @@ export function stepWorld(
     if (playerDecision?.consolidateAutocracy === true) pendingConsolidate[id] = true;
     if (playerDecision?.restoreDemocracy === true) pendingRestore[id] = true;
 
-    // 2b. Gabinete v2 delegado (trimestral/emergencia, memorandos y escándalos).
-    const hasDelegatedV2 =
-      rawCabinetV2 !== undefined &&
-      Object.values(cabinetV2State).some((slot) => slot?.delegated === true);
-    if (hasDelegatedV2) {
+    // 2b. Gabinete v2 (escándalos siempre; acciones delegadas trimestrales/emergencia).
+    const shouldStepCabinetV2 =
+      rawCabinetV2 !== undefined && Object.keys(cabinetV2State).length > 0;
+    if (shouldStepCabinetV2) {
       const cabinetV2Result = stepCabinetV2(
         decisionCountry,
         cabinetV2State,
@@ -1085,6 +1089,13 @@ export function stepWorld(
       pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) + cabinetV2Result.approvalDelta;
       pendingStabilityDelta[id] =
         (pendingStabilityDelta[id] ?? 0) + cabinetV2Result.stabilityDelta;
+      if (cabinetV2Result.scandalsTriggered.length > 0 && politicsState !== undefined) {
+        politicsState = {
+          ...politicsState,
+          recentScandals:
+            politicsState.recentScandals + cabinetV2Result.scandalsTriggered.length,
+        };
+      }
       if (politicsState !== undefined && cabinetV2Result.partyAffinityDeltas.length > 0) {
         politicsState = applyPartyAffinityDeltas(politicsState, cabinetV2Result.partyAffinityDeltas);
       }
@@ -1753,9 +1764,11 @@ export function stepWorld(
         world.tick,
         config,
       );
-      countryAfterV2 = { ...countryAfterV2, politicsV2: politicsV2Step.politicsV2 };
+      countryAfterV2 = politicsV2Step.country;
       activePoliticsV2 = politicsV2Step.politicsV2;
       politicsV2ByCountry[id] = activePoliticsV2;
+      if (politicsV2Step.approval.drivers.length > 0) approvalMetrics.push(politicsV2Step.approval);
+      if (politicsV2Step.stability.drivers.length > 0) stabilityMetrics.push(politicsV2Step.stability);
       if (politicsV2Step.electionOccurred && politicsV2Step.electionSummary !== undefined && isPlayer) {
         extraInboxMessages.push(politicsV2Step.electionSummary.inboxMessage);
       }
