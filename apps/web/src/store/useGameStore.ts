@@ -347,17 +347,19 @@ async function runClientStateAction(
   get: GetGameState,
   set: SetGameState,
   run: (client: SimulationClient) => Promise<SimulationStatePayload>,
-): Promise<void> {
-  if (!get().world) return;
+): Promise<boolean> {
+  if (!get().world) return false;
   const epoch = sessionEpoch;
   try {
     const payload = await run(requireClient());
-    if (epoch !== sessionEpoch) return;
+    if (epoch !== sessionEpoch) return false;
     set({ ...stateData(payload), error: null });
+    return true;
   } catch (error) {
-    if (epoch !== sessionEpoch) return;
+    if (epoch !== sessionEpoch) return false;
     releaseOwnedClientAfterFatal(error);
     set({ error: describeError(error) });
+    return false;
   }
 }
 
@@ -892,12 +894,15 @@ export const useGameStore = create<GameState>()((set, get) => ({
   },
 
   applyDiscretePolicy: async (patch) => {
-    await runClientStateAction(get, set, (client) => {
+    const applied = await runClientStateAction(get, set, (client) => {
       if (!client.applyDiscretePolicy) {
         throw new Error("El cliente de simulación no soporta palancas discretas");
       }
       return client.applyDiscretePolicy({ patch });
     });
+    if (applied && get().isTutorialMode) {
+      get().recordTutorialSignal("policy-adjusted");
+    }
   },
 
   startMegaproject: async (regionId, definitionId) => {

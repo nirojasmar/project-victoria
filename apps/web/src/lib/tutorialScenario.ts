@@ -50,31 +50,31 @@ export const TUTORIAL_MISSIONS: readonly TutorialMission[] = [
   {
     id: "causal-insight",
     title: "Inspeccionar causa y efecto",
-    hint: "Haz clic en una tarjeta de KPI (por ejemplo, Inflación) para abrir su desglose causal.",
+    hint: "Haz clic en una tarjeta de KPI de la barra superior (p. ej. Inflación) para abrir su desglose causal.",
     tab: "overview",
   },
   {
     id: "inflation-control",
     title: "Controlar la inflación",
-    hint: "Sube la tasa del Banco Central hasta superar la inflación y avanza 4 semanas.",
+    hint: "Abre Economía, elige Postura Comercial → Libre Comercio o Apertura Selectiva, pulsa Confirmar cambio y avanza 4 semanas con +1 sem.",
     tab: "economy",
   },
   {
     id: "fiscal-balance",
     title: "Mejorar el saldo fiscal",
-    hint: "Ajusta impuestos o presupuesto mirando la previsión y avanza 4 semanas con mejor saldo.",
-    tab: "budget",
+    hint: "En Economía, sube la Carga Tributaria a Alta (o recorta un gasto), confirma y avanza 4 semanas con +1 sem.",
+    tab: "economy",
   },
   {
     id: "security-investment",
     title: "Invertir en Seguridad / Infraestructura",
-    hint: "Aumenta el gasto en infraestructura, defensa o justicia y revisa tu Journal.",
-    tab: "budget",
+    hint: "En Economía, sube Infraestructura y Energía, Seguridad y Justicia o Defensa y confirma; luego abre el Journal.",
+    tab: "economy",
   },
   {
     id: "inbox-response",
     title: "Responder al Buzón",
-    hint: "Resuelve un evento interactivo pendiente desde el Buzón.",
+    hint: "Abre el Buzón, entra a un mensaje con decisión pendiente y elige una opción.",
     tab: "inbox",
   },
 ];
@@ -122,10 +122,16 @@ function missionSatisfied(
   switch (missionId) {
     case "causal-insight":
       return progress.signals["causal-tooltip-opened"];
-    case "inflation-control":
+    case "inflation-control": {
+      const tradeStance =
+        world.discretePolicies?.[playerCountryId]?.tradeStance ??
+        country.discretePolicies?.tradeStance;
       return (
-        country.economy.centralBankRate > country.economy.inflationRate && weeksSinceStart >= 4
+        progress.signals["policy-adjusted"] &&
+        (tradeStance === "free_trade" || tradeStance === "selective_openness") &&
+        weeksSinceStart >= 4
       );
+    }
     case "fiscal-balance":
       return (
         progress.signals["policy-adjusted"] &&

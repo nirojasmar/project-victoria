@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CountryId } from "@victoria/engine";
-import { selectors, useGameStore } from "../../store/useGameStore";
+import { selectors, useGameStore, type DashboardTab } from "../../store/useGameStore";
 import { WorldMap2D } from "../map/WorldMap2D";
 import { CityDrawer } from "../city/CityDrawer";
 import { TopBar } from "./TopBar";
@@ -70,6 +70,30 @@ export function MapShell({ onOpenSaveModal }: MapShellProps = {}) {
   };
   const handleCrisisDrawer = (drawer: CrisisDrawerTarget) => {
     setActiveDrawer(drawer);
+  };
+  const handleTutorialNavigate = (tab: DashboardTab) => {
+    setSelectedRegionId(null);
+    switch (tab) {
+      case "economy":
+      case "budget":
+        setActiveDrawer("economy");
+        break;
+      case "cabinet":
+        setActiveDrawer("cabinet");
+        break;
+      case "inbox":
+        setActiveDrawer("inbox");
+        break;
+      case "journal":
+        setActiveDrawer("journal");
+        break;
+      case "charts":
+        setActiveDrawer("charts");
+        break;
+      default:
+        setActiveDrawer(null);
+        break;
+    }
   };
   const selectedRegion =
     selectedRegionId !== null
@@ -141,7 +165,7 @@ export function MapShell({ onOpenSaveModal }: MapShellProps = {}) {
 
       <main className="relative flex flex-1 flex-col">
         <div className="mx-auto w-full max-w-3xl px-3 pt-2 empty:hidden">
-          <TutorialMissionBanner />
+          <TutorialMissionBanner onNavigate={handleTutorialNavigate} />
         </div>
         <section
           data-testid="map-canvas"

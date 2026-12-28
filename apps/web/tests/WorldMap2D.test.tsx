@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CountryProfileSchema,
@@ -230,7 +230,7 @@ describe("WorldMap2D", () => {
     expect(screen.getByTestId("foreign-country-regime")).toHaveTextContent("Democracia");
   });
 
-  it("controla el zoom con botones +, − y Restablecer dentro del rango 1..5", () => {
+  it("controla el zoom con botones +, − y Restablecer dentro del rango 1..20", () => {
     render(<WorldMap2D world={baseWorld()} playerCountryId="COL" />);
     const svg = screen.getByTestId("world-map-svg");
     const initialViewBox = svg.getAttribute("viewBox");
@@ -238,24 +238,55 @@ describe("WorldMap2D", () => {
     expect(screen.getByTestId("map-zoom-out")).toBeDisabled();
 
     fireEvent.click(screen.getByTestId("map-zoom-in"));
-    expect(svg).toHaveAttribute("data-zoom", "2");
+    expect(svg).toHaveAttribute("data-zoom", "3");
     expect(svg.getAttribute("viewBox")).not.toBe(initialViewBox);
+    const firstCenterY = Number(svg.getAttribute("data-center-y"));
+    expect(firstCenterY).toBeGreaterThan(200);
+    expect(firstCenterY).toBeLessThan(245);
 
-    for (let zoom = 3; zoom <= 5; zoom += 1) {
-      fireEvent.click(screen.getByTestId("map-zoom-in"));
-      expect(svg).toHaveAttribute("data-zoom", String(zoom));
+    for (let step = 0; step < 20; step += 1) {
+      const zoomIn = screen.getByTestId("map-zoom-in") as HTMLButtonElement;
+      if (zoomIn.disabled) break;
+      fireEvent.click(zoomIn);
     }
+    expect(svg).toHaveAttribute("data-zoom", "20");
     expect(screen.getByTestId("map-zoom-in")).toBeDisabled();
 
+    // El contenido de los pines se contrarresta para no crecer con el zoom.
+    const pinContent = screen.getByTestId("city-pin-col_bogota").querySelector("g");
+    expect(pinContent).toHaveAttribute("transform", "scale(0.0900)");
+
     fireEvent.click(screen.getByTestId("map-zoom-out"));
-    expect(svg).toHaveAttribute("data-zoom", "4");
+    expect(svg).toHaveAttribute("data-zoom", "18");
 
     fireEvent.click(screen.getByTestId("map-zoom-reset"));
     expect(svg).toHaveAttribute("data-zoom", "1");
     expect(svg.getAttribute("viewBox")).toBe(initialViewBox);
     expect(screen.getByTestId("map-zoom-out")).toBeDisabled();
 
-    fireEvent.wheel(svg, { deltaY: -100 });
-    expect(svg).toHaveAttribute("data-zoom", "1.5");
+    // La rueda normal no hace zoom ni bloquea el scroll de la página.
+    const plainWheel = new WheelEvent("wheel", {
+      deltaY: -100,
+      bubbles: true,
+      cancelable: true,
+    });
+    svg.dispatchEvent(plainWheel);
+    expect(plainWheel.defaultPrevented).toBe(false);
+    expect(svg).toHaveAttribute("data-zoom", "1");
+
+    // Ctrl/Cmd + rueda (o pinch) amplía el mapa y evita el scroll/zoom del navegador.
+    const ctrlWheel = new WheelEvent("wheel", {
+      deltaY: -100,
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+      clientX: 100,
+      clientY: 100,
+    });
+    act(() => {
+      svg.dispatchEvent(ctrlWheel);
+    });
+    expect(ctrlWheel.defaultPrevented).toBe(true);
+    expect(svg).toHaveAttribute("data-zoom", "2.5");
   });
 });

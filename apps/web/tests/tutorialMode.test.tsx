@@ -77,34 +77,60 @@ async function advanceStore(months: number): Promise<void> {
   });
 }
 
-/** Recorre las 5 misiones usando las condiciones reales del motor y los cajones de MapShell. */
-async function completeTutorialMissions(): Promise<void> {
+async function openEconomyViaShortcut(): Promise<void> {
+  fireEvent.click(screen.getByTestId("tutorial-shortcut-button"));
+  await screen.findByTestId("economy-drawer");
+}
+
+async function confirmPolicyOption(optionTestId: string): Promise<void> {
+  fireEvent.click(screen.getByTestId(optionTestId));
+  await waitFor(() =>
+    expect(screen.getByTestId("confirm-policy-change")).not.toBeDisabled(),
+  );
+  fireEvent.click(screen.getByTestId("confirm-policy-change"));
+}
+
+async function completeMission1(): Promise<void> {
   // Misión 1: abrir un desglose causal en la TopBar.
   fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
   await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
   fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+}
 
-  // Misión 2: tasa real positiva + 4 semanas.
-  await act(async () => {
-    state().stagePolicyChange({ centralBankRate: 0.16 });
-    await state().advanceMonths(4);
-  });
+async function completeMission2(): Promise<void> {
+  // Misión 2: abrir Comercio y avanzar 4 semanas con una postura más abierta.
+  await openEconomyViaShortcut();
+  await confirmPolicyOption("policy-option-tradeStance-free_trade");
+  await waitFor(() =>
+    expect(state().world?.discretePolicies?.COL?.tradeStance).toBe("free_trade"),
+  );
+  await advanceStore(4);
   await waitFor(() => expect(missionStatus("inflation-control")).toBe("completed"));
+}
 
-  // Misión 3: ajuste fiscal aplicado + 4 semanas con mejor saldo que la línea base.
-  await act(async () => {
-    state().stagePolicyChange({
-      taxRates: { income: 0.2, corporate: 0.42, consumption: 0.22 },
-    });
-    await state().advanceMonths(4);
-  });
+async function completeMission3(): Promise<void> {
+  // Misión 3: subir impuestos y avanzar 4 semanas con mejor saldo fiscal.
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar Economía" }));
+  await openEconomyViaShortcut();
+  await confirmPolicyOption("policy-option-taxLevel-high");
+  await waitFor(() => expect(state().world?.discretePolicies?.COL?.taxLevel).toBe("high"));
+  await advanceStore(4);
   await waitFor(() => expect(missionStatus("fiscal-balance")).toBe("completed"));
+}
+
+/** Recorre las 5 misiones usando las condiciones reales del motor y los cajones de MapShell. */
+async function completeTutorialMissions(): Promise<void> {
+  await completeMission1();
+  await completeMission2();
+  await completeMission3();
 
   // Misión 4: más presupuesto de infraestructura y visita al cajón Journal.
-  await act(async () => {
-    state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.05 } });
-  });
-  await advanceStore(1);
+  await confirmPolicyOption("policy-option-infrastructure-maintenance");
+  await waitFor(() =>
+    expect(state().world?.discretePolicies?.COL?.budgetLevels.infrastructure).toBe(
+      "maintenance",
+    ),
+  );
   fireEvent.click(screen.getByTestId("drawer-button-journal"));
   await waitFor(() => expect(missionStatus("security-investment")).toBe("completed"));
   fireEvent.click(screen.getByRole("button", { name: "Cerrar Journal" }));
@@ -220,41 +246,47 @@ describe("modo Partida Tutorial", () => {
     expect(state().tutorialProgress.signals["journal-visited"]).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Cerrar Journal" }));
 
-    // Misión 1.
-    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
-    await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
-    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
-
-    // Misión 2.
-    await act(async () => {
-      state().stagePolicyChange({ centralBankRate: 0.16 });
-      await state().advanceMonths(4);
-    });
-    await waitFor(() => expect(missionStatus("inflation-control")).toBe("completed"));
-
-    // Misión 3.
-    await act(async () => {
-      state().stagePolicyChange({
-        taxRates: { income: 0.2, corporate: 0.42, consumption: 0.22 },
-      });
-      await state().advanceMonths(4);
-    });
-    await waitFor(() => expect(missionStatus("fiscal-balance")).toBe("completed"));
+    await completeMission1();
+    await completeMission2();
+    await completeMission3();
 
     // Al activarse la Misión 4 la visita obsoleta ya no cuenta.
     expect(state().tutorialProgress.signals["journal-visited"]).toBe(false);
     expect(missionStatus("security-investment")).toBe("active");
 
     // Invertir sin volver al Journal no basta para completarla.
-    await act(async () => {
-      state().stagePolicyChange({ budgetPctGdp: { infrastructure: 0.05 } });
-    });
-    await advanceStore(1);
+    await confirmPolicyOption("policy-option-infrastructure-maintenance");
+    await waitFor(() =>
+      expect(state().world?.discretePolicies?.COL?.budgetLevels.infrastructure).toBe(
+        "maintenance",
+      ),
+    );
     expect(missionStatus("security-investment")).toBe("active");
 
     // Entrar al Journal estando en la Misión 4 sí la completa.
     fireEvent.click(screen.getByTestId("drawer-button-journal"));
     await waitFor(() => expect(missionStatus("security-investment")).toBe("completed"));
+  }, 30_000);
+
+  it("los botones del tutorial abren la vista correspondiente", async () => {
+    client = await startTutorialFromMenu();
+
+    fireEvent.click(screen.getByTestId("drawer-button-charts"));
+    await screen.findByTestId("charts-drawer");
+    expect(screen.getByTestId("tutorial-shortcut-button")).toHaveTextContent("Ir a Resumen");
+    fireEvent.click(screen.getByTestId("tutorial-shortcut-button"));
+    expect(screen.queryByTestId("charts-drawer")).toBeNull();
+    expect(state().activeTab).toBe("overview");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+    await waitFor(() => expect(missionStatus("causal-insight")).toBe("completed"));
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
+    await waitFor(() => expect(missionStatus("inflation-control")).toBe("active"));
+    expect(screen.getByTestId("tutorial-shortcut-button")).toHaveTextContent("Ir a Economía");
+
+    fireEvent.click(screen.getByTestId("tutorial-shortcut-button"));
+    expect(await screen.findByTestId("economy-drawer")).toBeInTheDocument();
+    expect(state().activeTab).toBe("economy");
   }, 30_000);
 
   it("al completar el tutorial permite volver al menú principal", async () => {

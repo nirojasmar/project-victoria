@@ -1,8 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
-  WheelEvent as ReactWheelEvent,
 } from "react";
 import {
   getBilateralValue,
@@ -45,11 +44,13 @@ export interface WorldMap2DProps {
 type RegimeKey = "democracy" | "hybrid" | "autocracy";
 
 const ZOOM_MIN = 1;
-const ZOOM_MAX = 5;
-const ZOOM_BUTTON_STEP = 1;
-const ZOOM_WHEEL_STEP = 0.5;
+const ZOOM_MAX = 20;
+const ZOOM_BUTTON_STEP = 2;
+const ZOOM_WHEEL_STEP = 1.5;
 const PROGRESS_RADIUS = 11;
 const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
+/** Los pines conservan un tamaño legible en pantalla mientras el mapa amplía. */
+const PIN_CONTENT_SCALE = 1.8;
 
 interface MapView {
   zoom: number;
@@ -187,10 +188,12 @@ type PinRegion = RegionRuntimeState;
 function CityPin({
   region,
   selected,
+  zoom,
   onSelect,
 }: {
   region: PinRegion;
   selected: boolean;
+  zoom: number;
   onSelect: () => void;
 }) {
   const { x, y } = projectLonLat(region.coordinates[0], region.coordinates[1]);
@@ -230,6 +233,7 @@ function CityPin({
       onClick={onSelect}
       onKeyDown={handleKeyDown}
     >
+      <g transform={`scale(${(PIN_CONTENT_SCALE / zoom).toFixed(4)})`}>
       {activeProject ? (
         <circle
           data-testid={`city-progress-ring-${region.id}`}
@@ -302,6 +306,7 @@ function CityPin({
           ★
         </text>
       ) : null}
+      </g>
     </g>
   );
 }
@@ -319,6 +324,7 @@ export function WorldMap2D({
   const [internalLayer, setInternalLayer] = useState<MapLayerId>("political");
   const [internalCountryId, setInternalCountryId] = useState<CountryId | null>(null);
   const [view, setView] = useState<MapView>(DEFAULT_VIEW);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const dragRef = useRef<{
     x: number;
     y: number;
@@ -348,19 +354,70 @@ export function WorldMap2D({
     onSelectCountry?.(countryId);
   };
 
-  const adjustZoom = (delta: number) => {
-    setView((prev) =>
-      clampView(
-        Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, prev.zoom + delta)),
-        prev.cx,
-        prev.cy,
-      ),
+  const focusPoint = () => {
+    if (selectedRegions.length > 0) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const region of selectedRegions) {
+        const point = projectLonLat(region.coordinates[0], region.coordinates[1]);
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+        minY = Math.min(minY, point.y);
+        maxY = Math.max(maxY, point.y);
+      }
+      return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+    }
+    const shape = PLAYABLE_GEO_COUNTRIES.find(
+      (candidate) => candidate.iso3 === effectiveCountryId,
     );
+    return shape ? projectLonLat(shape.centroid[0], shape.centroid[1]) : null;
   };
 
-  const handleWheel = (event: ReactWheelEvent<SVGSVGElement>) => {
-    if (event.deltaY === 0) return;
-    adjustZoom(event.deltaY < 0 ? ZOOM_WHEEL_STEP : -ZOOM_WHEEL_STEP);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    // Rueda normal hace scroll de la página; Ctrl/Cmd (o pinch) hace zoom al mapa.
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      if (event.deltaY === 0) return;
+      event.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      const fracX = rect.width > 0 ? (event.clientX - rect.left) / rect.width : 0.5;
+      const fracY = rect.height > 0 ? (event.clientY - rect.top) / rect.height : 0.5;
+      setView((prev) => {
+        const nextZoom = Math.min(
+          ZOOM_MAX,
+          Math.max(
+            ZOOM_MIN,
+            prev.zoom + (event.deltaY < 0 ? ZOOM_WHEEL_STEP : -ZOOM_WHEEL_STEP),
+          ),
+        );
+        if (nextZoom === prev.zoom) return prev;
+        const prevW = MAP_VIEWBOX_WIDTH / prev.zoom;
+        const prevH = MAP_VIEWBOX_HEIGHT / prev.zoom;
+        const anchorX = prev.cx - prevW / 2 + fracX * prevW;
+        const anchorY = prev.cy - prevH / 2 + fracY * prevH;
+        const cx = anchorX - (anchorX - prev.cx) * (prev.zoom / nextZoom);
+        const cy = anchorY - (anchorY - prev.cy) * (prev.zoom / nextZoom);
+        return clampView(nextZoom, cx, cy);
+      });
+    };
+    svg.addEventListener("wheel", handleWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", handleWheel);
+  }, []);
+
+  const adjustZoom = (delta: number) => {
+    setView((prev) => {
+      const nextZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, prev.zoom + delta));
+      if (nextZoom === prev.zoom) return prev;
+      if (delta > 0 && prev.zoom === ZOOM_MIN) {
+        const focus = focusPoint();
+        if (focus) return clampView(nextZoom, focus.x, focus.y);
+      }
+      return clampView(nextZoom, prev.cx, prev.cy);
+    });
   };
 
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
@@ -444,11 +501,11 @@ export function WorldMap2D({
           x={centroid.x}
           y={centroid.y}
           textAnchor="middle"
-          fontSize={8.5}
+          fontSize={8.5 / view.zoom}
           fontWeight={600}
           fill="#f8fafc"
           stroke="#020617"
-          strokeWidth={0.7}
+          strokeWidth={0.7 / view.zoom}
           style={{ paintOrder: "stroke" }}
           pointerEvents="none"
           className="select-none"
@@ -518,6 +575,7 @@ export function WorldMap2D({
         style={{ aspectRatio: "2 / 1" }}
       >
         <svg
+          ref={svgRef}
           data-testid="world-map-svg"
           data-zoom={view.zoom}
           data-center-x={view.cx}
@@ -527,7 +585,6 @@ export function WorldMap2D({
           role="group"
           aria-label="Mapa geopolítico mundial 2D"
           className="h-full w-full touch-none select-none"
-          onWheel={handleWheel}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -557,6 +614,7 @@ export function WorldMap2D({
               key={region.id}
               region={region}
               selected={region.id === selectedRegionId}
+              zoom={view.zoom}
               onSelect={() => onSelectRegion?.(region.id, effectiveCountryId)}
             />
           ))}
