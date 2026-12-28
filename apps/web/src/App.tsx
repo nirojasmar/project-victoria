@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSimulationClock } from "./hooks/useSimulationClock";
 import { useAutosave } from "./hooks/useAutosave";
 import { selectors, useGameStore } from "./store/useGameStore";
@@ -11,6 +11,11 @@ export default function App() {
   useAutosave();
   const screen = useGameStore(selectors.screen);
   const [modalMode, setModalMode] = useState<SaveLoadModalMode | null>(null);
+
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [screen]);
 
   return (
     <>

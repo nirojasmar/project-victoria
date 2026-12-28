@@ -44,7 +44,7 @@ export interface WorldMap2DProps {
 type RegimeKey = "democracy" | "hybrid" | "autocracy";
 
 const ZOOM_MIN = 1;
-const ZOOM_MAX = 20;
+const ZOOM_MAX = 30;
 const ZOOM_BUTTON_STEP = 2;
 const ZOOM_WHEEL_STEP = 1.5;
 const PROGRESS_RADIUS = 11;

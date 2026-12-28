@@ -5,6 +5,12 @@ async function startTutorial(page: import("@playwright/test").Page) {
   await page.getByTestId("start-tutorial-button").click();
   await expect(page.getByTestId("tutorial-banner")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("map-shell")).toBeVisible();
+  // Al cambiar de pantalla el scroll vuelve arriba y el banner no queda bajo el TopBar.
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  const topBarBox = await page.locator('[data-tour-id="top-bar"]').boundingBox();
+  const bannerBox = await page.getByTestId("tutorial-banner").boundingBox();
+  if (!topBarBox || !bannerBox) throw new Error("TopBar o banner sin caja visible");
+  expect(bannerBox.y).toBeGreaterThanOrEqual(topBarBox.y + topBarBox.height - 1);
 }
 
 async function centerOf(locator: Locator) {
@@ -28,6 +34,16 @@ test("rueda hace scroll y solo Ctrl+rueda hace zoom; el zoom separa regiones", a
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 
   const scrollBeforeZoom = await page.evaluate(() => window.scrollY);
+  // El scroll movió el mapa: apunta a un punto visible de su caja actual.
+  const scrolledBox = await svg.boundingBox();
+  if (!scrolledBox) throw new Error("Mapa sin caja visible tras scroll");
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("Viewport sin tamaño");
+  const visibleY = Math.min(
+    scrolledBox.y + scrolledBox.height / 2,
+    viewport.height - 20,
+  );
+  await page.mouse.move(scrolledBox.x + scrolledBox.width / 2, visibleY);
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
