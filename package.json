@@ -6,6 +6,7 @@
   "main": "index.js",
   "scripts": {
     "test": "pnpm -r --if-present test",
+    "test:e2e": "playwright test",
     "sim": "pnpm --filter @victoria/cli start",
     "dev": "pnpm --filter @victoria/web dev",
     "typecheck": "pnpm -r --if-present typecheck"
@@ -21,6 +22,7 @@
     }
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.11",
     "typescript": "^5.7.0",
     "vitest": "^5.1.2"
