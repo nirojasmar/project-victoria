@@ -152,6 +152,32 @@ describe("JournalTab — objetivos", () => {
   });
 });
 
+describe("JournalTab — Megaproyectos Únicos", () => {
+  it("muestra la sección dedicada con las obras únicas del país, región, Era y prestigio", async () => {
+    await startGame();
+    const section = screen.getByTestId("journal-unique-megaprojects");
+    expect(within(section).getByText("Megaproyectos Únicos")).toBeInTheDocument();
+
+    const tunel = within(section).getByTestId("unique-journal-col_tunel_la_linea");
+    expect(tunel).toHaveTextContent("Túnel de la Línea");
+    expect(tunel).toHaveTextContent("Bogotá–Andina");
+    expect(tunel).toHaveTextContent("Era I");
+    expect(tunel).toHaveTextContent(/Prestigio/);
+    expect(within(tunel).getByTestId("unique-journal-status-col_tunel_la_linea")).toHaveTextContent(
+      "Disponible",
+    );
+
+    const superpuerto = within(section).getByTestId("unique-journal-col_superpuerto_cartagena");
+    expect(superpuerto).toHaveTextContent("Superpuerto de Cartagena–Caribe");
+    expect(superpuerto).toHaveTextContent("Barranquilla–Caribe");
+
+    const hub = within(section).getByTestId("unique-journal-col_datacenters_orinoquia");
+    expect(hub).toHaveTextContent("Megapolo de Datacenters de Orinoquía");
+    expect(hub).toHaveTextContent("Orinoquía–Llanos");
+    expect(hub).toHaveTextContent("Era II");
+  });
+});
+
 describe("JournalTab — índice de seguridad", () => {
   it("muestra el índice y los drivers del motor en el desglose causal", async () => {
     await startGame();
