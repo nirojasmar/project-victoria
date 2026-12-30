@@ -24,6 +24,7 @@ export * from "./schema/reforms";
 export * from "./schema/regions";
 export * from "./schema/resources";
 export * from "./schema/simulationState";
+export * from "./schema/uniqueMegaprojects";
 export * from "./schema/worldEvents";
 export * from "./schema/worldState";
 export * from "./systems/ai";

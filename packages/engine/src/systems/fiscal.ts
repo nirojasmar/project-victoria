@@ -1,10 +1,18 @@
-import type { EngineConfig } from "../config/constants";
-import { assertFinite, clamp, monthlySmoothingToWeekly } from "../core/math";
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { assertFinite, clamp, monthlySmoothingToWeekly, roundTo } from "../core/math";
 import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
+import { DEFAULT_ENACTED_LAWS } from "../schema/reforms";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
 } from "../schema/simulationState";
+import type { WorldState } from "../schema/worldState";
+import {
+  computeMegaprojectCapacity,
+  computeMegaprojectWeeklyCosts,
+  createDefaultMegaprojectCatalog,
+  createDefaultUniqueMegaprojectCatalog,
+} from "./megaprojects";
 
 /** Entrada mínima del sistema comercial que consume finanzas públicas. */
 export interface FiscalTradeInput {
@@ -479,5 +487,89 @@ export function stepFiscal(
     interestServiceBillions: interestMonthly,
     revenueMonthly,
     expensesMonthly,
+  };
+}
+
+/** Desglose fiscal anualizado de las obras de un país, para el HUD. */
+export interface ProjectBudgetSummary {
+  baseAnnualFiscalBalanceBillions: number;
+  activeConstructionAnnualCostBillions: number;
+  completedMaintenanceAnnualCostBillions: number;
+  netAnnualFiscalBalanceBillions: number;
+  freeFiscalHeadroomBillions: number;
+  activeSlotsUsed: number;
+  maxConcurrentSlots: number;
+}
+
+/**
+ * Resumen anualizado de obras (regionales y únicas) usando la misma función
+ * semanal que `stepMegaprojects`/`stepFiscal`, con 48 ticks por año.
+ */
+export function computeProjectBudgetSummary(
+  country: CountryRuntimeState,
+  world: WorldState,
+  config: EngineConfig = ENGINE_CONFIG,
+): ProjectBudgetSummary {
+  const ticksPerYear = config.time.ticksPerYear;
+  const worldCountry = world.countries[country.id];
+  const regions = country.regions ?? worldCountry?.regions ?? [];
+  const laws = country.politicsV2?.enactedLaws ?? worldCountry?.politicsV2?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+  const policies = country.discretePolicies ?? world.discretePolicies?.[country.id];
+  const countryForCapacity: CountryRuntimeState = policies === undefined ? country : { ...country, discretePolicies: policies };
+  const weekly = computeMegaprojectWeeklyCosts(country, regions, {
+    enactedLaws: laws,
+    catalog: createDefaultMegaprojectCatalog(),
+    uniqueCatalog: createDefaultUniqueMegaprojectCatalog(),
+    config,
+  });
+  const active = roundTo(
+    assertFinite(
+      weekly.weeklyConstructionCostBillions * ticksPerYear,
+      `projectBudgetSummary(${country.id}).activeConstruction`,
+    ),
+    6,
+  );
+  const maintenance = roundTo(
+    assertFinite(
+      weekly.weeklyMaintenanceCostBillions * ticksPerYear,
+      `projectBudgetSummary(${country.id}).maintenance`,
+    ),
+    6,
+  );
+  const tariffRevenueMonthly = assertFinite(
+    (country.trade.importsBillionsUsd / ticksPerYear) * country.trade.avgTariffRate,
+    `projectBudgetSummary(${country.id}).tariffRevenue`,
+  );
+  const baseFiscal = stepFiscal(
+    country,
+    world.global,
+    { tariffRevenueMonthly },
+    config,
+  );
+  const base = roundTo(
+    assertFinite(
+      baseFiscal.fiscalBalanceMetric.value * ticksPerYear,
+      `projectBudgetSummary(${country.id}).base`,
+    ),
+    6,
+  );
+  const net = roundTo(
+    assertFinite(base - active - maintenance, `projectBudgetSummary(${country.id}).net`),
+    6,
+  );
+  let activeSlotsUsed = 0;
+  for (const region of regions) {
+    for (const project of region.megaprojects) {
+      if (project.phase !== "completed") activeSlotsUsed += 1;
+    }
+  }
+  return {
+    baseAnnualFiscalBalanceBillions: base,
+    activeConstructionAnnualCostBillions: active,
+    completedMaintenanceAnnualCostBillions: maintenance,
+    netAnnualFiscalBalanceBillions: net,
+    freeFiscalHeadroomBillions: Math.max(0, net),
+    activeSlotsUsed,
+    maxConcurrentSlots: computeMegaprojectCapacity(countryForCapacity, policies, config),
   };
 }

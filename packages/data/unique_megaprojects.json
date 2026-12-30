@@ -1,0 +1,700 @@
+[
+  {
+    "id": "arg_atucha_ii_nuclear",
+    "name": "Central Nuclear Atucha II",
+    "description": "Finalización y puesta en servicio plena del reactor de agua pesada que consolida la generación de base libre de emisiones en la cuenca bonaerense.",
+    "countryId": "ARG",
+    "regionId": "arg_buenos_aires",
+    "era": 1,
+    "historicalPost2000": true,
+    "requiredLawId": "energy_nuclear_enabled",
+    "baseDurationWeeks": 104,
+    "baseCostBillionsUsd": 3.5,
+    "costPctGdpMultiplier": 0.006,
+    "annualMaintenancePctGdp": 0.0012,
+    "effects": {
+      "energy": 9,
+      "gdpGrowthAnnual": 0.0012,
+      "investmentClimate": 1.5
+    },
+    "prestigeBonus": 1.5,
+    "uniqueIconId": "icon_arg_atucha_ii",
+    "journalEntryId": "journal_arg_atucha_ii"
+  },
+  {
+    "id": "arg_patagonia_green_hydrogen",
+    "name": "Hub de Hidrógeno Verde Patagónico",
+    "description": "Complejo eólico-electrolizador y puerto de exportación que convierte el viento patagónico en hidrógeno y derivados industriales.",
+    "countryId": "ARG",
+    "regionId": "arg_patagonia",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_energy_hydrogen",
+    "strategicResourceNeeds": {
+      "critical_minerals": 12,
+      "advanced_tech": 6
+    },
+    "baseDurationWeeks": 132,
+    "baseCostBillionsUsd": 8.4,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0015,
+    "effects": {
+      "energy": 12,
+      "exportCapacity": 0.05,
+      "gdpGrowthAnnual": 0.003,
+      "privateDevelopment": 6
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_arg_green_hydrogen",
+    "journalEntryId": "journal_arg_green_hydrogen"
+  },
+  {
+    "id": "bra_transposicao_sao_francisco",
+    "name": "Transposición del Río São Francisco",
+    "description": "Megacanal y red de bombeo que lleva agua del São Francisco al semiárido del Nordeste, asegurando abastecimiento urbano y agrícola.",
+    "countryId": "BRA",
+    "regionId": "bra_nordeste",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 144,
+    "baseCostBillionsUsd": 4.8,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0013,
+    "effects": {
+      "energy": 4,
+      "transport": 4,
+      "regionalOrder": 5,
+      "governmentApproval": 2,
+      "privateDevelopment": 5
+    },
+    "prestigeBonus": 1,
+    "uniqueIconId": "icon_bra_sao_francisco",
+    "journalEntryId": "journal_bra_sao_francisco"
+  },
+  {
+    "id": "bra_amazonia_clean_grid",
+    "name": "Red Eléctrica Limpia Amazónica",
+    "description": "Sistema de transmisión y microrredes solares-hidroeléctricas para electrificar la Amazonía sin expandir la frontera fósil.",
+    "countryId": "BRA",
+    "regionId": "bra_amazonia",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_energy_grid",
+    "strategicResourceNeeds": {
+      "semiconductors": 10,
+      "advanced_tech": 8
+    },
+    "baseDurationWeeks": 132,
+    "baseCostBillionsUsd": 5.2,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0015,
+    "effects": {
+      "energy": 10,
+      "telecom": 4,
+      "investmentClimate": 2,
+      "gdpGrowthAnnual": 0.002
+    },
+    "prestigeBonus": 2,
+    "uniqueIconId": "icon_bra_amazon_grid",
+    "journalEntryId": "journal_bra_amazon_grid"
+  },
+  {
+    "id": "chn_shanghai_maglev",
+    "name": "Corredor Maglev de Shanghái",
+    "description": "Extensión del tren de levitación magnética que conecta el aeropuerto, el puerto y el distrito financiero en minutos.",
+    "countryId": "CHN",
+    "regionId": "chn_shanghai",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 6,
+    "costPctGdpMultiplier": 0.006,
+    "annualMaintenancePctGdp": 0.0011,
+    "effects": {
+      "transport": 12,
+      "telecom": 4,
+      "gdpGrowthAnnual": 0.0025,
+      "investmentClimate": 3
+    },
+    "prestigeBonus": 2,
+    "uniqueIconId": "icon_chn_shanghai_maglev",
+    "journalEntryId": "journal_chn_shanghai_maglev"
+  },
+  {
+    "id": "chn_shenzhen_chip_foundry",
+    "name": "Fundición de Semiconductores de Shenzhen",
+    "description": "Fábrica de obleas avanzadas con ecosistema de proveedores y diseño integrado que reduce la dependencia exterior de chips.",
+    "countryId": "CHN",
+    "regionId": "chn_shenzhen",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_industry_foundry",
+    "strategicResourceNeeds": {
+      "critical_minerals": 15,
+      "semiconductors": 30,
+      "advanced_tech": 12
+    },
+    "baseDurationWeeks": 144,
+    "baseCostBillionsUsd": 12.5,
+    "costPctGdpMultiplier": 0.012,
+    "annualMaintenancePctGdp": 0.002,
+    "effects": {
+      "exportCapacity": 0.08,
+      "investmentClimate": 4,
+      "gdpGrowthAnnual": 0.004,
+      "telecom": 5
+    },
+    "prestigeBonus": 3.5,
+    "uniqueIconId": "icon_chn_shenzhen_foundry",
+    "journalEntryId": "journal_chn_shenzhen_foundry"
+  },
+  {
+    "id": "chn_northeast_advanced_robotics",
+    "name": "Polo de Robótica Avanzada del Noreste",
+    "description": "Reconversión industrial de la región en un clúster de robots colaborativos, automatización y manufactura inteligente.",
+    "countryId": "CHN",
+    "regionId": "chn_northeast",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_industry_robotics",
+    "strategicResourceNeeds": {
+      "semiconductors": 10,
+      "advanced_tech": 15
+    },
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 8.5,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0016,
+    "effects": {
+      "privateDevelopment": 12,
+      "gdpGrowthAnnual": 0.003,
+      "investmentClimate": 3.5,
+      "exportCapacity": 0.05
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_chn_northeast_robotics",
+    "journalEntryId": "journal_chn_northeast_robotics"
+  },
+  {
+    "id": "col_tunel_la_linea",
+    "name": "Túnel de la Línea",
+    "description": "Túnel binacional de cruce de la Cordillera Central que reduce a la mitad los tiempos de carga y pasajeros entre Bogotá y el Pacífico.",
+    "countryId": "COL",
+    "regionId": "col_bogota",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 108,
+    "baseCostBillionsUsd": 1.4,
+    "costPctGdpMultiplier": 0.0045,
+    "annualMaintenancePctGdp": 0.0008,
+    "effects": {
+      "transport": 10,
+      "regionalOrder": 4,
+      "gdpGrowthAnnual": 0.0018,
+      "privateDevelopment": 5
+    },
+    "prestigeBonus": 1.5,
+    "uniqueIconId": "icon_col_la_linea",
+    "journalEntryId": "journal_col_la_linea"
+  },
+  {
+    "id": "col_superpuerto_cartagena",
+    "name": "Superpuerto de Cartagena–Caribe",
+    "description": "Ampliación portuaria de aguas profundas con terminal multimodal, zona franca y conexión ferroviaria al interior del país.",
+    "countryId": "COL",
+    "regionId": "col_barranquilla",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 2.4,
+    "costPctGdpMultiplier": 0.006,
+    "annualMaintenancePctGdp": 0.0012,
+    "effects": {
+      "exportCapacity": 0.09,
+      "transport": 6,
+      "privateDevelopment": 8,
+      "investmentClimate": 3,
+      "taxCollection": 0.002
+    },
+    "prestigeBonus": 2,
+    "uniqueIconId": "icon_col_superpuerto",
+    "journalEntryId": "journal_col_superpuerto"
+  },
+  {
+    "id": "col_datacenters_orinoquia",
+    "name": "Megapolo de Datacenters de Orinoquía",
+    "description": "Parque de centros de datos alimentado por energía renovable y refrigeración de alto rendimiento que convierte a la Orinoquía en nodo digital regional.",
+    "countryId": "COL",
+    "regionId": "col_orinoquia",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_cyber_datacenters",
+    "strategicResourceNeeds": {
+      "energy": 45,
+      "semiconductors": 20,
+      "advanced_tech": 10
+    },
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 3.8,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0015,
+    "effects": {
+      "telecom": 10,
+      "energy": 4,
+      "privateDevelopment": 9,
+      "gdpGrowthAnnual": 0.0035,
+      "investmentClimate": 3.5
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_col_datacenters",
+    "journalEntryId": "journal_col_datacenters"
+  },
+  {
+    "id": "deu_ber_airport",
+    "name": "Aeropuerto Internacional de Berlín",
+    "description": "Nuevo hub aéreo capitalino con terminal intermodal que releva la capacidad aeroportuaria del este alemán.",
+    "countryId": "DEU",
+    "regionId": "deu_berlin",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 132,
+    "baseCostBillionsUsd": 6.5,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0012,
+    "effects": {
+      "transport": 9,
+      "exportCapacity": 0.04,
+      "investmentClimate": 2.5,
+      "privateDevelopment": 6
+    },
+    "prestigeBonus": 1.5,
+    "uniqueIconId": "icon_deu_ber_airport",
+    "journalEntryId": "journal_deu_ber_airport"
+  },
+  {
+    "id": "deu_ruhr_chip_fab",
+    "name": "Fábrica de Semiconductores del Ruhr",
+    "description": "Planta de litografía avanzada en el corazón industrial renano que reindustrializa la región y asegura capacidad europea de chips.",
+    "countryId": "DEU",
+    "regionId": "deu_ruhr",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_industry_foundry",
+    "strategicResourceNeeds": {
+      "critical_minerals": 15,
+      "semiconductors": 35,
+      "advanced_tech": 15
+    },
+    "baseDurationWeeks": 144,
+    "baseCostBillionsUsd": 14,
+    "costPctGdpMultiplier": 0.011,
+    "annualMaintenancePctGdp": 0.0018,
+    "effects": {
+      "exportCapacity": 0.06,
+      "investmentClimate": 4,
+      "gdpGrowthAnnual": 0.003,
+      "telecom": 4
+    },
+    "prestigeBonus": 3.5,
+    "uniqueIconId": "icon_deu_ruhr_chip",
+    "journalEntryId": "journal_deu_ruhr_chip"
+  },
+  {
+    "id": "esp_ave_madrid_barcelona",
+    "name": "Corredor de Alta Velocidad Madrid–Barcelona",
+    "description": "Consolidación del corredor ferroviario de alta velocidad y sus nodos logísticos, integrando el eje económico más dinámico del país.",
+    "countryId": "ESP",
+    "regionId": "esp_madrid",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 144,
+    "baseCostBillionsUsd": 7.5,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0013,
+    "effects": {
+      "transport": 12,
+      "privateDevelopment": 7,
+      "regionalOrder": 4,
+      "gdpGrowthAnnual": 0.0025
+    },
+    "prestigeBonus": 2,
+    "uniqueIconId": "icon_esp_ave",
+    "journalEntryId": "journal_esp_ave"
+  },
+  {
+    "id": "esp_andalucia_solar_hub",
+    "name": "Hub Solar y de Almacenamiento del Sur",
+    "description": "Macroparque fotovoltaico con almacenamiento en baterías e hidrógeno de respaldo que convierte el sur en exportador de electricidad limpia.",
+    "countryId": "ESP",
+    "regionId": "esp_andalucia",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_energy_solar_storage",
+    "strategicResourceNeeds": {
+      "critical_minerals": 18,
+      "semiconductors": 12
+    },
+    "baseDurationWeeks": 108,
+    "baseCostBillionsUsd": 5.5,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0014,
+    "effects": {
+      "energy": 11,
+      "exportCapacity": 0.04,
+      "gdpGrowthAnnual": 0.0025,
+      "investmentClimate": 2.5
+    },
+    "prestigeBonus": 2.5,
+    "uniqueIconId": "icon_esp_solar_sur",
+    "journalEntryId": "journal_esp_solar_sur"
+  },
+  {
+    "id": "gbr_crossrail",
+    "name": "Crossrail / Elizabeth Line",
+    "description": "Ferrocarril subterráneo transversal que descongestiona el centro de Londres y multiplica la conectividad del sureste británico.",
+    "countryId": "GBR",
+    "regionId": "gbr_london",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 156,
+    "baseCostBillionsUsd": 18,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0014,
+    "effects": {
+      "transport": 14,
+      "privateDevelopment": 9,
+      "gdpGrowthAnnual": 0.003,
+      "investmentClimate": 3
+    },
+    "prestigeBonus": 2.5,
+    "uniqueIconId": "icon_gbr_crossrail",
+    "journalEntryId": "journal_gbr_crossrail"
+  },
+  {
+    "id": "gbr_scotland_offshore_wind",
+    "name": "Clúster Eólico Marítimo de Escocia",
+    "description": "Parque marino flotante con puerto de montaje y redes de transmisión que convierte el Mar del Norte escocés en potencia renovable.",
+    "countryId": "GBR",
+    "regionId": "gbr_scotland",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_energy_offshore_wind",
+    "strategicResourceNeeds": {
+      "critical_minerals": 15,
+      "advanced_tech": 10
+    },
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 9,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0015,
+    "effects": {
+      "energy": 12,
+      "exportCapacity": 0.05,
+      "gdpGrowthAnnual": 0.0025,
+      "privateDevelopment": 5
+    },
+    "prestigeBonus": 2.5,
+    "uniqueIconId": "icon_gbr_offshore_wind",
+    "journalEntryId": "journal_gbr_offshore_wind"
+  },
+  {
+    "id": "jpn_chuo_maglev",
+    "name": "Línea Maglev Chūō Shinkansen",
+    "description": "Ferrocarril de levitación magnética que une Tokio, Nagoya y Osaka en menos de una hora, redefiniendo la movilidad del archipiélago.",
+    "countryId": "JPN",
+    "regionId": "jpn_nagoya",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 180,
+    "baseCostBillionsUsd": 20,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0013,
+    "effects": {
+      "transport": 15,
+      "telecom": 5,
+      "privateDevelopment": 8,
+      "gdpGrowthAnnual": 0.003
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_jpn_chuo_maglev",
+    "journalEntryId": "journal_jpn_chuo_maglev"
+  },
+  {
+    "id": "jpn_kyushu_robotics_hub",
+    "name": "Ecosistema de Robótica y Cuidados de Kyushu",
+    "description": "Red de fábricas de robots asistenciales, ensayos clínicos y formación técnica para una sociedad envejecida.",
+    "countryId": "JPN",
+    "regionId": "jpn_kyushu",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_industry_robotics",
+    "strategicResourceNeeds": {
+      "semiconductors": 10,
+      "advanced_tech": 14
+    },
+    "baseDurationWeeks": 108,
+    "baseCostBillionsUsd": 6.5,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0014,
+    "effects": {
+      "telecom": 7,
+      "privateDevelopment": 10,
+      "gdpGrowthAnnual": 0.0025,
+      "stability": 3
+    },
+    "prestigeBonus": 2.5,
+    "uniqueIconId": "icon_jpn_kyushu_robotics",
+    "journalEntryId": "journal_jpn_kyushu_robotics"
+  },
+  {
+    "id": "mex_dos_bocas_refinery",
+    "name": "Refinería de Dos Bocas",
+    "description": "Refinería de gran escala en el Golfo que procesa crudo nacional y reduce la dependencia de combustibles importados.",
+    "countryId": "MEX",
+    "regionId": "mex_sureste",
+    "era": 1,
+    "historicalPost2000": true,
+    "requiredLawId": "energy_fossil_priority",
+    "baseDurationWeeks": 144,
+    "baseCostBillionsUsd": 11,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0016,
+    "effects": {
+      "energy": 8,
+      "taxCollection": 0.003,
+      "privateDevelopment": 6,
+      "gdpGrowthAnnual": 0.002
+    },
+    "prestigeBonus": 1.5,
+    "uniqueIconId": "icon_mex_dos_bocas",
+    "journalEntryId": "journal_mex_dos_bocas"
+  },
+  {
+    "id": "mex_monterrey_electromobility",
+    "name": "Clúster de Electromovilidad de Monterrey",
+    "description": "Gigafactoría de vehículos eléctricos y baterías con proveeduría regional y corredor logístico hacia la frontera norte.",
+    "countryId": "MEX",
+    "regionId": "mex_monterrey",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_industry_electromobility",
+    "strategicResourceNeeds": {
+      "critical_minerals": 20,
+      "semiconductors": 15,
+      "advanced_tech": 10
+    },
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 8,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0015,
+    "effects": {
+      "privateDevelopment": 11,
+      "exportCapacity": 0.07,
+      "gdpGrowthAnnual": 0.0035,
+      "investmentClimate": 3,
+      "transport": 4
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_mex_electromobility",
+    "journalEntryId": "journal_mex_electromobility"
+  },
+  {
+    "id": "rus_power_of_siberia",
+    "name": "Gasoducto Power of Siberia",
+    "description": "Gasoducto troncal oriental que conecta los yacimientos siberianos con los mercados asiáticos y consolida ingresos de exportación.",
+    "countryId": "RUS",
+    "regionId": "rus_siberia",
+    "era": 1,
+    "historicalPost2000": true,
+    "requiredLawId": "energy_fossil_priority",
+    "baseDurationWeeks": 156,
+    "baseCostBillionsUsd": 14,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0014,
+    "effects": {
+      "energy": 9,
+      "exportCapacity": 0.08,
+      "taxCollection": 0.003,
+      "gdpGrowthAnnual": 0.0025
+    },
+    "prestigeBonus": 2,
+    "uniqueIconId": "icon_rus_power_siberia",
+    "journalEntryId": "journal_rus_power_siberia"
+  },
+  {
+    "id": "rus_st_petersburg_lng",
+    "name": "Complejo de GNL del Báltico",
+    "description": "Terminal de licuefacción y planta de ciclo combinado en el golfo de Finlandia para diversificar las rutas de gas natural.",
+    "countryId": "RUS",
+    "regionId": "rus_st_petersburg",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 9,
+    "costPctGdpMultiplier": 0.007,
+    "annualMaintenancePctGdp": 0.0013,
+    "effects": {
+      "exportCapacity": 0.07,
+      "energy": 6,
+      "investmentClimate": 2,
+      "taxCollection": 0.002
+    },
+    "prestigeBonus": 1.5,
+    "uniqueIconId": "icon_rus_baltic_lng",
+    "journalEntryId": "journal_rus_baltic_lng"
+  },
+  {
+    "id": "rus_urals_rare_earths",
+    "name": "Polo de Tierras Raras de los Urales",
+    "description": "Cadena integral de extracción, separación y refinación de minerales críticos para imanes, chips y aleaciones avanzadas.",
+    "countryId": "RUS",
+    "regionId": "rus_urals",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_industry_rare_earths",
+    "strategicResourceNeeds": {
+      "critical_minerals": 25,
+      "advanced_tech": 10
+    },
+    "baseDurationWeeks": 132,
+    "baseCostBillionsUsd": 8.5,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0016,
+    "effects": {
+      "exportCapacity": 0.06,
+      "investmentClimate": 3,
+      "gdpGrowthAnnual": 0.002,
+      "privateDevelopment": 7
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_rus_rare_earths",
+    "journalEntryId": "journal_rus_rare_earths"
+  },
+  {
+    "id": "sau_riyadh_metro",
+    "name": "Metro de Riad",
+    "description": "Red de metro de seis líneas que transforma la movilidad de la capital saudí y reduce la dependencia del automóvil.",
+    "countryId": "SAU",
+    "regionId": "sau_riyadh",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 144,
+    "baseCostBillionsUsd": 12,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0013,
+    "effects": {
+      "transport": 13,
+      "privateDevelopment": 8,
+      "investmentClimate": 3,
+      "gdpGrowthAnnual": 0.0025
+    },
+    "prestigeBonus": 2.5,
+    "uniqueIconId": "icon_sau_riyadh_metro",
+    "journalEntryId": "journal_sau_riyadh_metro"
+  },
+  {
+    "id": "sau_red_sea_hydrogen",
+    "name": "Planta de Hidrógeno Verde del Mar Rojo",
+    "description": "Complejo solar-eólico y electrolizador en la costa de Yeda para exportar hidrógeno y amoníaco verde a Asia y Europa.",
+    "countryId": "SAU",
+    "regionId": "sau_jeddah",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_energy_hydrogen",
+    "strategicResourceNeeds": {
+      "critical_minerals": 10,
+      "advanced_tech": 12
+    },
+    "baseDurationWeeks": 120,
+    "baseCostBillionsUsd": 9.5,
+    "costPctGdpMultiplier": 0.008,
+    "annualMaintenancePctGdp": 0.0015,
+    "effects": {
+      "energy": 9,
+      "exportCapacity": 0.08,
+      "investmentClimate": 3.5,
+      "gdpGrowthAnnual": 0.003
+    },
+    "prestigeBonus": 3,
+    "uniqueIconId": "icon_sau_red_sea_h2",
+    "journalEntryId": "journal_sau_red_sea_h2"
+  },
+  {
+    "id": "usa_midwest_fabs",
+    "name": "Clúster de Semiconductores del Medio Oeste",
+    "description": "Red de fábricas de chips maduros y avanzados con centros de formación técnica que revitaliza la manufactura del cinturón industrial.",
+    "countryId": "USA",
+    "regionId": "usa_midwest",
+    "era": 1,
+    "historicalPost2000": true,
+    "baseDurationWeeks": 132,
+    "baseCostBillionsUsd": 16,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0014,
+    "effects": {
+      "exportCapacity": 0.06,
+      "privateDevelopment": 10,
+      "gdpGrowthAnnual": 0.003,
+      "investmentClimate": 4,
+      "telecom": 4
+    },
+    "prestigeBonus": 2.5,
+    "uniqueIconId": "icon_usa_midwest_fabs",
+    "journalEntryId": "journal_usa_midwest_fabs"
+  },
+  {
+    "id": "usa_california_ai_corridor",
+    "name": "Corredor de IA y Cómputo Avanzado de California",
+    "description": "Megacentros de cómputo acelerado, investigación de modelos frontera y red eléctrica dedicada para la economía de la inteligencia artificial.",
+    "countryId": "USA",
+    "regionId": "usa_california",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_cyber_ai",
+    "strategicResourceNeeds": {
+      "energy": 35,
+      "semiconductors": 20,
+      "advanced_tech": 25
+    },
+    "baseDurationWeeks": 108,
+    "baseCostBillionsUsd": 12,
+    "costPctGdpMultiplier": 0.009,
+    "annualMaintenancePctGdp": 0.0018,
+    "effects": {
+      "telecom": 12,
+      "gdpGrowthAnnual": 0.004,
+      "investmentClimate": 4,
+      "privateDevelopment": 9
+    },
+    "prestigeBonus": 4,
+    "uniqueIconId": "icon_usa_ai_corridor",
+    "journalEntryId": "journal_usa_ai_corridor"
+  },
+  {
+    "id": "usa_pacific_nw_fusion",
+    "name": "Prototipo de Fusión Comercial del Pacífico",
+    "description": "Reactor de fusión de demostración conectado a la red del noroeste, con cadena de suministro de imanes y tritio.",
+    "countryId": "USA",
+    "regionId": "usa_pacific_nw",
+    "era": 2,
+    "historicalPost2000": false,
+    "requiredTechId": "tech_e2_energy_fusion",
+    "strategicResourceNeeds": {
+      "critical_minerals": 20,
+      "advanced_tech": 25
+    },
+    "baseDurationWeeks": 168,
+    "baseCostBillionsUsd": 18,
+    "costPctGdpMultiplier": 0.01,
+    "annualMaintenancePctGdp": 0.002,
+    "effects": {
+      "energy": 15,
+      "gdpGrowthAnnual": 0.004,
+      "investmentClimate": 3.5,
+      "exportCapacity": 0.04
+    },
+    "prestigeBonus": 5,
+    "uniqueIconId": "icon_usa_fusion_pnw",
+    "journalEntryId": "journal_usa_fusion_pnw"
+  }
+]
