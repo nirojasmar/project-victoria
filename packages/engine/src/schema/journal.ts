@@ -108,6 +108,9 @@ export const JournalEntrySchema = z
     removesModifierId: z.string().min(1).optional(),
     /** Modificador estructural que se activa como recompensa al completar el objetivo. */
     rewardModifier: StructuralModifierSchema.optional(),
+    /** Vínculo opcional con una instancia de Obra Única (Capa 2). */
+    megaprojectInstanceId: z.string().min(1).optional(),
+    megaprojectDefinitionId: z.string().min(1).optional(),
   })
   .strict();
 

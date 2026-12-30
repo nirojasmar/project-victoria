@@ -116,7 +116,9 @@ export type MegaprojectDefinition = z.infer<typeof MegaprojectDefinitionSchema>;
 export const MegaprojectInstanceSchema = z
   .object({
     instanceId: z.string().min(1),
-    definitionId: MegaprojectIdSchema,
+    // Acepta en runtime IDs regionales y Únicos de Capa 2; el tipo se mantiene
+    // como `MegaprojectId` para no romper consumidores v2.0.0.
+    definitionId: z.string().min(1) as unknown as typeof MegaprojectIdSchema,
     // Optional para no romper guardados v2.0.0 ni literales previos.
     kind: MegaprojectKindSchema.optional(),
     regionId: z.string().min(1),

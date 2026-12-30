@@ -80,8 +80,12 @@ import { aggregateRegionsToCountry, stepRegions } from "../systems/regions";
 import {
   cancelMegaproject,
   createDefaultMegaprojectCatalog,
+  createDefaultUniqueMegaprojectCatalog,
   startMegaproject,
+  startUniqueMegaproject,
   stepMegaprojects,
+  type MegaprojectCatalog,
+  type UniqueMegaprojectCatalogMap,
 } from "../systems/megaprojects";
 import {
   applyCabinetAction,
@@ -161,7 +165,9 @@ export interface WorldStepOptions {
   /** Catálogo de Reformas Macro; sin él se usa el catálogo por defecto. */
   macroReformCatalog?: MacroReformCatalog;
   /** Catálogo de megaproyectos; sin él se usa el catálogo por defecto. */
-  megaprojectCatalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>;
+  megaprojectCatalog?: Readonly<MegaprojectCatalog>;
+  /** Catálogo de Obras Únicas; sin él se usa el catálogo por defecto. */
+  uniqueMegaprojectCatalog?: UniqueMegaprojectCatalogMap;
 }
 
 /** Resultado de un tick mundial. */
@@ -653,6 +659,21 @@ function assertValidDecisions(decisions: WorldDecisions): void {
         );
       }
     }
+    if (raw.startUniqueMegaproject !== undefined) {
+      const value = raw.startUniqueMegaproject;
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        Array.isArray(value) ||
+        typeof (value as Record<string, unknown>).definitionId !== "string" ||
+        ((value as Record<string, unknown>).regionId !== undefined &&
+          typeof (value as Record<string, unknown>).regionId !== "string")
+      ) {
+        throw new RangeError(
+          `stepWorld.decisions(${id}).startUniqueMegaproject requiere definitionId`,
+        );
+      }
+    }
     if (raw.cancelMegaproject !== undefined) {
       const value = raw.cancelMegaproject;
       if (
@@ -895,6 +916,8 @@ export function stepWorld(
 
   const megaprojectCatalog =
     options.megaprojectCatalog ?? createDefaultMegaprojectCatalog();
+  const uniqueMegaprojectCatalog =
+    options.uniqueMegaprojectCatalog ?? createDefaultUniqueMegaprojectCatalog();
   const v2Rng = config.stochastic.enabled
     ? rng
     : createRng(`cap1-stochastic-disabled:${world.tick}`);
@@ -1006,6 +1029,41 @@ export function stepWorld(
               inboxDate,
               `Inicio de megaproyecto: ${definition?.name ?? started.instance.definitionId}`,
               `${definition?.name ?? started.instance.definitionId} inició obras en la región ${started.instance.regionId}.`,
+              "info",
+              "infrastructure",
+            ),
+          );
+        }
+      }
+    }
+    if (playerDecision?.startUniqueMegaproject !== undefined && hasRegions) {
+      const started = startUniqueMegaproject(
+        decisionCountry,
+        events.world,
+        regionsState,
+        playerDecision.startUniqueMegaproject,
+        {
+          tick: world.tick,
+          discretePolicies: discreteState,
+          enactedLaws: enactedForActions,
+          catalog: megaprojectCatalog,
+          uniqueCatalog: uniqueMegaprojectCatalog,
+        },
+        config,
+      );
+      if (started.ok) {
+        decisionCountry = started.country;
+        regionsState = started.regions;
+        upfrontMegaprojectCost[id] =
+          (upfrontMegaprojectCost[id] ?? 0) + started.upfrontCostBillions;
+        if (id === playerCountryId) {
+          v2InboxMessages.push(
+            makeInboxMessage(
+              `unique_megaproject_started:${id}:${world.tick}:${started.instance.instanceId}`,
+              world.tick,
+              inboxDate,
+              `Inicio de obra única: ${started.instance.definitionId}`,
+              `${started.instance.definitionId} inició obras en la región ${started.instance.regionId}.`,
               "info",
               "infrastructure",
             ),
@@ -1266,6 +1324,9 @@ export function stepWorld(
   const cabinetBonusesByCountry: Record<CountryId, CabinetV2Bonuses | undefined> = {};
   const megaprojectConstructionCost: Record<CountryId, number> = {};
   const megaprojectMaintenanceCost: Record<CountryId, number> = {};
+  const pendingPrestige: Record<CountryId, number> = {};
+  const megaprojectJournalById: Record<CountryId, CountryRuntimeState["journalEntries"]> = {};
+  const megaprojectCompletedJournalIds: Record<CountryId, string[]> = {};
 
   for (const id of events.world.countryOrder) {
     const baseCountry = decisionCountries[id] ?? events.world.countries[id];
@@ -1321,6 +1382,7 @@ export function stepWorld(
               discretePolicies: discreteState,
               enactedLaws: enacted,
               catalog: megaprojectCatalog,
+              uniqueCatalog: uniqueMegaprojectCatalog,
               megaprojectSpeedMultiplier: bonusesForSim?.megaprojectSpeedMultiplier.value ?? 1,
               ...(infrastructureMinister !== undefined ? { infrastructureMinister } : {}),
             },
@@ -1328,7 +1390,16 @@ export function stepWorld(
             config,
           )
         : undefined;
-      if (megaprojects !== undefined) regionsState = megaprojects.regions;
+      if (megaprojects !== undefined) {
+        regionsState = megaprojects.regions;
+        megaprojectJournalById[id] = megaprojects.journalEntries;
+        megaprojectCompletedJournalIds[id] = megaprojects.completedJournalEntries.map(
+          (entry) => entry.id,
+        );
+        if (megaprojects.prestigeBonus > 0) {
+          pendingPrestige[id] = (pendingPrestige[id] ?? 0) + megaprojects.prestigeBonus;
+        }
+      }
       megaprojectConstructionCost[id] =
         (megaprojects?.weeklyConstructionCostBillions ?? 0) + (upfrontMegaprojectCost[id] ?? 0);
       megaprojectMaintenanceCost[id] = megaprojects?.weeklyMaintenanceCostBillions ?? 0;
@@ -1401,9 +1472,15 @@ export function stepWorld(
       regionsByCountry[id] = regionsState;
     }
 
+    const journalForV2 = megaprojectJournalById[id];
+    const prestigeGain = pendingPrestige[id] ?? 0;
     const countryWithV2: CountryRuntimeState = {
       ...countryForV2,
       ...(hasRegions ? { regions: regionsState } : {}),
+      ...(journalForV2 !== undefined ? { journalEntries: journalForV2 } : {}),
+      ...(prestigeGain > 0
+        ? { prestige: (countryForV2.prestige ?? 0) + prestigeGain }
+        : {}),
     };
     const policy = applyPolicies(countryWithV2, decisions[id]);
     const demographics = stepDemographics(policy.country);
@@ -1934,7 +2011,10 @@ export function stepWorld(
       ),
       securityIndex: securityAfterRegime,
       crisisAlerts: crises.alerts,
-      newlyCompletedJournalIds: journal.newlyCompletedEntries.map((entry) => entry.id),
+      newlyCompletedJournalIds: [
+        ...journal.newlyCompletedEntries.map((entry) => entry.id),
+        ...(megaprojectCompletedJournalIds[id] ?? []),
+      ],
     };
   }
 

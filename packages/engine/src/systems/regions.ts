@@ -56,7 +56,7 @@ export interface RegionsStepContext {
   tick: number;
   discretePolicies?: DiscretePoliciesState;
   enactedLaws?: EnactedLaws;
-  megaprojectCatalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>;
+  megaprojectCatalog?: Readonly<Record<string, MegaprojectDefinition>>;
   /** Multiplicador de velocidad de desarrollo privado por régimen (1 = neutral). */
   privateDevSpeedMultiplier?: number;
   /** Delta de equilibrio de orden regional aportado por el gabinete v2. */
@@ -85,8 +85,8 @@ interface CompletedMegaprojectTotals {
 }
 
 function resolveMegaprojectDefinition(
-  id: MegaprojectId,
-  catalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>,
+  id: string,
+  catalog?: Readonly<Record<string, MegaprojectDefinition>>,
 ): MegaprojectDefinition | undefined {
   if (catalog !== undefined) {
     return catalog[id];
@@ -196,7 +196,7 @@ function sumTraitBonuses(
 function completedMegaprojectTotals(
   region: RegionRuntimeState,
   config: EngineConfig,
-  catalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>,
+  catalog?: Readonly<Record<string, MegaprojectDefinition>>,
 ): CompletedMegaprojectTotals {
   let privateDevelopment = 0;
   let regionalOrder = 0;
@@ -265,7 +265,7 @@ export function createInitialRegions(profile: CountryProfile): RegionRuntimeStat
 export function aggregateRegionsToCountry(
   regions: readonly RegionRuntimeState[],
   config: EngineConfig = ENGINE_CONFIG,
-  catalog?: Readonly<Record<MegaprojectId, MegaprojectDefinition>>,
+  catalog?: Readonly<Record<string, MegaprojectDefinition>>,
 ): RegionCountryAggregates {
   if (regions.length === 0) {
     return neutralAggregates();
