@@ -43,7 +43,7 @@ export function TutorialMissionBanner({ onNavigate }: TutorialMissionBannerProps
     <section
       data-testid="tutorial-banner"
       aria-label="Partida tutorial"
-      className="rounded-xl border border-sky-700/60 bg-sky-950/40 p-4 shadow-lg shadow-slate-950/40"
+      className="rounded-xl border border-sky-700/60 bg-sky-950/40 p-4 shadow-lg shadow-slate-950/40 pointer-events-auto"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wider text-sky-300">

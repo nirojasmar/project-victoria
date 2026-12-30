@@ -85,7 +85,7 @@ export function RightOutliner() {
     <aside
       data-testid="right-outliner"
       aria-label="Outliner de estado"
-      className="pointer-events-auto fixed right-0 top-12 z-30 w-64 border-l border-slate-800/90 bg-slate-950/90 p-2 text-slate-200 backdrop-blur"
+      className="pointer-events-auto fixed right-0 top-12 z-30 max-h-[calc(100vh-4rem)] w-64 overflow-y-auto border-l border-slate-800/90 bg-slate-950/90 p-2 text-slate-200 backdrop-blur"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-semibold uppercase tracking-widest text-sky-400">

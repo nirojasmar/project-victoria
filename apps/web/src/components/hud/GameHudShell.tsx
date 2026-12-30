@@ -185,7 +185,7 @@ export function GameHudShell({ onOpenSaveModal }: GameHudShellProps = {}) {
           onStartTour={() => setTourTab(activeTab)}
         />
 
-        <div className="pointer-events-none absolute left-16 right-72 top-2 z-30">
+        <div data-testid="tutorial-banner-wrapper" className="pointer-events-none absolute bottom-16 left-16 right-72 z-30">
           <TutorialMissionBanner onNavigate={handleTutorialNavigate} />
         </div>
 

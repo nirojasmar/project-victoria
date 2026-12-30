@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import {
   DEFAULT_END_TICK,
   computeProjectBudgetSummary,
+  computeWeeklySciencePoints,
   historyDate,
   type CountryProfile,
   type DifficultyLevel,
@@ -124,7 +125,8 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
   const currentTick = world.tick;
   const budget = computeProjectBudgetSummary(country, world);
   const tech = world.technology?.[playerCountryId];
-  const sciencePoints = tech?.sciencePointsPerWeek ?? 0;
+  const science = computeWeeklySciencePoints(country, { unlockedTechIds: tech?.unlockedTechIds });
+  const sciencePoints = science.sciencePointsPerWeek;
   const era = tech?.currentEra ?? 1;
 
   const vitals: readonly VitalItem[] = [
@@ -185,7 +187,7 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
       value: sciencePoints,
       display: `${formatDecimal(sciencePoints)} pts/sem`,
       secondary: `Era ${era}`,
-      metric: undefined,
+      metric: science.metric,
       unit: "index",
       invert: false,
       icon: <ScienceIcon size={13} />,
@@ -231,7 +233,7 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
       data-tour-id="top-bar"
       className="pointer-events-auto relative z-30 border-b border-slate-800/90 bg-slate-950/92 backdrop-blur"
     >
-      <div className="flex h-12 items-center gap-2 overflow-hidden px-2.5 sm:px-3">
+      <div className="flex h-12 items-center gap-2 overflow-visible px-2.5 sm:px-3">
         <div className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span data-testid="topbar-country" className="truncate text-xs font-semibold text-slate-50">
             {profile?.name ?? playerCountryId}

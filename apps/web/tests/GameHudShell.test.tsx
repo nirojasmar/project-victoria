@@ -155,6 +155,23 @@ describe("GameHudShell — Tarea 5.2", () => {
     expect(screen.queryByTestId("event-decision-modal")).not.toBeInTheDocument();
   });
 
+  it("no recorta tooltips/menu en TopVitalBar, expone el desglose causal de Ciencia y ubica el banner tutorial fuera de la barra superior", async () => {
+    client = createSimulationClient({ inMemory: true });
+    await startGame(client, "hud-5-2-solapamientos");
+
+    const row = screen.getByTestId("top-vital-bar").firstElementChild;
+    expect(row?.className).not.toContain("overflow-hidden");
+    expect(row?.className).toContain("overflow-visible");
+
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Ciencia" }));
+    const dialog = screen.getByRole("dialog", { name: "Desglose causal de Ciencia" });
+    expect(within(dialog).getAllByTestId(/^causal-driver-/).length).toBeGreaterThan(0);
+
+    const bannerWrapper = screen.getByTestId("tutorial-banner-wrapper");
+    expect(bannerWrapper.className).not.toContain("top-2");
+    expect(bannerWrapper.className).toContain("bottom-16");
+  });
+
   it("abre CityDrawer al clicar una región sin desmontar WorldMapGL", async () => {
     client = createSimulationClient({ inMemory: true });
     await startGame(client, "hud-5-2-ciudad");
