@@ -648,7 +648,7 @@ Con esto queda cerrada formalmente la **Fase 4 (v0.3)**.
 -   **Auditoría (`victoria-reviewer`):** `REQUEST_CHANGES` → corregido en `41ad5d3` (retirado `overflow-hidden` en `TopVitalBar` para no recortar tooltips/menú, `TrackedMetric` causal en el vital Ciencia, reubicación de `TutorialMissionBanner` a `bottom-16` fuera de `TopVitalBar` y scroll acotado en `RightOutliner`) → **`APPROVE`**.
 -   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1319 tests pasados**: 1000 engine en 60 archivos + 27 CLI + 292 web en 25 archivos) y `pnpm --filter @victoria/web build` (PASS).
 
-### 2026-12-30 --- Cierre de Ola 6 y de Capa 2 (`c2-ola-6`)
+### 2026-12-30 --- Cierre de Ola 6 y de Capa 2 (`c2-ola-6` fusionada en `neoworld-capa-2`)
 
 -   **Tareas completadas:**
     -   **6.1:** vistas separadas de proyectos regionales repetibles frente a Megaproyectos Únicos (`max = 1`) en `ProjectBuildModal`, `CityDrawer` y `JournalTab`, con `ProjectBudgetBadge` (consumo de `computeProjectBudgetSummary` del motor) y resolución de obras únicas en la ilustración/lista de la ciudad (corrección real detectada en integración: `CityDrawer` y `CityIllustration` ahora consultan también `createDefaultUniqueMegaprojectCatalog`).
@@ -662,4 +662,5 @@ Con esto queda cerrada formalmente la **Fase 4 (v0.3)**.
     -   `cargo check --manifest-path apps/web/src-tauri/Cargo.toml`: PASS.
     -   `cargo test --manifest-path apps/web/src-tauri/Cargo.toml --lib`: PASS (2 tests Rust).
     -   Calibración Capa 2 (seed 42): 20 años sin colapsos (CAGR mínimo COL 2.03 %, RUS 2.70 %), 12 países en Era II con acuerdos y obras; 75 años con `col_datacenters_orinoquia` completado tras `tech_e2_cyber_datacenters`; 200 años con cierre `end_of_era_2200`, 0 `NaN`/`Infinity`, conservación comercial y de acuerdos `< 1e-6`.
+-   **Auditoría (`victoria-reviewer`):** `APPROVE` (0 bloqueadores; 0 URLs remotas, 0 spoilers numéricos en eventos y riesgo Ciber, 0 solapamientos verificados en Playwright a 1280×720 y 1920×1080, calibración 20/75/200 años y persistencia v2.1.0/Tauri en verde).
 -   **Estado:** **Capa 2 completada (Olas 0–6)**. Pendiente: sesión humana del Protocolo de Playtest Desktop (Tauri v2) y apertura de Capa 3 según GDD.
