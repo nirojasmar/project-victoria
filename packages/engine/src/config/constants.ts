@@ -1427,6 +1427,41 @@ export const ENGINE_CONFIG = {
     },
   },
 
+  strategicResources: {
+    /** Producción semanal base por mil millones de PIB (unidades del catálogo). */
+    productionUnitsPerGdp: 0.25,
+    /** Demanda semanal base por mil millones de PIB (unidades del catálogo). */
+    demandUnitsPerGdp: 0.23,
+    /** Fracción de la producción nacional disponible para exportar por acuerdos. */
+    exportableSupplyShare: 0.6,
+    /** Peso semanal de las necesidades de Obras Únicas en construcción sobre la demanda. */
+    uniqueMegaprojectNeedWeeklyWeight: 1,
+    /** Tope del multiplicador de bonos de producción (rasgos + obras + tecnología). */
+    maxProductionBonusMultiplier: 3,
+    /** Sobrecoste del mercado automático mundial sobre el precio de referencia. */
+    autoMarketSurchargePct: 0.25,
+    /** Presión anual de inflación por unidad de déficit ponderado. */
+    inflationAnnualScale: 0.08,
+    /** Techo de la presión anual de inflación por recursos estratégicos (decimal). */
+    maxInflationPressureAnnual: 0.5,
+    /** Penalización de costo industrial por unidad de déficit ponderado. */
+    industrialCostPenaltyScale: 0.35,
+    /** Multiplicador mínimo de velocidad de obras por escasez de recursos. */
+    minMegaprojectSpeedMultiplier: 0.5,
+    /** Bono semanal de afinidad diplomática por acuerdo activo cumplido (puntos 0-100). */
+    diplomaticAffinityBonusPerAgreementWeekly: 0.5,
+    /** Sensibilidad del precio global a la fracción de déficit mundial no cubierta. */
+    globalPriceScarcitySensitivity: 0.5,
+    /** Techo del multiplicador del precio global por escasez. */
+    maxGlobalPriceMultiplier: 2,
+    /** Umbral para clasificar una condición como superávit/déficit. */
+    conditionEpsilon: 1e-6,
+    /** Decimales de redondeo de balanzas e impactos. */
+    roundingDecimals: 6,
+    /** Conversión de USD a miles de millones USD para flujos comerciales. */
+    usdPerBillion: 1000000000,
+  },
+
   politicsV2: {
     /** Intervalo electoral por defecto en semanas (4 años = 192). */
     defaultElectionIntervalWeeks: 192,
