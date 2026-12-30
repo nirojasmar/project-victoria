@@ -9,6 +9,8 @@
     "test:e2e": "playwright test",
     "sim": "pnpm --filter @victoria/cli start",
     "dev": "pnpm --filter @victoria/web dev",
+    "desktop:dev": "pnpm --filter @victoria/web desktop:dev",
+    "desktop:build": "pnpm --filter @victoria/web desktop:build",
     "typecheck": "pnpm -r --if-present typecheck"
   },
   "keywords": [],
