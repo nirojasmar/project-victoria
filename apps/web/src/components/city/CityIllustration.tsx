@@ -1,5 +1,6 @@
 import {
   createDefaultMegaprojectCatalog,
+  createDefaultUniqueMegaprojectCatalog,
   type MegaprojectId,
   type MegaprojectPhase,
   type RegionRuntimeState,
@@ -277,6 +278,7 @@ export function CityIllustration({ region }: CityIllustrationProps) {
   const underConstruction = region.megaprojects.filter((project) => project.phase !== "completed");
   const tension = region.traits.includes("conflict_zone") || region.regionalOrder < 45;
   const catalog = createDefaultMegaprojectCatalog();
+  const uniqueCatalog = createDefaultUniqueMegaprojectCatalog();
   const eraName = TIER_ERA_NAMES[region.tier];
 
   return (
@@ -316,7 +318,8 @@ export function CityIllustration({ region }: CityIllustrationProps) {
       {completed.length > 0 && (
         <g data-testid="city-completed-emblems" aria-label="Megaproyectos completados">
           {completed.map((project, index) => {
-            const definition = catalog[project.definitionId];
+            const definition =
+              catalog[project.definitionId] ?? uniqueCatalog[String(project.definitionId)];
             const x = 12 + index * 40;
             return (
               <g
@@ -324,7 +327,7 @@ export function CityIllustration({ region }: CityIllustrationProps) {
                 data-testid={`city-emblem-${project.definitionId}`}
                 data-definition-id={project.definitionId}
               >
-                <title>{definition.name}</title>
+                <title>{definition?.name ?? project.definitionId}</title>
                 <circle cx={x + 15} cy={204} r="13" fill="#0f172a" stroke="#34d399" strokeWidth="2" />
                 <text
                   x={x + 15}
@@ -334,7 +337,7 @@ export function CityIllustration({ region }: CityIllustrationProps) {
                   fontWeight="700"
                   fill="#a7f3d0"
                 >
-                  {EMBLEM_GLYPHS[project.definitionId]}
+                  {EMBLEM_GLYPHS[project.definitionId] ?? "OB"}
                 </text>
               </g>
             );
