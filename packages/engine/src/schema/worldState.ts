@@ -9,6 +9,10 @@ import type { InboxMessage } from "./inbox";
 import type { ActiveBill, ParliamentState } from "./politicsLaws";
 import type { PoliticsV2State } from "./reforms";
 import type { CountryResourcesState, ResourcePriceMap } from "./resources";
+import type { CountryTechnologyState } from "./technology";
+import type { WorldStrategicResourcesState } from "./strategicResources";
+import type { WorldDiplomacyState } from "./diplomacy";
+import type { WorldCyberState } from "./cyber";
 import type {
   ActiveTemporaryModifier,
   PendingInteractiveEvent,
@@ -196,6 +200,14 @@ export interface WorldState {
   endTick?: number;
   /** País controlado por el jugador; su colapso decide la derrota. */
   playerCountryId?: CountryId;
+  /** Estado tecnológico por país (Capa 2). */
+  technology?: Record<CountryId, CountryTechnologyState>;
+  /** Estado mundial de los cinco recursos estratégicos (Capa 2). */
+  strategicResources?: WorldStrategicResourcesState;
+  /** Relaciones bilaterales, vasallajes y revisión diplomática IA (Capa 2). */
+  diplomacy?: WorldDiplomacyState;
+  /** Dominio cibernético por país y operaciones activas (Capa 2). */
+  cyber?: WorldCyberState;
 }
 
 /**

@@ -15,6 +15,7 @@ import type {
   NewsTemplateCatalog,
   PendingInteractiveEvent,
   ResolvedInteractiveEvent,
+  ScheduledChainEvent,
 } from "../schema/interactiveEvents";
 import type { InboxMessage } from "../schema/inbox";
 import type { ActiveBill, ParliamentState } from "../schema/politicsLaws";
@@ -32,6 +33,17 @@ import {
   type PoliticsV2State,
 } from "../schema/reforms";
 import type { MegaprojectDefinition, MegaprojectId, RegionRuntimeState } from "../schema/regions";
+import { CyberActionSchema } from "../schema/cyber";
+import { DiplomaticActionSchema } from "../schema/diplomacy";
+import { TechBranchSchema } from "../schema/technology";
+import type { CountryTechnologyState, TechCatalog } from "../schema/technology";
+import type { CountryStrategicResourceImpact } from "../systems/strategicResources";
+import type {
+  StrategicResourceCatalog,
+  WorldStrategicResourcesState,
+} from "../schema/strategicResources";
+import type { WorldDiplomacyState } from "../schema/diplomacy";
+import type { WorldCyberState } from "../schema/cyber";
 import {
   RESOURCE_IDS,
   createDefaultResourcePolicyMap,
@@ -45,6 +57,7 @@ import {
 import {
   assertCountryId,
   DEFAULT_END_TICK,
+  MAX_TRADE_FRICTION,
   type CountryId,
   type GameOverState,
   type WorldDecisions,
@@ -137,8 +150,33 @@ import { stepSecurity } from "../systems/security";
 import { sampleGlobalStochastics } from "../systems/stochastic";
 import { stepWorldResourceTrade } from "../systems/worldResourceTrade";
 import { stepWorldTrade } from "../systems/worldTrade";
+import {
+  aggregateTechPassiveEffects,
+  createDefaultTechCatalog,
+  createInitialCountryTechnologyState,
+  selectTechForBranch,
+  stepTechnology,
+} from "../systems/technology";
+import {
+  createDefaultStrategicResourceCatalog,
+  createInitialStrategicResourcesState,
+  stepStrategicResources,
+} from "../systems/strategicResources";
+import {
+  applyDiplomaticAction,
+  computeVassalTribute,
+  createInitialDiplomacyState,
+  diplomaticPairKey,
+  getEmbargoedPairs,
+  stepDiplomacy,
+} from "../systems/diplomacy";
+import {
+  applyCyberAction,
+  createInitialCyberState,
+  stepCyber,
+} from "../systems/cyber";
 import { historyDate } from "./history";
-import { annualToWeeklyRate, assertFinite, clamp } from "./math";
+import { annualToWeeklyRate, assertFinite, clamp, monthlyInertiaToWeekly } from "./math";
 import { createRng, type Rng } from "./rng";
 import { averageInfrastructureMetric } from "./step";
 import { createTrackedMetric, type Driver, type TrackedMetric } from "./tracked";
@@ -168,6 +206,10 @@ export interface WorldStepOptions {
   megaprojectCatalog?: Readonly<MegaprojectCatalog>;
   /** Catálogo de Obras Únicas; sin él se usa el catálogo por defecto. */
   uniqueMegaprojectCatalog?: UniqueMegaprojectCatalogMap;
+  /** Catálogo tecnológico; sin él se usa el catálogo por defecto. */
+  techCatalog?: TechCatalog;
+  /** Catálogo de recursos estratégicos; sin él se usa el catálogo por defecto. */
+  strategicResourceCatalog?: StrategicResourceCatalog;
 }
 
 /** Resultado de un tick mundial. */
@@ -265,6 +307,16 @@ function mergePolicyDecisions(
   if (legislativeActions !== undefined) merged.legislativeActions = legislativeActions;
   const cabinetActions = override.cabinetActions ?? base.cabinetActions;
   if (cabinetActions !== undefined) merged.cabinetActions = cabinetActions;
+  if (override.startUniqueMegaproject !== undefined || base.startUniqueMegaproject !== undefined) {
+    merged.startUniqueMegaproject =
+      override.startUniqueMegaproject ?? base.startUniqueMegaproject;
+  }
+  const selectTech = override.selectTech ?? base.selectTech;
+  if (selectTech !== undefined) merged.selectTech = selectTech;
+  const diplomaticActions = override.diplomaticActions ?? base.diplomaticActions;
+  if (diplomaticActions !== undefined) merged.diplomaticActions = diplomaticActions;
+  const cyberActions = override.cyberActions ?? base.cyberActions;
+  if (cyberActions !== undefined) merged.cyberActions = cyberActions;
   return merged;
 }
 
@@ -604,6 +656,19 @@ function expireTemporaryModifiers(world: WorldState): WorldState {
   };
 }
 
+/** Añade un shock uniforme a todos los sectores (bonos pasivos de tecnología). */
+function addUniformSectorShock(
+  shocks: Partial<Record<SectorId, number>>,
+  delta: number,
+): Partial<Record<SectorId, number>> {
+  if (delta === 0) return shocks;
+  const out: Partial<Record<SectorId, number>> = { ...shocks };
+  for (const sector of SECTOR_IDS) {
+    out[sector] = (out[sector] ?? 0) + delta;
+  }
+  return out;
+}
+
 /** Valida decisiones discretas antes de consumir el RNG del tick. */
 function assertValidDecisions(decisions: WorldDecisions): void {
   if (typeof decisions !== "object" || decisions === null || Array.isArray(decisions)) {
@@ -637,6 +702,31 @@ function assertValidDecisions(decisions: WorldDecisions): void {
       isLegislativeAction,
     );
     const raw = decision as unknown as Record<string, unknown>;
+    checkActions(
+      raw.diplomaticActions,
+      `stepWorld.decisions(${id}).diplomaticActions`,
+      (candidate) => DiplomaticActionSchema.safeParse(candidate).success,
+    );
+    checkActions(
+      raw.cyberActions,
+      `stepWorld.decisions(${id}).cyberActions`,
+      (candidate) => CyberActionSchema.safeParse(candidate).success,
+    );
+    if (raw.selectTech !== undefined) {
+      const value = raw.selectTech;
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        Array.isArray(value) ||
+        !TechBranchSchema.safeParse((value as Record<string, unknown>).branch).success ||
+        typeof (value as Record<string, unknown>).techId !== "string" ||
+        (value as Record<string, unknown>).techId === ""
+      ) {
+        throw new RangeError(
+          `stepWorld.decisions(${id}).selectTech requiere branch y techId válidos`,
+        );
+      }
+    }
     if (raw.discretePolicyPatch !== undefined) {
       const parsed = DiscretePolicyPatchSchema.safeParse(raw.discretePolicyPatch);
       if (!parsed.success) {
@@ -814,6 +904,10 @@ function mergeEffectivePolicies(
   if (explicit.legislativeActions !== undefined) merged.legislativeActions = explicit.legislativeActions;
   if (explicit.cabinetActions !== undefined) merged.cabinetActions = explicit.cabinetActions;
   if (explicit.discretePolicyPatch !== undefined) merged.discretePolicyPatch = explicit.discretePolicyPatch;
+  if (explicit.startUniqueMegaproject !== undefined) merged.startUniqueMegaproject = explicit.startUniqueMegaproject;
+  if (explicit.selectTech !== undefined) merged.selectTech = explicit.selectTech;
+  if (explicit.diplomaticActions !== undefined) merged.diplomaticActions = explicit.diplomaticActions;
+  if (explicit.cyberActions !== undefined) merged.cyberActions = explicit.cyberActions;
   return merged;
 }
 
@@ -922,7 +1016,39 @@ export function stepWorld(
     ? rng
     : createRng(`cap1-stochastic-disabled:${world.tick}`);
   const macroReformCatalog = options.macroReformCatalog ?? createDefaultMacroReformCatalog();
+  const techCatalog = options.techCatalog ?? createDefaultTechCatalog();
+  const strategicResourceCatalog =
+    options.strategicResourceCatalog ?? createDefaultStrategicResourceCatalog();
   const inboxDate = historyDate(world.year, world.month, world.week);
+
+  // Estado de Capa 2: se reutiliza el persistido o se inicializa de forma
+  // determinista para mundos previos a v2.1.0.
+  const techByCountry: Record<CountryId, CountryTechnologyState> = {};
+  for (const id of events.world.countryOrder) {
+    const existingTech = world.technology?.[id];
+    const countryForTech = events.world.countries[id];
+    if (existingTech !== undefined) {
+      techByCountry[id] = existingTech;
+    } else if (countryForTech !== undefined) {
+      techByCountry[id] = createInitialCountryTechnologyState(
+        countryForTech,
+        createRng(`step-tech:${world.tick}:${id}`),
+        { catalog: techCatalog, config },
+      );
+    }
+  }
+  let strategicResourcesState: WorldStrategicResourcesState =
+    world.strategicResources ??
+    createInitialStrategicResourcesState(
+      { ...events.world, technology: techByCountry },
+      strategicResourceCatalog,
+      config,
+    );
+  let diplomacyState: WorldDiplomacyState =
+    world.diplomacy ?? createInitialDiplomacyState(events.world, config);
+  let cyberState: WorldCyberState =
+    world.cyber ?? createInitialCyberState(events.world, { catalog: techCatalog }, config);
+  const layer2InboxMessages: InboxMessage[] = [];
 
   for (const id of events.world.countryOrder) {
     const baseCountry = events.world.countries[id];
@@ -951,6 +1077,28 @@ export function stepWorld(
       (rawPolitics.parties.length >= 3 && rawPolitics.parties.length <= 5);
 
     const playerDecision = playerDecisions[id];
+    let techState: CountryTechnologyState | undefined = techByCountry[id];
+    if (techState === undefined) {
+      techState = createInitialCountryTechnologyState(
+        decisionCountry,
+        createRng(`step-tech:${world.tick}:${id}`),
+        { catalog: techCatalog, config },
+      );
+      techByCountry[id] = techState;
+    }
+    if (playerDecision?.selectTech !== undefined) {
+      const selection = selectTechForBranch(
+        techState,
+        playerDecision.selectTech.branch,
+        playerDecision.selectTech.techId,
+        techCatalog,
+      );
+      if (selection.ok) {
+        techState = selection.techState;
+        techByCountry[id] = techState;
+      }
+    }
+    decisionCountry = { ...decisionCountry, unlockedTechIds: techState.unlockedTechIds };
     const initialFlags = events.world.eventFlags[id] ?? [];
     const existingOverrideFlags = initialFlags.filter((flag) =>
       flag.startsWith(LEGACY_OVERRIDE_PREFIX),
@@ -1048,6 +1196,7 @@ export function stepWorld(
           enactedLaws: enactedForActions,
           catalog: megaprojectCatalog,
           uniqueCatalog: uniqueMegaprojectCatalog,
+          unlockedTechIds: techState.unlockedTechIds,
         },
         config,
       );
@@ -1086,6 +1235,40 @@ export function stepWorld(
       if (cancelled.cancelled) {
         regionsState = cancelled.regions;
         pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) - cancelled.approvalPenalty;
+      }
+    }
+    if (playerDecision?.diplomaticActions !== undefined) {
+      for (const action of playerDecision.diplomaticActions) {
+        const outcome = applyDiplomaticAction(
+          events.world,
+          diplomacyState,
+          strategicResourcesState,
+          action,
+          world.tick,
+          config,
+        );
+        diplomacyState = outcome.diplomacyState;
+        strategicResourcesState = outcome.strategicResourcesState;
+      }
+    }
+    if (playerDecision?.cyberActions !== undefined) {
+      const unlockedCyberOps = [
+        ...new Set(
+          techCatalog
+            .filter((tech) => techState.unlockedTechIds.includes(tech.id))
+            .flatMap((tech) => tech.unlocksCyberOps),
+        ),
+      ];
+      for (const action of playerDecision.cyberActions) {
+        const outcome = applyCyberAction(
+          events.world,
+          cyberState,
+          action,
+          { catalog: techCatalog, unlockedCyberOps },
+          world.tick,
+          config,
+        );
+        cyberState = outcome.cyberState;
       }
     }
     if (politicsState !== undefined) {
@@ -1320,6 +1503,33 @@ export function stepWorld(
     politicsV2OperableByCountry[id] = politicsV2Operable;
   }
 
+  // 4. Recursos Estratégicos: impactos por país, condiciones para Tecnología
+  // y afinidad diplomática por pares, con embargos de la diplomacia vigente.
+  const techPassiveByCountry: Record<
+    CountryId,
+    ReturnType<typeof aggregateTechPassiveEffects>
+  > = {};
+  const unlockedTechIdsByCountry: Partial<Record<CountryId, readonly string[]>> = {};
+  for (const id of events.world.countryOrder) {
+    const unlockedIds = techByCountry[id]?.unlockedTechIds ?? [];
+    unlockedTechIdsByCountry[id] = unlockedIds;
+    techPassiveByCountry[id] = aggregateTechPassiveEffects(unlockedIds, techCatalog);
+  }
+  const strategicStep = stepStrategicResources(
+    { ...events.world, countries: decisionCountries, technology: techByCountry },
+    strategicResourcesState,
+    {
+      embargoedPairs: getEmbargoedPairs(diplomacyState),
+      catalog: strategicResourceCatalog,
+      unlockedTechIdsByCountry,
+      uniqueMegaprojectCatalog,
+    },
+    config,
+  );
+  strategicResourcesState = strategicStep.state;
+  const resourceImpactByCountry = strategicStep.impactsByCountry;
+  const diplomaticAffinityByPair = strategicStep.diplomaticAffinityByPair;
+
   // 3a. Bloque interno por país antes del comercio de recursos: políticas,
   // demografía, infraestructura, inversión y evolución de recursos.
   const preTradeBase: Record<CountryId, PreTradeBase> = {};
@@ -1359,6 +1569,9 @@ export function stepWorld(
     });
     cabinetBonusesByCountry[id] = bonuses;
     const bonusesForSim = bonuses;
+    const techPassive = techPassiveByCountry[id];
+    const resourceImpact: CountryStrategicResourceImpact | undefined =
+      resourceImpactByCountry[id];
 
     let regionsState = regionsByCountry[id] ?? [];
     const countryForV2: CountryRuntimeState = {
@@ -1389,7 +1602,13 @@ export function stepWorld(
               enactedLaws: enacted,
               catalog: megaprojectCatalog,
               uniqueCatalog: uniqueMegaprojectCatalog,
-              megaprojectSpeedMultiplier: bonusesForSim?.megaprojectSpeedMultiplier.value ?? 1,
+              megaprojectSpeedMultiplier: clamp(
+                (bonusesForSim?.megaprojectSpeedMultiplier.value ?? 1) *
+                  (resourceImpact?.megaprojectSpeedMultiplier ?? 1) *
+                  (1 + (techPassive?.megaprojectSpeedBonus ?? 0)),
+                0,
+                10,
+              ),
               ...(infrastructureMinister !== undefined ? { infrastructureMinister } : {}),
             },
             v2Rng,
@@ -1407,7 +1626,9 @@ export function stepWorld(
         }
       }
       megaprojectConstructionCost[id] =
-        (megaprojects?.weeklyConstructionCostBillions ?? 0) + (upfrontMegaprojectCost[id] ?? 0);
+        ((megaprojects?.weeklyConstructionCostBillions ?? 0) +
+          (upfrontMegaprojectCost[id] ?? 0)) *
+        (1 + Math.max(0, resourceImpact?.industrialCostPenalty ?? 0));
       megaprojectMaintenanceCost[id] = megaprojects?.weeklyMaintenanceCostBillions ?? 0;
       pendingApprovalDelta[id] = (pendingApprovalDelta[id] ?? 0) + (megaprojects?.approvalBonus ?? 0);
       if (id === playerCountryId && megaprojects !== undefined) {
@@ -1548,7 +1769,13 @@ export function stepWorld(
       base.infrastructure,
       base.investmentClimate,
       config,
-      combineSectorShocks(stochastic.sectorGrowthDeltas, events.sectorGrowthShocks[id]),
+      addUniformSectorShock(
+        combineSectorShocks(stochastic.sectorGrowthDeltas, events.sectorGrowthShocks[id]),
+        annualToWeeklyRate(
+          (techPassiveByCountry[id]?.gdpGrowthAnnual ?? 0) *
+            config.technology.passiveGdpGrowthRealization,
+        ),
+      ),
       {
         sectorProductivityMultipliers: base.resources.sectorProductivityMultipliers,
         importedInputCostIndex: tradeMetrics?.importedInputCostIndex,
@@ -1588,13 +1815,54 @@ export function stepWorld(
     },
     config,
   );
-  const tradedWorld: WorldState = { ...preTradeWorld, global: markets.global };
+  const embargoFriction = clamp(
+    config.diplomacy.weekly.embargoTradeFrictionDelta,
+    0,
+    MAX_TRADE_FRICTION,
+  );
+  const effectiveTradeFrictions: Record<CountryId, Record<CountryId, number>> = {};
+  for (const from of events.world.countryOrder) {
+    const row: Record<CountryId, number> = {};
+    const baseRow = preTradeWorld.tradeFrictions[from];
+    for (const to of events.world.countryOrder) {
+      let friction = baseRow?.[to] ?? 0;
+      if (from !== to) {
+        const relation = diplomacyState.relations[diplomaticPairKey(from, to)];
+        if (relation?.status === "embargoed") friction += embargoFriction;
+      }
+      row[to] = clamp(friction, 0, MAX_TRADE_FRICTION);
+    }
+    effectiveTradeFrictions[from] = row;
+  }
+  const tradedWorld: WorldState = {
+    ...preTradeWorld,
+    global: markets.global,
+    tradeFrictions: effectiveTradeFrictions,
+  };
   const trade = stepWorldTrade(tradedWorld, config);
   const postTradeWorld: WorldState = {
     ...tradedWorld,
     countries: trade.countries,
     bilateralTrade: trade.bilateralTrade,
+    tradeFrictions: preTradeWorld.tradeFrictions,
   };
+
+  const vassalTributeNetMonthlyByCountry: Record<CountryId, number> = {};
+  for (const id of events.world.countryOrder) vassalTributeNetMonthlyByCountry[id] = 0;
+  for (const vassalId of Object.keys(diplomacyState.overlordsByVassal).sort()) {
+    const overlordId = diplomacyState.overlordsByVassal[vassalId];
+    if (overlordId === undefined) continue;
+    const weekly = computeVassalTribute(
+      { ...postTradeWorld, countries: trade.countries },
+      vassalId,
+      config,
+    );
+    const monthly = weekly * config.time.weeksPerMonth;
+    vassalTributeNetMonthlyByCountry[vassalId] =
+      (vassalTributeNetMonthlyByCountry[vassalId] ?? 0) - monthly;
+    vassalTributeNetMonthlyByCountry[overlordId] =
+      (vassalTributeNetMonthlyByCountry[overlordId] ?? 0) + monthly;
+  }
 
   // 5. Bloque posterior al comercio y armado de informes por país.
   const finalCountries: Record<CountryId, CountryRuntimeState> = {};
@@ -1617,11 +1885,14 @@ export function stepWorld(
     }
     const isPlayer = playerCountryId !== undefined && id === playerCountryId;
 
+    const techPassiveForInflation = techPassiveByCountry[id];
     const inflation = stepInflation(
       country,
       {
         monthlyGdpGrowth: stage.economy.monthlyGdpGrowth,
-        energyBottleneck: stage.infrastructure.bottlenecks.energy,
+        energyBottleneck:
+          stage.infrastructure.bottlenecks.energy /
+          Math.max(1, techPassiveForInflation?.energyEfficiency ?? 1),
         globalOilPriceIndex: markets.global.globalOilPriceIndex,
         previousGlobalOilPriceIndex:
           markets.global.globalOilPriceMetric?.previous ?? world.global.globalOilPriceIndex,
@@ -1629,10 +1900,37 @@ export function stepWorld(
       },
       config,
     );
+    const resourceInflation = resourceImpactByCountry[id]?.inflationAnnualMetric;
+    let inflationMetric = inflation.inflationMetric;
+    let inflationCountry = inflation.country;
+    if (resourceInflation !== undefined && resourceInflation.value !== 0) {
+      const weeklyWeight = 1 - monthlyInertiaToWeekly(config.inflation.inertiaWeight);
+      const pressureDelta =
+        resourceInflation.value *
+        weeklyWeight *
+        config.strategicResources.inflationRealizationFactor;
+      const range = [config.inflation.minRate, config.inflation.maxRate] as const;
+      const resourceExtra = createTrackedMetric(
+        inflation.inflationMetric.value,
+        [
+          {
+            id: "strategic_resource_deficit",
+            label: "Déficit de recursos estratégicos",
+            delta: pressureDelta,
+          },
+        ],
+        range,
+      );
+      inflationMetric = mergeCrisisMetric(inflation.inflationMetric, resourceExtra, range);
+      inflationCountry = {
+        ...inflation.country,
+        economy: { ...inflation.country.economy, inflationRate: inflationMetric.value },
+      };
+    }
 
     // 5a-pre. Acciones legislativas y tramitación semanal antes de finanzas y
     // política, para que promulgaciones y concesiones afecten este mismo tick.
-    let legislationCountry = inflation.country;
+    let legislationCountry = inflationCountry;
     const baseParliament = events.world.parliament?.[id];
     let parliamentAfterLegislation = baseParliament;
     let activeBill = events.world.activeBill?.[id];
@@ -1746,6 +2044,9 @@ export function stepWorld(
           ? { megaprojectMaintenanceCostBillionsUsd: maintenanceCost }
           : {}),
         ...(reformCost > 0 ? { reformBribeCostBillionsUsd: reformCost } : {}),
+        ...((vassalTributeNetMonthlyByCountry[id] ?? 0) !== 0
+          ? { vassalTributeNetBillionsUsd: vassalTributeNetMonthlyByCountry[id] ?? 0 }
+          : {}),
         taxEfficiencyDelta,
       },
       config,
@@ -1976,7 +2277,7 @@ export function stepWorld(
 
     countryReports[id] = {
       gdp: mergeCrisisMetric(gdpAfterRegime, crises.metrics.gdp),
-      inflationRate: inflation.inflationMetric,
+      inflationRate: inflationMetric,
       unemploymentRate: stage.labor.unemploymentMetric,
       informalityRate: stage.labor.informalityMetric,
       debtToGdpRatio: mergeCrisisMetric(
@@ -2025,6 +2326,175 @@ export function stepWorld(
     };
   }
 
+  // 6. Tecnología híbrida, dominio Ciber y Diplomacia (Capa 2).
+  const layer2ScheduledEvents: ScheduledChainEvent[] = [];
+  for (const id of events.world.countryOrder) {
+    const country = finalCountries[id];
+    const currentTech = techByCountry[id];
+    if (country === undefined || currentTech === undefined) continue;
+    const politicsState = politicsV2ByCountry[id];
+    const impact = resourceImpactByCountry[id];
+    const techResult = stepTechnology(
+      country,
+      currentTech,
+      {
+        tick: world.tick,
+        isAi: id !== playerCountryId,
+        catalog: techCatalog,
+        uniqueCatalog: uniqueMegaprojectCatalog,
+        ...(country.regions !== undefined ? { regions: country.regions } : {}),
+        ...(country.discretePolicies !== undefined
+          ? { discretePolicies: country.discretePolicies }
+          : {}),
+        ...(politicsState !== undefined
+          ? { enactedLaws: politicsState.enactedLaws, regimeType: politicsState.regimeType }
+          : {}),
+        ...(country.cabinetV2 !== undefined ? { cabinetV2: country.cabinetV2 } : {}),
+        unlockedTechIds: currentTech.unlockedTechIds,
+        ...(impact !== undefined
+          ? { strategicResourceConditions: impact.resourceConditions }
+          : {}),
+      },
+      v2Rng,
+      config,
+    );
+    techByCountry[id] = techResult.techState;
+    finalCountries[id] = {
+      ...country,
+      unlockedTechIds: techResult.techState.unlockedTechIds,
+    };
+    if (id === playerCountryId) layer2InboxMessages.push(...techResult.inboxNotifications);
+    for (const eventId of techResult.triggeredEventIds) {
+      const event = options.dynamicEventCatalog?.events.find(
+        (candidate) => candidate.id === eventId,
+      );
+      if (event === undefined) continue;
+      const alreadyScheduled = layer2ScheduledEvents.some(
+        (scheduled) => scheduled.eventId === eventId && scheduled.countryId === id,
+      );
+      if (alreadyScheduled) continue;
+      layer2ScheduledEvents.push({
+        eventId,
+        countryId: id,
+        triggerTick: world.tick + 1,
+        chainId: event.chainId ?? event.id,
+      });
+    }
+  }
+
+  const cyberResult = stepCyber(
+    { ...events.world, countries: finalCountries },
+    cyberState,
+    diplomacyState,
+    { catalog: techCatalog },
+    v2Rng,
+    config,
+  );
+  cyberState = cyberResult.cyberState;
+  diplomacyState = cyberResult.diplomacyState;
+  for (const [attackerId, bonuses] of Object.entries(cyberResult.espionageBonusesByCountry)) {
+    const attackerTech = techByCountry[attackerId];
+    if (attackerTech === undefined) continue;
+    const merged: Record<string, number> = { ...(attackerTech.espionageBonusByTechId ?? {}) };
+    for (const [techId, bonus] of Object.entries(bonuses)) {
+      merged[techId] = (merged[techId] ?? 0) + bonus;
+    }
+    techByCountry[attackerId] = { ...attackerTech, espionageBonusByTechId: merged };
+  }
+  for (const id of events.world.countryOrder) {
+    const country = finalCountries[id];
+    if (country === undefined) continue;
+    const delayWeeks = cyberResult.megaprojectDelayByCountry[id] ?? 0;
+    if (country.regions !== undefined) {
+      const updatedRegions = country.regions.map((region) => {
+        const orderDelta = cyberResult.regionOrderDeltaByRegion[region.id] ?? 0;
+        const megaprojects = region.megaprojects.map((project) => {
+          let next = project;
+          if (delayWeeks > 0 && project.phase !== "completed") {
+            next = { ...next, totalWeeks: next.totalWeeks + Math.ceil(delayWeeks) };
+          }
+          const penalty =
+            cyberResult.megaprojectProgressPenaltyByInstance[project.instanceId] ?? 0;
+          if (penalty > 0) {
+            next = { ...next, progressPct: clamp(next.progressPct - penalty, 0, 100) };
+          }
+          return next;
+        });
+        return orderDelta === 0 && megaprojects.every((project, index) => project === region.megaprojects[index])
+          ? region
+          : {
+              ...region,
+              regionalOrder: clamp(region.regionalOrder + orderDelta, 0, 100),
+              megaprojects,
+            };
+      });
+      finalCountries[id] = { ...country, regions: updatedRegions };
+    }
+    const effect = cyberResult.politicalEffectsByCountry[id];
+    if (effect !== undefined) {
+      const report = countryReports[id];
+      const politicsRange = [config.politics.minIndex, config.politics.maxIndex] as const;
+      let updatedCountry = finalCountries[id] ?? country;
+      if (effect.governmentApprovalDelta !== 0) {
+        const delta = applyPoliticsDelta(
+          updatedCountry,
+          "governmentApproval",
+          effect.governmentApprovalDelta,
+          "cyber_destabilization_approval",
+          "Desestabilización política cibernética",
+          config,
+        );
+        updatedCountry = delta.country;
+        if (delta.metric !== undefined && report !== undefined) {
+          report.governmentApproval = mergeCrisisMetric(
+            report.governmentApproval,
+            delta.metric,
+            politicsRange,
+          );
+        }
+      }
+      if (effect.socialStabilityDelta !== 0) {
+        const delta = applyPoliticsDelta(
+          updatedCountry,
+          "socialStability",
+          effect.socialStabilityDelta,
+          "cyber_destabilization_stability",
+          "Desestabilización política cibernética",
+          config,
+        );
+        updatedCountry = delta.country;
+        if (delta.metric !== undefined && report !== undefined) {
+          report.socialStability = mergeCrisisMetric(
+            report.socialStability,
+            delta.metric,
+            politicsRange,
+          );
+        }
+      }
+      finalCountries[id] = updatedCountry;
+    }
+  }
+  if (playerCountryId !== undefined) {
+    for (const notification of cyberResult.inboxNotifications) {
+      if (
+        notification.id.endsWith(`_attacker_${playerCountryId}`) ||
+        notification.id.endsWith(`_target_${playerCountryId}`)
+      ) {
+        layer2InboxMessages.push(notification);
+      }
+    }
+  }
+
+  const diplomacyStep = stepDiplomacy(
+    { ...events.world, countries: finalCountries },
+    diplomacyState,
+    strategicResourcesState,
+    { diplomaticAffinityByPair },
+    config,
+  );
+  diplomacyState = diplomacyStep.diplomacyState;
+  strategicResourcesState = diplomacyStep.strategicResourcesState;
+
   // 5b. Eventos interactivos: expiración, elecciones del jugador y disparos.
   let interactiveWorld: WorldState = postTradeWorld;
   let interactiveTriggered: readonly PendingInteractiveEvent[] = [];
@@ -2037,7 +2507,14 @@ export function stepWorld(
     world.scheduledChainEvents.length > 0
   ) {
     const interactive = stepInteractiveEvents(
-      { ...postTradeWorld, countries: finalCountries },
+      {
+        ...postTradeWorld,
+        countries: finalCountries,
+        scheduledChainEvents: [
+          ...postTradeWorld.scheduledChainEvents,
+          ...layer2ScheduledEvents,
+        ],
+      },
       {
         ...(options.dynamicEventCatalog !== undefined ? { catalog: options.dynamicEventCatalog } : {}),
         ...(options.eventChoices !== undefined ? { eventChoices: options.eventChoices } : {}),
@@ -2233,6 +2710,10 @@ export function stepWorld(
       : {}),
     politicsV2: finalPoliticsV2,
     cabinetV2: finalCabinetV2,
+    technology: techByCountry,
+    strategicResources: strategicResourcesState,
+    diplomacy: diplomacyState,
+    cyber: cyberState,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
 
@@ -2257,6 +2738,7 @@ export function stepWorld(
     ...cabinetMemos,
     ...v2InboxMessages,
     ...extraInboxMessages,
+    ...layer2InboxMessages,
   ];
   const boundedInbox = trimInboxPreservingPending(
     combinedInbox,

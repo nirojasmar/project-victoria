@@ -1416,6 +1416,8 @@ export const ENGINE_CONFIG = {
     },
     passiveScienceMultiplierMin: 0.5,
     passiveScienceMultiplierMax: 2.5,
+    /** Fracción del bono pasivo de crecimiento anual que se realiza cada semana. */
+    passiveGdpGrowthRealization: 0.1,
     /** Tope de la fracción de coste que puede aportar el Espionaje Tecnológico. */
     espionageBonusMaxFraction: 1,
     /** Regla determinista de elección automática para países IA. */
@@ -1444,6 +1446,8 @@ export const ENGINE_CONFIG = {
     inflationAnnualScale: 0.08,
     /** Techo de la presión anual de inflación por recursos estratégicos (decimal). */
     maxInflationPressureAnnual: 0.5,
+    /** Fracción de la presión anual de recursos que se transmite a la inflación observada. */
+    inflationRealizationFactor: 0.05,
     /** Penalización de costo industrial por unidad de déficit ponderado. */
     industrialCostPenaltyScale: 0.35,
     /** Multiplicador mínimo de velocidad de obras por escasez de recursos. */
@@ -1933,6 +1937,81 @@ export const ENGINE_CONFIG = {
     },
     conditionEpsilon: 1e-6,
     roundingDecimals: 6,
+  },
+
+  cyber: {
+    baseCapacity: 10,
+    telecomCapacityWeight: 0.35,
+    capacityPerCyberTech: 3,
+    digitalStateLawIds: [
+      "security_integral",
+      "security_rights_based",
+      "market_mixed_economy",
+      "market_free_enterprise",
+      "market_state_capitalism",
+    ],
+    digitalStateLawBonus: 3,
+    digitalStateProjectId: "digital_state_platform",
+    digitalStateProjectBonus: 7,
+    digitalStateProjectCap: 2,
+    securityBudgetCapacityBonus: 6,
+    defenseBudgetCapacityBonus: 5,
+    baseDefense: 8,
+    securityBudgetDefenseBonus: 4,
+    defenseBudgetDefenseBonus: 8,
+    budgetLevelFactor: {
+      austerity: 0.2,
+      maintenance: 0.5,
+      expansion: 0.8,
+      national_priority: 1,
+    },
+    postureDefenseMultiplier: {
+      minimal: 0.6,
+      standard: 1,
+      hardened: 1.4,
+    },
+    maxActiveOperationsBase: 1,
+    maxActiveOperationsCap: 2,
+    secondOperationCapacityThreshold: 55,
+    recentCompletedOperationsLimit: 20,
+    progress: {
+      basePerWeek: 5,
+      attackerCapacityWeight: 0.09,
+      defenderDefenseWeight: 0.05,
+      minPerWeek: 1.5,
+      maxPerWeek: 12,
+    },
+    block: {
+      advantageThreshold: 15,
+      baseChance: 0.05,
+      perAdvantagePoint: 0.015,
+      maxChance: 0.85,
+    },
+    attribution: {
+      baseProbability: 0.05,
+      defenderDefenseWeight: 0.004,
+      attackerCapacityWeight: 0.003,
+      opTypeRiskBonus: {
+        tech_espionage: 0,
+        infra_sabotage: 0.08,
+        political_destabilization: 0.12,
+      },
+      minProbability: 0.01,
+      maxProbability: 0.9,
+      lowThreshold: 0.12,
+      moderateThreshold: 0.28,
+      highThreshold: 0.5,
+    },
+    effects: {
+      techEspionageResearchCostFraction: 0.35,
+      espionageBonusMaxFraction: 1,
+      sabotageMegaprojectDelayWeeks: 4,
+      sabotageMegaprojectProgressPenaltyPct: 12,
+      sabotageRegionOrderDelta: -8,
+      politicalStabilityDelta: -4,
+      politicalApprovalDelta: -5,
+      politicalProtestRiskDelta: 12,
+    },
   },
 } as const;
 

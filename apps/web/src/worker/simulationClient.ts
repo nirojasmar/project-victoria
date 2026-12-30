@@ -2,6 +2,8 @@ import {
   isSimulationResponse,
   type AppointMinisterPayload,
   type ApplyCabinetActionPayload,
+  type ApplyCyberActionPayload,
+  type ApplyDiplomaticActionPayload,
   type ApplyDiscretePolicyPayload,
   type ApplyLegislativeActionPayload,
   type CancelMegaprojectPayload,
@@ -10,6 +12,7 @@ import {
   type MarkInboxReadPayload,
   type ReformActionPayload,
   type ResolveEventPayload,
+  type SelectTechPayload,
   type SetMinisterDelegationPayload,
   type SetMinisterMandatePayload,
   type SimulationErrorCode,
@@ -19,6 +22,7 @@ import {
   type SimulationStatePayload,
   type StartMegaprojectPayload,
   type StartReformPayload,
+  type StartUniqueMegaprojectPayload,
   type StateUpdatedResponse,
   type SaveSnapshotResponse,
   type StepMonthsPayload,
@@ -56,6 +60,14 @@ export interface SimulationClient {
   applyDiscretePolicy?(payload: ApplyDiscretePolicyPayload): Promise<SimulationStatePayload>;
   startMegaproject?(payload: StartMegaprojectPayload): Promise<SimulationStatePayload>;
   cancelMegaproject?(payload: CancelMegaprojectPayload): Promise<SimulationStatePayload>;
+  selectTech?(payload: SelectTechPayload): Promise<SimulationStatePayload>;
+  startUniqueMegaproject?(
+    payload: StartUniqueMegaprojectPayload,
+  ): Promise<SimulationStatePayload>;
+  applyDiplomaticAction?(
+    payload: ApplyDiplomaticActionPayload,
+  ): Promise<SimulationStatePayload>;
+  applyCyberAction?(payload: ApplyCyberActionPayload): Promise<SimulationStatePayload>;
   startReform?(payload: StartReformPayload): Promise<SimulationStatePayload>;
   reformAction?(payload: ReformActionPayload): Promise<SimulationStatePayload>;
   appointMinister?(payload: AppointMinisterPayload): Promise<SimulationStatePayload>;
@@ -282,6 +294,38 @@ class SimulationClientImpl implements SimulationClient {
   startMegaproject(payload: StartMegaprojectPayload): Promise<SimulationStatePayload> {
     return this.request(
       (requestId) => ({ type: "START_MEGAPROJECT", requestId, payload }),
+      expectState,
+    );
+  }
+
+  selectTech(payload: SelectTechPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "SELECT_TECH", requestId, payload }),
+      expectState,
+    );
+  }
+
+  startUniqueMegaproject(
+    payload: StartUniqueMegaprojectPayload,
+  ): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "START_UNIQUE_MEGAPROJECT", requestId, payload }),
+      expectState,
+    );
+  }
+
+  applyDiplomaticAction(
+    payload: ApplyDiplomaticActionPayload,
+  ): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "APPLY_DIPLOMATIC_ACTION", requestId, payload }),
+      expectState,
+    );
+  }
+
+  applyCyberAction(payload: ApplyCyberActionPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "APPLY_CYBER_ACTION", requestId, payload }),
       expectState,
     );
   }

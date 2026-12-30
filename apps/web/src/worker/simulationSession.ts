@@ -7,9 +7,22 @@ import {
 } from "@victoria/data";
 import {
   applyCabinetAction,
+  applyCyberAction,
+  applyDiplomaticAction,
   applyDiscretePolicyPatch,
   applyLegislativeAction,
   appointMinisterV2,
+  createDefaultTechCatalog,
+  createDefaultUniqueMegaprojectCatalog,
+  createInitialCountryTechnologyState,
+  createInitialCyberState,
+  createInitialDiplomacyState,
+  createInitialStrategicResourcesState,
+  CyberActionSchema,
+  DiplomaticActionSchema,
+  selectTechForBranch,
+  startUniqueMegaproject,
+  TechBranchSchema,
   bribeForReform,
   BudgetBlockIdSchema,
   BudgetLevelSchema,
@@ -72,6 +85,8 @@ import {
   type AppointMinisterPayload,
   type ApplyCabinetActionPayload,
   type ApplyDiscretePolicyPayload,
+  type ApplyCyberActionPayload,
+  type ApplyDiplomaticActionPayload,
   type ApplyLegislativeActionPayload,
   type CancelMegaprojectPayload,
   type DismissMinisterPayload,
@@ -79,6 +94,7 @@ import {
   type MarkInboxReadPayload,
   type ReformActionPayload,
   type ResolveEventPayload,
+  type SelectTechPayload,
   type SetMinisterDelegationPayload,
   type SetMinisterMandatePayload,
   type SimulationErrorCode,
@@ -88,6 +104,7 @@ import {
   type SimulationStatePayload,
   type StartMegaprojectPayload,
   type StartReformPayload,
+  type StartUniqueMegaprojectPayload,
   type StepMonthsPayload,
   type StepWeeksPayload,
 } from "./protocol";
@@ -108,6 +125,9 @@ const DYNAMIC_EVENT_CATALOG: DynamicEventCatalog = DynamicEventCatalogSchema.par
 const NEWS_TEMPLATE_CATALOG: NewsTemplateCatalog =
   NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
 const REFORM_CATALOG = createDefaultReformCatalog();
+const TECH_CATALOG = createDefaultTechCatalog();
+const UNIQUE_MEGAPROJECT_CATALOG = createDefaultUniqueMegaprojectCatalog();
+const MEGAPROJECT_CATALOG = createDefaultMegaprojectCatalog();
 const MINISTERS_POOL = createDefaultMinistersPool();
 const PROFILE_BY_ID = new Map(COUNTRY_PROFILES.map((profile) => [profile.id, profile]));
 
@@ -738,6 +758,168 @@ export class SimulationSession {
     return toStatePayload(active);
   }
 
+  selectTech(payload: SelectTechPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      !TechBranchSchema.safeParse(payload.branch).success ||
+      typeof payload.techId !== "string" ||
+      payload.techId.length === 0
+    ) {
+      throw invalid("SELECT_TECH requiere branch y techId válidos");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const currentTech =
+      active.world.technology?.[countryId] ??
+      createInitialCountryTechnologyState(country, createRng(`session-tech:${countryId}`), {
+        catalog: TECH_CATALOG,
+      });
+    const result = selectTechForBranch(
+      currentTech,
+      payload.branch,
+      payload.techId,
+      TECH_CATALOG,
+    );
+    if (!result.ok) throw invalid(`Tecnología rechazada: ${result.message}`);
+    active.world = {
+      ...active.world,
+      technology: { ...(active.world.technology ?? {}), [countryId]: result.techState },
+      countries: {
+        ...active.world.countries,
+        [countryId]: { ...country, unlockedTechIds: result.techState.unlockedTechIds },
+      },
+    };
+    return toStatePayload(active);
+  }
+
+  startUniqueMegaproject(payload: StartUniqueMegaprojectPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (
+      !isRecord(payload) ||
+      typeof payload.definitionId !== "string" ||
+      payload.definitionId.length === 0 ||
+      (payload.regionId !== undefined &&
+        (typeof payload.regionId !== "string" || payload.regionId.length === 0))
+    ) {
+      throw invalid("START_UNIQUE_MEGAPROJECT requiere definitionId válido");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined || country.regions === undefined) {
+      throw invalid("No hay país jugador con regiones inicializadas");
+    }
+    const discrete = active.world.discretePolicies?.[countryId] ?? country.discretePolicies;
+    const enacted =
+      (active.world.politicsV2?.[countryId] ?? country.politicsV2)?.enactedLaws ??
+      DEFAULT_ENACTED_LAWS;
+    const unlockedTechIds =
+      active.world.technology?.[countryId]?.unlockedTechIds ?? country.unlockedTechIds ?? [];
+    const result = startUniqueMegaproject(
+      country,
+      active.world,
+      country.regions,
+      {
+        definitionId: payload.definitionId,
+        ...(payload.regionId !== undefined ? { regionId: payload.regionId } : {}),
+      },
+      {
+        tick: active.world.tick,
+        ...(discrete !== undefined ? { discretePolicies: discrete } : {}),
+        enactedLaws: enacted,
+        catalog: MEGAPROJECT_CATALOG,
+        uniqueCatalog: UNIQUE_MEGAPROJECT_CATALOG,
+        unlockedTechIds,
+      },
+      ENGINE_CONFIG,
+    );
+    if (!result.ok) throw invalid(`Obra única rechazada: ${result.message}`);
+    const nextCountry = applyFiscalCost(
+      { ...result.country, regions: result.regions },
+      result.upfrontCostBillions,
+    );
+    active.world = {
+      ...active.world,
+      countries: { ...active.world.countries, [countryId]: nextCountry },
+    };
+    return toStatePayload(active);
+  }
+
+  applyDiplomaticAction(payload: ApplyDiplomaticActionPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload) || !DiplomaticActionSchema.safeParse(payload.action).success) {
+      throw invalid("APPLY_DIPLOMATIC_ACTION requiere una acción diplomática válida");
+    }
+    const countryId = active.world.playerCountryId;
+    if (countryId === undefined || active.world.countries[countryId] === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const diplomacy = active.world.diplomacy ?? createInitialDiplomacyState(active.world, ENGINE_CONFIG);
+    const strategic =
+      active.world.strategicResources ??
+      createInitialStrategicResourcesState(active.world, undefined, ENGINE_CONFIG);
+    const result = applyDiplomaticAction(
+      active.world,
+      diplomacy,
+      strategic,
+      payload.action,
+      active.world.tick,
+      ENGINE_CONFIG,
+    );
+    if (!result.applied) {
+      throw invalid(`Acción diplomática rechazada: ${result.reason ?? "no aplicable"}`);
+    }
+    active.world = {
+      ...active.world,
+      diplomacy: result.diplomacyState,
+      strategicResources: result.strategicResourcesState,
+    };
+    return toStatePayload(active);
+  }
+
+  applyCyberAction(payload: ApplyCyberActionPayload): SimulationStatePayload {
+    const active = this.requireActive();
+    if (!isRecord(payload) || !CyberActionSchema.safeParse(payload.action).success) {
+      throw invalid("APPLY_CYBER_ACTION requiere una acción cibernética válida");
+    }
+    const countryId = active.world.playerCountryId;
+    const country = countryId !== undefined ? active.world.countries[countryId] : undefined;
+    if (countryId === undefined || country === undefined) {
+      throw invalid("No hay país jugador inicializado");
+    }
+    const techState =
+      active.world.technology?.[countryId] ??
+      createInitialCountryTechnologyState(country, createRng(`session-tech:${countryId}`), {
+        catalog: TECH_CATALOG,
+      });
+    const unlockedCyberOps = [
+      ...new Set(
+        TECH_CATALOG.filter((tech) => techState.unlockedTechIds.includes(tech.id)).flatMap(
+          (tech) => tech.unlocksCyberOps,
+        ),
+      ),
+    ];
+    const cyber =
+      active.world.cyber ??
+      createInitialCyberState(active.world, { catalog: TECH_CATALOG }, ENGINE_CONFIG);
+    const result = applyCyberAction(
+      active.world,
+      cyber,
+      payload.action,
+      { catalog: TECH_CATALOG, unlockedCyberOps },
+      active.world.tick,
+      ENGINE_CONFIG,
+    );
+    if (!result.applied) {
+      throw invalid(`Acción cibernética rechazada: ${result.reason ?? "no aplicable"}`);
+    }
+    active.world = { ...active.world, cyber: result.cyberState };
+    return toStatePayload(active);
+  }
+
   startReform(payload: StartReformPayload): SimulationStatePayload {
     const active = this.requireActive();
     if (!isRecord(payload) || typeof payload.lawId !== "string" || payload.lawId.length === 0) {
@@ -1188,6 +1370,30 @@ export function handleSimulationRequest(
           type: "STATE_UPDATED",
           requestId: request.requestId,
           payload: session.startMegaproject(request.payload),
+        };
+      case "SELECT_TECH":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.selectTech(request.payload),
+        };
+      case "START_UNIQUE_MEGAPROJECT":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.startUniqueMegaproject(request.payload),
+        };
+      case "APPLY_DIPLOMATIC_ACTION":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.applyDiplomaticAction(request.payload),
+        };
+      case "APPLY_CYBER_ACTION":
+        return {
+          type: "STATE_UPDATED",
+          requestId: request.requestId,
+          payload: session.applyCyberAction(request.payload),
         };
       case "CANCEL_MEGAPROJECT":
         return {
