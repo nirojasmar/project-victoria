@@ -10,6 +10,7 @@ import {
   type DynamicEventEffects,
   type DynamicEventMetricKey,
   type DynamicEventOption,
+  type DynamicEventOutcome,
   type DynamicEventTriggerCondition,
   type PendingInteractiveEvent,
   type ResolvedInteractiveEvent,
@@ -225,11 +226,18 @@ function applyOptionEffects(
   instanceId: string,
   config: EngineConfig,
   shockMultiplier: number,
+  outcome?: DynamicEventOutcome,
 ): EffectApplication {
   const next = cloneCountry(country);
   const effects: InteractiveMetricEffect[] = [];
-  const label = `Evento interactivo: ${option.label}`;
-  const sourceId = `interactive_event:${instanceId}:${option.id}`;
+  const label =
+    outcome === undefined
+      ? `Evento interactivo: ${option.label}`
+      : `Evento interactivo: ${option.label} (${outcome.id})`;
+  const sourceId =
+    outcome === undefined
+      ? `interactive_event:${instanceId}:${option.id}`
+      : `interactive_event:${instanceId}:${option.id}:${outcome.id}`;
 
   const record = (metric: InteractiveReportMetric, before: number, after: number, field: string): void => {
     const delta = after - before;
@@ -244,7 +252,7 @@ function applyOptionEffects(
     }
   };
 
-  const e = option.effects;
+  const e = outcome?.effects ?? option.effects;
   const approvalDelta = scaleNegativeShock(
     finite(e.governmentApprovalDelta, `${sourceId}.governmentApprovalDelta`),
     shockMultiplier,
@@ -560,6 +568,16 @@ const SCORE_WEIGHTS = {
 
 /** Puntúa una opción para la IA con el estado del país; determinista y sin azar. */
 function scoreOption(option: DynamicEventOption, country: CountryRuntimeState): number {
+  if (option.outcomes !== undefined && option.outcomes.length > 0) {
+    let totalWeight = 0;
+    let weightedScore = 0;
+    for (const outcome of option.outcomes) {
+      const weight = assertFinite(outcome.weight, "ai.outcome.weight");
+      totalWeight += weight;
+      weightedScore += weight * scoreEffectsOnly(outcome.effects, country);
+    }
+    return assertFinite(weightedScore / totalWeight, `stepInteractiveEvents(${country.id}).aiScore`);
+  }
   const e = option.effects;
   const gdp = Math.max(country.economy.gdpBillionsUsd, 1e-9);
   const w = SCORE_WEIGHTS;
@@ -617,6 +635,111 @@ function scoreOption(option: DynamicEventOption, country: CountryRuntimeState): 
   }
 
   return assertFinite(score, `stepInteractiveEvents(${country.id}).aiScore`);
+}
+
+function scoreEffectsOnly(effects: DynamicEventEffects, country: CountryRuntimeState): number {
+  return scoreOption(
+    {
+      id: "outcome",
+      label: "outcome",
+      description: "outcome",
+      tradeoffSummary: "outcome",
+      effects,
+      temporaryModifiers: [],
+    },
+    country,
+  );
+}
+
+/** Normaliza la fuente del modificador a [0, 1]; 0.5 si no hay datos de gabinete o regiones. */
+function modifierSourceNormalized(
+  world: WorldState,
+  country: CountryRuntimeState,
+  source: NonNullable<DynamicEventOption["modifierSource"]>,
+): number {
+  if (source === "ministerCompetence") {
+    const cabinet = country.cabinetV2 ?? world.cabinetV2?.[country.id];
+    const competences = cabinet
+      ? Object.values(cabinet).flatMap((slot) => (slot ? [slot.minister.competence] : []))
+      : [];
+    if (competences.length > 0) {
+      const average = competences.reduce((sum, value) => sum + value, 0) / competences.length;
+      return clamp((average - 1) / 4, 0, 1);
+    }
+    const legacy = world.cabinet?.[country.id];
+    const legacyCompetences = legacy
+      ? Object.values(legacy).flatMap((slot) => (slot ? [slot.minister.competence] : []))
+      : [];
+    if (legacyCompetences.length > 0) {
+      const average =
+        legacyCompetences.reduce((sum, value) => sum + value, 0) / legacyCompetences.length;
+      return clamp(average / 100, 0, 1);
+    }
+    return 0.5;
+  }
+  const regions = country.regions ?? [];
+  if (regions.length === 0) {
+    return 0.5;
+  }
+  const averageOrder = regions.reduce((sum, region) => sum + region.regionalOrder, 0) / regions.length;
+  return clamp(averageOrder / 100, 0, 1);
+}
+
+/** Sortea un outcome determinista con `rng`, aplicando el bono de `modifierSource` a los favorables. */
+function pickOutcome(
+  option: DynamicEventOption,
+  country: CountryRuntimeState,
+  world: WorldState,
+  config: EngineConfig,
+  rng: Rng,
+): DynamicEventOutcome | undefined {
+  const outcomes = option.outcomes;
+  if (outcomes === undefined || outcomes.length === 0) {
+    return undefined;
+  }
+  const normalized =
+    option.modifierSource === undefined
+      ? 0
+      : modifierSourceNormalized(world, country, option.modifierSource);
+  const bonusFactor = 1 + config.interactiveEvents.outcomeModifierBonusMax * normalized;
+  const weights = outcomes.map((outcome) => {
+    const base = assertFinite(outcome.weight, "stepInteractiveEvents.outcome.weight");
+    const favorable = scoreEffectsOnly(outcome.effects, country) > 0;
+    return favorable ? base * bonusFactor : base;
+  });
+  const total = assertFinite(
+    weights.reduce((sum, weight) => sum + weight, 0),
+    "stepInteractiveEvents.outcome.totalWeight",
+  );
+  const roll = assertFinite(rng.next(), "stepInteractiveEvents.outcome.roll") * total;
+  let cumulative = 0;
+  for (let index = 0; index < outcomes.length; index += 1) {
+    const outcome = outcomes[index];
+    const weight = weights[index];
+    if (outcome === undefined || weight === undefined) continue;
+    cumulative += weight;
+    if (roll < cumulative) {
+      return outcome;
+    }
+  }
+  return outcomes[outcomes.length - 1];
+}
+
+/** Construye la opción efectiva con la cadena/modificador del outcome sorteado. */
+function withOutcome(option: DynamicEventOption, outcome: DynamicEventOutcome | undefined): DynamicEventOption {
+  if (outcome === undefined) {
+    return option;
+  }
+  const nextEventId = outcome.nextEventId ?? option.nextEventId;
+  const chainDelayWeeks = outcome.chainDelayWeeks ?? option.chainDelayWeeks;
+  const grantsModifier = outcome.grantsModifier ?? option.grantsModifier;
+  return {
+    ...option,
+    effects: outcome.effects,
+    ...(nextEventId !== undefined ? { nextEventId } : {}),
+    ...(chainDelayWeeks !== undefined ? { chainDelayWeeks } : {}),
+    ...(grantsModifier !== undefined ? { grantsModifier } : {}),
+  };
 }
 
 /** Elige la opción de mayor puntuación; la primera gana los empates. */
@@ -692,6 +815,22 @@ function copyEventOptions(event: DynamicEvent): PendingInteractiveEvent["options
       ...modifier,
       effects: { ...modifier.effects },
     })),
+    ...(option.outcomes !== undefined
+      ? {
+          outcomes: option.outcomes.map((outcome) => ({
+            ...outcome,
+            effects: { ...outcome.effects },
+            ...(outcome.grantsModifier !== undefined
+              ? {
+                  grantsModifier: {
+                    ...outcome.grantsModifier,
+                    effects: { ...outcome.grantsModifier.effects },
+                  },
+                }
+              : {}),
+          })),
+        }
+      : {}),
     ...(option.setsFlags !== undefined ? { setsFlags: [...option.setsFlags] } : {}),
     ...(option.clearsFlags !== undefined ? { clearsFlags: [...option.clearsFlags] } : {}),
     ...(option.grantsModifier !== undefined
@@ -872,12 +1011,21 @@ export function stepInteractiveEvents(
       remainingPending.push(pending);
       continue;
     }
+    const outcome = pickOutcome(
+      option,
+      getCountry(pending.countryId),
+      world,
+      config,
+      rng,
+    );
+    const effectiveOption = withOutcome(option, outcome);
     const country = applyOptionEffects(
       getCountry(pending.countryId),
       option,
       pending.instanceId,
       config,
       shockMultiplierFor(pending.countryId),
+      outcome,
     );
     drafts[pending.countryId] = country.country;
     effects.push(...country.effects);
@@ -895,7 +1043,7 @@ export function stepInteractiveEvents(
     const optionState = applyOptionState(
       eventFlags[pending.countryId] ?? [],
       temporary.country,
-      option,
+      effectiveOption,
       tick,
       pending.chainId ?? pending.eventId,
       scheduledChainEvents,
@@ -910,6 +1058,9 @@ export function stepInteractiveEvents(
       countryId: pending.countryId,
       optionId: option.id,
       optionLabel: option.label,
+      ...(outcome !== undefined
+        ? { outcomeId: outcome.id, narrativeResult: outcome.narrativeResult }
+        : {}),
       resolvedBy: "player",
       tick,
       date,
@@ -983,12 +1134,15 @@ export function stepInteractiveEvents(
       }
 
       const option = chooseAiOption(event, getCountry(countryId));
+      const outcome = pickOutcome(option, getCountry(countryId), world, config, rng);
+      const effectiveOption = withOutcome(option, outcome);
       const applied = applyOptionEffects(
         getCountry(countryId),
         option,
         instanceId,
         config,
         shockMultiplierFor(countryId),
+        outcome,
       );
       drafts[countryId] = applied.country;
       effects.push(...applied.effects);
@@ -1006,7 +1160,7 @@ export function stepInteractiveEvents(
       const optionState = applyOptionState(
         eventFlags[countryId] ?? [],
         temporary.country,
-        option,
+        effectiveOption,
         tick,
         scheduled.chainId,
         chained,
@@ -1024,6 +1178,9 @@ export function stepInteractiveEvents(
         countryId,
         optionId: option.id,
         optionLabel: option.label,
+        ...(outcome !== undefined
+          ? { outcomeId: outcome.id, narrativeResult: outcome.narrativeResult }
+          : {}),
         resolvedBy: "ai",
         tick,
         date,
@@ -1052,48 +1209,102 @@ export function stepInteractiveEvents(
       ) {
         continue;
       }
+      const interactiveConfig = config.interactiveEvents;
       let newEventsThisTick = 0;
+      let playerCapacity = isPlayer
+        ? interactiveConfig.maxPendingEvents -
+          remainingPending.filter((pending) => pending.countryId === countryId).length
+        : Number.POSITIVE_INFINITY;
+      if (playerCapacity <= 0) {
+        continue;
+      }
 
+      const cooldownsForCountry = cooldowns[countryId];
+      const pool: { event: DynamicEvent; gateWeight: number; weight: number }[] = [];
       for (const event of options.catalog.events) {
-        if (
-          newEventsThisTick >= config.interactiveEvents.maxNewEventsPerCountryPerTick
-        ) {
-          break;
-        }
         if (isChainFollowUp(event)) {
           continue;
         }
-        if (
-          !meetsEventGuards(eventFlags[countryId] ?? [], getCountry(countryId), event)
-        ) {
+        if (!meetsEventGuards(eventFlags[countryId] ?? [], getCountry(countryId), event)) {
           continue;
         }
         if (!meetsAllConditions(getCountry(countryId), world.global, event, config)) {
           continue;
         }
-        if (tick < (cooldowns[countryId]?.[event.id] ?? 0)) {
-          continue;
-        }
-        if (remainingPending.some((pending) => pending.countryId === countryId && pending.eventId === event.id)) {
+        if (tick < (cooldownsForCountry?.[event.id] ?? 0)) {
           continue;
         }
         if (
-          isPlayer &&
-          remainingPending.filter((pending) => pending.countryId === countryId).length >=
-            config.interactiveEvents.maxPendingEvents
+          remainingPending.some(
+            (pending) => pending.countryId === countryId && pending.eventId === event.id,
+          )
         ) {
-          break;
-        }
-
-        const roll = assertFinite(rng.next(), `stepInteractiveEvents(${countryId}).roll`);
-        if (roll >= event.weeklyProbability) {
           continue;
         }
+        const baseWeight = assertFinite(
+          event.weight ?? interactiveConfig.defaultEventWeight,
+          `stepInteractiveEvents(${countryId}).${event.id}.weight`,
+        );
+        const gateWeight =
+          baseWeight *
+          assertFinite(
+            event.weeklyProbability,
+            `stepInteractiveEvents(${countryId}).${event.id}.weeklyProbability`,
+          );
+        let weight = gateWeight;
+        const expiresTick = cooldownsForCountry?.[event.id];
+        if (expiresTick !== undefined) {
+          const lastForEvent = expiresTick - event.cooldownWeeks;
+          if (tick - lastForEvent < interactiveConfig.recencyWindowWeeks) {
+            weight *= interactiveConfig.recencyPenaltyFactor;
+          }
+        }
+        pool.push({ event, gateWeight, weight });
+      }
+
+      while (
+        newEventsThisTick < interactiveConfig.maxNewEventsPerCountryPerTick &&
+        pool.length > 0 &&
+        (!isPlayer || playerCapacity > 0)
+      ) {
+        const totalGate = assertFinite(
+          pool.reduce((sum, entry) => sum + entry.gateWeight, 0),
+          `stepInteractiveEvents(${countryId}).totalGate`,
+        );
+        const totalWeight = assertFinite(
+          pool.reduce((sum, entry) => sum + entry.weight, 0),
+          `stepInteractiveEvents(${countryId}).totalWeight`,
+        );
+        const triggerRoll = assertFinite(rng.next(), `stepInteractiveEvents(${countryId}).roll`);
+        if (triggerRoll >= Math.min(1, totalGate)) {
+          break;
+        }
+        const selectionRoll =
+          (totalGate >= 1
+            ? triggerRoll
+            : assertFinite(rng.next(), `stepInteractiveEvents(${countryId}).selection`)) *
+          totalWeight;
+        let cumulative = 0;
+        let chosenIndex = pool.length - 1;
+        for (let index = 0; index < pool.length; index += 1) {
+          const entry = pool[index];
+          if (entry === undefined) continue;
+          cumulative += entry.weight;
+          if (selectionRoll < cumulative) {
+            chosenIndex = index;
+            break;
+          }
+        }
+        const chosen = pool[chosenIndex];
+        if (chosen === undefined) break;
+        pool.splice(chosenIndex, 1);
+        const event = chosen.event;
 
         setCooldown(cooldowns, countryId, event.id, tick + event.cooldownWeeks);
         newEventsThisTick += 1;
 
         if (isPlayer) {
+          playerCapacity -= 1;
           eventFlags = {
             ...eventFlags,
             [countryId]: clearScandalRootFlag(eventFlags[countryId] ?? [], event),
@@ -1119,12 +1330,15 @@ export function stepInteractiveEvents(
 
         const option = chooseAiOption(event, getCountry(countryId));
         const instanceId = `${event.id}:${countryId}:${tick}`;
+        const outcome = pickOutcome(option, getCountry(countryId), world, config, rng);
+        const effectiveOption = withOutcome(option, outcome);
         const country = applyOptionEffects(
           getCountry(countryId),
           option,
           instanceId,
           config,
           shockMultiplierFor(countryId),
+          outcome,
         );
         drafts[countryId] = country.country;
         effects.push(...country.effects);
@@ -1142,7 +1356,7 @@ export function stepInteractiveEvents(
         const optionState = applyOptionState(
           eventFlags[countryId] ?? [],
           temporary.country,
-          option,
+          effectiveOption,
           tick,
           event.chainId ?? event.id,
           scheduledChainEvents,
@@ -1160,6 +1374,9 @@ export function stepInteractiveEvents(
           countryId,
           optionId: option.id,
           optionLabel: option.label,
+          ...(outcome !== undefined
+            ? { outcomeId: outcome.id, narrativeResult: outcome.narrativeResult }
+            : {}),
           resolvedBy: "ai",
           tick,
           date,
