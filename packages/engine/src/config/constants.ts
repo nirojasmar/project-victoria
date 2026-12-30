@@ -1427,6 +1427,41 @@ export const ENGINE_CONFIG = {
     },
   },
 
+  strategicResources: {
+    /** Producción semanal base por mil millones de PIB (unidades del catálogo). */
+    productionUnitsPerGdp: 0.25,
+    /** Demanda semanal base por mil millones de PIB (unidades del catálogo). */
+    demandUnitsPerGdp: 0.23,
+    /** Fracción de la producción nacional disponible para exportar por acuerdos. */
+    exportableSupplyShare: 0.6,
+    /** Peso semanal de las necesidades de Obras Únicas en construcción sobre la demanda. */
+    uniqueMegaprojectNeedWeeklyWeight: 1,
+    /** Tope del multiplicador de bonos de producción (rasgos + obras + tecnología). */
+    maxProductionBonusMultiplier: 3,
+    /** Sobrecoste del mercado automático mundial sobre el precio de referencia. */
+    autoMarketSurchargePct: 0.25,
+    /** Presión anual de inflación por unidad de déficit ponderado. */
+    inflationAnnualScale: 0.08,
+    /** Techo de la presión anual de inflación por recursos estratégicos (decimal). */
+    maxInflationPressureAnnual: 0.5,
+    /** Penalización de costo industrial por unidad de déficit ponderado. */
+    industrialCostPenaltyScale: 0.35,
+    /** Multiplicador mínimo de velocidad de obras por escasez de recursos. */
+    minMegaprojectSpeedMultiplier: 0.5,
+    /** Bono semanal de afinidad diplomática por acuerdo activo cumplido (puntos 0-100). */
+    diplomaticAffinityBonusPerAgreementWeekly: 0.5,
+    /** Sensibilidad del precio global a la fracción de déficit mundial no cubierta. */
+    globalPriceScarcitySensitivity: 0.5,
+    /** Techo del multiplicador del precio global por escasez. */
+    maxGlobalPriceMultiplier: 2,
+    /** Umbral para clasificar una condición como superávit/déficit. */
+    conditionEpsilon: 1e-6,
+    /** Decimales de redondeo de balanzas e impactos. */
+    roundingDecimals: 6,
+    /** Conversión de USD a miles de millones USD para flujos comerciales. */
+    usdPerBillion: 1000000000,
+  },
+
   politicsV2: {
     /** Intervalo electoral por defecto en semanas (4 años = 192). */
     defaultElectionIntervalWeeks: 192,
@@ -1824,6 +1859,80 @@ export const ENGINE_CONFIG = {
         tradeDeficitToGdpThreshold: 0.06,
       },
     },
+  },
+
+  diplomacy: {
+    initialScore: 0,
+    neutralTrust: 50,
+    initialTradeWeight: 10,
+    initialTradeTrustWeight: 8,
+    initialRegimeWeight: 8,
+    initialRegimeTrustWeight: 8,
+    regimeCompatibility: {
+      democracy: { democracy: 1, hybrid: 0, autocracy: -1 },
+      hybrid: { democracy: 0, hybrid: 1, autocracy: 0 },
+      autocracy: { democracy: -1, hybrid: 0, autocracy: 1 },
+    },
+    weekly: {
+      missionScorePerWeek: 0.75,
+      missionTrustPerWeek: 0.5,
+      scoreDriftPerWeek: 0.08,
+      trustDriftPerWeek: 0.05,
+      agreementAffinityScoreWeight: 1,
+      rivalScoreThreshold: -40,
+      rivalRecoverScoreThreshold: -20,
+      allianceBreakScoreThreshold: 5,
+      embargoTradeFrictionDelta: 0.35,
+      vassalTributeAnnualGdpShare: 0.01,
+      vassalTributeMaxRevenueShare: 0.25,
+    },
+    evaluation: {
+      relationWeight: 0.3,
+      trustWeight: 0.25,
+      regimeWeight: 6,
+      resourceBalanceWeight: 12,
+      pricePremiumWeight: 30,
+      embargoPenalty: 25,
+      vassalStrengthWeight: 20,
+      vassalGdpRatioCap: 1,
+      vassalStabilityWeight: 0.3,
+      vassalSecurityWeight: 0.3,
+      vassalGdpWeight: 0.4,
+    },
+    thresholds: {
+      resourceAgreement: 5,
+      economicAlliance: 20,
+      defensePact: 30,
+      independence: 25,
+    },
+    actions: {
+      embargoScorePenalty: 35,
+      embargoTrustPenalty: 25,
+      liftEmbargoScoreBonus: 5,
+      liftEmbargoTrustBonus: 5,
+      allianceScoreBonus: 10,
+      allianceTrustBonus: 8,
+      independenceScoreBonus: 15,
+      independenceTrustBonus: 10,
+      cyberScorePenalty: 30,
+      cyberTrustPenalty: 25,
+      cyberEmbargoScoreThreshold: -45,
+    },
+    ai: {
+      reviewIntervalWeeks: 12,
+      maxActionsPerReview: 4,
+      resourceAgreementDurationWeeks: 52,
+      resourceAgreementPricePremium: 0.15,
+      maxVolumeShareOfDeficit: 1,
+      maxVolumeShareOfSurplus: 0.5,
+      lowTrustThreshold: 30,
+      lowTrustScoreThreshold: -20,
+      embargoResponseScoreThreshold: -15,
+      allianceProposalMinScore: 45,
+      allianceProposalMinTrust: 65,
+    },
+    conditionEpsilon: 1e-6,
+    roundingDecimals: 6,
   },
 } as const;
 

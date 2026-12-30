@@ -22,6 +22,7 @@ import REFORMS_LEGACY from "../reforms_legacy.json";
 import MEGAPROJECTS from "../megaprojects.json";
 import UNIQUE_MEGAPROJECTS from "../unique_megaprojects.json";
 import TECH_ERAS_1_2 from "../tech_eras_1_2.json";
+import STRATEGIC_RESOURCES from "../strategic_resources.json";
 import MINISTERS_POOL from "../ministers_pool.json";
 
 /** Perfiles crudos de país, sin validar, para consumo estático desde bundlers. */
@@ -70,6 +71,9 @@ export const RAW_UNIQUE_MEGAPROJECTS: typeof UNIQUE_MEGAPROJECTS = UNIQUE_MEGAPR
 
 /** Catálogo crudo de tecnologías híbridas de Era I–II de Capa 2, sin validar. */
 export const RAW_TECH_ERAS_1_2: typeof TECH_ERAS_1_2 = TECH_ERAS_1_2;
+
+/** Catálogo crudo de los 5 recursos estratégicos de Capa 2, sin validar. */
+export const RAW_STRATEGIC_RESOURCES: typeof STRATEGIC_RESOURCES = STRATEGIC_RESOURCES;
 
 /** Catálogo crudo legacy de 18 leyes de reforma de Fase 4 (transición hasta Ola 3/4). */
 export const RAW_REFORM_LAWS: typeof REFORMS_LEGACY = REFORMS_LEGACY;
