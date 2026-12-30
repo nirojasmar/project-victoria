@@ -432,6 +432,7 @@ export interface DiscreteAiDecisionResult {
   resolvedDecisions: PolicyDecisions;
   nextDiscretePolicies: DiscretePoliciesState;
   megaprojectProposal?: DiscreteAiMegaprojectProposal;
+  stabilizationPlanActive?: boolean;
   reasons: string[];
 }
 
@@ -731,6 +732,58 @@ export function decideDiscreteAiPolicies(
     reservesImportMonths !== null &&
     reservesImportMonths < config.ai.emergencyReservesImportMonths;
   const activeCrisis = activeCrisisExists(country);
+  const stabilizationConfig = discrete.stabilization;
+  // Una crisis que sigue en aviso tras haber estado activa conserva severidad
+  // por encima del umbral: el plan la acompaña hasta que enfría del todo.
+  const socialCrisisProlonged =
+    country.crises.social.status !== "inactive" &&
+    country.crises.social.severityWeeks >= stabilizationConfig.minActiveWeeks;
+  const debtCrisisProlonged =
+    country.crises.debt.status !== "inactive" &&
+    country.crises.debt.severityWeeks >= stabilizationConfig.minActiveWeeks;
+  const civilWarActive =
+    stabilizationConfig.civilWarContainment && politicsV2State?.civilWarActive === true;
+  const wasStabilizationActive = state.stabilizationPlanActive === true;
+  const stabilizationRecovered =
+    country.crises.social.status === "inactive" &&
+    country.crises.debt.status === "inactive" &&
+    country.politics.governmentApproval >= stabilizationConfig.exitApprovalThreshold &&
+    country.politics.socialStability >= stabilizationConfig.exitStabilityThreshold &&
+    debtToGdp <= stabilizationConfig.exitMaxDebtToGdp &&
+    (fiscalDeficitShare === null ||
+      fiscalDeficitShare <= stabilizationConfig.exitMaxDeficitToGdp);
+  const stabilizationActive =
+    socialCrisisProlonged ||
+    debtCrisisProlonged ||
+    civilWarActive ||
+    (wasStabilizationActive && !stabilizationRecovered);
+  const debtConsolidation =
+    debtCrisisProlonged ||
+    (stabilizationActive && debtToGdp > stabilizationConfig.exitMaxDebtToGdp);
+  const wasCivilWarStabilization = state.stabilizationCivilWar === true;
+  const civilWarStabilization =
+    stabilizationActive &&
+    (civilWarActive || (wasStabilizationActive && wasCivilWarStabilization));
+  const prudentTaxConsolidation =
+    debtConsolidation ||
+    (civilWarStabilization && debtToGdp >= discrete.taxLevel.raiseDebtToGdp);
+  const socialSupportNeeded =
+    socialCrisisProlonged ||
+    country.politics.governmentApproval < stabilizationConfig.exitApprovalThreshold ||
+    country.politics.socialStability < stabilizationConfig.exitStabilityThreshold;
+  if (stabilizationActive) {
+    state.stabilizationPlanActive = true;
+  } else if (state.stabilizationPlanActive !== undefined) {
+    delete state.stabilizationPlanActive;
+  }
+  if (civilWarStabilization) {
+    state.stabilizationCivilWar = true;
+  } else if (state.stabilizationCivilWar !== undefined) {
+    delete state.stabilizationCivilWar;
+  }
+  const stabilizationStateChanged =
+    (state.stabilizationPlanActive === true) !== wasStabilizationActive ||
+    (state.stabilizationCivilWar === true) !== wasCivilWarStabilization;
   const acuteEmergency =
     activeCrisis ||
     inflation >= discrete.monetaryStance.emergencyInflationThreshold ||
@@ -747,7 +800,23 @@ export function decideDiscreteAiPolicies(
     debtToGdp >= taxConfig.raiseDebtToGdp ||
     (fiscalDeficitShare !== null &&
       fiscalDeficitShare >= taxConfig.raiseDeficitToGdp);
-  if (taxRaise) {
+  if (stabilizationActive) {
+    const target = prudentTaxConsolidation
+      ? stabilizationConfig.debtTaxLevel
+      : stabilizationConfig.socialTaxLevel;
+    const currentIndex = TAX_LEVELS.indexOf(state.taxLevel);
+    const targetIndex = TAX_LEVELS.indexOf(target);
+    const needsChange = prudentTaxConsolidation
+      ? currentIndex !== targetIndex
+      : currentIndex > targetIndex;
+    if (needsChange) {
+      requested.taxLevel = target;
+      reasonByLever.set(
+        "taxLevel",
+        `Plan de Estabilización: ajusta la carga tributaria de ${TAX_LEVEL_LABELS[state.taxLevel]} a ${TAX_LEVEL_LABELS[target]}`,
+      );
+    }
+  } else if (taxRaise) {
     const delta = acuteEmergency ? taxConfig.emergencyStepLevels : 1;
     const next = stepLevel(TAX_LEVELS, state.taxLevel, delta);
     if (next !== undefined) {
@@ -886,7 +955,27 @@ export function decideDiscreteAiPolicies(
     let next: BudgetLevel | undefined;
     let reason: string | undefined;
 
-    if (fiscalStress) {
+    if (stabilizationActive) {
+      const isSocialPriority = block === "securityJustice" || block === "welfare";
+      let target: BudgetLevel | undefined;
+      if (debtConsolidation) {
+        const targetLevel =
+          socialSupportNeeded && isSocialPriority
+            ? stabilizationConfig.socialPriorityLevel
+            : stabilizationConfig.debtNonPriorityLevel;
+        if (isSocialPriority && targetLevel === stabilizationConfig.socialPriorityLevel) {
+          if (current !== targetLevel) target = targetLevel;
+        } else if (currentIndex > budgetLevelIndex(targetLevel)) {
+          target = targetLevel;
+        }
+      } else if (isSocialPriority && current !== stabilizationConfig.socialPriorityLevel) {
+        target = stabilizationConfig.socialPriorityLevel;
+      }
+      if (target !== undefined) {
+        next = target;
+        reason = `Plan de Estabilización: reorienta ${BUDGET_BLOCK_LABELS[block]} de ${BUDGET_LEVEL_LABELS[current]} a ${BUDGET_LEVEL_LABELS[target]}`;
+      }
+    } else if (fiscalStress) {
       if (currentIndex > maintenanceIndex) {
         next = stepLevel(BUDGET_LEVELS, current, -1);
         reason = `Estrés fiscal: recorta ${BUDGET_BLOCK_LABELS[block]} de ${BUDGET_LEVEL_LABELS[current]} a ${next === undefined ? "" : BUDGET_LEVEL_LABELS[next]}`;
@@ -1005,8 +1094,12 @@ export function decideDiscreteAiPolicies(
     fiscalBalanceShare >= megaprojectConfig.minFiscalBalanceToGdp;
   const hasCapacity =
     activeCountryProjects < patchResult.resolved.megaprojectCapacityFromInfra;
+  const stabilizationMegaproject =
+    stabilizationActive &&
+    debtToGdp <= stabilizationConfig.maxDebtToGdpForMegaproject;
+  const useStabilizationPriority = stabilizationMegaproject && !fiscalHealthy;
 
-  if (fiscalHealthy && hasCapacity && regions.length > 0) {
+  if ((fiscalHealthy || stabilizationMegaproject) && hasCapacity && regions.length > 0) {
     let best:
       | {
           definition: MegaprojectDefinition;
@@ -1024,7 +1117,19 @@ export function decideDiscreteAiPolicies(
 
     for (const region of regions) {
       if (region.megaprojects.length >= regionSlotCapacity(region)) continue;
+      if (
+        useStabilizationPriority &&
+        !region.traits.includes(stabilizationConfig.priorityRegionTrait)
+      ) {
+        continue;
+      }
       for (const definition of DEFAULT_MEGAPROJECT_CATALOG) {
+        if (
+          useStabilizationPriority &&
+          definition.id !== stabilizationConfig.priorityMegaprojectId
+        ) {
+          continue;
+        }
         const countryInstances = regions.reduce(
           (count, candidateRegion) =>
             count +
@@ -1085,11 +1190,15 @@ export function decideDiscreteAiPolicies(
   };
 
   return {
-    applied: patchResult.appliedLevers.length > 0 || megaprojectProposal !== undefined,
+    applied:
+      patchResult.appliedLevers.length > 0 ||
+      megaprojectProposal !== undefined ||
+      stabilizationStateChanged,
     patch: appliedPatch,
     resolvedDecisions,
     nextDiscretePolicies: cloneDiscreteState(patchResult.state),
     ...(megaprojectProposal !== undefined ? { megaprojectProposal } : {}),
+    ...(stabilizationActive ? { stabilizationPlanActive: true } : {}),
     reasons,
   };
 }

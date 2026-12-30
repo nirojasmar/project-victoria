@@ -464,4 +464,83 @@ describe("stepCrises", () => {
     expect(world.gameStatus.crisisType).toBe("social");
     expect(weeks).toBeLessThanOrEqual(20);
   });
+
+  it("aplica la reestructuración de deuda soberana al cumplir umbral y duración", () => {
+    const restructuring = ENGINE_CONFIG.crises.debt.restructuring;
+    const ratio = restructuring.debtToGdpThreshold + 0.2;
+    const gdp = baseCountry.economy.gdpBillionsUsd;
+    const debt = gdp * ratio;
+    const stressed: CountryRuntimeState = {
+      ...withDebtMetrics(baseCountry, ratio, 0.15),
+      fiscal: {
+        ...baseCountry.fiscal,
+        debtBillionsUsd: debt,
+        debtToGdpRatio: ratio,
+        bondYield10y: 0.15,
+      },
+      crises: {
+        ...baseCountry.crises,
+        debt: {
+          status: "active",
+          severityWeeks: restructuring.minActiveWeeks - 1,
+        },
+      },
+    };
+    const snapshot = structuredClone(stressed);
+    const result = stepCrises(stressed);
+
+    expect(stressed).toEqual(snapshot);
+    expect(result.crises.debt.status).toBe("active");
+    expect(result.country.fiscal.debtBillionsUsd).toBeCloseTo(
+      debt * (1 - restructuring.principalHaircutShare),
+      9,
+    );
+    expect(result.country.fiscal.debtToGdpRatio).toBeLessThan(ratio);
+    expect(hasDriver(result.metrics.governmentApproval, "crisis_debt_restructuring_approval")).toBe(
+      true,
+    );
+    expect(hasDriver(result.metrics.bondYield10y, "crisis_debt_restructuring_relief")).toBe(true);
+    expect(hasDriver(result.metrics.debtToGdpRatio, "debt_restructuring_haircut")).toBe(true);
+    const ratioMetric = result.metrics.debtToGdpRatio;
+    const driverSum = ratioMetric.drivers.reduce((sum, driver) => sum + driver.delta, 0);
+    expect(driverSum).toBeCloseTo(ratioMetric.value - ratioMetric.previous, 6);
+    expect(ratioMetric.value).toBeCloseTo(result.country.fiscal.debtToGdpRatio, 9);
+
+    const offCycle: CountryRuntimeState = {
+      ...stressed,
+      crises: { ...stressed.crises, debt: { status: "active", severityWeeks: 10 } },
+    };
+    const noHaircut = stepCrises(offCycle);
+    expect(hasDriver(noHaircut.metrics.debtToGdpRatio, "debt_restructuring_haircut")).toBe(false);
+    expect(noHaircut.country.fiscal.debtToGdpRatio).toBeCloseTo(ratio, 9);
+
+    const belowThreshold: CountryRuntimeState = {
+      ...stressed,
+      fiscal: { ...stressed.fiscal, debtBillionsUsd: gdp * 1.5, debtToGdpRatio: 1.5 },
+    };
+    const noRestructure = stepCrises(belowThreshold);
+    expect(hasDriver(noRestructure.metrics.debtToGdpRatio, "debt_restructuring_haircut")).toBe(
+      false,
+    );
+    expect(noRestructure.country.fiscal.debtToGdpRatio).toBeCloseTo(1.5, 9);
+  });
+
+  it("impulsa aprobación y estabilidad mientras el plan de estabilización de la IA está activo", () => {
+    const withPlan = stepCrises(baseCountry, ENGINE_CONFIG, "standard", {
+      stabilizationPlanActive: true,
+    });
+    const withoutPlan = stepCrises(baseCountry);
+
+    expect(hasDriver(withPlan.metrics.governmentApproval, "ai_stabilization_approval")).toBe(true);
+    expect(hasDriver(withPlan.metrics.socialStability, "ai_stabilization_stability")).toBe(true);
+    expect(withPlan.country.politics.governmentApproval).toBeGreaterThan(
+      withoutPlan.country.politics.governmentApproval,
+    );
+    expect(withPlan.country.politics.socialStability).toBeGreaterThan(
+      withoutPlan.country.politics.socialStability,
+    );
+    expect(hasDriver(withoutPlan.metrics.governmentApproval, "ai_stabilization_approval")).toBe(
+      false,
+    );
+  });
 });

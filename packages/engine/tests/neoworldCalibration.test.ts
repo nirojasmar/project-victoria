@@ -181,6 +181,15 @@ describe("Calibración NeoWorld Capa 1 — horizonte 2000–2200", () => {
       expect(finalGdp).toBeGreaterThan(0);
       return cagr(numeric(profile.economy.gdpBillionsUsd), finalGdp, 20);
     });
+    for (const id of finalState.countryOrder) {
+      const profile = PROFILE_BY_ID.get(id)!;
+      const finalGdp = numeric(finalState.countries[id]!.economy.gdpBillionsUsd);
+      const countryCagr = cagr(numeric(profile.economy.gdpBillionsUsd), finalGdp, 20);
+      expect(
+        countryCagr,
+        `${id} contrajo ${(countryCagr * 100).toFixed(2)}% CAGR (mínimo -1.5%)`,
+      ).toBeGreaterThanOrEqual(-0.015);
+    }
     const roundedCagrs = new Set(cagrs.map((value) => value.toFixed(3)));
     expect(roundedCagrs.size).toBeGreaterThanOrEqual(8);
     expect(Math.max(...cagrs) - Math.min(...cagrs)).toBeGreaterThan(0.05);
@@ -295,6 +304,13 @@ describe("Calibración NeoWorld Capa 1 — horizonte 2000–2200", () => {
         expect(debtToGdp).toBeGreaterThanOrEqual(0);
         expect(debtToGdp).toBeLessThanOrEqual(ENGINE_CONFIG.fiscal.maxDebtToGdpRatio);
         expect(numeric(country.fiscal.reservesBillionsUsd)).toBeGreaterThanOrEqual(0);
+        const initialGdp = numeric(PROFILE_BY_ID.get(id)!.economy.gdpBillionsUsd);
+        const finalGdp = numeric(country.economy.gdpBillionsUsd);
+        expect(finalGdp, `${id} colapsó su PIB en 200 años`).toBeGreaterThan(initialGdp * 0.1);
+        expect(
+          cagr(initialGdp, finalGdp, 200),
+          `${id} contrajo más de -1.5% CAGR en 200 años`,
+        ).toBeGreaterThanOrEqual(-0.015);
       }
     },
     180_000,

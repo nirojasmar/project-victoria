@@ -116,6 +116,8 @@ export const DiscretePoliciesStateSchema = z
       defense: 0,
     }),
     lastTaxChangeDelta: finiteNumber.default(0),
+    stabilizationPlanActive: z.boolean().optional(),
+    stabilizationCivilWar: z.boolean().optional(),
   })
   .strict();
 export type DiscretePoliciesState = z.infer<typeof DiscretePoliciesStateSchema>;

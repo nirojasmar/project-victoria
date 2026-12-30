@@ -879,6 +879,7 @@ export function stepWorld(
   const pendingStabilityDelta: Record<CountryId, number> = {};
   const pendingConsolidate: Record<CountryId, boolean> = {};
   const pendingRestore: Record<CountryId, boolean> = {};
+  const aiStabilizationPlan: Record<CountryId, boolean> = {};
   const upfrontMegaprojectCost: Record<CountryId, number> = {};
   const reformBribeCost: Record<CountryId, number> = {};
   const v2InboxMessages: InboxMessage[] = [];
@@ -1166,6 +1167,7 @@ export function stepWorld(
       let ai: ReturnType<typeof decideAiPolicies>;
       if (hasDiscrete) {
         const discreteAi = decideDiscreteAiPolicies(events.world, id, config);
+        aiStabilizationPlan[id] = discreteAi.stabilizationPlanActive === true;
         if (discreteAi.applied) {
           discreteState = discreteAi.nextDiscretePolicies;
           if (discreteAi.megaprojectProposal !== undefined && hasRegions) {
@@ -1820,7 +1822,9 @@ export function stepWorld(
           config,
           difficulty: isPlayer ? world.difficulty : "standard",
           ...(pendingConsolidate[id] === true ? { consolidateRegimeTransition: true } : {}),
-          ...(pendingRestore[id] === true ? { rollbackAutocraticMeasures: true } : {}),
+          ...(pendingRestore[id] === true || aiStabilizationPlan[id] === true
+            ? { rollbackAutocraticMeasures: true }
+            : {}),
         },
       );
       countryBeforeCrises = regimeResult.country;
@@ -1835,7 +1839,10 @@ export function stepWorld(
       countryBeforeCrises,
       config,
       isPlayer ? world.difficulty : "standard",
-      { interestServiceBillions: fiscal.interestServiceBillions },
+      {
+        interestServiceBillions: fiscal.interestServiceBillions,
+        ...(aiStabilizationPlan[id] === true ? { stabilizationPlanActive: true } : {}),
+      },
     );
     const journal = stepJournal(crises.country, config);
 
@@ -1888,7 +1895,10 @@ export function stepWorld(
       inflationRate: inflation.inflationMetric,
       unemploymentRate: stage.labor.unemploymentMetric,
       informalityRate: stage.labor.informalityMetric,
-      debtToGdpRatio: fiscal.debtToGdpRatioMetric,
+      debtToGdpRatio: mergeCrisisMetric(
+        fiscal.debtToGdpRatioMetric,
+        crises.metrics.debtToGdpRatio,
+      ),
       investmentClimate: mergeCrisisMetric(
         investmentAfterRegime,
         crises.metrics.investmentClimate,
