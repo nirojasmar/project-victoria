@@ -56,7 +56,8 @@ Antes de modificar o crear archivos, verifica siempre:
 * **Tecnología Híbrida:** Las ramas `economy_industry`, `society_state` y `cyber_defense` forman grafos acíclicos. Mezcla hitos troncales y cartas emergentes deterministas; cada desbloqueo debe tener efecto real.
 * **Recursos Estratégicos:** Modela exactamente cinco recursos (`energy`, `critical_minerals`, `semiconductors`, `strategic_food`, `advanced_tech`) con acuerdos bilaterales y embargos. El comercio general permanece automático.
 * **Diplomacia y Ciber:** Las relaciones son bilaterales, explicables y persistentes; las operaciones Ciber usan `rng`, evaluación de atribución y consecuencias diplomáticas al descubrirse.
-* **Plataforma:** MapLibre debe usar exclusivamente cartografía local y cero tiles/API remotos. El HUD perimetral usa Container Queries (`@container`) dentro de cajones, sin solapamientos de `1280×720` ni `1920×1080`.
+* **Cero fórmulas en UI:** React solo renderiza estado y despacha acciones; nunca recalcula tasas, presupuestos, aceptación diplomática ni efectos científicos/diplomáticos (consume `@victoria/engine`).
+* **Plataforma y compatibilidad Tauri/Web:** La app debe funcionar igual en escritorio Tauri y navegador (detección automática de entorno y fallback a `IndexedDbSaveAdapter`). MapLibre debe usar exclusivamente cartografía local y cero tiles/API remotos. El HUD perimetral usa Container Queries (`@container`) dentro de cajones, sin solapamientos de `1280×720` ni `1920×1080`.
 * **Persistencia:** Tauri usa escritura atómica en `$APPDATA/saves` y fallback limpio a `IndexedDbSaveAdapter` fuera de Tauri. Los cambios de estado persistido deben migrar de forma limpia hacia la versión activa (`2.1.0` para Capa 2).
 * **Anti-*Feature Creep***: No adelantes guerras por teatros, diseñador modular, MAD/ONU, Eras III–IV, Hipersalto ni un globo 3D completo dentro de tareas de Capa 2.
 
