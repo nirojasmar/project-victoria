@@ -601,7 +601,11 @@ export function WorldMapGL({
           </>
         )}
 
-        <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/85 px-2.5 py-1.5 text-[10px] text-slate-300">
+        <div
+          className={`pointer-events-none absolute flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/85 px-2.5 py-1.5 text-[10px] text-slate-300 ${
+            fillViewport ? "bottom-3 left-16" : "bottom-2 left-2"
+          }`}
+        >
           <span
             aria-hidden="true"
             className="inline-block h-2.5 w-2.5 rounded-sm"

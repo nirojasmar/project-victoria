@@ -377,4 +377,41 @@ describe("WorldMapGL", () => {
     expect(screen.getByTestId("world-map-gl-canvas")).toHaveAttribute("data-zoom", "3.5");
     expect(screen.getByTestId("region-label-col_bogota")).toBeInTheDocument();
   });
+
+  it("decodifica todas las coordenadas de world_110m.topo.json dentro de rangos WGS84 reales", () => {
+    const geojson = buildWorldGeoJson(RAW_WORLD_GEO_TOPO);
+    expect(geojson.features.length).toBeGreaterThanOrEqual(170);
+
+    const collectPoints = (coords: unknown, out: [number, number][]): void => {
+      if (!Array.isArray(coords) || coords.length === 0) return;
+      if (typeof coords[0] === "number" && typeof coords[1] === "number") {
+        out.push([coords[0], coords[1]]);
+        return;
+      }
+      for (const child of coords) collectPoints(child, out);
+    };
+
+    for (const feature of geojson.features) {
+      const points: [number, number][] = [];
+      collectPoints(feature.geometry.coordinates, points);
+      expect(points.length).toBeGreaterThan(0);
+      for (const [lon, lat] of points) {
+        expect(lon).toBeGreaterThanOrEqual(-180.01);
+        expect(lon).toBeLessThanOrEqual(180.01);
+        expect(lat).toBeGreaterThanOrEqual(-90.01);
+        expect(lat).toBeLessThanOrEqual(90.01);
+      }
+    }
+
+    const col = geojson.features.find((feature) => feature.properties["iso3"] === "COL");
+    expect(col).toBeDefined();
+    const colPoints: [number, number][] = [];
+    collectPoints(col?.geometry.coordinates, colPoints);
+    const colLons = colPoints.map(([lon]) => lon);
+    const colLats = colPoints.map(([, lat]) => lat);
+    expect(Math.min(...colLons)).toBeGreaterThan(-82);
+    expect(Math.max(...colLons)).toBeLessThan(-65);
+    expect(Math.min(...colLats)).toBeGreaterThan(-5);
+    expect(Math.max(...colLats)).toBeLessThan(14);
+  });
 });

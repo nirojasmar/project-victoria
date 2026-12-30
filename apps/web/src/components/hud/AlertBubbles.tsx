@@ -57,7 +57,7 @@ export function AlertBubbles({
   const balances = world.strategicResources?.balancesByCountry[playerCountryId];
   const deficits = balances
     ? (Object.entries(balances) as Array<[string, { uncoveredDeficit: number }]>).filter(
-        ([, balance]) => balance.uncoveredDeficit > 0,
+        ([, balance]) => balance.uncoveredDeficit >= 0.05,
       )
     : [];
 
