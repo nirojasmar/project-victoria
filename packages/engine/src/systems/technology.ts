@@ -1010,6 +1010,32 @@ export function stepTechnology(
     workingState = buildState();
   }
 
+  if (completedTechIds.length > 0) {
+    for (const branch of TECH_BRANCHES) {
+      if (completedBranches.includes(branch)) continue;
+      if (active[branch] !== null) continue;
+      if (offered[branch].length >= config.technology.choicesPerBranch) continue;
+      const currentOffered = new Set(offered[branch]);
+      const unlockedNow = new Set(workingState.unlockedTechIds);
+      const hasNewCandidate = catalog.some(
+        (tech) =>
+          tech.branch === branch &&
+          !currentOffered.has(tech.id) &&
+          isEligibleTech(tech, workingState.currentEra, unlockedNow),
+      );
+      if (!hasNewCandidate) continue;
+      offered[branch] = drawBranchOptions(
+        country,
+        workingState,
+        branch,
+        resolvedContext,
+        rng,
+        config,
+      );
+      workingState = buildState();
+    }
+  }
+
   if (eraAdvanced) {
     for (const branch of TECH_BRANCHES) {
       if (active[branch] !== null) continue;

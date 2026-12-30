@@ -720,6 +720,46 @@ describe("Capa 2 — Ola 2 — Motor de Investigación Híbrida (Tarea 2.2)", ()
     expect(result.techState.offeredChoicesByBranch.economy_industry).toContain("tech_e2_future");
   });
 
+  it("rellena la rama libre con una tech cross-branch desbloqueada al completar otra rama", () => {
+    const customCatalog: TechCatalog = [
+      makeTech("tech_e1_rama_a", { branch: "economy_industry" }),
+      makeTech("tech_e1_rama_b", {
+        branch: "society_state",
+        prerequisites: ["tech_e1_rama_a"],
+      }),
+    ];
+    const state = baseTechnologyState({
+      activeResearchByBranch: {
+        economy_industry: { techId: "tech_e1_rama_a", progressPoints: 9.99 },
+        society_state: null,
+        cyber_defense: null,
+      },
+      offeredChoicesByBranch: {
+        economy_industry: [],
+        society_state: [],
+        cyber_defense: [],
+      },
+    });
+    const snapshot = cloneMap(state);
+    const result = stepTechnology(
+      baseCountry,
+      state,
+      { tick: 10, catalog: customCatalog },
+      createRng("cross-branch"),
+    );
+    expect(state).toEqual(snapshot);
+    expect(result.completedTechIds).toEqual(["tech_e1_rama_a"]);
+    expect(result.techState.offeredChoicesByBranch.society_state).toContain("tech_e1_rama_b");
+
+    const repeat = stepTechnology(
+      baseCountry,
+      cloneMap(state),
+      { tick: 10, catalog: customCatalog },
+      createRng("cross-branch"),
+    );
+    expect(repeat.techState).toEqual(result.techState);
+  });
+
   it("transiciona a Era II con el catálogo real al completar 3 hitos de Era I", () => {
     const state = baseTechnologyState({
       activeResearchByBranch: {
