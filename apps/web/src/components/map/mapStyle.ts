@@ -195,6 +195,155 @@ export function resolveCountryFillColor(
   }
 }
 
+type Position2D = [number, number];
+type Ring2D = Position2D[];
+type PolygonCoords = Ring2D[];
+
+const MAX_MERCATOR_LAT = 85.05;
+
+function clampMercatorLat(lat: number): number {
+  return Math.max(-MAX_MERCATOR_LAT, Math.min(MAX_MERCATOR_LAT, lat));
+}
+
+function crossingLatitude(a: Position2D, b: Position2D): number {
+  const lonA = a[0];
+  const lonB = b[0] + (lonA > 0 && b[0] < 0 ? 360 : lonA < 0 && b[0] > 0 ? -360 : 0);
+  const target = lonA >= 0 ? 180 : -180;
+  const span = lonB - lonA;
+  if (Math.abs(span) < 1e-9) return clampMercatorLat((a[1] + b[1]) / 2);
+  const t = Math.max(0, Math.min(1, (target - lonA) / span));
+  return clampMercatorLat(a[1] + t * (b[1] - a[1]));
+}
+
+function ensureClosedRing(ring: Ring2D): Ring2D {
+  if (ring.length < 3) return ring;
+  const first = ring[0]!;
+  const last = ring[ring.length - 1]!;
+  if (Math.abs(first[0] - last[0]) > 1e-9 || Math.abs(first[1] - last[1]) > 1e-9) {
+    return [...ring, [first[0], first[1]]];
+  }
+  return ring;
+}
+
+/**
+ * Divide anillos que cruzan el antimeridiano (±180°):
+ * - Cruce impar (anillo polar como Antártida): cierra por el paralelo polar en pasos ≤ 90°.
+ * - Cruce par (Rusia/Chukotka, Wrangel, Fiyi): separa en polígonos cerrados a cada lado de ±180°.
+ */
+function splitAntimeridianRing(rawRing: Ring2D): Ring2D[] {
+  if (rawRing.length < 4) return [rawRing];
+  const ring: Ring2D = rawRing.map(([lon, lat]) => [lon, clampMercatorLat(lat)]);
+  const crossings: number[] = [];
+  for (let i = 1; i < ring.length; i += 1) {
+    if (Math.abs(ring[i]![0] - ring[i - 1]![0]) > 180) {
+      crossings.push(i);
+    }
+  }
+  if (crossings.length === 0) return [ring];
+
+  // Caso polar (ej. Antártida): 1 cruce de +180 a -180 (o viceversa).
+  if (crossings.length % 2 === 1) {
+    const out: Ring2D = [ring[0]!];
+    for (let i = 1; i < ring.length; i += 1) {
+      const prev = ring[i - 1]!;
+      const curr = ring[i]!;
+      if (Math.abs(curr[0] - prev[0]) > 180) {
+        const poleLat = prev[1] < 0 ? -MAX_MERCATOR_LAT : MAX_MERCATOR_LAT;
+        const startLon = prev[0] >= 0 ? 180 : -180;
+        const endLon = -startLon;
+        const step = endLon > startLon ? 90 : -90;
+        out.push([startLon, poleLat]);
+        for (let lon = startLon + step; lon !== endLon; lon += step) {
+          out.push([lon, poleLat]);
+        }
+        out.push([endLon, poleLat]);
+      }
+      out.push(curr);
+    }
+    return [ensureClosedRing(out)];
+  }
+
+  // Caso estándar de 2+ cruces: agrupar segmentos por hemisferio (este >= 0, oeste < 0)
+  // cerrando cada pieza sobre el meridiano ±180°.
+  const eastPieces: Ring2D[] = [];
+  const westPieces: Ring2D[] = [];
+  let current: Ring2D = [ring[0]!];
+  let currentSide: "east" | "west" = ring[0]![0] >= 0 ? "east" : "west";
+
+  for (let i = 1; i < ring.length; i += 1) {
+    const prev = ring[i - 1]!;
+    const curr = ring[i]!;
+    if (Math.abs(curr[0] - prev[0]) > 180) {
+      const latCross = crossingLatitude(prev, curr);
+      const exitLon = currentSide === "east" ? 180 : -180;
+      const enterLon = -exitLon;
+      current.push([exitLon, latCross]);
+      (currentSide === "east" ? eastPieces : westPieces).push(current);
+      currentSide = currentSide === "east" ? "west" : "east";
+      current = [[enterLon, latCross], curr];
+    } else {
+      current.push(curr);
+    }
+  }
+  (currentSide === "east" ? eastPieces : westPieces).push(current);
+
+  const stitchPieces = (pieces: Ring2D[]): Ring2D[] => {
+    if (pieces.length === 0) return [];
+    if (pieces.length === 1) {
+      const only = ensureClosedRing(pieces[0]!);
+      return only.length >= 4 ? [only] : [];
+    }
+    // El primer y último tramo pertenecen al mismo anillo original cuando
+    // el anillo empezó y terminó en el mismo hemisferio.
+    const merged: Ring2D = [...pieces[pieces.length - 1]!, ...pieces[0]!.slice(1)];
+    const result: Ring2D[] = [];
+    const closedMerged = ensureClosedRing(merged);
+    if (closedMerged.length >= 4) result.push(closedMerged);
+    for (let k = 1; k < pieces.length - 1; k += 1) {
+      const closed = ensureClosedRing(pieces[k]!);
+      if (closed.length >= 4) result.push(closed);
+    }
+    return result;
+  };
+
+  return [...stitchPieces(eastPieces), ...stitchPieces(westPieces)];
+}
+
+function sanitizeAntimeridianGeometry(geometry: {
+  type: string;
+  coordinates: unknown;
+}): { type: string; coordinates: unknown } {
+  if (geometry.type === "Polygon") {
+    const poly = geometry.coordinates as PolygonCoords;
+    const outer = poly[0];
+    if (!outer) return geometry;
+    const splitOuter = splitAntimeridianRing(outer);
+    if (splitOuter.length === 1) {
+      return { type: "Polygon", coordinates: [splitOuter[0]!, ...poly.slice(1)] };
+    }
+    return {
+      type: "MultiPolygon",
+      coordinates: splitOuter.map((ring) => [ring]),
+    };
+  }
+  if (geometry.type === "MultiPolygon") {
+    const multi = geometry.coordinates as PolygonCoords[];
+    const out: PolygonCoords[] = [];
+    for (const poly of multi) {
+      const outer = poly[0];
+      if (!outer) continue;
+      const splitOuter = splitAntimeridianRing(outer);
+      if (splitOuter.length === 1) {
+        out.push([splitOuter[0]!, ...poly.slice(1)]);
+      } else {
+        for (const ring of splitOuter) out.push([ring]);
+      }
+    }
+    return { type: "MultiPolygon", coordinates: out };
+  }
+  return geometry;
+}
+
 /**
  * Convierte el TopoJSON Natural Earth 110m en GeoJSON de países con `iso3`,
  * `name`, `playable` y color de relleno para la lente activa.
@@ -243,6 +392,10 @@ export function buildWorldGeoJson(
     const name =
       typeof rawName === "string" && rawName.trim().length > 0 ? rawName : iso3;
     const playable = isPlayableCountry(iso3);
+    const sanitized = sanitizeAntimeridianGeometry({
+      type: geometry.type,
+      coordinates: geometry.coordinates,
+    });
     features.push({
       type: "Feature",
       id: iso3,
@@ -252,10 +405,7 @@ export function buildWorldGeoJson(
         playable,
         fillColor: resolveCountryFillColor(world, lens, iso3),
       },
-      geometry: {
-        type: geometry.type,
-        coordinates: geometry.coordinates,
-      },
+      geometry: sanitized,
     });
   }
   return { type: "FeatureCollection", features };

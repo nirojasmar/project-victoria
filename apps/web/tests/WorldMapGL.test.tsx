@@ -401,6 +401,18 @@ describe("WorldMapGL", () => {
         expect(lat).toBeGreaterThanOrEqual(-90.01);
         expect(lat).toBeLessThanOrEqual(90.01);
       }
+      // Ningún segmento de borde debe cruzar >180° en longitud (antimeridiano limpio).
+      const polys =
+        feature.geometry.type === "Polygon"
+          ? [feature.geometry.coordinates as [number, number][][]]
+          : (feature.geometry.coordinates as [number, number][][][]);
+      for (const poly of polys) {
+        for (const ring of poly) {
+          for (let i = 1; i < ring.length; i += 1) {
+            expect(Math.abs(ring[i]![0] - ring[i - 1]![0])).toBeLessThanOrEqual(180);
+          }
+        }
+      }
     }
 
     const col = geojson.features.find((feature) => feature.properties["iso3"] === "COL");
