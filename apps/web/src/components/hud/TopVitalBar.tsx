@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import {
   DEFAULT_END_TICK,
+  annualizeFiscalBalanceMetric,
   computeProjectBudgetSummary,
   computeWeeklySciencePoints,
   historyDate,
@@ -62,6 +63,7 @@ interface VitalItem {
   display: string;
   secondary?: string;
   metric: TrackedMetric | undefined;
+  trendDelta?: number;
   unit: MetricUnit;
   invert: boolean;
   icon: ReactNode;
@@ -72,9 +74,9 @@ function regimeOf(profile: CountryProfile | null, countryRegime: RegimeType | un
   return countryRegime ?? profile?.regimeType ?? "democracy";
 }
 
-function trendTone(metric: TrackedMetric | undefined, invert: boolean): string {
-  if (!metric) return "text-slate-500";
-  return deltaToneClass(metric.value - metric.previous, invert);
+function trendTone(delta: number, hasMetric: boolean, invert: boolean): string {
+  if (!hasMetric) return "text-slate-500";
+  return deltaToneClass(delta, invert);
 }
 
 export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: TopVitalBarProps = {}) {
@@ -108,6 +110,16 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
   const politics = world.politicsV2?.[playerCountryId] ?? country.politicsV2;
   const regime = regimeOf(profile, politics?.regimeType);
   const report = causalLog[causalLog.length - 1]?.countries[playerCountryId] ?? null;
+  const previousReport = causalLog[causalLog.length - 2]?.countries[playerCountryId] ?? null;
+  const annualFiscalMetric = report?.fiscalBalance
+    ? annualizeFiscalBalanceMetric(report.fiscalBalance)
+    : undefined;
+  const fiscalTrendDelta =
+    report?.fiscalBalance && previousReport?.fiscalBalance
+      ? report.fiscalBalance.value - previousReport.fiscalBalance.value
+      : annualFiscalMetric
+        ? annualFiscalMetric.value - annualFiscalMetric.previous
+        : 0;
   const status = world.gameStatus?.status ?? "playing";
   const isTerminal = status !== "playing";
   const blockedByEvent =
@@ -136,7 +148,8 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
       value: budget.netAnnualFiscalBalanceBillions,
       display: formatBillionsUsd(budget.netAnnualFiscalBalanceBillions),
       secondary: `Obras ${formatBillionsUsd(budget.activeConstructionAnnualCostBillions)}`,
-      metric: report?.fiscalBalance,
+      metric: annualFiscalMetric,
+      trendDelta: fiscalTrendDelta,
       unit: "billionsUsd",
       invert: false,
       icon: <FiscalIcon size={13} />,
@@ -265,7 +278,12 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
           className="flex min-w-0 flex-1 items-stretch justify-between gap-0.5"
         >
           {vitals.map((vital, index) => {
-            const delta = vital.metric ? vital.metric.value - vital.metric.previous : 0;
+            const delta =
+              vital.trendDelta !== undefined
+                ? vital.trendDelta
+                : vital.metric
+                  ? vital.metric.value - vital.metric.previous
+                  : 0;
             const showUp = delta > 1e-7;
             const showDown = delta < -1e-7;
             return (
@@ -289,7 +307,7 @@ export function TopVitalBar({ onOpenSaveModal, onOpenGlossary, onStartTour }: To
                   </span>
                   <span data-testid={`kpi-${vital.key}`} className="flex items-center gap-1 whitespace-nowrap text-[11px] font-semibold tabular-nums leading-4 text-slate-50">
                     <span className="truncate">{vital.display}</span>
-                    <span data-testid={`kpi-delta-${vital.key}`} className={`inline-flex shrink-0 ${trendTone(vital.metric, vital.invert)}`}>
+                    <span data-testid={`kpi-delta-${vital.key}`} className={`inline-flex shrink-0 ${trendTone(delta, vital.metric !== undefined, vital.invert)}`}>
                       {showUp ? (
                         <TrendUpIcon size={11} />
                       ) : showDown ? (

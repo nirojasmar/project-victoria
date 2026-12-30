@@ -182,4 +182,19 @@ describe("GameHudShell — Tarea 5.2", () => {
     expect(cityDrawer).toHaveTextContent("Bogotá–Andina");
     expect(screen.getByTestId("world-map-gl")).toBe(map);
   });
+
+  it("muestra el Saldo Fiscal anualizado en el desplegable causal sin colapsarlo a 0,0 MM US$", async () => {
+    client = createSimulationClient({ inMemory: true });
+    await startGame(client, "hud-fiscal-anualizado");
+
+    await act(async () => {
+      await state().advanceMonths(2);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Desglose causal de Saldo Fiscal" }));
+    const dialog = screen.getByRole("dialog", { name: "Desglose causal de Saldo Fiscal" });
+    const deltaTotal = within(dialog).getByTestId("causal-delta-total").textContent ?? "";
+    expect(deltaTotal.replace(/\u00a0/g, " ")).not.toBe("0,0 MM US$");
+    expect(deltaTotal.replace(/\u00a0/g, " ")).not.toBe("-0,0 MM US$");
+  });
 });

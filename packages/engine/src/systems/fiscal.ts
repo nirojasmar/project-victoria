@@ -589,3 +589,20 @@ export function computeProjectBudgetSummary(
     maxConcurrentSlots: computeMegaprojectCapacity(countryForCapacity, policies, config),
   };
 }
+
+/**
+ * Escala la métrica semanal de saldo fiscal a su equivalente anualizado
+ * (`× ticksPerYear`) preservando `value - previous === Σ drivers`.
+ */
+export function annualizeFiscalBalanceMetric(
+  metric: TrackedMetric,
+  config: EngineConfig = ENGINE_CONFIG,
+): TrackedMetric {
+  const factor = config.time.ticksPerYear;
+  const previous = assertFinite(metric.previous * factor, "fiscal.annualize.previous");
+  const drivers = metric.drivers.map((driver) => ({
+    ...driver,
+    delta: assertFinite(driver.delta * factor, `fiscal.annualize.${driver.id}`),
+  }));
+  return createTrackedMetric(previous, drivers);
+}
