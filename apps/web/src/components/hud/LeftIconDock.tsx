@@ -26,7 +26,6 @@ interface DockEntry {
   id: HudDrawer;
   label: string;
   icon: ReactNode;
-  prepared?: boolean;
 }
 
 const ENTRIES: readonly DockEntry[] = [
@@ -36,9 +35,9 @@ const ENTRIES: readonly DockEntry[] = [
   { id: "journal", label: "Journal", icon: <JournalIcon size={17} /> },
   { id: "inbox", label: "Buzón", icon: <InboxIcon size={17} /> },
   { id: "charts", label: "Gráficas / Ranking", icon: <ChartsIcon size={17} /> },
-  { id: "tech", label: "Ciencia y Tecnología", icon: <TechIcon size={17} />, prepared: true },
-  { id: "resources", label: "Recursos Estratégicos", icon: <ResourcesIcon size={17} />, prepared: true },
-  { id: "diplomacy", label: "Diplomacia y Ciber", icon: <DiplomacyIcon size={17} />, prepared: true },
+  { id: "tech", label: "Ciencia y Tecnología", icon: <TechIcon size={17} /> },
+  { id: "resources", label: "Recursos Estratégicos", icon: <ResourcesIcon size={17} /> },
+  { id: "diplomacy", label: "Diplomacia y Ciber", icon: <DiplomacyIcon size={17} /> },
 ];
 
 export interface LeftIconDockProps {
@@ -61,17 +60,14 @@ export function LeftIconDock({ activeDrawer, onSelect, unreadCount }: LeftIconDo
             key={entry.id}
             type="button"
             data-testid={`drawer-button-${entry.id}`}
-            data-prepared={entry.prepared ? "true" : undefined}
-            aria-label={entry.prepared ? `${entry.label} (Ola 6)` : entry.label}
+            aria-label={entry.label}
             aria-pressed={active}
-            title={entry.prepared ? `${entry.label} · disponible en Ola 6` : entry.label}
+            title={entry.label}
             onClick={() => onSelect(entry.id)}
             className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
               active
                 ? "border-sky-500 bg-sky-600/30 text-sky-100"
-                : entry.prepared
-                  ? "border-slate-800 bg-slate-900/40 text-slate-500 hover:border-slate-600 hover:text-slate-300"
-                  : "border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:text-slate-100"
+                : "border-slate-700 bg-slate-900/70 text-slate-300 hover:border-slate-500 hover:text-slate-100"
             }`}
           >
             {entry.icon}
@@ -82,9 +78,6 @@ export function LeftIconDock({ activeDrawer, onSelect, unreadCount }: LeftIconDo
               >
                 {unreadCount}
               </span>
-            ) : null}
-            {entry.prepared ? (
-              <span aria-hidden="true" className="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full bg-slate-600" />
             ) : null}
           </button>
         );

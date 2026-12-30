@@ -10,6 +10,9 @@ import { CabinetDrawer } from "../drawers/CabinetDrawer";
 import { InboxPanel } from "../inbox/InboxPanel";
 import { JournalTab } from "../journal/JournalTab";
 import { ChartsTab } from "../charts/ChartsTab";
+import { TechPanel } from "../panels/TechPanel";
+import { ResourcesPanel } from "../panels/ResourcesPanel";
+import { DiplomacyPanel } from "../panels/DiplomacyPanel";
 import { WorldRankingTable } from "../trade/WorldRankingTable";
 import { TutorialMissionBanner } from "../onboarding/TutorialMissionBanner";
 import { SpotlightTour } from "../onboarding/SpotlightTour";
@@ -111,7 +114,10 @@ export function GameHudShell({ onOpenSaveModal }: GameHudShellProps = {}) {
       : undefined;
 
   const openDrawer = (drawer: HudDrawer) => {
-    setActiveDrawer((current) => (current === drawer ? null : drawer));
+    const nextDrawer = activeDrawer === drawer ? null : drawer;
+    setActiveDrawer(nextDrawer);
+    if (nextDrawer === "resources") setActiveLens("resources");
+    if (nextDrawer === "diplomacy") setActiveLens("diplomacy_cyber");
   };
   const handleSelectRegion = (regionId: string, countryId: CountryId) => {
     if (countryId === playerCountryId) {
@@ -169,7 +175,11 @@ export function GameHudShell({ onOpenSaveModal }: GameHudShellProps = {}) {
           focusedCountryId={focusedCountryId}
           onSelectCountry={(countryId) => {
             setFocusedCountryId(countryId);
-            if (countryId !== playerCountryId) setSelectedRegionId(null);
+            if (countryId !== playerCountryId) {
+              setSelectedRegionId(null);
+              setActiveDrawer("diplomacy");
+              setActiveLens("diplomacy_cyber");
+            }
           }}
           onSelectRegion={handleSelectRegion}
           onLensChange={(lens) => setActiveLens(lens)}
@@ -192,7 +202,10 @@ export function GameHudShell({ onOpenSaveModal }: GameHudShellProps = {}) {
         <AlertBubbles
           onOpenEvent={handleOpenEventModal}
           onOpenReforms={() => setActiveDrawer("reforms")}
-          onOpenResources={() => setActiveDrawer("resources")}
+          onOpenResources={() => {
+            setActiveDrawer("resources");
+            setActiveLens("resources");
+          }}
         />
 
         <LeftIconDock
@@ -235,14 +248,9 @@ export function GameHudShell({ onOpenSaveModal }: GameHudShellProps = {}) {
               <ChartsTab />
             </div>
           ) : null}
-          {activeDrawer === "tech" ||
-          activeDrawer === "resources" ||
-          activeDrawer === "diplomacy" ? (
-            <div data-testid={`prepared-panel-${activeDrawer}`} className="p-4 text-sm text-slate-400">
-              Panel dedicado de {meta.title} disponible en la Ola 6. Mientras tanto, consulta el
-              Outliner y las burbujas de alerta.
-            </div>
-          ) : null}
+          {activeDrawer === "tech" ? <TechPanel /> : null}
+          {activeDrawer === "resources" ? <ResourcesPanel /> : null}
+          {activeDrawer === "diplomacy" ? <DiplomacyPanel /> : null}
         </ExpandablePanel>
       ) : null}
 
