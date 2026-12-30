@@ -174,6 +174,7 @@ async function completeTutorialMissions(): Promise<void> {
   fireEvent.click(screen.getByTestId("drawer-button-inbox"));
   await screen.findByTestId("inbox-drawer");
   fireEvent.click(await screen.findByRole("button", { name: /Decisión industrial/ }));
+  fireEvent.click(await screen.findByTestId("inbox-open-event"));
   fireEvent.click(await screen.findByRole("button", { name: /Estímulo fiscal/ }));
 
   await waitFor(
@@ -220,7 +221,7 @@ describe("modo Partida Tutorial", () => {
     expect(screen.getByTestId("tutorial-progress")).toHaveTextContent("0 / 5");
     expect(missionStatus("causal-insight")).toBe("active");
     expect(missionStatus("inflation-control")).toBe("pending");
-    expect(screen.getByTestId("world-map")).toBeInTheDocument();
+    expect(screen.getByTestId("world-map-gl")).toBeInTheDocument();
   });
 
   it("recorre las 5 misiones encadenadas y permite continuar en partida libre", async () => {
