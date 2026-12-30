@@ -887,7 +887,8 @@ function runAiReview(
 
     for (const supplierId of world.countryOrder) {
       if (budget <= 0) break;
-      if (supplierId === countryId) continue;
+      if (supplierId === countryId || supplierId === world.playerCountryId) continue;
+      if (world.countries[supplierId]?.playable !== true) continue;
       const supplierBalance = resources.balancesByCountry[supplierId]?.[resourceId];
       if (!supplierBalance) continue;
       const usableSurplus = Math.max(0, supplierBalance.production - supplierBalance.demand);
@@ -978,7 +979,8 @@ function runAiReview(
   // 3. Proponer alianzas económicas cuando relación y confianza son altas.
   for (const otherId of world.countryOrder) {
     if (budget <= 0) break;
-    if (otherId === countryId) continue;
+    if (otherId === countryId || otherId === world.playerCountryId) continue;
+    if (world.countries[otherId]?.playable !== true) continue;
     const relation = getBilateralRelation(diplomacy, countryId, otherId, config);
     if (relation.status !== "neutral" || isPairEmbargoed(relation)) continue;
     if (
@@ -1029,8 +1031,9 @@ export function stepDiplomacy(
     const pairForward = `${relation.countryA}:${relation.countryB}`;
     const pairBackward = `${relation.countryB}:${relation.countryA}`;
     const affinity =
-      (context.diplomaticAffinityByPair?.[pairForward] ?? 0) +
-      (context.diplomaticAffinityByPair?.[pairBackward] ?? 0);
+      context.diplomaticAffinityByPair?.[pairForward] ??
+      context.diplomaticAffinityByPair?.[pairBackward] ??
+      0;
 
     let score = relation.score + affinity * weekly.agreementAffinityScoreWeight;
     let trust = relation.trust;
@@ -1088,6 +1091,7 @@ export function stepDiplomacy(
   const interval = cfg.ai.reviewIntervalWeeks;
   for (const countryId of world.countryOrder) {
     if (!isAiCountry(world, countryId)) continue;
+    if (world.countries[countryId]?.playable !== true) continue;
     const lastReview = draft.lastAiReviewTickByCountry[countryId] ?? 0;
     if (tick - lastReview < interval) continue;
     draft.lastAiReviewTickByCountry[countryId] = tick;

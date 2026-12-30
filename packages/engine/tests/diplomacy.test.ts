@@ -551,6 +551,69 @@ describe("diplomacia — IA trimestral", () => {
       "economic_alliance",
     );
   });
+
+  it("no fuerza acuerdos de recursos ni alianzas al país jugador", () => {
+    const baseWorld = createWorld("COL");
+    const world = { ...baseWorld, tick: 12 };
+    let diplomacy = createInitialDiplomacyState(baseWorld);
+    diplomacy = withRelation(diplomacy, "USA", "COL", { score: 80, trust: 80 });
+    let resources = flattenBalances(createInitialStrategicResourcesState(baseWorld, catalog));
+    resources = withBalance(resources, "COL", "energy", {
+      production: 200,
+      demand: 100,
+      netBalanceBeforeAgreements: 100,
+      netBalance: 100,
+      uncoveredDeficit: 0,
+    });
+    resources = withBalance(resources, "USA", "energy", {
+      production: 0,
+      demand: 100,
+      netBalanceBeforeAgreements: -100,
+      netBalance: -100,
+      uncoveredDeficit: 100,
+    });
+
+    const result = stepDiplomacy(world, diplomacy, resources);
+    expect(result.strategicResourcesState.agreements).toHaveLength(0);
+    expect(getBilateralRelation(result.diplomacyState, "USA", "COL").status).toBe("neutral");
+  });
+
+  it("omite países no jugables en la revisión IA", () => {
+    const baseWorld = createWorld("COL");
+    const argCountry = baseWorld.countries["ARG"];
+    if (!argCountry) throw new Error("ARG ausente en el mundo de prueba");
+    const world = {
+      ...baseWorld,
+      tick: 12,
+      countries: {
+        ...baseWorld.countries,
+        ARG: { ...argCountry, playable: false },
+      },
+    };
+    let diplomacy = createInitialDiplomacyState(baseWorld);
+    diplomacy = withRelation(diplomacy, "USA", "ARG", { score: 80, trust: 80 });
+    let resources = flattenBalances(createInitialStrategicResourcesState(baseWorld, catalog));
+    resources = withBalance(resources, "ARG", "energy", {
+      production: 200,
+      demand: 100,
+      netBalanceBeforeAgreements: 100,
+      netBalance: 100,
+      uncoveredDeficit: 0,
+    });
+    resources = withBalance(resources, "USA", "energy", {
+      production: 0,
+      demand: 100,
+      netBalanceBeforeAgreements: -100,
+      netBalance: -100,
+      uncoveredDeficit: 100,
+    });
+
+    const result = stepDiplomacy(world, diplomacy, resources);
+    expect(result.strategicResourcesState.agreements).toHaveLength(0);
+    expect(getBilateralRelation(result.diplomacyState, "USA", "ARG").status).toBe("neutral");
+    expect(result.diplomacyState.lastAiReviewTickByCountry["ARG"]).toBe(0);
+    expect(result.diplomacyState.lastAiReviewTickByCountry["USA"]).toBe(12);
+  });
 });
 
 describe("diplomacia — atribución Ciber y penalización", () => {
@@ -578,6 +641,54 @@ describe("diplomacia — atribución Ciber y penalización", () => {
 });
 
 describe("diplomacia — inmutabilidad, determinismo y pureza del motor", () => {
+  it("no duplica la afinidad simétrica generada por stepStrategicResources", () => {
+    const world = createWorld("COL");
+    let diplomacy = createInitialDiplomacyState(world);
+    diplomacy = withRelation(diplomacy, "COL", "USA", { score: 0, status: "neutral" });
+    let resources = flattenBalances(createInitialStrategicResourcesState(world, catalog));
+    resources = withBalance(resources, "USA", "energy", {
+      production: 200,
+      demand: 100,
+      netBalanceBeforeAgreements: 100,
+      netBalance: 100,
+      uncoveredDeficit: 0,
+    });
+    resources = withBalance(resources, "COL", "energy", {
+      production: 0,
+      demand: 100,
+      netBalanceBeforeAgreements: -100,
+      netBalance: -100,
+      uncoveredDeficit: 100,
+    });
+    resources = createResourceAgreement(
+      resources,
+      {
+        supplierId: "USA",
+        buyerId: "COL",
+        resourceId: "energy",
+        volume: 10,
+        durationWeeks: 52,
+      },
+      0,
+    ).state;
+    const strategic = stepStrategicResources(world, resources);
+    const affinities = Object.values(strategic.diplomaticAffinityByPair);
+    expect(affinities).toHaveLength(2);
+    expect(affinities[0]).toBe(affinities[1]);
+    expect(affinities[0]).toBeGreaterThan(0);
+
+    const result = stepDiplomacy(world, diplomacy, strategic.state, {
+      diplomaticAffinityByPair: strategic.diplomaticAffinityByPair,
+    });
+    const expectedScore =
+      (affinities[0] ?? 0) * ENGINE_CONFIG.diplomacy.weekly.agreementAffinityScoreWeight -
+      ENGINE_CONFIG.diplomacy.weekly.scoreDriftPerWeek;
+    expect(getBilateralRelation(result.diplomacyState, "COL", "USA").score).toBeCloseTo(
+      expectedScore,
+      6,
+    );
+  });
+
   it("no muta entradas en stepDiplomacy ni applyDiplomaticAction", () => {
     const world = createWorld();
     const diplomacy = createInitialDiplomacyState(world);
