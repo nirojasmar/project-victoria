@@ -982,18 +982,26 @@ describe("megaprojects únicos — Capa 2", () => {
     expect(weekly).toBe(started.weeklyCostBillions);
 
     const countryWithRegions: CountryRuntimeState = { ...started.country, regions };
-    const baseline = stepFiscal(countryWithRegions, world.global, { tariffRevenueMonthly: 0 }, ENGINE_CONFIG);
+    const tariffRevenueMonthly =
+      (countryWithRegions.trade.importsBillionsUsd / ENGINE_CONFIG.time.ticksPerYear) *
+      countryWithRegions.trade.avgTariffRate;
+    const baseline = stepFiscal(
+      countryWithRegions,
+      world.global,
+      { tariffRevenueMonthly },
+      ENGINE_CONFIG,
+    );
     const charged = stepFiscal(
       countryWithRegions,
       world.global,
-      { tariffRevenueMonthly: 0, megaprojectConstructionCostBillionsUsd: weekly },
+      { tariffRevenueMonthly, megaprojectConstructionCostBillionsUsd: weekly },
       ENGINE_CONFIG,
     );
     expect(charged.fiscalBalanceMetric.value).toBeCloseTo(baseline.fiscalBalanceMetric.value - weekly, 10);
 
     const summary = computeProjectBudgetSummary(
-      { ...charged.country, regions, lastFiscalBalanceBillions: charged.fiscalBalanceMetric.value },
-      { ...world, countries: { ...world.countries, COL: charged.country } },
+      { ...countryWithRegions, lastFiscalBalanceBillions: charged.fiscalBalanceMetric.value },
+      world,
       ENGINE_CONFIG,
     );
     expect(summary.activeConstructionAnnualCostBillions).toBeCloseTo(weekly * ENGINE_CONFIG.time.ticksPerYear, 6);
@@ -1002,5 +1010,52 @@ describe("megaprojects únicos — Capa 2", () => {
     expect(summary.baseAnnualFiscalBalanceBillions).toBeCloseTo(baseline.fiscalBalanceMetric.value * ENGINE_CONFIG.time.ticksPerYear, 4);
     expect(summary.activeSlotsUsed).toBe(1);
     expect(summary.maxConcurrentSlots).toBe(computeMegaprojectCapacity(makeCountry()));
+  });
+
+  it("mantiene invariante el saldo base al iniciar una obra sin tick fiscal nuevo", () => {
+    const beforeCountry = makeCountry();
+    const beforeRegions = cloneRegions();
+    const worldBefore: typeof world = {
+      ...world,
+      countries: { ...world.countries, COL: beforeCountry },
+    };
+    const before = computeProjectBudgetSummary(
+      { ...beforeCountry, regions: beforeRegions },
+      worldBefore,
+      ENGINE_CONFIG,
+    );
+
+    const started = startMegaproject(
+      beforeCountry,
+      beforeRegions,
+      { definitionId: "rail_corridor", regionId: "col_bogota" },
+      context(),
+      ENGINE_CONFIG,
+    );
+    if (!started.ok) throw new Error(started.message);
+    const afterCountry: CountryRuntimeState = { ...beforeCountry, regions: started.regions };
+    const worldAfter: typeof world = {
+      ...world,
+      countries: { ...world.countries, COL: afterCountry },
+    };
+    const after = computeProjectBudgetSummary(afterCountry, worldAfter, ENGINE_CONFIG);
+
+    expect(after.baseAnnualFiscalBalanceBillions).toBeCloseTo(
+      before.baseAnnualFiscalBalanceBillions,
+      6,
+    );
+    expect(after.activeConstructionAnnualCostBillions).toBeGreaterThan(
+      before.activeConstructionAnnualCostBillions,
+    );
+    expect(after.netAnnualFiscalBalanceBillions).toBeCloseTo(
+      after.baseAnnualFiscalBalanceBillions - after.activeConstructionAnnualCostBillions,
+      6,
+    );
+    expect(
+      after.netAnnualFiscalBalanceBillions - before.netAnnualFiscalBalanceBillions,
+    ).toBeCloseTo(
+      -(after.activeConstructionAnnualCostBillions - before.activeConstructionAnnualCostBillions),
+      6,
+    );
   });
 });

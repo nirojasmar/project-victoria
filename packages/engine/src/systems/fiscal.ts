@@ -516,14 +516,6 @@ export function computeProjectBudgetSummary(
   const laws = country.politicsV2?.enactedLaws ?? worldCountry?.politicsV2?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
   const policies = country.discretePolicies ?? world.discretePolicies?.[country.id];
   const countryForCapacity: CountryRuntimeState = policies === undefined ? country : { ...country, discretePolicies: policies };
-  const annualizedLast = roundTo(
-    assertFinite(
-      assertFinite(country.lastFiscalBalanceBillions, `projectBudgetSummary(${country.id}).balance`) *
-        ticksPerYear,
-      `projectBudgetSummary(${country.id}).annualBalance`,
-    ),
-    6,
-  );
   const weekly = computeMegaprojectWeeklyCosts(country, regions, {
     enactedLaws: laws,
     catalog: createDefaultMegaprojectCatalog(),
@@ -544,8 +536,21 @@ export function computeProjectBudgetSummary(
     ),
     6,
   );
+  const tariffRevenueMonthly = assertFinite(
+    (country.trade.importsBillionsUsd / ticksPerYear) * country.trade.avgTariffRate,
+    `projectBudgetSummary(${country.id}).tariffRevenue`,
+  );
+  const baseFiscal = stepFiscal(
+    country,
+    world.global,
+    { tariffRevenueMonthly },
+    config,
+  );
   const base = roundTo(
-    assertFinite(annualizedLast + active + maintenance, `projectBudgetSummary(${country.id}).base`),
+    assertFinite(
+      baseFiscal.fiscalBalanceMetric.value * ticksPerYear,
+      `projectBudgetSummary(${country.id}).base`,
+    ),
     6,
   );
   const net = roundTo(

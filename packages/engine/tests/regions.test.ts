@@ -294,6 +294,36 @@ describe("aggregateRegionsToCountry", () => {
     expect(customAggregates.transport).toBeCloseTo(20, 10);
   });
 
+  it("agrega los bonos permanentes de Obras Únicas completadas", () => {
+    const uniqueRegion = makeRegion({
+      id: "col_bogota",
+      megaprojects: [
+        completedProject("col_tunel_la_linea" as unknown as MegaprojectId, "col_bogota"),
+      ],
+    });
+    const aggregates = aggregateRegionsToCountry([uniqueRegion], ENGINE_CONFIG);
+    expect(aggregates.transport).toBeCloseTo(10, 10);
+    expect(aggregates.gdpGrowthAnnual).toBeCloseTo(0.0018, 10);
+    expect(aggregates.megaprojectBonuses.transport).toBeCloseTo(10, 10);
+
+    const baselineCountry = withRegions(baseCountry, [
+      makeRegion({ id: "col_bogota" }),
+    ]);
+    const uniqueCountry = withRegions(baseCountry, [uniqueRegion]);
+    const baselineStep = stepRegions(baselineCountry, makeContext(), ENGINE_CONFIG);
+    const uniqueStep = stepRegions(uniqueCountry, makeContext(), ENGINE_CONFIG);
+    expect(uniqueStep.aggregates.transport).toBeCloseTo(10, 10);
+    const baselineRegion = baselineStep.regions[0];
+    const uniqueStepRegion = uniqueStep.regions[0];
+    if (baselineRegion === undefined || uniqueStepRegion === undefined) {
+      throw new Error("Región ausente tras stepRegions");
+    }
+    expect(uniqueStepRegion.privateDevelopment).toBeGreaterThan(
+      baselineRegion.privateDevelopment,
+    );
+    expect(uniqueStepRegion.regionalOrder).toBeGreaterThan(baselineRegion.regionalOrder);
+  });
+
   it("lista vacía devuelve agregados neutros en ceros", () => {
     const aggregates = aggregateRegionsToCountry([], ENGINE_CONFIG);
     expect(aggregates.weightedRegionalOrder).toBe(0);

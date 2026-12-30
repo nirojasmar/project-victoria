@@ -1,4 +1,4 @@
-import { RAW_MACRO_REFORMS, RAW_MEGAPROJECTS } from "@victoria/data";
+import { RAW_MACRO_REFORMS, RAW_MEGAPROJECTS, RAW_UNIQUE_MEGAPROJECTS } from "@victoria/data";
 import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
 import { assertFinite, clamp, monthlyInertiaToWeekly } from "../core/math";
 import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
@@ -16,6 +16,10 @@ import {
   type RegionTrait,
 } from "../schema/regions";
 import { DEFAULT_ENACTED_LAWS, type EnactedLaws } from "../schema/reforms";
+import {
+  UniqueMegaprojectDefinitionSchema,
+  type UniqueMegaprojectDefinition,
+} from "../schema/uniqueMegaprojects";
 import type { CountryRuntimeState } from "../schema/simulationState";
 import { createInitialDiscretePolicies } from "./discretePolicies";
 
@@ -57,6 +61,8 @@ export interface RegionsStepContext {
   discretePolicies?: DiscretePoliciesState;
   enactedLaws?: EnactedLaws;
   megaprojectCatalog?: Readonly<Record<string, MegaprojectDefinition>>;
+  /** Obras Únicas (Capa 2); si falta se usa el catálogo por defecto. */
+  uniqueMegaprojectCatalog?: Readonly<Record<string, UniqueMegaprojectDefinition>>;
   /** Multiplicador de velocidad de desarrollo privado por régimen (1 = neutral). */
   privateDevSpeedMultiplier?: number;
   /** Delta de equilibrio de orden regional aportado por el gabinete v2. */
@@ -78,6 +84,19 @@ const DEFAULT_REGION_DISCRETE_POLICIES = createInitialDiscretePolicies();
 const DEFAULT_MEGAPROJECT_DEFINITIONS: readonly MegaprojectDefinition[] =
   RAW_MEGAPROJECTS.map((raw) => MegaprojectDefinitionSchema.parse(raw));
 
+const DEFAULT_MEGAPROJECT_BY_ID: Readonly<Record<string, MegaprojectDefinition>> =
+  Object.fromEntries(DEFAULT_MEGAPROJECT_DEFINITIONS.map((definition) => [definition.id, definition]));
+
+const DEFAULT_UNIQUE_MEGAPROJECT_BY_ID: Readonly<Record<string, UniqueMegaprojectDefinition>> =
+  Object.fromEntries(
+    RAW_UNIQUE_MEGAPROJECTS.map((raw) => {
+      const definition = UniqueMegaprojectDefinitionSchema.parse(raw);
+      return [definition.id, definition] as const;
+    }),
+  );
+
+type RegionMegaprojectDefinition = MegaprojectDefinition | UniqueMegaprojectDefinition;
+
 interface CompletedMegaprojectTotals {
   privateDevelopment: number;
   regionalOrder: number;
@@ -87,11 +106,13 @@ interface CompletedMegaprojectTotals {
 function resolveMegaprojectDefinition(
   id: string,
   catalog?: Readonly<Record<string, MegaprojectDefinition>>,
-): MegaprojectDefinition | undefined {
-  if (catalog !== undefined) {
-    return catalog[id];
+  uniqueCatalog?: Readonly<Record<string, UniqueMegaprojectDefinition>>,
+): RegionMegaprojectDefinition | undefined {
+  const unique = (uniqueCatalog ?? DEFAULT_UNIQUE_MEGAPROJECT_BY_ID)[id];
+  if (unique !== undefined) {
+    return unique;
   }
-  return DEFAULT_MEGAPROJECT_DEFINITIONS.find((definition) => definition.id === id);
+  return (catalog ?? DEFAULT_MEGAPROJECT_BY_ID)[id];
 }
 
 function resolveMarketFrameworkMultiplier(lawId: string, config: EngineConfig): number {
@@ -197,6 +218,7 @@ function completedMegaprojectTotals(
   region: RegionRuntimeState,
   config: EngineConfig,
   catalog?: Readonly<Record<string, MegaprojectDefinition>>,
+  uniqueCatalog?: Readonly<Record<string, UniqueMegaprojectDefinition>>,
 ): CompletedMegaprojectTotals {
   let privateDevelopment = 0;
   let regionalOrder = 0;
@@ -205,7 +227,7 @@ function completedMegaprojectTotals(
     if (project.phase !== "completed") {
       continue;
     }
-    const definition = resolveMegaprojectDefinition(project.definitionId, catalog);
+    const definition = resolveMegaprojectDefinition(project.definitionId, catalog, uniqueCatalog);
     if (definition === undefined) {
       continue;
     }
@@ -266,6 +288,7 @@ export function aggregateRegionsToCountry(
   regions: readonly RegionRuntimeState[],
   config: EngineConfig = ENGINE_CONFIG,
   catalog?: Readonly<Record<string, MegaprojectDefinition>>,
+  uniqueCatalog?: Readonly<Record<string, UniqueMegaprojectDefinition>>,
 ): RegionCountryAggregates {
   if (regions.length === 0) {
     return neutralAggregates();
@@ -318,7 +341,11 @@ export function aggregateRegionsToCountry(
       if (project.phase !== "completed") {
         continue;
       }
-      const definition = resolveMegaprojectDefinition(project.definitionId, catalog);
+      const definition = resolveMegaprojectDefinition(
+        project.definitionId,
+        catalog,
+        uniqueCatalog,
+      );
       if (definition === undefined) {
         continue;
       }
@@ -556,8 +583,14 @@ export function stepRegions(
   const enactedLaws =
     context.enactedLaws ?? country.politicsV2?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
   const catalog = context.megaprojectCatalog;
+  const uniqueCatalog = context.uniqueMegaprojectCatalog;
 
-  const previousAggregates = aggregateRegionsToCountry(inputRegions, config, catalog);
+  const previousAggregates = aggregateRegionsToCountry(
+    inputRegions,
+    config,
+    catalog,
+    uniqueCatalog,
+  );
 
   let infrastructureTotal = 0;
   for (const key of INFRASTRUCTURE_KEYS) {
@@ -581,7 +614,12 @@ export function stepRegions(
       cloned.regionalOrder,
       `stepRegions(${country.id}, ${cloned.id}).regionalOrder`,
     );
-    const megaprojectTotals = completedMegaprojectTotals(cloned, config, catalog);
+    const megaprojectTotals = completedMegaprojectTotals(
+      cloned,
+      config,
+      catalog,
+      uniqueCatalog,
+    );
 
     const developmentTarget = privateDevelopmentEquilibrium(
       cloned,
@@ -671,7 +709,12 @@ export function stepRegions(
     });
   }
 
-  const nextAggregates = aggregateRegionsToCountry(nextRegions, config, catalog);
+  const nextAggregates = aggregateRegionsToCountry(
+    nextRegions,
+    config,
+    catalog,
+    uniqueCatalog,
+  );
   const regionalOrderDelta = assertFinite(
     nextAggregates.weightedRegionalOrder - previousAggregates.weightedRegionalOrder,
     `stepRegions(${country.id}).regionalOrderDelta`,

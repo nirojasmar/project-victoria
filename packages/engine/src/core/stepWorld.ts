@@ -1057,13 +1057,19 @@ export function stepWorld(
         upfrontMegaprojectCost[id] =
           (upfrontMegaprojectCost[id] ?? 0) + started.upfrontCostBillions;
         if (id === playerCountryId) {
+          const definitionName =
+            uniqueMegaprojectCatalog[started.instance.definitionId]?.name ??
+            started.instance.definitionId;
+          const regionName =
+            regionsState.find((region) => region.id === started.instance.regionId)?.name ??
+            started.instance.regionId;
           v2InboxMessages.push(
             makeInboxMessage(
               `unique_megaproject_started:${id}:${world.tick}:${started.instance.instanceId}`,
               world.tick,
               inboxDate,
-              `Inicio de obra única: ${started.instance.definitionId}`,
-              `${started.instance.definitionId} inició obras en la región ${started.instance.regionId}.`,
+              `Inicio de obra única: ${definitionName}`,
+              `${definitionName} inició obras en la región ${regionName}.`,
               "info",
               "infrastructure",
             ),
@@ -1448,6 +1454,7 @@ export function stepWorld(
           discretePolicies: discreteState,
           enactedLaws: enacted,
           megaprojectCatalog,
+          uniqueMegaprojectCatalog,
           privateDevSpeedMultiplier: regimeModifiers.privateDevMultiplier,
           regionalOrderEquilibriumDelta: bonusesForSim?.regionalOrderEquilibriumDelta.value ?? 0,
         },
