@@ -3,8 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CountryProfileSchema,
   DEFAULT_DIFFICULTY,
+  DEFAULT_ENACTED_LAWS,
   ENGINE_CONFIG,
   REGION_TIER_SLOTS,
+  computeMegaprojectCostBillions,
+  computeProjectBudgetSummary,
+  createDefaultUniqueMegaprojectCatalog,
   createInitialWorldState,
   type BudgetLevel,
   type CountryRuntimeState,
@@ -16,8 +20,12 @@ import {
 import { RAW_COUNTRY_PROFILES } from "@victoria/data";
 import { CityIllustration } from "../src/components/city/CityIllustration";
 import { CityDrawer } from "../src/components/city/CityDrawer";
+import { formatBillionsUsd } from "../src/lib/formatters";
+import { useGameStore } from "../src/store/useGameStore";
 
 afterEach(cleanup);
+
+const txt = (value: string) => value.replace(/\u00a0/g, " ");
 
 const PROFILES = RAW_COUNTRY_PROFILES.map((profile) => CountryProfileSchema.parse(profile));
 
@@ -119,6 +127,26 @@ function buildFixture(options: FixtureOptions = {}) {
       : {}),
   };
 
+  return { world: nextWorld, country, region };
+}
+
+function buildUniqueFixture(options: { regionId?: string; unlockedTechIds?: string[] } = {}) {
+  const world = baseWorld();
+  const baseCountry = world.countries["COL"];
+  if (baseCountry === undefined) throw new Error("Falta el país COL en el mundo base");
+  const unlockedTechIds = options.unlockedTechIds ?? [];
+  const country: CountryRuntimeState = { ...baseCountry, unlockedTechIds };
+  const techState = world.technology?.["COL"];
+  const nextWorld: WorldState = {
+    ...world,
+    countries: { ...world.countries, COL: country },
+    ...(techState !== undefined && world.technology !== undefined
+      ? { technology: { ...world.technology, COL: { ...techState, unlockedTechIds } } }
+      : {}),
+  };
+  const regions = country.regions ?? [];
+  const region = regions.find((candidate) => candidate.id === (options.regionId ?? "col_bogota")) ?? regions[0];
+  if (region === undefined) throw new Error("Falta una región base para COL");
   return { world: nextWorld, country, region };
 }
 
@@ -379,5 +407,156 @@ describe("CityDrawer", () => {
       /ya tiene/,
     );
     expect(screen.getByTestId("confirm-megaproject-rail_corridor")).toBeDisabled();
+  });
+
+  it("muestra ProjectBudgetBadge con los valores exactos de computeProjectBudgetSummary", () => {
+    const fixture = buildFixture({
+      region: {
+        megaprojects: [project("rail_corridor", "phase_2_construction", 40, "active-badge")],
+      },
+    });
+    renderDrawer(fixture);
+    const summary = computeProjectBudgetSummary(fixture.country, fixture.world);
+
+    expect(screen.getByTestId("project-budget-base")).toHaveTextContent(
+      txt(formatBillionsUsd(summary.baseAnnualFiscalBalanceBillions)),
+    );
+    expect(screen.getByTestId("project-budget-active")).toHaveTextContent(
+      txt(formatBillionsUsd(summary.activeConstructionAnnualCostBillions)),
+    );
+    expect(screen.getByTestId("project-budget-maintenance")).toHaveTextContent(
+      txt(formatBillionsUsd(summary.completedMaintenanceAnnualCostBillions)),
+    );
+    expect(screen.getByTestId("project-budget-net")).toHaveTextContent(
+      txt(formatBillionsUsd(summary.netAnnualFiscalBalanceBillions)),
+    );
+    expect(screen.getByTestId("project-budget-headroom")).toHaveTextContent(
+      txt(formatBillionsUsd(summary.freeFiscalHeadroomBillions)),
+    );
+    expect(screen.getByTestId("project-budget-slots")).toHaveTextContent(
+      `${summary.activeSlotsUsed}/${summary.maxConcurrentSlots}`,
+    );
+  });
+
+  it("separa Proyectos Regionales de Megaproyectos Únicos y desbloquea el Hub de Orinoquía con su tech", () => {
+    const bogota = buildUniqueFixture({ regionId: "col_bogota" });
+    const first = renderDrawer(bogota);
+    fireEvent.click(screen.getAllByTestId("open-megaproject-modal")[0]!);
+    expect(screen.getByTestId("project-tab-regional")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByTestId(/^megaproject-option-/)).toHaveLength(8);
+
+    fireEvent.click(screen.getByTestId("project-tab-unique"));
+    expect(screen.getByTestId("project-tab-unique")).toHaveAttribute("aria-selected", "true");
+
+    const tunel = screen.getByTestId("unique-megaproject-option-col_tunel_la_linea");
+    expect(tunel).toHaveTextContent("Túnel de la Línea");
+    expect(tunel).toHaveTextContent("Histórica");
+    expect(tunel).toHaveTextContent("Anclada a esta región");
+    expect(within(tunel).getByTestId("unique-megaproject-journal-col_tunel_la_linea")).toHaveTextContent(
+      "journal_col_la_linea",
+    );
+    expect(within(tunel).getByTestId("confirm-unique-megaproject-col_tunel_la_linea")).toBeEnabled();
+
+    const superpuerto = screen.getByTestId("unique-megaproject-option-col_superpuerto_cartagena");
+    expect(superpuerto).toHaveTextContent("Superpuerto de Cartagena–Caribe");
+    expect(superpuerto).toHaveTextContent("Anclada a Barranquilla–Caribe");
+    expect(within(superpuerto).getByTestId("confirm-unique-megaproject-col_superpuerto_cartagena")).toBeDisabled();
+    first.unmount();
+
+    const barranquilla = buildUniqueFixture({ regionId: "col_barranquilla" });
+    const second = renderDrawer(barranquilla);
+    fireEvent.click(screen.getAllByTestId("open-megaproject-modal")[0]!);
+    fireEvent.click(screen.getByTestId("project-tab-unique"));
+    expect(screen.getByTestId("confirm-unique-megaproject-col_superpuerto_cartagena")).toBeEnabled();
+    second.unmount();
+
+    const orinoquiaLocked = buildUniqueFixture({ regionId: "col_orinoquia" });
+    const third = renderDrawer(orinoquiaLocked);
+    fireEvent.click(screen.getAllByTestId("open-megaproject-modal")[0]!);
+    fireEvent.click(screen.getByTestId("project-tab-unique"));
+    const hub = screen.getByTestId("unique-megaproject-option-col_datacenters_orinoquia");
+    expect(hub).toHaveTextContent("Futurista · Era II");
+    expect(within(hub).getByTestId("unique-megaproject-tech-col_datacenters_orinoquia")).toHaveTextContent(
+      "Centros de Datos Soberanos",
+    );
+    expect(within(hub).getByTestId("unique-megaproject-tech-col_datacenters_orinoquia")).toHaveTextContent(
+      "Bloqueada",
+    );
+    expect(within(hub).getByTestId("unique-megaproject-resources-col_datacenters_orinoquia")).toHaveTextContent(
+      /Energía 45/,
+    );
+    expect(within(hub).getByTestId("confirm-unique-megaproject-col_datacenters_orinoquia")).toBeDisabled();
+    expect(within(hub).getByTestId("unique-megaproject-blocked-col_datacenters_orinoquia")).toHaveTextContent(
+      /tech_e2_cyber_datacenters/,
+    );
+    third.unmount();
+
+    const orinoquiaUnlocked = buildUniqueFixture({
+      regionId: "col_orinoquia",
+      unlockedTechIds: ["tech_e2_cyber_datacenters"],
+    });
+    renderDrawer(orinoquiaUnlocked);
+    fireEvent.click(screen.getAllByTestId("open-megaproject-modal")[0]!);
+    fireEvent.click(screen.getByTestId("project-tab-unique"));
+    const unlockedHub = screen.getByTestId("unique-megaproject-option-col_datacenters_orinoquia");
+    expect(within(unlockedHub).getByTestId("unique-megaproject-tech-col_datacenters_orinoquia")).toHaveTextContent(
+      "Desbloqueada",
+    );
+    expect(within(unlockedHub).getByTestId("confirm-unique-megaproject-col_datacenters_orinoquia")).toBeEnabled();
+  });
+
+  it("muestra coste exacto e inicia una Obra Única despachando onStartUniqueMegaproject", async () => {
+    const fixture = buildUniqueFixture({ regionId: "col_bogota" });
+    const onStartUniqueMegaproject = vi.fn().mockResolvedValue(undefined);
+    renderDrawer(fixture, { onStartUniqueMegaproject });
+    const definition = createDefaultUniqueMegaprojectCatalog()["col_tunel_la_linea"]!;
+    const enactedLaws =
+      fixture.world.politicsV2?.["COL"]?.enactedLaws ??
+      fixture.country.politicsV2?.enactedLaws ??
+      DEFAULT_ENACTED_LAWS;
+    const cost = computeMegaprojectCostBillions(
+      definition,
+      fixture.country,
+      enactedLaws,
+      ENGINE_CONFIG,
+    );
+
+    fireEvent.click(screen.getAllByTestId("open-megaproject-modal")[0]!);
+    fireEvent.click(screen.getByTestId("project-tab-unique"));
+    expect(screen.getByTestId("unique-cost-upfront-col_tunel_la_linea")).toHaveTextContent(
+      txt(formatBillionsUsd(cost.upfrontCostBillions)),
+    );
+    expect(screen.getByTestId("unique-cost-weekly-col_tunel_la_linea")).toHaveTextContent(
+      txt(formatBillionsUsd(cost.weeklyCostBillions)),
+    );
+    expect(screen.getByTestId("unique-cost-total-col_tunel_la_linea")).toHaveTextContent(
+      txt(formatBillionsUsd(cost.totalCostBillions)),
+    );
+
+    fireEvent.click(screen.getByTestId("confirm-unique-megaproject-col_tunel_la_linea"));
+    await waitFor(() => {
+      expect(onStartUniqueMegaproject).toHaveBeenCalledWith("col_tunel_la_linea", "col_bogota");
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("megaproject-modal")).not.toBeInTheDocument();
+    });
+  });
+
+  it("usa la acción startUniqueMegaproject del store si no recibe callback", async () => {
+    const fixture = buildUniqueFixture({ regionId: "col_bogota" });
+    const startSpy = vi.fn().mockResolvedValue(undefined);
+    const original = useGameStore.getState().startUniqueMegaproject;
+    useGameStore.setState({ startUniqueMegaproject: startSpy });
+    try {
+      renderDrawer(fixture);
+      fireEvent.click(screen.getAllByTestId("open-megaproject-modal")[0]!);
+      fireEvent.click(screen.getByTestId("project-tab-unique"));
+      fireEvent.click(screen.getByTestId("confirm-unique-megaproject-col_tunel_la_linea"));
+      await waitFor(() => {
+        expect(startSpy).toHaveBeenCalledWith("col_tunel_la_linea", "col_bogota");
+      });
+    } finally {
+      useGameStore.setState({ startUniqueMegaproject: original });
+    }
   });
 });

@@ -26,7 +26,8 @@ import {
   TRAIT_DESCRIPTIONS,
   TRAIT_LABELS,
 } from "./CityIllustration";
-import { MegaprojectModal } from "./MegaprojectModal";
+import { ProjectBudgetBadge } from "../hud/ProjectBudgetBadge";
+import { ProjectBuildModal } from "./ProjectBuildModal";
 
 export interface CityDrawerProps {
   region: RegionRuntimeState;
@@ -34,6 +35,7 @@ export interface CityDrawerProps {
   world: WorldState;
   isSimulating?: boolean;
   onStartMegaproject: (regionId: string, definitionId: MegaprojectId) => void | Promise<void>;
+  onStartUniqueMegaproject?: (definitionId: string, regionId?: string) => Promise<void>;
   onCancelMegaproject: (regionId: string, instanceId: string) => void | Promise<void>;
   onClose: () => void;
 }
@@ -93,6 +95,7 @@ export function CityDrawer({
   world,
   isSimulating = false,
   onStartMegaproject,
+  onStartUniqueMegaproject,
   onCancelMegaproject,
   onClose,
 }: CityDrawerProps) {
@@ -299,6 +302,8 @@ export function CityDrawer({
           </span>
         </div>
 
+        {!modalOpen && <ProjectBudgetBadge country={country} world={world} />}
+
         {region.megaprojects.length === 0 && (
           <p className="text-xs text-slate-400">Esta ciudad aún no tiene megaproyectos.</p>
         )}
@@ -404,7 +409,7 @@ export function CityDrawer({
         ))}
       </section>
 
-      <MegaprojectModal
+      <ProjectBuildModal
         open={modalOpen}
         region={region}
         country={country}
@@ -414,6 +419,7 @@ export function CityDrawer({
           await onStartMegaproject(regionId, definitionId);
           setModalOpen(false);
         }}
+        {...(onStartUniqueMegaproject !== undefined ? { onStartUniqueMegaproject } : {})}
         onClose={() => setModalOpen(false)}
       />
     </aside>

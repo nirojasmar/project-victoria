@@ -1,6 +1,7 @@
 import {
   applyPolicies,
   computeSecurityEquilibrium,
+  createDefaultUniqueMegaprojectCatalog,
   resolveJournalMetric,
   type CountryRuntimeState,
   type JournalCategory,
@@ -12,7 +13,9 @@ import {
   type TrackedMetric,
 } from "@victoria/engine";
 import { CausalTooltip } from "../common/CausalTooltip";
+import { MEGAPROJECT_PHASE_LABELS } from "../city/CityIllustration";
 import {
+  formatDecimal,
   formatIndex,
   formatMetricValue,
   formatPercent,
@@ -68,6 +71,8 @@ const STATUS_LABELS: Record<JournalEntry["status"], string> = {
   completed: "Completado",
   failed: "Fallido",
 };
+
+const UNIQUE_MEGAPROJECT_CATALOG = createDefaultUniqueMegaprojectCatalog();
 
 function ModifierEffects({ effects }: { effects: StructuralModifierEffects }) {
   const lines = structuralEffectLines(effects);
@@ -372,6 +377,126 @@ function SecurityPanel({
   );
 }
 
+function UniqueMegaprojectsSection({ country }: { country: CountryRuntimeState }) {
+  const regions = country.regions ?? [];
+  const definitions = Object.values(UNIQUE_MEGAPROJECT_CATALOG)
+    .filter((definition) => definition.countryId === country.id)
+    .sort((a, b) => a.era - b.era || a.name.localeCompare(b.name));
+  const instances = regions.flatMap((region) => region.megaprojects);
+
+  return (
+    <section
+      data-testid="journal-unique-megaprojects"
+      aria-label="Megaproyectos Únicos"
+      className="@container space-y-3"
+    >
+      <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+        Megaproyectos Únicos
+      </h2>
+      {definitions.length === 0 ? (
+        <p className="rounded-xl border border-slate-800 bg-slate-900 p-4 text-xs text-slate-400">
+          Este país no tiene Megaproyectos Únicos en el catálogo.
+        </p>
+      ) : (
+        <ul className="grid gap-3 @[520px]:grid-cols-2">
+          {definitions.map((definition) => {
+            const instance = instances.find(
+              (project) => project.definitionId === definition.id,
+            );
+            const entry = country.journalEntries.find(
+              (candidate) => candidate.id === definition.journalEntryId,
+            );
+            const completed =
+              instance?.phase === "completed" || (instance === undefined && entry?.status === "completed");
+            const status = completed
+              ? "Completada"
+              : instance !== undefined
+                ? "En curso"
+                : "Disponible";
+            const progress = completed ? 100 : Math.min(100, Math.max(0, instance?.progressPct ?? 0));
+            const region = regions.find((candidate) => candidate.id === definition.regionId);
+            const phaseLabel = instance
+              ? MEGAPROJECT_PHASE_LABELS[instance.phase]
+              : completed
+                ? "Completada"
+                : "Pendiente de iniciar";
+
+            return (
+              <li
+                key={definition.id}
+                data-testid={`unique-journal-${definition.id}`}
+                className="rounded-xl border border-slate-800 bg-slate-950/40 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-100">{definition.name}</h3>
+                    <p className="text-[11px] text-slate-500">
+                      {region?.name ?? definition.regionId} · Era {definition.era === 1 ? "I" : "II"}
+                    </p>
+                  </div>
+                  <span
+                    data-testid={`unique-journal-status-${definition.id}`}
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
+                      completed
+                        ? "border-emerald-700/50 bg-emerald-950/40 text-emerald-300"
+                        : instance !== undefined
+                          ? "border-sky-700/50 bg-sky-950/40 text-sky-300"
+                          : "border-slate-700 bg-slate-800/60 text-slate-300"
+                    }`}
+                  >
+                    {status}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                  <span>Prestigio +{formatDecimal(definition.prestigeBonus ?? 0)}</span>
+                  {definition.historicalPost2000 ? (
+                    <span>Histórica</span>
+                  ) : definition.era === 2 ? (
+                    <span>Futurista · Era II</span>
+                  ) : (
+                    <span>Futurista · Era I</span>
+                  )}
+                </div>
+
+                <p
+                  data-testid={`unique-journal-phase-${definition.id}`}
+                  className="mt-2 text-xs text-slate-300"
+                >
+                  {phaseLabel}
+                </p>
+                <div className="mt-1.5 flex items-center gap-2">
+                  <div
+                    role="progressbar"
+                    aria-label={`Progreso de ${definition.name}`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={progress}
+                    data-testid={`unique-journal-progress-${definition.id}`}
+                    className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800"
+                  >
+                    <div
+                      className={`h-full rounded-full ${completed ? "bg-emerald-500" : "bg-cyan-400"}`}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <span className="text-xs tabular-nums text-slate-300">{formatIndex(progress)} %</span>
+                </div>
+                <a
+                  href={`#${definition.journalEntryId}`}
+                  className="mt-2 inline-block text-[11px] text-sky-300 underline decoration-sky-500/40 hover:text-sky-200"
+                >
+                  Entrada de Journal: {definition.journalEntryId}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function JournalTab() {
   const world = useGameStore(selectors.world);
   const playerCountryId = useGameStore(selectors.playerCountryId);
@@ -417,6 +542,8 @@ export function JournalTab() {
 
         <SecurityPanel country={country} metric={report?.securityIndex ?? null} />
       </div>
+
+      <UniqueMegaprojectsSection country={country} />
 
       <section
         aria-label="Objetivos del Journal"
