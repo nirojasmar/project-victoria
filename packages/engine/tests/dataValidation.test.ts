@@ -7,6 +7,7 @@ import {
   RAW_MINISTERS_POOL,
   RAW_REFORM_LAWS,
   RAW_RESOURCE_CATALOG,
+  RAW_UNIQUE_MEGAPROJECTS,
 } from "@victoria/data";
 import { CABINET_PORTFOLIO_IDS, MINISTRY_IDS, MinisterSchema, MinisterV2Schema } from "../src/schema/cabinet";
 import { ReformCategoryIdSchema, ReformLawSchema } from "../src/schema/politicsLaws";
@@ -15,7 +16,17 @@ import {
   MACRO_REFORM_CATEGORIES,
   MacroReformLawSchema,
 } from "../src/schema/reforms";
-import { MEGAPROJECT_IDS, MegaprojectDefinitionSchema } from "../src/schema/regions";
+import {
+  MEGAPROJECT_IDS,
+  MegaprojectDefinitionSchema,
+  MegaprojectInstanceSchema,
+} from "../src/schema/regions";
+import {
+  STRATEGIC_RESOURCE_IDS,
+  UniqueMegaprojectCatalogSchema,
+  UniqueMegaprojectDefinitionSchema,
+  validateUniqueMegaprojectsAgainstCountries,
+} from "../src/schema/uniqueMegaprojects";
 import {
   RESOURCE_IDS,
   ResourceCatalogSchema,
@@ -521,6 +532,7 @@ describe("Dataset Año 2000 y Catálogos Capa 1 — Tarea 0.3", () => {
     const parsed = RAW_MEGAPROJECTS.map((item) => MegaprojectDefinitionSchema.parse(item));
     expect(parsed).toHaveLength(8);
     expect(parsed.map((item) => item.id).sort()).toEqual([...MEGAPROJECT_IDS].sort());
+    expect(parsed.every((item) => item.kind === "regional_project")).toBe(true);
   });
 
   it("reforms.json valida las 6 categorías de Reformas Macro de Capa 1", () => {
@@ -605,5 +617,174 @@ describe("Dataset Año 2000 y Catálogos Capa 1 — Tarea 0.3", () => {
     }
 
     expect(totalRegions).toBeGreaterThanOrEqual(50);
+  });
+});
+
+describe("Capa 2 — Ola 1 — Catálogo de 28 Megaproyectos Únicos (Tarea 1.1)", () => {
+  const catalog = UniqueMegaprojectCatalogSchema.parse(RAW_UNIQUE_MEGAPROJECTS);
+  const profiles = RAW_COUNTRY_PROFILES.map((raw) => CountryProfileSchema.parse(raw));
+  const playableIds = profiles.filter((profile) => profile.playable).map((profile) => profile.id);
+  const reformLawIds = new Set(RAW_MACRO_REFORMS.map((raw) => raw.id));
+
+  it("valida exactamente 28 obras únicas en 12 países jugables (≥2 por país)", () => {
+    expect(catalog).toHaveLength(28);
+    expect(catalog.every((project) => project.kind === "unique_megaproject")).toBe(true);
+
+    const countsByCountry = new Map<string, number>();
+    for (const project of catalog) {
+      countsByCountry.set(project.countryId, (countsByCountry.get(project.countryId) ?? 0) + 1);
+    }
+    expect([...countsByCountry.keys()].sort()).toEqual([...playableIds].sort());
+    for (const countryId of playableIds) {
+      expect(countsByCountry.get(countryId), countryId).toBeGreaterThanOrEqual(2);
+    }
+    expect([...countsByCountry.values()].some((count) => count === 3)).toBe(true);
+
+    expect(validateUniqueMegaprojectsAgainstCountries(catalog, profiles)).toEqual([]);
+  });
+
+  it("incluye las 3 obras únicas exigidas para Colombia", () => {
+    const byId = new Map(catalog.map((project) => [project.id, project] as const));
+
+    expect(byId.get("col_tunel_la_linea")).toMatchObject({
+      countryId: "COL",
+      regionId: "col_bogota",
+      era: 1,
+      historicalPost2000: true,
+    });
+    expect(byId.get("col_superpuerto_cartagena")).toMatchObject({
+      countryId: "COL",
+      regionId: "col_barranquilla",
+      era: 1,
+      historicalPost2000: true,
+    });
+    const datacenters = byId.get("col_datacenters_orinoquia");
+    expect(datacenters).toMatchObject({
+      countryId: "COL",
+      regionId: "col_orinoquia",
+      era: 2,
+      historicalPost2000: false,
+    });
+    expect(datacenters?.requiredTechId).toBeTruthy();
+  });
+
+  it("mantiene IDs, journalEntryId e iconos únicos y leyes existentes", () => {
+    expect(new Set(catalog.map((project) => project.id)).size).toBe(catalog.length);
+    expect(new Set(catalog.map((project) => project.journalEntryId)).size).toBe(catalog.length);
+    expect(new Set(catalog.map((project) => project.uniqueIconId)).size).toBe(catalog.length);
+    for (const project of catalog) {
+      if (project.requiredLawId !== undefined) {
+        expect(reformLawIds.has(project.requiredLawId), `${project.id}: ${project.requiredLawId}`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it("coherenta eras, requisitos tecnológicos y valores numéricos finitos y acotados", () => {
+    for (const project of catalog) {
+      expect(Number.isFinite(project.baseCostBillionsUsd), project.id).toBe(true);
+      expect(project.baseDurationWeeks, project.id).toBeGreaterThanOrEqual(12);
+      expect(project.baseDurationWeeks, project.id).toBeLessThanOrEqual(400);
+      expect(project.baseCostBillionsUsd, project.id).toBeGreaterThan(0);
+      expect(project.baseCostBillionsUsd, project.id).toBeLessThanOrEqual(100);
+      expect(project.costPctGdpMultiplier, project.id).toBeGreaterThanOrEqual(0);
+      expect(project.costPctGdpMultiplier, project.id).toBeLessThanOrEqual(0.05);
+      expect(project.annualMaintenancePctGdp, project.id).toBeGreaterThanOrEqual(0);
+      expect(project.annualMaintenancePctGdp, project.id).toBeLessThanOrEqual(0.05);
+      if (project.prestigeBonus !== undefined) {
+        expect(project.prestigeBonus, project.id).toBeGreaterThanOrEqual(0);
+        expect(project.prestigeBonus, project.id).toBeLessThanOrEqual(10);
+      }
+      expect(Object.keys(project.effects).length, project.id).toBeGreaterThan(0);
+      for (const value of Object.values(project.effects)) {
+        if (value !== undefined) expect(Number.isFinite(value), project.id).toBe(true);
+      }
+      if (project.strategicResourceNeeds !== undefined) {
+        for (const key of Object.keys(project.strategicResourceNeeds)) {
+          expect(STRATEGIC_RESOURCE_IDS).toContain(key);
+        }
+        for (const value of Object.values(project.strategicResourceNeeds)) {
+          if (value !== undefined) {
+            expect(Number.isFinite(value), project.id).toBe(true);
+            expect(value, project.id).toBeGreaterThanOrEqual(0);
+            expect(value, project.id).toBeLessThanOrEqual(100);
+          }
+        }
+      }
+      if (project.era === 1) {
+        expect(project.historicalPost2000, project.id).toBe(true);
+      } else {
+        expect(project.historicalPost2000, project.id).toBe(false);
+        expect(project.requiredTechId, project.id).toMatch(/^tech_e2_[a-z0-9_]+$/);
+      }
+    }
+  });
+
+  it("rechaza duplicados, países/regiones inválidos y Era II sin tecnología", () => {
+    const [first, second] = catalog;
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+
+    expect(UniqueMegaprojectCatalogSchema.safeParse([first, { ...first }]).success).toBe(false);
+    expect(
+      UniqueMegaprojectCatalogSchema.safeParse([
+        first,
+        { ...second, id: "otra_obra", journalEntryId: first!.journalEntryId },
+      ]).success,
+    ).toBe(false);
+
+    expect(
+      UniqueMegaprojectDefinitionSchema.safeParse({
+        ...first,
+        era: 2,
+        historicalPost2000: false,
+        requiredTechId: undefined,
+      }).success,
+    ).toBe(false);
+    expect(UniqueMegaprojectDefinitionSchema.safeParse({ ...first, extra: true }).success).toBe(
+      false,
+    );
+
+    expect(
+      validateUniqueMegaprojectsAgainstCountries(
+        [{ ...first!, countryId: "ZZZ", regionId: "r" }],
+        profiles,
+      ),
+    ).not.toEqual([]);
+    expect(
+      validateUniqueMegaprojectsAgainstCountries(
+        [{ ...first!, countryId: "RDM", regionId: "r" }],
+        profiles,
+      ),
+    ).not.toEqual([]);
+    expect(
+      validateUniqueMegaprojectsAgainstCountries(
+        [{ ...first!, regionId: "region_inexistente" }],
+        profiles,
+      ),
+    ).not.toEqual([]);
+  });
+
+  it("mantiene compatibilidad retroactiva de kind en definiciones e instancias", () => {
+    const definition = MegaprojectDefinitionSchema.parse(RAW_MEGAPROJECTS[0]);
+    expect(definition.kind).toBe("regional_project");
+
+    const legacyInstance = {
+      instanceId: "inst_legacy",
+      definitionId: "rail_corridor",
+      regionId: "col_bogota",
+      phase: "phase_2_construction",
+      progressPct: 40,
+      weeksElapsed: 30,
+      totalWeeks: 96,
+      costOverrunMultiplier: 1.05,
+      startedTick: 10,
+      hasIdealTraitBonus: true,
+    };
+    expect(MegaprojectInstanceSchema.parse(legacyInstance).kind).toBeUndefined();
+    expect(
+      MegaprojectInstanceSchema.parse({ ...legacyInstance, kind: "unique_megaproject" }).kind,
+    ).toBe("unique_megaproject");
   });
 });

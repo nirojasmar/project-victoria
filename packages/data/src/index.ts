@@ -20,6 +20,7 @@ import RESOURCES from "../resources.json";
 import REFORMS from "../reforms.json";
 import REFORMS_LEGACY from "../reforms_legacy.json";
 import MEGAPROJECTS from "../megaprojects.json";
+import UNIQUE_MEGAPROJECTS from "../unique_megaprojects.json";
 import MINISTERS_POOL from "../ministers_pool.json";
 
 /** Perfiles crudos de país, sin validar, para consumo estático desde bundlers. */
@@ -62,6 +63,9 @@ export const RAW_MACRO_REFORMS: typeof REFORMS = REFORMS;
 
 /** Catálogo crudo de los 8 Megaproyectos Estratégicos de Capa 1, sin validar. */
 export const RAW_MEGAPROJECTS: typeof MEGAPROJECTS = MEGAPROJECTS;
+
+/** Catálogo crudo de las 28 Obras Únicas de Capa 2, sin validar. */
+export const RAW_UNIQUE_MEGAPROJECTS: typeof UNIQUE_MEGAPROJECTS = UNIQUE_MEGAPROJECTS;
 
 /** Catálogo crudo legacy de 18 leyes de reforma de Fase 4 (transición hasta Ola 3/4). */
 export const RAW_REFORM_LAWS: typeof REFORMS_LEGACY = REFORMS_LEGACY;

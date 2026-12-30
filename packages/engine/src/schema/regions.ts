@@ -58,6 +58,10 @@ export type MegaprojectId = z.infer<typeof MegaprojectIdSchema>;
 export const MegaprojectVariantSchema = z.enum(["standard", "nuclear", "renewable"]);
 export type MegaprojectVariant = z.infer<typeof MegaprojectVariantSchema>;
 
+export const MEGAPROJECT_KINDS = ["regional_project", "unique_megaproject"] as const;
+export const MegaprojectKindSchema = z.enum(MEGAPROJECT_KINDS);
+export type MegaprojectKind = z.infer<typeof MegaprojectKindSchema>;
+
 /**
  * Efectos permanentes al completar un megaproyecto: deltas absolutos en las
  * unidades de cada métrica (puntos de índice o decimales anuales). Todos
@@ -88,6 +92,7 @@ export type MegaprojectEffects = z.infer<typeof MegaprojectEffectsSchema>;
 export const MegaprojectDefinitionSchema = z
   .object({
     id: MegaprojectIdSchema,
+    kind: z.literal("regional_project").default("regional_project"),
     name: z.string().min(1),
     description: z.string().min(1),
     idealTraits: z.array(RegionTraitSchema),
@@ -112,6 +117,8 @@ export const MegaprojectInstanceSchema = z
   .object({
     instanceId: z.string().min(1),
     definitionId: MegaprojectIdSchema,
+    // Optional para no romper guardados v2.0.0 ni literales previos.
+    kind: MegaprojectKindSchema.optional(),
     regionId: z.string().min(1),
     variant: MegaprojectVariantSchema.default("standard"),
     phase: MegaprojectPhaseSchema,
