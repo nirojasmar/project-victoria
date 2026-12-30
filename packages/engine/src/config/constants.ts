@@ -46,6 +46,107 @@ export const ENGINE_CONFIG = {
     bottleneckThreshold: 50,
   },
 
+  regions: {
+    minIndex: 0,
+    maxIndex: 100,
+    /** Evolución semanal de `privateDevelopment` hacia su equilibrio. */
+    development: {
+      monthlyInertia: 0.72,
+      neutralTarget: 50,
+      neutralInvestmentClimate: 50,
+      investmentClimateWeight: 0.45,
+      orderLowThreshold: 45,
+      orderLowPenaltyPerPoint: 0.6,
+      taxLevelEquilibriumDelta: {
+        minimal: 6,
+        low: 3,
+        standard: 0,
+        high: -4,
+        extreme: -10,
+      },
+      taxLevelSpeedMultiplier: {
+        minimal: 1.12,
+        low: 1.06,
+        standard: 1,
+        high: 0.92,
+        extreme: 0.8,
+      },
+      /** Convierte `(privateDevSpeedMultiplier - 1)` de la ley de mercado en puntos de equilibrio. */
+      marketFrameworkEquilibriumScale: 30,
+      defaultMarketFrameworkSpeedMultiplier: 1,
+      maxSpeedMultiplier: 1.6,
+      traitBonuses: {
+        deep_water_port: 6,
+        energy_basin: 3,
+        university_hub: 6,
+        border_corridor: 3,
+        conflict_zone: -8,
+        industrial_heartland: 5,
+        agricultural_belt: 2,
+        financial_center: 7,
+      },
+    },
+    /** Evolución semanal de `regionalOrder` hacia su equilibrio. */
+    order: {
+      monthlyInertia: 0.68,
+      neutralTarget: 50,
+      stabilityNeutral: 50,
+      stabilitySpan: 50,
+      stabilitySensitivity: 8,
+      unemploymentNeutral: 0.08,
+      unemploymentSpan: 0.06,
+      unemploymentSensitivity: 8,
+      signalBound: 2,
+      budgetLevelDelta: {
+        austerity: -12,
+        maintenance: 0,
+        expansion: 10,
+        national_priority: 18,
+      },
+      securityRuleOfLawDelta: {
+        security_rights_based: 2,
+        security_integral: 5,
+        security_state_of_exception: 10,
+      },
+      defaultSecurityRuleOfLawDelta: 0,
+      traitBonuses: {
+        deep_water_port: 2,
+        energy_basin: 1,
+        university_hub: 3,
+        border_corridor: -3,
+        conflict_zone: -12,
+        industrial_heartland: 2,
+        agricultural_belt: 0,
+        financial_center: 2,
+      },
+    },
+    /** Umbrales de ascenso automático de Tier (1→2→3→4→5). */
+    tierThresholds: {
+      2: { minPrivateDevelopment: 55, minInfrastructure: 45, minYear: 0, requiredWeeks: 8 },
+      3: { minPrivateDevelopment: 68, minInfrastructure: 55, minYear: 2015, requiredWeeks: 16 },
+      4: { minPrivateDevelopment: 80, minInfrastructure: 65, minYear: 2050, requiredWeeks: 24 },
+      5: { minPrivateDevelopment: 90, minInfrastructure: 75, minYear: 2110, requiredWeeks: 32 },
+    },
+    maxTier: 5,
+    /** Puntos porcentuales de `tierProgress` que duplican la velocidad de ascenso. */
+    tierProgressScale: 100,
+    /** Acoplamiento Ciudad → País (índice de seguridad y bonos de infraestructura). */
+    aggregation: {
+      neutralRegionalOrder: 50,
+      securityOrderSensitivity: 0.45,
+      securityMegaprojectSensitivity: 0.5,
+      infrastructureDevelopmentNeutral: 50,
+      infrastructureDevelopmentSpan: 50,
+      infrastructureDevelopmentSignalBound: 2,
+      tierInfrastructureBonusPerTier: 2,
+      infrastructureDevelopmentWeeklySensitivity: {
+        energy: 0.05,
+        transport: 0.08,
+        telecom: 0.08,
+      },
+    },
+  },
+
   investmentClimate: {
     /** Weights must sum to 1. */
     weights: {
@@ -302,6 +403,8 @@ export const ENGINE_CONFIG = {
     deficitPremiumCoefficient: 0.15,
     yieldSmoothing: 0.25,
     minDebtBillions: 0,
+    /** Techo soberano de deuda/PIB: dispara reestructuración y acota el acumulador a 9.600 ticks. */
+    maxDebtToGdpRatio: 5,
     /** Credit rating scale: 1 = AAA (best) to 18 = CCC (worst). */
     bestCreditRatingScore: 1,
     worstCreditRatingScore: 18,
@@ -461,9 +564,9 @@ export const ENGINE_CONFIG = {
     oilDemandMax: 400,
     oilSupplyMin: 25,
     oilSupplyMax: 400,
-    /** Participaciones sectoriales de referencia (media mundial aproximada). */
-    oilIndustryShareAnchor: 0.22,
-    oilMiningShareAnchor: 0.052,
+    /** Participaciones sectoriales de referencia (media mundial Año 2000). */
+    oilIndustryShareAnchor: 0.2466,
+    oilMiningShareAnchor: 0.036,
     /** Sensibilidad de la demanda al crecimiento del PIB y al peso industrial. */
     oilDemandGdpSensitivity: 2,
     oilDemandIndustrySensitivity: 0.5,
@@ -841,6 +944,94 @@ export const ENGINE_CONFIG = {
     tariffStep: 0.005,
     /** Recorte por revisión del arancel medio (decimal). */
     tariffCutStep: 0.01,
+    /**
+     * Parámetros de la IA discreta de Capa 1. Cada palanca usa umbrales de
+     * subida y bajada separados (banda muerta) para evitar flip-flop.
+     */
+    discrete: {
+      /** Carga tributaria: deuda/déficit alto sube; estímulo con cuentas sanas baja. */
+      taxLevel: {
+        /** Deuda/PIB desde la que se sube un nivel (decimal). */
+        raiseDebtToGdp: 0.85,
+        /** Déficit anualizado/PIB desde el que se sube un nivel (decimal). */
+        raiseDeficitToGdp: 0.05,
+        /** Deuda/PIB por debajo de la cual puede bajarse la carga (decimal). */
+        lowerDebtToGdp: 0.55,
+        /** Déficit anualizado/PIB por debajo del cual puede bajarse (decimal). */
+        lowerDeficitToGdp: 0.02,
+        /** Crecimiento mensual por debajo del cual hay recesión (decimal). */
+        stimulusGdpGrowthThreshold: 0,
+        /** Desempleo desde el que se justifica estímulo fiscal (decimal). */
+        stimulusUnemploymentThreshold: 0.12,
+        /** Niveles que puede saltar la IA en una emergencia aguda. */
+        emergencyStepLevels: 2,
+      },
+      /** Postura monetaria: inflación alta endurece; deflación/desempleo relaja. */
+      monetaryStance: {
+        /** Inflación desde la que se sube la postura (decimal). */
+        raiseInflationThreshold: 0.06,
+        /** Inflación hasta la que se baja la postura con desempleo alto (decimal). */
+        lowerInflationThreshold: 0.02,
+        /** Inflación en deflación que habilita estímulo aunque el desempleo sea bajo. */
+        deflationThreshold: 0,
+        /** Desempleo bajo que, junto a inflación alta, justifica endurecer. */
+        lowUnemploymentThreshold: 0.06,
+        /** Desempleo alto que, junto a inflación baja, justifica relajar. */
+        highUnemploymentThreshold: 0.12,
+        /** Inflación de shock que justifica subir dos niveles. */
+        shockInflationThreshold: 0.25,
+        /** Inflación de emergencia que ignora cooldown y permite doble salto. */
+        emergencyInflationThreshold: 0.2,
+        /** Niveles que puede saltar la IA en una emergencia aguda. */
+        emergencyStepLevels: 2,
+      },
+      /** Postura comercial: déficit crónico protege; superávit o inflación alta abren. */
+      tradeStance: {
+        /** Déficit comercial anualizado/PIB que justifica proteccionismo. */
+        raiseDeficitToGdp: 0.03,
+        /** Déficit comercial anualizado/PIB hasta el que se puede abrir más. */
+        lowerDeficitToGdp: 0.01,
+        /** Inflación máxima para subir aranceles (evita espiral de precios). */
+        raiseMaxInflation: 0.1,
+        /** Inflación alta desde la que se recortan aranceles para aliviar precios. */
+        highInflationOpenThreshold: 0.15,
+      },
+      /** Bloques presupuestarios: necesidad 0-100 con banda muerta y resguardo fiscal. */
+      budgetLevels: {
+        fiscalStress: {
+          /** Deuda/PIB que activa recorte presupuestario. */
+          debtToGdp: 0.85,
+          /** Déficit anualizado/PIB que activa recorte presupuestario. */
+          deficitToGdp: 0.05,
+        },
+        fiscalHeadroom: {
+          /** Deuda/PIB máxima para expandir bloques. */
+          debtToGdp: 0.6,
+          /** Déficit anualizado/PIB máximo para expandir bloques. */
+          deficitToGdp: 0.03,
+        },
+        blocks: {
+          infrastructure: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          welfare: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          educationScience: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          securityJustice: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+          defense: { raiseNeedThreshold: 45, lowerNeedThreshold: 25 },
+        },
+      },
+      /** Propuesta de megaproyectos: salud fiscal, capacidad y slots libres. */
+      megaproject: {
+        /** Saldo fiscal anualizado/PIB mínimo para iniciar obra (decimal). */
+        minFiscalBalanceToGdp: -0.02,
+        /** Deuda/PIB máxima para iniciar obra (decimal). */
+        maxDebtToGdp: 0.75,
+        /** Puntos por coincidencia completa con rasgos ideales del catálogo. */
+        idealTraitBonus: 100,
+        /** Puntos máximos por necesidades del país/región (0-100 normalizado). */
+        needBonusScale: 40,
+        /** Puntaje mínimo para proponer un megaproyecto. */
+        minScore: 5,
+      },
+    },
   },
 
   cabinet: {
@@ -944,6 +1135,584 @@ export const ENGINE_CONFIG = {
       neutralIdeology: 0,
       ideologyMin: -1,
       ideologyMax: 1,
+    },
+  },
+  discretePolicies: {
+    /** Semanas de enfriamiento tras cambiar una palanca discreta. */
+    cooldownWeeks: 24,
+    /** Carga tributaria total objetivo por nivel antes de repartir por estructura. */
+    taxLevelScales: {
+      minimal: 0.2,
+      low: 0.36,
+      standard: 0.52,
+      high: 0.68,
+      extreme: 0.84,
+    },
+    /** Mezcla (renta, sociedades, consumo) por ley de estructura tributaria. */
+    taxStructureMixes: {
+      tax_indirect_regressive: { income: 0.15, corporate: 0.3, consumption: 0.55 },
+      tax_mixed_balanced: { income: 0.3, corporate: 0.4, consumption: 0.3 },
+      tax_progressive_direct: { income: 0.5, corporate: 0.35, consumption: 0.15 },
+      tax_pro_corporate_investment: { income: 0.3, corporate: 0.1, consumption: 0.6 },
+    },
+    /** Spread real objetivo sobre la inflación por postura monetaria. */
+    monetaryRealSpreads: {
+      aggressive_stimulus: -0.02,
+      expansive: -0.005,
+      neutral: 0.01,
+      restrictive: 0.025,
+      anti_inflation_shock: 0.05,
+    },
+    /** Leyes de institución monetaria que bloquean el control manual de la postura. */
+    monetaryStanceLockLaws: ["monetary_independent_cb"],
+    /** Umbrales discretos de la regla de Taylor aplicada por banca central independiente. */
+    taylorRule: {
+      shockInflation: 0.25,
+      highInflation: 0.08,
+      deflation: 0,
+      crisisUnemployment: 0.2,
+      highUnemployment: 0.12,
+    },
+    tradeStances: {
+      free_trade: {
+        tariff: 0.015,
+        competitivenessDelta: 0.04,
+        diplomaticFrictionDelta: -0.05,
+      },
+      selective_openness: {
+        tariff: 0.05,
+        competitivenessDelta: 0,
+        diplomaticFrictionDelta: 0,
+      },
+      protectionism: {
+        tariff: 0.14,
+        competitivenessDelta: -0.05,
+        diplomaticFrictionDelta: 0.08,
+      },
+      autarky: {
+        tariff: 0.3,
+        competitivenessDelta: -0.12,
+        diplomaticFrictionDelta: 0.2,
+      },
+    },
+    /** Participación en % del PIB por bloque presupuestario y nivel de esfuerzo. */
+    budgetBlockShares: {
+      infrastructure: {
+        austerity: { infrastructure: 0.015 },
+        maintenance: { infrastructure: 0.032 },
+        expansion: { infrastructure: 0.055 },
+        national_priority: { infrastructure: 0.08 },
+      },
+      welfare: {
+        austerity: { healthAndSocial: 0.075 },
+        maintenance: { healthAndSocial: 0.135 },
+        expansion: { healthAndSocial: 0.205 },
+        national_priority: { healthAndSocial: 0.28 },
+      },
+      educationScience: {
+        austerity: { education: 0.018, researchAndDev: 0.006 },
+        maintenance: { education: 0.036, researchAndDev: 0.012 },
+        expansion: { education: 0.06, researchAndDev: 0.02 },
+        national_priority: { education: 0.086, researchAndDev: 0.029 },
+      },
+      securityJustice: {
+        austerity: { adminAndJustice: 0.032 },
+        maintenance: { adminAndJustice: 0.052 },
+        expansion: { adminAndJustice: 0.072 },
+        national_priority: { adminAndJustice: 0.095 },
+      },
+      defense: {
+        austerity: { defense: 0.012 },
+        maintenance: { defense: 0.024 },
+        expansion: { defense: 0.04 },
+        national_priority: { defense: 0.06 },
+      },
+    },
+    /** Capacidad máxima de megaproyectos simultáneos según el nivel de infraestructura. */
+    megaprojectCapacityByInfraLevel: {
+      austerity: 0,
+      maintenance: 1,
+      expansion: 2,
+      national_priority: 3,
+    },
+    /** Reacción de afinidad partidaria: eje económico [-1 izquierda, +1 derecha]. */
+    partyAffinityReaction: {
+      ideologicalSensitivity: 6,
+      constraintViolationPenalty: 12,
+      levers: {
+        taxLevel: { minimal: 1, low: 0.5, standard: 0, high: -0.5, extreme: -1 },
+        monetaryStance: {
+          aggressive_stimulus: -1,
+          expansive: -0.5,
+          neutral: 0,
+          restrictive: 0.5,
+          anti_inflation_shock: 1,
+        },
+        tradeStance: { free_trade: 1, selective_openness: 0.33, protectionism: -0.33, autarky: -1 },
+        budgetLevels: { austerity: 1, maintenance: 0, expansion: -0.5, national_priority: -1 },
+      },
+    },
+    /** Impacto inmediato en aprobación del gobierno por cambio de palanca. */
+    approvalImpact: {
+      constraintViolationPenalty: 2,
+      levers: {
+        taxLevel: { minimal: 1.5, low: 0.75, standard: 0, high: -1, extreme: -2.5 },
+        monetaryStance: {
+          aggressive_stimulus: 0.25,
+          expansive: 0.15,
+          neutral: 0,
+          restrictive: -0.1,
+          anti_inflation_shock: -0.4,
+        },
+        tradeStance: { free_trade: 0.5, selective_openness: 0, protectionism: -0.3, autarky: -1 },
+        budgetLevels: { austerity: -1.5, maintenance: 0, expansion: 1, national_priority: 1.5 },
+      },
+    },
+  },
+
+  megaprojects: {
+    /** Capacidad simultánea de obras activas (1-3) según PIB y bloque Infraestructura. */
+    minCapacity: 1,
+    maxCapacity: 3,
+    /** PIB (miles de millones USD) que suma 1 a la capacidad base. */
+    gdpTier2Billions: 150,
+    /** PIB (miles de millones USD) que suma 2 a la capacidad base. */
+    gdpTier3Billions: 500,
+    /** Aporte de cada nivel del bloque Infraestructura y Energía a la capacidad. */
+    infrastructureContribution: {
+      austerity: 0,
+      maintenance: 0,
+      expansion: 1,
+      national_priority: 2,
+    },
+    /** Bono por rasgo regional ideal: +25% velocidad y +25% efecto. */
+    idealTraitSpeedBonus: 0.25,
+    idealTraitEffectBonus: 0.25,
+    /** Fronteras de fase en porcentaje de progreso. */
+    phase1EndPct: 25,
+    phase2EndPct: 85,
+    completionPct: 100,
+    /** Porcentaje del costo total pagado al iniciar la obra. */
+    upfrontPct: 0.2,
+    /** Incremento del multiplicador de sobrecosto al dispararse una señal. */
+    overrunMultiplierIncrement: 0.1,
+    /** Tope superior del multiplicador de sobrecosto. */
+    overrunMaxMultiplier: 2,
+    /** Competencia neutral (1-5) y bono de velocidad semanal por punto del Ministro de Infraestructura. */
+    ministerNeutralCompetence: 3,
+    ministerSpeedBonusPerPoint: 0.05,
+    /** Señales semanales de Fase 2 evaluadas vía rng inyectado. */
+    overrunBaseWeeklyProb: 0.01,
+    corruptionBaseWeeklyProb: 0.008,
+    /** Peso adicional por cada punto de integridad por debajo de 5 (0..1 por punto). */
+    corruptionIntegrityWeightPerPoint: 0.5,
+    /** Multiplicador de probabilidad si el ministro tiene rasgo hidden_corrupt. */
+    corruptionHiddenCorruptMultiplier: 2,
+    sabotageBaseWeeklyProb: 0.012,
+    /** Umbral estricto de orden regional bajo el cual puede haber sabotaje. */
+    sabotageOrderThreshold: 45,
+    /** Reembolso del costo inicial al cancelar solo durante Fase 1 (licencias). */
+    cancellationRefundPct: 0.25,
+    /** Penalización menor de aprobación al cancelar una obra. */
+    cancellationApprovalPenalty: 2,
+  },
+
+  politicsV2: {
+    /** Intervalo electoral por defecto en semanas (4 años = 192). */
+    defaultElectionIntervalWeeks: 192,
+    /** Cotas de `seatShare` por partido tras normalizar. */
+    minSeatShare: 0.02,
+    maxSeatShare: 0.85,
+    /** Mayoría estricta para gobernar en solitario. */
+    majorityThreshold: 0.5,
+    election: {
+      approvalWeight: 0.45,
+      growthWeight: 0.35,
+      growthSpan: 0.05,
+      inflationWeight: 0.3,
+      inflationNeutral: 0.03,
+      inflationSpan: 0.05,
+      unemploymentWeight: 0.3,
+      unemploymentNeutral: 0.08,
+      unemploymentSpan: 0.06,
+      securityWeight: 0.2,
+      securityNeutral: 60,
+      securitySpan: 20,
+      promiseFulfilledBonus: 0.25,
+      promiseBrokenPenalty: 0.35,
+      /** Promesa que sigue activa sin cumplirse al llegar a las elecciones. */
+      promiseUnfulfilledPenalty: 0.2,
+      scandalPenaltyPerScandal: 0.25,
+      governmentSensitivity: 0.55,
+      oppositionSensitivity: 0.45,
+      affinityWeight: 0.15,
+      minMultiplier: 0.25,
+      maxMultiplier: 2.5,
+      performanceMin: -2,
+      performanceMax: 2,
+    },
+    ideology: {
+      /** Eje económico a partir del cual el gobierno es socialdemócrata o liberal. */
+      economicExtremeThreshold: 0.25,
+      /** Eje institucional a partir del cual el gobierno es garantista o autoritario. */
+      institutionalThreshold: 0.3,
+      /** Coeficientes anuales: se aplican semanalmente divididos por `ticksPerYear` (48). */
+      violationApprovalPenaltyAnnual: 24,
+      violationStabilityPenaltyAnnual: 12,
+      violationAffinityPenaltyAnnual: 36,
+      alignmentApprovalBonusAnnual: 12,
+      alignmentStabilityBonusAnnual: 6,
+      alignmentAffinityBonusAnnual: 18,
+    },
+    promises: {
+      /** Número de promesas de mandato generadas por gobierno. */
+      count: 3,
+      fulfilledApprovalBonus: 2.5,
+      fulfilledStabilityBonus: 1.5,
+      fulfilledAffinityBonus: 4,
+      brokenApprovalPenalty: 3.5,
+      brokenStabilityPenalty: 2.5,
+      brokenAffinityPenalty: 6,
+      midtermApprovalPenalty: 1.2,
+      midtermStabilityPenalty: 0.8,
+      midtermAffinityPenalty: 2,
+      targets: {
+        unemploymentReduction: 0.01,
+        inflationReduction: 0.01,
+        gdpPerCapitaGrowthFactor: 1.05,
+        stabilityIncrease: 2,
+        debtReduction: 0.02,
+        securityIncrease: 2,
+      },
+    },
+  },
+
+  regimeAndCivilWar: {
+    drift: {
+      min: 0,
+      max: 100,
+      /** Deriva semanal por punto de `autocraticDriftDelta` de las leyes vigentes. */
+      lawWeeklyScale: 0.02,
+      /** Caída inmediata de la deriva al ejecutar retroceso institucional. */
+      rollbackDelta: 25,
+    },
+    thresholds: {
+      /** Deriva mínima para habilitar la consolidación explícita de régimen. */
+      consolidateAutocracy: 80,
+      /** Deriva sostenida que consolida automáticamente un escalón. */
+      autoConsolidateAutocracy: 90,
+      /** Deriva por debajo de la cual se desescala el régimen si venía de arriba. */
+      restoreDemocracy: 30,
+      /** Deriva alta que activa el riesgo de Guerra Civil durante la transición. */
+      civilWarTriggerDrift: 55,
+      /** Estabilidad estrictamente inferior a este umbral dispara Guerra Civil. */
+      civilWarStability: 30,
+      /** Polarización crítica de partidos. */
+      civilWarPolarization: 70,
+      /** Estabilidad por debajo de la cual la polarización crítica es letal. */
+      civilWarPolarizationStability: 45,
+      /** Estabilidad mínima para contener la Guerra Civil. */
+      containmentStability: 45,
+      /** Seguridad mínima para contener la Guerra Civil. */
+      containmentSecurity: 60,
+    },
+    polarization: {
+      /** Distancia ideológica máxima en el plano [-1,1]² (`sqrt(2)`). */
+      maxIdeologyDistance: 1.4142135623730951,
+      dispersionWeight: 0.5,
+      alienationWeight: 0.5,
+    },
+    civilWar: {
+      /** Cuenta regresiva visible antes de la derrota por `anarchy_civil_war`. */
+      initialCountdownWeeks: 16,
+      stabilityWeeklyDelta: 3,
+      investmentClimateWeeklyDelta: 2.5,
+      securityWeeklyDelta: 2.5,
+      /** Contracción anualizada del PIB mientras hay Guerra Civil. */
+      gdpGrowthAnnual: -0.12,
+      /** Cota inferior del crecimiento semanal por Guerra Civil. */
+      minWeeklyGrowthDelta: -0.2,
+    },
+    externalFriction: {
+      highDriftThreshold: 55,
+      highDriftSurcharge: 0.1,
+    },
+    /** Trade-off calibrado entre regímenes. */
+    regimeModifiers: {
+      democracy: {
+        privateDevMultiplier: 1.08,
+        corruptionDelta: -3,
+        legislativeSpeedMultiplier: 1,
+        reformSpeedMultiplier: 1,
+        externalFrictionPenalty: 0,
+        authoritarianLawFriction: 0.05,
+      },
+      hybrid: {
+        privateDevMultiplier: 0.96,
+        corruptionDelta: 1,
+        legislativeSpeedMultiplier: 1.05,
+        reformSpeedMultiplier: 1.15,
+        externalFrictionPenalty: 0.02,
+        authoritarianLawFriction: 0.12,
+      },
+      autocracy: {
+        privateDevMultiplier: 0.88,
+        corruptionDelta: 5,
+        legislativeSpeedMultiplier: 1.25,
+        reformSpeedMultiplier: 1.4,
+        externalFrictionPenalty: 0.05,
+        authoritarianLawFriction: 0.2,
+      },
+    },
+  },
+
+  reforms: {
+    /** Duración de fase de estudio en democracia/híbrido (clamp 4-8 sem). */
+    democracyStudyMinWeeks: 4,
+    democracyStudyMaxWeeks: 8,
+    /** Duración de fase de debate en democracia/híbrido (clamp 8-16 sem). */
+    democracyDebateMinWeeks: 8,
+    democracyDebateMaxWeeks: 16,
+    /** Factor de velocidad de fases en autocracia (0.6 = 40% más rápida). */
+    autocraticSpeedMultiplier: 0.6,
+    /** Suelo de duración por fase en autocracia (semanas). */
+    autocraticMinPhaseWeeks: 1,
+    /** Semanas de la fase de votación final. */
+    votePhaseWeeks: 1,
+    /** Cohesión ponderada mínima de facciones para aprobar en autocracia. */
+    autocraticCohesionThreshold: 0.45,
+    /** Desgaste de estabilidad al promulgar por decreto/cohesión en autocracia. */
+    autocraticDecreeStabilityPenalty: 6,
+    /** Desgaste de aprobación al promulgar por decreto/cohesión en autocracia. */
+    autocraticDecreeApprovalPenalty: 3,
+
+    /** Pesos de proyección de voto por partido (escala 0-100). */
+    basePartySupportPct: 50,
+    ideologyWeightPct: 40,
+    ideologyEconomicWeight: 0.6,
+    ideologyInstitutionalWeight: 0.4,
+    affinityNeutral: 50,
+    affinityWeightPct: 20,
+    coalitionBonusPct: 8,
+    approvalNeutral: 50,
+    approvalWeightPerPointPct: 0.2,
+    supportBonusWeightPct: 100,
+    cabinetAlignmentWeightPct: 8,
+    /** Umbrales de aprobación en democracia/híbrido. */
+    majorityThresholdShare: 0.5,
+    supermajorityThresholdShare: 0.6,
+    minSupportPct: 0,
+    maxSupportPct: 100,
+
+    /** Concesión política durante el debate. */
+    concessionVoteBonus: 0.05,
+    concessionDurationWeeks: 24,
+    concessionAffinityBonus: 6,
+
+    /** Soborno / fondos reservados durante el debate. */
+    bribeSupportBonus: 0.12,
+    maxBribesPerReform: 3,
+    bribeCostGdpShare: 0.002,
+    bribeMinCostBillionsUsd: 0.05,
+    bribeScandalRiskIncrement: 0.18,
+    /** Integridad de gabinete neutra (0-100) y multiplicadores de riesgo. */
+    bribeCabinetIntegrityNeutral: 50,
+    bribeLowIntegrityRiskMultiplier: 1,
+    bribeHighIntegrityRiskReduction: 0.5,
+    bribeMinIntegrityRiskMultiplier: 0.25,
+    /** Reducción máxima del riesgo si existe Plataforma de Estado Digital. */
+    digitalStatePlatformScandalRiskReduction: 0.5,
+
+    /** Escándalo semanal durante el debate. */
+    scandalWeeklyProbabilityScale: 0.35,
+    scandalApprovalPenalty: 12,
+    scandalStabilityPenalty: 8,
+    scandalPartyAffinityPenalty: 10,
+    scandalRiskAfterEruption: 0,
+
+    /** Penalizaciones de aprobación por rechazo o retirada. */
+    rejectionApprovalPenalty: 3,
+    withdrawApprovalPenalty: 1,
+  },
+
+  cabinetV2: {
+    /** Año de inicio del horizonte 2000–2200 usado para fechar memorandos desde `tick`. */
+    startYear: 2000,
+    /** Semanas entre acciones ordinarias de un ministro delegado (1 trimestre). */
+    cadenceWeeks: 12,
+    roundingDecimals: 6,
+    changeEpsilon: 1e-6,
+    competence: {
+      min: 1,
+      max: 5,
+      neutral: 3,
+    },
+    defaultMandates: {
+      finance: "balanced_growth",
+      infrastructure: "megaproject_push",
+      interior: "rule_of_law",
+      foreignTrade: "selective_balance",
+    },
+    dismissal: {
+      partyAffinityPenalty: 4,
+      approvalPenalty: 2,
+      seatShareScale: 2,
+      seatShareMinMultiplier: 0.5,
+      seatShareMaxMultiplier: 1.5,
+    },
+    bonuses: {
+      finance: {
+        taxEfficiency: {
+          perCompetencePoint: 0.02,
+          perIntegrityPoint: 0.01,
+          traitBonuses: {
+            technocrat: 0.02,
+            populist: -0.015,
+            hawk: 0,
+            reformer: 0.01,
+            hidden_corrupt: -0.03,
+            visionary: 0.01,
+          },
+          min: -0.15,
+          max: 0.15,
+        },
+        investmentClimate: {
+          perCompetencePoint: 0.5,
+          perIntegrityPoint: 0.25,
+          perEconomicIdeology: 1.5,
+          traitBonuses: {
+            technocrat: 0.75,
+            populist: -0.75,
+            hawk: -0.25,
+            reformer: 0.5,
+            hidden_corrupt: -1.25,
+            visionary: 1,
+          },
+          min: -4,
+          max: 4,
+        },
+      },
+      infrastructure: {
+        speedMultiplier: {
+          neutral: 1,
+          perCompetencePoint: 0.03,
+          perIntegrityPoint: 0.01,
+          traitBonuses: {
+            technocrat: 0.03,
+            populist: -0.02,
+            hawk: 0,
+            reformer: 0,
+            hidden_corrupt: -0.03,
+            visionary: 0.05,
+          },
+          min: 0.9,
+          max: 1.15,
+        },
+      },
+      interior: {
+        regionalOrder: {
+          perCompetencePoint: 1.5,
+          perIntegrityPoint: 0.5,
+          perInstitutionalIdeology: 1,
+          traitBonuses: {
+            technocrat: 0.5,
+            populist: -1,
+            hawk: 3,
+            reformer: 1,
+            hidden_corrupt: -2,
+            visionary: 0,
+          },
+          min: -10,
+          max: 10,
+        },
+        security: {
+          perCompetencePoint: 1,
+          perIntegrityPoint: 0.5,
+          perInstitutionalIdeology: 0.5,
+          traitBonuses: {
+            technocrat: 0.5,
+            populist: -0.5,
+            hawk: 4,
+            reformer: 0,
+            hidden_corrupt: -2,
+            visionary: 0.25,
+          },
+          min: -8,
+          max: 8,
+        },
+      },
+      foreignTrade: {
+        exportCompetitiveness: {
+          perCompetencePoint: 0.01,
+          perIntegrityPoint: 0.005,
+          perEconomicIdeology: 0.01,
+          traitBonuses: {
+            technocrat: 0.01,
+            populist: -0.005,
+            hawk: 0,
+            reformer: 0.005,
+            hidden_corrupt: -0.01,
+            visionary: 0.01,
+          },
+          min: -0.08,
+          max: 0.08,
+        },
+      },
+    },
+    reform: {
+      ideologyEconomicWeight: 0.6,
+      ideologyInstitutionalWeight: 0.4,
+      perMinisterSupportPct: 1.25,
+      reformerBonusPct: 0.5,
+      populistPenaltyPct: 0.25,
+      minSupportPct: -8,
+      maxSupportPct: 8,
+    },
+    scandal: {
+      /** Riesgo semanal de escándalo por nivel de integridad (índices 1..5). */
+      integrityWeeklyRiskByIntegrity: [0, 0.06, 0.03, 0.005, 0, 0],
+      hiddenCorruptWeeklyRisk: 0.04,
+      digitalPlatformMitigationMultiplier: 0.5,
+      approvalPenalty: 3,
+      stabilityPenalty: 2,
+      partyAffinityPenalty: 6,
+    },
+    delegation: {
+      finance: {
+        targetDeficitShare: 0.03,
+        balancedRaiseDeficitShare: 0.04,
+        healthyDeficitShare: 0.02,
+        highDebtToGdp: 0.7,
+        healthyDebtToGdp: 0.45,
+        proInvestmentMaxDebtToGdp: 0.75,
+        proInvestmentMaxDeficitShare: 0.05,
+        inflationHigh: 0.06,
+        inflationLow: 0.02,
+        unemploymentHigh: 0.12,
+      },
+      infrastructure: {
+        infraTargetIndex: 60,
+        infraWeights: { energy: 0.4, transport: 0.35, telecom: 0.25 },
+        stabilityThreshold: 45,
+      },
+      interior: {
+        securityTargetIndex: 65,
+        conflictThreshold: 0.35,
+        stabilityThreshold: 50,
+      },
+      foreignTrade: {
+        tradeDeficitShare: 0.02,
+        tradeSurplusShare: 0.02,
+      },
+      emergencies: {
+        deficitToGdpThreshold: 0.06,
+        inflationThreshold: 0.15,
+        socialStabilityThreshold: 25,
+        securityIndexThreshold: 40,
+        internalConflictThreshold: 0.6,
+        infrastructureIndexThreshold: 35,
+        tradeDeficitToGdpThreshold: 0.06,
+      },
     },
   },
 } as const;

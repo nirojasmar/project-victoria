@@ -140,7 +140,7 @@ describe("acciones legislativas", () => {
       colCountry,
       colParliament,
       bill,
-      { type: "offer_concession", factionId: "centro_democratico" },
+      { type: "offer_concession", factionId: "partido_liberal" },
       { catalog },
     );
     expect(result.applied).toBe(true);
@@ -148,7 +148,7 @@ describe("acciones legislativas", () => {
       ENGINE_CONFIG.legislation.concessionSupportBonus,
       12,
     );
-    expect(result.activeBill!.concessionsApplied).toEqual(["centro_democratico"]);
+    expect(result.activeBill!.concessionsApplied).toEqual(["partido_liberal"]);
     expect(result.activeBill!.scandalRisk).toBe(0);
     expect(result.concession!.durationWeeks).toBe(24);
     expect(result.concession!.modifier.isRemovable).toBe(true);
@@ -157,7 +157,7 @@ describe("acciones legislativas", () => {
       colCountry,
       colParliament,
       result.activeBill,
-      { type: "offer_concession", factionId: "centro_democratico" },
+      { type: "offer_concession", factionId: "partido_liberal" },
       { catalog },
     );
     expect(duplicate.applied).toBe(false);
@@ -170,7 +170,7 @@ describe("acciones legislativas", () => {
       colCountry,
       colParliament,
       bill,
-      { type: "bribe_faction", factionId: "cambio_radical" },
+      { type: "bribe_faction", factionId: "izquierda_democratica" },
       { catalog, cabinetIntegrity: ENGINE_CONFIG.legislation.bribeCabinetIntegrityNeutral },
     );
     expect(normal.applied).toBe(true);
@@ -189,7 +189,7 @@ describe("acciones legislativas", () => {
       colCountry,
       colParliament,
       bill,
-      { type: "bribe_faction", factionId: "cambio_radical" },
+      { type: "bribe_faction", factionId: "izquierda_democratica" },
       { catalog, cabinetIntegrity: 0 },
     );
     expect(corrupt.activeBill!.scandalRisk).toBeGreaterThan(normal.activeBill!.scandalRisk);
@@ -202,7 +202,7 @@ describe("acciones legislativas", () => {
         colCountry,
         colParliament,
         bill,
-        { type: "bribe_faction", factionId: "cambio_radical" },
+        { type: "bribe_faction", factionId: "izquierda_democratica" },
         { catalog, cabinetIntegrity },
       );
     const low = bribeWithIntegrity(20);
@@ -229,7 +229,7 @@ describe("acciones legislativas", () => {
         country,
         colParliament,
         bribed,
-        { type: "bribe_faction", factionId: "centro_democratico" },
+        { type: "bribe_faction", factionId: "partido_liberal" },
         { catalog },
       );
       expect(result.applied).toBe(true);

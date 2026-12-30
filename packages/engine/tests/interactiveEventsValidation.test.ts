@@ -11,6 +11,7 @@ import type { DynamicEvent, NewsTemplate } from "../src/schema/interactiveEvents
 import { WorldEventCatalogSchema } from "../src/schema/worldEvents";
 import {
   RAW_DYNAMIC_EVENTS,
+  RAW_EVENTS_2000_ERA1,
   RAW_EVENTS_2022,
   RAW_EVENTS_2022_2026,
   RAW_NEWS_TEMPLATES,
@@ -31,6 +32,7 @@ import SAU from "../../data/countries/SAU.json";
 import USA from "../../data/countries/USA.json";
 
 const dynamicCatalog = DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+const era1Catalog = DynamicEventCatalogSchema.parse(RAW_EVENTS_2000_ERA1);
 const newsCatalog = NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
 const historicalCatalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022_2026);
 const base2022Catalog = WorldEventCatalogSchema.parse(RAW_EVENTS_2022);
@@ -504,6 +506,187 @@ describe("Cadenas de eventos ramificadas — catálogo real", () => {
       );
       for (const flag of written) expect(read.has(flag), `${chainId}/${flag}`).toBe(true);
       for (const flag of read) expect(written.has(flag), `${chainId}/${flag}`).toBe(true);
+    }
+  });
+});
+
+describe("RAW_EVENTS_2000_ERA1 — combinación con el catálogo dinámico", () => {
+  it("valida sin IDs duplicados ni nextEventId huérfanos", () => {
+    const combined = DynamicEventCatalogSchema.parse({
+      description: RAW_DYNAMIC_EVENTS.description,
+      events: [...RAW_DYNAMIC_EVENTS.events, ...RAW_EVENTS_2000_ERA1.events],
+    });
+    const ids = combined.events.map((event) => event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const idSet = new Set(ids);
+    for (const event of combined.events) {
+      for (const option of event.options) {
+        if (option.nextEventId !== undefined) {
+          expect(idSet.has(option.nextEventId), `${event.id}/${option.id}`).toBe(true);
+        }
+      }
+    }
+  });
+});
+
+describe("RAW_EVENTS_2000_ERA1 — arcos icónicos y cadenas sistémicas", () => {
+  const ICONIC_CHAIN_IDS = [
+    "arc_pacification_2000",
+    "arc_dotcom_hegemony_2000",
+    "arc_dragon_wto_2000",
+    "arc_convertibility_2001",
+    "arc_energy_motor_2000",
+    "arc_beyond_oil_2000",
+    "arc_emerging_logistics_2000",
+    "arc_nafta_nearshoring_2000",
+    "arc_euro_construction_2000",
+    "arc_services_cohesion_2000",
+    "arc_lost_decade_2000",
+    "arc_post_soviet_rebuild_2000",
+  ];
+  const SYSTEMIC_CHAIN_IDS = [
+    "sys_megaproject_overcost",
+    "sys_megaproject_sabotage",
+    "sys_megaproject_consultation",
+    "sys_minister_corruption",
+    "sys_minister_resignation",
+    "sys_minister_triumph",
+    "sys_reform_general_strike",
+    "sys_reform_business_lobby",
+    "sys_reform_constitutional_clash",
+    "sys_currency_run",
+    "sys_tech_boom",
+    "sys_urban_housing_crunch",
+  ];
+  const eventsById = new Map(era1Catalog.events.map((event) => [event.id, event]));
+  const stepsOf = (chainId: string) =>
+    era1Catalog.events
+      .filter((event) => event.chainId === chainId)
+      .sort((a, b) => (a.chainStep ?? 1) - (b.chainStep ?? 1));
+
+  it("valida contra Zod con IDs únicos y 2–3 opciones por evento", () => {
+    const ids = era1Catalog.events.map((event) => event.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const event of era1Catalog.events) {
+      expect(event.options.length, event.id).toBeGreaterThanOrEqual(2);
+      expect(event.options.length, event.id).toBeLessThanOrEqual(3);
+      for (const option of event.options) {
+        expect(option.tradeoffSummary.length, `${event.id}/${option.id}`).toBeGreaterThan(0);
+        for (const value of Object.values(option.effects)) {
+          if (value !== undefined) expect(Number.isFinite(value), `${event.id}/${option.id}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("no contiene ninguna mención a countryId", () => {
+    expect(JSON.stringify(RAW_EVENTS_2000_ERA1)).not.toContain("countryId");
+    for (const event of era1Catalog.events) {
+      expect(Object.keys(event), event.id).not.toContain("countryId");
+    }
+  });
+
+  it("incluye los 12 arcos icónicos de 3 capítulos (36 eventos)", () => {
+    let total = 0;
+    for (const chainId of ICONIC_CHAIN_IDS) {
+      const steps = stepsOf(chainId);
+      expect(steps.length, chainId).toBe(3);
+      expect(steps.map((event) => event.chainStep), chainId).toEqual([1, 2, 3]);
+      total += steps.length;
+    }
+    expect(total).toBe(36);
+  });
+
+  it("incluye las 12 cadenas sistémicas universales con al menos 2 capítulos", () => {
+    for (const chainId of SYSTEMIC_CHAIN_IDS) {
+      const steps = stepsOf(chainId);
+      expect(steps.length, chainId).toBeGreaterThanOrEqual(2);
+      expect(steps[0]?.chainStep, chainId).toBe(1);
+    }
+  });
+
+  it("todos los nextEventId existen, encadenan mismo chainId y avanzan exactamente +1 sin ciclos", () => {
+    const graph = new Map<string, string[]>();
+    for (const event of era1Catalog.events) {
+      const nextIds = event.options.flatMap((option) =>
+        option.nextEventId ? [option.nextEventId] : [],
+      );
+      graph.set(event.id, nextIds);
+      const step = event.chainStep ?? 1;
+      for (const nextId of nextIds) {
+        const target = eventsById.get(nextId);
+        expect(target, `${event.id} -> ${nextId}`).toBeDefined();
+        expect(target?.chainId, `${event.id} -> ${nextId}`).toBe(event.chainId);
+        expect(target?.chainStep, `${event.id} -> ${nextId}`).toBe(step + 1);
+      }
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (id: string): void => {
+      if (visited.has(id)) return;
+      if (visiting.has(id)) throw new Error(`ciclo en la cadena de eventos: ${id}`);
+      visiting.add(id);
+      for (const nextId of graph.get(id) ?? []) visit(nextId);
+      visiting.delete(id);
+      visited.add(id);
+    };
+    for (const id of graph.keys()) visit(id);
+  });
+
+  it("marca isChainFollowUp en todos los pasos >= 2", () => {
+    for (const event of era1Catalog.events) {
+      if ((event.chainStep ?? 1) >= 2) {
+        expect(event.isChainFollowUp, event.id).toBe(true);
+      }
+    }
+  });
+
+  it("cierra cada cadena con banderas en todas las opciones terminales y prohíbe repetición en paso 1", () => {
+    const chainIds = [...new Set(era1Catalog.events.flatMap((event) => (event.chainId ? [event.chainId] : [])))];
+    expect(chainIds.length).toBe(ICONIC_CHAIN_IDS.length + SYSTEMIC_CHAIN_IDS.length);
+    for (const chainId of chainIds) {
+      const steps = stepsOf(chainId);
+      const first = steps[0];
+      const forbids = new Set(first?.forbidsFlags ?? []);
+      expect(forbids.size, chainId).toBeGreaterThan(0);
+      const terminalOptions = steps.flatMap((stepEvent) =>
+        stepEvent.options
+          .filter((option) => option.nextEventId === undefined)
+          .map((option) => ({ eventId: stepEvent.id, option })),
+      );
+      expect(terminalOptions.length, chainId).toBeGreaterThan(0);
+      for (const { eventId, option } of terminalOptions) {
+        const sets = new Set(option.setsFlags ?? []);
+        const label = `${chainId}/${eventId}/${option.id}`;
+        expect(sets.size, label).toBeGreaterThan(0);
+        expect([...sets].some((flag) => forbids.has(flag)), label).toBe(true);
+      }
+    }
+  });
+});
+
+describe("RAW_NEWS_TEMPLATES — plantillas Capa 1", () => {
+  it("valida el catálogo con las nuevas plantillas de ministerios, megaproyectos, elecciones y crisis", () => {
+    const parsed = NewsTemplateCatalogSchema.parse(RAW_NEWS_TEMPLATES);
+    const ids = new Set(parsed.templates.map((template) => template.id));
+    for (const id of [
+      "minister_delegated_memo_finance",
+      "minister_delegated_memo_economy",
+      "minister_delegated_memo_interior",
+      "minister_delegated_memo_trade",
+      "minister_resignation_letter",
+      "news_megaproject_groundbreaking",
+      "news_megaproject_phase",
+      "news_city_tier_upgrade",
+      "news_election_results",
+      "news_coalition_change",
+      "foreign_impact_global_shock",
+      "foreign_impact_contagion_chain",
+      "crisis_autocratic_drift_alert",
+      "crisis_civil_war_countdown",
+      "crisis_economic_collapse_countdown",
+    ]) {
+      expect(ids.has(id), id).toBe(true);
     }
   });
 });

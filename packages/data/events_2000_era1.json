@@ -1,0 +1,4095 @@
+{
+  "description": "Arcos icónicos del Año 2000 por arquetipo estructural y cadenas sistémicas universales (megaproyectos, ministros, reformas, economía y sociedad). 100 % declarativo por métricas, participaciones sectoriales, entorno global y banderas; cero referencias a identificadores de país.",
+  "events": [
+    {
+      "id": "arc_pacification_2000_1",
+      "title": "El conflicto armado toca fondo",
+      "description": "La violencia rural y urbana golpea la economía y la confianza ciudadana. El Gobierno debe elegir cómo encarar la pacificación sin perder legitimidad.",
+      "category": "security",
+      "triggerConditions": [
+        {
+          "metric": "securityIndex",
+          "operator": "<=",
+          "threshold": 52,
+          "label": "La seguridad interior está por debajo del umbral crítico"
+        },
+        {
+          "metric": "informalityRate",
+          "operator": ">=",
+          "threshold": 0.45,
+          "label": "La informalidad masiva alimenta economías ilegales"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_pacification_2000_done",
+        "arc_pacification_2000_resolved"
+      ],
+      "chainId": "arc_pacification_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "negotiate_ceasefire",
+          "label": "Negociar un alto el fuego",
+          "description": "Se abre una mesa de diálogo con las guerrillas y se desmilitarizan zonas de confrontación.",
+          "tradeoffSummary": "Reduce la violencia y mejora la aprobación, pero exige paciencia y concesiones políticas.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "securityIndexDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.6
+          },
+          "temporaryModifiers": [
+            {
+              "id": "ceasefire_talks",
+              "name": "Diálogo de paz",
+              "description": "La mesa de negociación mantiene la expectativa social alta.",
+              "durationWeeks": 12,
+              "effects": {
+                "stability": 1.5
+              }
+            }
+          ],
+          "setsFlags": [
+            "arc_pacification_2000_active"
+          ],
+          "nextEventId": "arc_pacification_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "military_push",
+          "label": "Ofensiva militar",
+          "description": "Se despliega la fuerza pública para recuperar el control territorial por la vía armada.",
+          "tradeoffSummary": "Recupera control territorial rápido, pero aumenta el costo humano y tensiona la estabilidad.",
+          "effects": {
+            "securityIndexDelta": 4,
+            "fiscalBalanceBillionsUsd": -1.2,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "arc_pacification_2000_active"
+          ],
+          "nextEventId": "arc_pacification_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "plan_colombia_style",
+          "label": "Plan integral con apoyo externo",
+          "description": "Se combina asistencia militar, inversión social y cooperación internacional.",
+          "tradeoffSummary": "Equilibra seguridad y desarrollo con financiamiento externo, pero somete las cuentas públicas a condicionalidad.",
+          "effects": {
+            "securityIndexDelta": 3,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.8,
+            "governmentApprovalDelta": 1
+          },
+          "setsFlags": [
+            "arc_pacification_2000_active"
+          ],
+          "nextEventId": "arc_pacification_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_pacification_2000_2",
+      "title": "La mesa de paz y el orden territorial",
+      "description": "Los avances son frágiles. La opinión pública debate si continuar la negociación o endurecer la mano mientras las regiones exigen presencia del Estado.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_pacification_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_pacification_2000_done"
+      ],
+      "chainId": "arc_pacification_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "expand_state_presence",
+          "label": "Expandir el Estado en las regiones",
+          "description": "Se llevan escuelas, carreteras y justicia a las zonas más golpeadas.",
+          "tradeoffSummary": "Consolida la paz y mejora la seguridad, con un costo fiscal considerable.",
+          "effects": {
+            "securityIndexDelta": 4,
+            "socialStabilityDelta": 3,
+            "transportInfraDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.5
+          },
+          "grantsModifier": {
+            "id": "arc_pacification_state_presence",
+            "name": "Presencia estatal territorial",
+            "description": "La inversión social en zonas de conflicto sostiene el orden local.",
+            "severity": 0.35,
+            "effects": {
+              "securityIndex": 3,
+              "stability": 2
+            },
+            "isRemovable": true
+          },
+          "nextEventId": "arc_pacification_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "integrate_demobilized",
+          "label": "Programa de reintegración",
+          "description": "Se ofrece capacitación y empleo a desmovilizados para evitar la reincidencia.",
+          "tradeoffSummary": "Consolida la paz con inversión moderada y mejora la estabilidad social.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "securityIndexDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.9
+          },
+          "nextEventId": "arc_pacification_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "impose_hard_security",
+          "label": "Mano dura contra el crimen",
+          "description": "Se endurecen las penas y se militariza la seguridad urbana.",
+          "tradeoffSummary": "Calma corta la percepción de inseguridad, pero erosiona derechos y estabilidad.",
+          "effects": {
+            "securityIndexDelta": 3,
+            "socialStabilityDelta": -3,
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "arc_pacification_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_pacification_2000_3",
+      "title": "Dividendo de paz o nueva espiral",
+      "description": "El proceso llega a su punto de inflexión: el país decide cómo capitalizar los avances o asumir el costo de un nuevo ciclo de conflicto.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_pacification_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_pacification_2000_done"
+      ],
+      "chainId": "arc_pacification_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "peace_dividend",
+          "label": "Invertir el dividendo de paz",
+          "description": "Se destinan recursos a carreteras, energía y desarrollo rural en las antiguas zonas de conflicto.",
+          "tradeoffSummary": "Dispara la inversión y el crecimiento en regiones olvidadas, con mayor gasto público.",
+          "effects": {
+            "investmentClimateDelta": 4,
+            "gdpGrowthShock": 0.004,
+            "transportInfraDelta": 3,
+            "fiscalBalanceBillionsUsd": -1.8
+          },
+          "grantsModifier": {
+            "id": "arc_pacification_dividend",
+            "name": "Dividendo de paz",
+            "description": "La confianza inversora se instala tras años de violencia.",
+            "severity": 0.5,
+            "effects": {
+              "investmentClimate": 3,
+              "gdpGrowthAnnual": 0.0015
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_pacification_2000_resolved"
+          ]
+        },
+        {
+          "id": "security_consolidation",
+          "label": "Consolidar la seguridad alcanzada",
+          "description": "Se mantiene la inversión en inteligencia y policía antes de bajar la guardia.",
+          "tradeoffSummary": "Blinda los logros de seguridad con un gasto moderado y sin euforias.",
+          "effects": {
+            "securityIndexDelta": 3,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.7
+          },
+          "setsFlags": [
+            "arc_pacification_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_dotcom_hegemony_2000_1",
+      "title": "Euforia dot-com en el mercado",
+      "description": "Las tecnológicas cotizan a múltiplos históricos y el capital fluye hacia internet. La Reserva Federal advierte del riesgo de una burbuja.",
+      "category": "technology",
+      "triggerConditions": [
+        {
+          "metric": "technologyShare",
+          "operator": ">=",
+          "threshold": 0.03,
+          "label": "El sector tecnológico ya pesa en el PIB"
+        },
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.65,
+          "label": "La economía está dominada por los servicios"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_dotcom_hegemony_2000_done",
+        "arc_dotcom_hegemony_2000_resolved"
+      ],
+      "chainId": "arc_dotcom_hegemony_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "embrace_digital_economy",
+          "label": "Apostar por la nueva economía",
+          "description": "Se exonera parcialmente la inversión en banda ancha y startups.",
+          "tradeoffSummary": "Impulsa innovación y telecomunicaciones, con menor recaudación a corto plazo.",
+          "effects": {
+            "telecomInfraDelta": 3,
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1.2
+          },
+          "setsFlags": [
+            "arc_dotcom_hegemony_2000_active"
+          ],
+          "nextEventId": "arc_dotcom_hegemony_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "sound_valuation_alarm",
+          "label": "Alertar sobre las valoraciones",
+          "description": "El Ejecutivo y el banco central piden prudencia a los mercados.",
+          "tradeoffSummary": "Frena el exceso de apalancamiento, pero enfría el ánimo inversor.",
+          "effects": {
+            "investmentClimateDelta": -2,
+            "inflationShock": -0.001,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "arc_dotcom_hegemony_2000_active"
+          ],
+          "nextEventId": "arc_dotcom_hegemony_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "retrain_workforce",
+          "label": "Programa de reciclaje laboral",
+          "description": "Se financian cursos de programación y transición digital para trabajadores industriales.",
+          "tradeoffSummary": "Mejora el empleo futuro con costo fiscal moderado y sin frenar la ola digital.",
+          "effects": {
+            "unemploymentDelta": -0.004,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "arc_dotcom_hegemony_2000_active"
+          ],
+          "nextEventId": "arc_dotcom_hegemony_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_dotcom_hegemony_2000_2",
+      "title": "Las puntocom empiezan a tambalear",
+      "description": "Varias empresas sin beneficios suspenden pagos y el mercado entra en pánico. El Gobierno debe decidir si rescata al sector o deja que el ajuste depure.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_dotcom_hegemony_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_dotcom_hegemony_2000_done"
+      ],
+      "chainId": "arc_dotcom_hegemony_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "targeted_rescue",
+          "label": "Rescate focalizado",
+          "description": "Se otorgan créditos blandos solo a empresas con activos reales y planes creíbles.",
+          "tradeoffSummary": "Contiene el contagio financiero con un costo fiscal acotado.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": 1
+          },
+          "nextEventId": "arc_dotcom_hegemony_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "let_market_clear",
+          "label": "Dejar que el mercado depure",
+          "description": "No se rescata a las empresas insolventes y se acelera la consolidación del sector.",
+          "tradeoffSummary": "Sanea el mercado y ahorra dinero público, pero destruye empleo y confianza.",
+          "effects": {
+            "unemploymentDelta": 0.006,
+            "investmentClimateDelta": -3,
+            "socialStabilityDelta": -2,
+            "fiscalBalanceBillionsUsd": 1
+          },
+          "nextEventId": "arc_dotcom_hegemony_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "regulatory_oversight",
+          "label": "Nueva supervisión regulatoria",
+          "description": "Se crea una agencia de vigilancia de mercados y se exigen auditorías.",
+          "tradeoffSummary": "Restaura la confianza desde las reglas, con coste fiscal menor.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          },
+          "setsFlags": [
+            "arc_dotcom_hegemony_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_dotcom_hegemony_2000_3",
+      "title": "Hegemonía tecnológica consolidada",
+      "description": "Tras el ajuste, las empresas supervivientes lideran la próxima ola de innovación. El país define cuánto regular y cuánto abrir.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_dotcom_hegemony_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_dotcom_hegemony_2000_done"
+      ],
+      "chainId": "arc_dotcom_hegemony_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "tech_leadership",
+          "label": "Liderar la próxima ola",
+          "description": "Se apuesta por I+D, universidades y corredores digitales.",
+          "tradeoffSummary": "Consolida el liderazgo tecnológico y atrae talento, con inversión pública sostenida.",
+          "effects": {
+            "telecomInfraDelta": 4,
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1.5
+          },
+          "grantsModifier": {
+            "id": "arc_dotcom_tech_lead",
+            "name": "Liderazgo digital",
+            "description": "El ecosistema tecnológico se convierte en motor de crecimiento.",
+            "severity": 0.5,
+            "effects": {
+              "investmentClimate": 2.5,
+              "gdpGrowthAnnual": 0.002
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_dotcom_hegemony_2000_resolved"
+          ]
+        },
+        {
+          "id": "balanced_innovation",
+          "label": "Innovación con equilibrio regional",
+          "description": "Se reparten incentivos digitales entre zonas rurales y metropolitanas.",
+          "tradeoffSummary": "Extiende los beneficios de la tecnología con menor crecimiento agregado.",
+          "effects": {
+            "telecomInfraDelta": 2,
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "arc_dotcom_hegemony_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_dragon_wto_2000_1",
+      "title": "Adhesión comercial y apertura",
+      "description": "Las negociaciones para entrar en la Organización Mundial del Comercio avanzan. El Gobierno sopesa la apertura de mercados y la reconversión de su industria.",
+      "category": "trade",
+      "triggerConditions": [
+        {
+          "metric": "industryShare",
+          "operator": ">=",
+          "threshold": 0.4,
+          "label": "La industria concentra una parte decisiva del PIB"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.04,
+          "label": "La inflación está contenida para abrir la economía"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_dragon_wto_2000_done",
+        "arc_dragon_wto_2000_resolved"
+      ],
+      "chainId": "arc_dragon_wto_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "accelerate_wto",
+          "label": "Acelerar la entrada en la OMC",
+          "description": "Se aceptan rebajas arancelarias y compromisos de propiedad intelectual.",
+          "tradeoffSummary": "Desbloquea exportaciones y capital externo, pero presiona a sectores estatales.",
+          "effects": {
+            "investmentClimateDelta": 4,
+            "gdpGrowthShock": 0.005,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "arc_dragon_wto_2000_active"
+          ],
+          "nextEventId": "arc_dragon_wto_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "gradual_opening",
+          "label": "Apertura gradual negociada",
+          "description": "Se protegen sectores estratégicos mientras se liberalizan las manufacturas ligeras.",
+          "tradeoffSummary": "Reduce el shock interno a cambio de un acceso externo más lento.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "transportInfraDelta": 1,
+            "gdpGrowthShock": 0.002
+          },
+          "setsFlags": [
+            "arc_dragon_wto_2000_active"
+          ],
+          "nextEventId": "arc_dragon_wto_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "reform_soes",
+          "label": "Reformar empresas estatales",
+          "description": "Se cierran las plantas ineficientes y se reasigna el empleo hacia el sector privado.",
+          "tradeoffSummary": "Mejora competitividad con alto costo social y desempleo transitorio.",
+          "effects": {
+            "unemploymentDelta": 0.008,
+            "socialStabilityDelta": -2,
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.002
+          },
+          "setsFlags": [
+            "arc_dragon_wto_2000_active"
+          ],
+          "nextEventId": "arc_dragon_wto_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_dragon_wto_2000_2",
+      "title": "Auge urbano e industrial",
+      "description": "Las exportaciones despegan y las ciudades crecen a ritmo vertiginoso. Energía, transporte y vivienda se vuelven cuellos de botella.",
+      "category": "trade",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_dragon_wto_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_dragon_wto_2000_done"
+      ],
+      "chainId": "arc_dragon_wto_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "build_infrastructure",
+          "label": "Plan masivo de infraestructura",
+          "description": "Se financian ferrocarriles, autopistas y centrales eléctricas para sostener la industria.",
+          "tradeoffSummary": "Levanta la infraestructura y el crecimiento, con un gran esfuerzo fiscal.",
+          "effects": {
+            "transportInfraDelta": 4,
+            "energyInfraDelta": 3,
+            "gdpGrowthShock": 0.004,
+            "fiscalBalanceBillionsUsd": -2
+          },
+          "nextEventId": "arc_dragon_wto_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "cluster_export_hubs",
+          "label": "Polos industriales de exportación",
+          "description": "Se concentran incentivos en zonas económicas especiales junto a la costa.",
+          "tradeoffSummary": "Maximiza exportaciones y climatización de inversión, pero agrava desigualdades regionales.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "socialStabilityDelta": -1
+          },
+          "nextEventId": "arc_dragon_wto_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "rural_development",
+          "label": "Inversión en el interior rural",
+          "description": "Se llevan carreteras y servicios al campo para frenar la migración masiva.",
+          "tradeoffSummary": "Equilibra el desarrollo con un impacto económico más lento.",
+          "effects": {
+            "transportInfraDelta": 2,
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.2
+          },
+          "setsFlags": [
+            "arc_dragon_wto_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_dragon_wto_2000_3",
+      "title": "El dragón despierta",
+      "description": "El país ya es un actor comercial global. La decisión clave es si consolida su modelo exportador o avanza hacia el consumo interno y la tecnología propia.",
+      "category": "trade",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_dragon_wto_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_dragon_wto_2000_done"
+      ],
+      "chainId": "arc_dragon_wto_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "tech_upgrade",
+          "label": "Salto a manufactura avanzada",
+          "description": "Se invierte en semiconductores, robótica y formación técnica.",
+          "tradeoffSummary": "Eleva la productividad y la inversión a largo plazo con coste fiscal elevado.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "telecomInfraDelta": 3,
+            "gdpGrowthShock": 0.004,
+            "fiscalBalanceBillionsUsd": -1.4
+          },
+          "grantsModifier": {
+            "id": "arc_dragon_tech_upgrade",
+            "name": "Manufactura avanzada",
+            "description": "La industria local escala hacia cadenas de mayor valor.",
+            "severity": 0.45,
+            "effects": {
+              "gdpGrowthAnnual": 0.002,
+              "investmentClimate": 2
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_dragon_wto_2000_resolved"
+          ]
+        },
+        {
+          "id": "domestic_consumption",
+          "label": "Ampliar el consumo interno",
+          "description": "Se suben salarios mínimos y se expande la cobertura social urbana.",
+          "tradeoffSummary": "Mejora la estabilidad y el mercado interno, con mayor inflación.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 4,
+            "inflationShock": 0.004,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "arc_dragon_wto_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_convertibility_2001_1",
+      "title": "La convertibilidad bajo presión",
+      "description": "El régimen cambiario fijo se sostiene con reservas y endeudamiento creciente. La recesión y el desempleo desgastan la paciencia social.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": ">=",
+          "threshold": 0.35,
+          "label": "La deuda pública ya limita el margen fiscal"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": ">=",
+          "threshold": 0.13,
+          "label": "El desempleo supera el umbral crítico"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.02,
+          "label": "La inflación estaba dormida por la paridad cambiaria"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_convertibility_2001_done",
+        "arc_convertibility_2001_resolved"
+      ],
+      "chainId": "arc_convertibility_2001",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "fiscal_consolidation",
+          "label": "Ajuste fiscal ortodoxo",
+          "description": "Se recortan gastos y se endurecen las condiciones para sostener la paridad con préstamos externos.",
+          "tradeoffSummary": "Conserva la credibilidad cambiaria a cambio de más recesión y descontento.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1.5,
+            "governmentApprovalDelta": -4,
+            "socialStabilityDelta": -3,
+            "gdpGrowthShock": -0.004
+          },
+          "setsFlags": [
+            "arc_convertibility_2001_active"
+          ],
+          "nextEventId": "arc_convertibility_2001_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "monetary_expansion",
+          "label": "Flexibilizar la política monetaria",
+          "description": "Se inyecta liquidez y se busca una salida cambiaria progresiva.",
+          "tradeoffSummary": "Alivia la recesión, pero dispara la desconfianza sobre la moneda.",
+          "effects": {
+            "reservesBillionsUsd": -3,
+            "bondYieldShock": 0.02,
+            "investmentClimateDelta": -3,
+            "gdpGrowthShock": 0.002
+          },
+          "setsFlags": [
+            "arc_convertibility_2001_active"
+          ],
+          "nextEventId": "arc_convertibility_2001_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "negotiate_debt_relief",
+          "label": "Valorizar acuerdos de refinanciación",
+          "description": "Se negocian nuevos plazos con acreedores y organismos multilaterales.",
+          "tradeoffSummary": "Aplaza el vencimiento inmediato con condiciones fiscales y pérdida de soberanía económica.",
+          "effects": {
+            "debtBillionsUsd": -2,
+            "bondYieldShock": -0.01,
+            "fiscalBalanceBillionsUsd": -0.6,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "arc_convertibility_2001_active"
+          ],
+          "nextEventId": "arc_convertibility_2001_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_convertibility_2001_2",
+      "title": "Corrida contra las reservas",
+      "description": "Los depositantes retiran fondos y el riesgo país se dispara. El Gobierno tiene días para decidir si defiende la paridad o cambia de régimen.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_convertibility_2001_active"
+      ],
+      "forbidsFlags": [
+        "arc_convertibility_2001_done"
+      ],
+      "chainId": "arc_convertibility_2001",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "defend_parity",
+          "label": "Defender la paridad a toda costa",
+          "description": "Se restringen retiros y se suben tasas para frenar la fuga de depósitos.",
+          "tradeoffSummary": "Gana tiempo, pero quema reservas y congela la economía.",
+          "effects": {
+            "reservesBillionsUsd": -5,
+            "inflationShock": -0.002,
+            "socialStabilityDelta": -3,
+            "investmentClimateDelta": -2
+          },
+          "temporaryModifiers": [
+            {
+              "id": "corralito",
+              "name": "Restricción de retiros",
+              "description": "Los límites a la extracción de depósitos frenan la corrida y ahogan el consumo.",
+              "durationWeeks": 12,
+              "effects": {
+                "stability": -2,
+                "gdpGrowthAnnual": -0.004
+              }
+            }
+          ],
+          "nextEventId": "arc_convertibility_2001_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "abandon_peg",
+          "label": "Dejar flotar la moneda",
+          "description": "Se abandona la paridad y se devalúa de forma ordenada.",
+          "tradeoffSummary": "Recupera competitividad exportadora y reservas, pero importa inflación y golpea los salarios.",
+          "effects": {
+            "exchangeRateShock": 18,
+            "inflationShock": 0.02,
+            "reservesBillionsUsd": 2,
+            "gdpGrowthShock": 0.002
+          },
+          "nextEventId": "arc_convertibility_2001_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "pesify_debt",
+          "label": "Pesificar deuda y contratos",
+          "description": "Se convierte la deuda en moneda local y se reparte la pérdida con acreedores y ahorristas.",
+          "tradeoffSummary": "Alivia la carga en divisas con un fuerte costo de credibilidad y litigios.",
+          "effects": {
+            "debtBillionsUsd": -4,
+            "investmentClimateDelta": -4,
+            "socialStabilityDelta": -1,
+            "reservesBillionsUsd": 1
+          },
+          "setsFlags": [
+            "arc_convertibility_2001_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_convertibility_2001_3",
+      "title": "Después del colapso, la reconstrucción",
+      "description": "Tras meses de turbulencia, el país elige entre un ajuste severo supervisado o una reconstrucción gradual con consenso social.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_convertibility_2001_active"
+      ],
+      "forbidsFlags": [
+        "arc_convertibility_2001_done"
+      ],
+      "chainId": "arc_convertibility_2001",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "recovery_with_consensus",
+          "label": "Reconstrucción con consenso",
+          "description": "Se negocia un programa de estabilización con oposición, sindicatos y provincias.",
+          "tradeoffSummary": "Recupera confianza y estabilidad con un coste fiscal moderado.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "investmentClimateDelta": 2,
+            "inflationShock": -0.01,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "grantsModifier": {
+            "id": "arc_convertibility_recovery",
+            "name": "Estabilización concertada",
+            "description": "La economía retoma una senda de precios y reglas predecibles.",
+            "severity": 0.4,
+            "effects": {
+              "stability": 2,
+              "investmentClimate": 2
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_convertibility_2001_resolved"
+          ]
+        },
+        {
+          "id": "imf_adjustment",
+          "label": "Programa de ajuste con el FMI",
+          "description": "Se acepta un paquete de rescate con metas fiscales y reformas estructurales.",
+          "tradeoffSummary": "Estabiliza reservas y deuda, pero cuesta aprobación y paz social.",
+          "effects": {
+            "reservesBillionsUsd": 4,
+            "bondYieldShock": -0.02,
+            "governmentApprovalDelta": -4,
+            "socialStabilityDelta": -2
+          },
+          "setsFlags": [
+            "arc_convertibility_2001_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_energy_motor_2000_1",
+      "title": "Motor exportador y transición energética",
+      "description": "La industria exportadora es la columna vertebral del país. El debate sobre abandonar la energía nuclear y encarecer la energía amenaza su competitividad.",
+      "category": "environment",
+      "triggerConditions": [
+        {
+          "metric": "industryShare",
+          "operator": ">=",
+          "threshold": 0.25,
+          "label": "La industria es un pilar del PIB"
+        },
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.6,
+          "label": "La economía combina servicios avanzados e industria"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.03,
+          "label": "La estabilidad de precios permite planificar la transición"
+        },
+        {
+          "metric": "technologyShare",
+          "operator": ">=",
+          "threshold": 0.02,
+          "label": "Existe base tecnológica para innovar en energía"
+        },
+        {
+          "metric": "debtToGdpRatio",
+          "operator": "<=",
+          "threshold": 0.9,
+          "label": "El margen fiscal permite financiar la transición"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_energy_motor_2000_done",
+        "arc_energy_motor_2000_resolved"
+      ],
+      "chainId": "arc_energy_motor_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "keep_nuclear",
+          "label": "Prorrogar la energía nuclear",
+          "description": "Se extiende la vida de las centrales para mantener energía barata y estable.",
+          "tradeoffSummary": "Preserva competitividad industrial con rechazo ecologista y riesgo regulatorio.",
+          "effects": {
+            "energyInfraDelta": 3,
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "arc_energy_motor_2000_active"
+          ],
+          "nextEventId": "arc_energy_motor_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "accelerate_renewables",
+          "label": "Acelerar renovables",
+          "description": "Se subsidia eólica y solar junto a redes inteligentes.",
+          "tradeoffSummary": "Moderniza la matriz y reduce emisiones, con mayor costo inicial.",
+          "effects": {
+            "energyInfraDelta": 4,
+            "fiscalBalanceBillionsUsd": -1.6,
+            "investmentClimateDelta": 1,
+            "gdpGrowthShock": 0.001
+          },
+          "setsFlags": [
+            "arc_energy_motor_2000_active"
+          ],
+          "nextEventId": "arc_energy_motor_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "industrial_energy_pact",
+          "label": "Pacto energético con la industria",
+          "description": "Se acuerdan tarifas estables a cambio de inversión en eficiencia.",
+          "tradeoffSummary": "Da certidumbre a la industria con coste fiscal moderado y consenso social.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "arc_energy_motor_2000_active"
+          ],
+          "nextEventId": "arc_energy_motor_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_energy_motor_2000_2",
+      "title": "Reindustrialización y brecha del Este",
+      "description": "La integración de las regiones orientales y el envejecimiento exigen reformas laborales y de innovación mientras la competencia global aprieta.",
+      "category": "environment",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_energy_motor_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_energy_motor_2000_done"
+      ],
+      "chainId": "arc_energy_motor_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "east_modernization",
+          "label": "Modernizar el Este",
+          "description": "Se canalizan fondos a infraestructura y universidades en las regiones orientales.",
+          "tradeoffSummary": "Cierra brechas regionales y estimula la inversión con gasto fiscal.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "telecomInfraDelta": 2,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.4
+          },
+          "nextEventId": "arc_energy_motor_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "industry_4_0",
+          "label": "Incentivar la Industria 4.0",
+          "description": "Se aplican créditos fiscales a la automatización y a la I+D empresarial.",
+          "tradeoffSummary": "Eleva la productividad y la tecnología, pero reduce ingresos a corto plazo.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1.1
+          },
+          "nextEventId": "arc_energy_motor_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "labor_flexibility",
+          "label": "Flexibilizar el mercado laboral",
+          "description": "Se reducen costos de contratación para fomentar el empleo.",
+          "tradeoffSummary": "Baja el desempleo y atrae inversión, con tensión social y sindical.",
+          "effects": {
+            "unemploymentDelta": -0.006,
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "arc_energy_motor_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_energy_motor_2000_3",
+      "title": "El motor europeo renueva su matriz",
+      "description": "El país puede consolidarse como locomotora industrial sostenible o ceder terreno ante nuevos competidores.",
+      "category": "environment",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_energy_motor_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_energy_motor_2000_done"
+      ],
+      "chainId": "arc_energy_motor_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "green_industry",
+          "label": "Industria verde de vanguardia",
+          "description": "Se combinan renovables, hidrógeno verde y manufactura avanzada.",
+          "tradeoffSummary": "Posiciona la industria en la siguiente década con inversión alta y réditos duraderos.",
+          "effects": {
+            "energyInfraDelta": 3,
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1.2
+          },
+          "grantsModifier": {
+            "id": "arc_energy_green_industry",
+            "name": "Motor industrial verde",
+            "description": "La energía limpia abarata la producción y atrae inversión.",
+            "severity": 0.4,
+            "effects": {
+              "gdpGrowthAnnual": 0.0015,
+              "investmentClimate": 2
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_energy_motor_2000_resolved"
+          ]
+        },
+        {
+          "id": "fiscal_prudence",
+          "label": "Prudencia fiscal y estabilidad",
+          "description": "Se consolida el presupuesto para mantener la confianza de los mercados.",
+          "tradeoffSummary": "Reduce la deuda y el riesgo país con un crecimiento más moderado.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1.5,
+            "bondYieldShock": -0.003,
+            "investmentClimateDelta": 1,
+            "gdpGrowthShock": -0.001
+          },
+          "setsFlags": [
+            "arc_energy_motor_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_beyond_oil_2000_1",
+      "title": "Más allá del petróleo",
+      "description": "La renta petrolera sostiene el presupuesto, pero el país es vulnerable al precio del crudo y su mercado laboral es poco diversificado.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "oilMiningShare",
+          "operator": ">=",
+          "threshold": 0.3,
+          "label": "La renta petrolera domina la estructura productiva"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_beyond_oil_2000_done",
+        "arc_beyond_oil_2000_resolved"
+      ],
+      "chainId": "arc_beyond_oil_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "sovereign_vision",
+          "label": "Visión de diversificación",
+          "description": "Se crea un plan nacional de industrias no petroleras y fondos de inversión soberanos.",
+          "tradeoffSummary": "Construye una economía diversificada con gestión compleja y costosa.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.2,
+            "gdpGrowthShock": 0.002
+          },
+          "setsFlags": [
+            "arc_beyond_oil_2000_active"
+          ],
+          "nextEventId": "arc_beyond_oil_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "oil_maximization",
+          "label": "Maximizar la renta petrolera",
+          "description": "Se amplía la capacidad extractiva aprovechando el precio alto.",
+          "tradeoffSummary": "Aumenta ingresos y reservas, pero profundiza la dependencia del crudo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "reservesBillionsUsd": 2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "arc_beyond_oil_2000_active"
+          ],
+          "nextEventId": "arc_beyond_oil_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "human_capital_fund",
+          "label": "Fondo de capital humano",
+          "description": "Se destinan ingresos petroleros a educación técnica y becas.",
+          "tradeoffSummary": "Prepara la transición generacional con beneficio visible y costo inmediato.",
+          "effects": {
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.4
+          },
+          "setsFlags": [
+            "arc_beyond_oil_2000_active"
+          ],
+          "nextEventId": "arc_beyond_oil_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_beyond_oil_2000_2",
+      "title": "La ciudad y la industria toman forma",
+      "description": "Los nuevos polos industriales atraen trabajadores nacionales y extranjeros mientras la burocracia y las infraestructuras se exigen al límite.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_beyond_oil_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_beyond_oil_2000_done"
+      ],
+      "chainId": "arc_beyond_oil_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "industrial_cities",
+          "label": "Desarrollar ciudades industriales",
+          "description": "Se construyen distritos manufactureros y logísticos fuera de la capital.",
+          "tradeoffSummary": "Crea empleo y desarrollo regional con inversión fiscal alta.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "energyInfraDelta": 2,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.8
+          },
+          "nextEventId": "arc_beyond_oil_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "tourism_and_finance",
+          "label": "Diversificar hacia turismo y finanzas",
+          "description": "Se liberalizan visados y se incentivan servicios financieros y peregrinaciones.",
+          "tradeoffSummary": "Atrae divisas y servicios con menor impacto social interno.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.6
+          },
+          "nextEventId": "arc_beyond_oil_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "national_jobs_quota",
+          "label": "Cuotas de empleo nacional",
+          "description": "Se obliga a contratar mano de obra local en proyectos clave.",
+          "tradeoffSummary": "Mejora la aprobación y la estabilidad, pero encarece la obra y asusta inversores.",
+          "effects": {
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 2,
+            "investmentClimateDelta": -2
+          },
+          "setsFlags": [
+            "arc_beyond_oil_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_beyond_oil_2000_3",
+      "title": "Una economía a prueba de barril",
+      "description": "El precio del crudo se vuelve volátil y el país decide si su transformación es irreversible o si vuelve a depender del petróleo.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_beyond_oil_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_beyond_oil_2000_done"
+      ],
+      "chainId": "arc_beyond_oil_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "consolidate_diversification",
+          "label": "Consolidar la diversificación",
+          "description": "Se institucionalizan incentivos y reglas para los sectores no petroleros.",
+          "tradeoffSummary": "Reduce la volatilidad fiscal y atrae inversión sostenida a cambio de más gasto.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1.2
+          },
+          "grantsModifier": {
+            "id": "arc_beyond_oil_diversified",
+            "name": "Economía diversificada",
+            "description": "El crecimiento depende menos de la renta petrolera.",
+            "severity": 0.45,
+            "effects": {
+              "gdpGrowthAnnual": 0.0015,
+              "stability": 1.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_beyond_oil_2000_resolved"
+          ]
+        },
+        {
+          "id": "return_to_rentier",
+          "label": "Volver al modelo rentista",
+          "description": "Se concentran recursos en la extracción y se recortan programas de diversificación.",
+          "tradeoffSummary": "Ingresos inmediatos garantizados, con el riesgo de reprimarización a futuro.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2.5,
+            "reservesBillionsUsd": 1.5,
+            "investmentClimateDelta": -2
+          },
+          "setsFlags": [
+            "arc_beyond_oil_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_emerging_logistics_2000_1",
+      "title": "Gigante emergente, informalidad y logística",
+      "description": "El país atrae capitales y las exportaciones agrícolas crecen, pero la informalidad y el déficit logístico frenan la productividad.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "informalityRate",
+          "operator": ">=",
+          "threshold": 0.4,
+          "label": "La informalidad abarca una parte enorme del empleo"
+        },
+        {
+          "metric": "transport",
+          "operator": "<=",
+          "threshold": 60,
+          "label": "La infraestructura logística es insuficiente"
+        },
+        {
+          "metric": "agricultureShare",
+          "operator": ">=",
+          "threshold": 0.04,
+          "label": "El sector agroexportador es relevante"
+        },
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.65,
+          "label": "La economía ya está terciarizada"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_emerging_logistics_2000_done",
+        "arc_emerging_logistics_2000_resolved"
+      ],
+      "chainId": "arc_emerging_logistics_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "logistics_revolution",
+          "label": "Revolución logística",
+          "description": "Se amplían carreteras y puertos para conectar el interior con el litoral.",
+          "tradeoffSummary": "Aumenta competitividad y reduce costos, con fuerte inversión pública.",
+          "effects": {
+            "transportInfraDelta": 4,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -2
+          },
+          "setsFlags": [
+            "arc_emerging_logistics_2000_active"
+          ],
+          "nextEventId": "arc_emerging_logistics_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "formalize_small_business",
+          "label": "Simplificar impuestos para formalizar",
+          "description": "Se crea un régimen único simplificado para pequeños negocios.",
+          "tradeoffSummary": "Reduce informalidad y amplía la base fiscal gradualmente.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.6
+          },
+          "grantsModifier": {
+            "id": "arc_logistics_formalization",
+            "name": "Formalización en marcha",
+            "description": "Más trabajadores y empresas entran al sistema formal.",
+            "severity": 0.3,
+            "effects": {
+              "taxCollection": 0.5,
+              "investmentClimate": 1.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_emerging_logistics_2000_active"
+          ],
+          "nextEventId": "arc_emerging_logistics_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "commodity_boom_tax",
+          "label": "Capturar la renta de las materias primas",
+          "description": "Se grava la exportación de commodities para financiar el presupuesto.",
+          "tradeoffSummary": "Eleva la recaudación sin endeudarse, pero espanta capital agrícola.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1.8,
+            "investmentClimateDelta": -2
+          },
+          "setsFlags": [
+            "arc_emerging_logistics_2000_active"
+          ],
+          "nextEventId": "arc_emerging_logistics_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_emerging_logistics_2000_2",
+      "title": "Crisis externa y prueba de fuego",
+      "description": "Un cambio brusco en los mercados globales presiona la moneda y la confianza inversora. El país debe reaccionar con sus reformas pendientes.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_emerging_logistics_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_emerging_logistics_2000_done"
+      ],
+      "chainId": "arc_emerging_logistics_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "investment_grade_push",
+          "label": "Cumplir agenda de grado de inversión",
+          "description": "Se ajustan las cuentas y se garantiza la autonomía del banco central.",
+          "tradeoffSummary": "Atrae capitales y baja el riesgo país con costo político y fiscal.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "bondYieldShock": -0.01,
+            "fiscalBalanceBillionsUsd": 1.2,
+            "governmentApprovalDelta": -1
+          },
+          "nextEventId": "arc_emerging_logistics_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "agricultural_credit",
+          "label": "Crédito al agro y la industria",
+          "description": "Se ofrecen líneas subsidiadas para mantener la producción y el empleo.",
+          "tradeoffSummary": "Sostiene el crecimiento y la estabilidad con mayor gasto y riesgo fiscal.",
+          "effects": {
+            "gdpGrowthShock": 0.003,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.5,
+            "inflationShock": 0.002
+          },
+          "nextEventId": "arc_emerging_logistics_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "social_safety_net",
+          "label": "Ampliar la red de protección social",
+          "description": "Se lanzan transferencias condicionadas para los más vulnerables.",
+          "tradeoffSummary": "Reduce pobreza y tensión social con costo fiscal permanente.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.3
+          },
+          "setsFlags": [
+            "arc_emerging_logistics_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_emerging_logistics_2000_3",
+      "title": "¿Potencia emergente consolidada?",
+      "description": "El país elige entre profundizar su inserción global o privilegiar el mercado interno y la industria nacional.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_emerging_logistics_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_emerging_logistics_2000_done"
+      ],
+      "chainId": "arc_emerging_logistics_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "global_player",
+          "label": "Consolidarse como potencia agroexportadora",
+          "description": "Se firman acuerdos comerciales y se moderniza el campo con tecnología.",
+          "tradeoffSummary": "Acelera exportaciones y crecimiento con apertura y ajuste sectorial.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.004,
+            "transportInfraDelta": 2
+          },
+          "grantsModifier": {
+            "id": "arc_logistics_global_player",
+            "name": "Potencia agroexportadora",
+            "description": "Las cadenas globales de valor aterrizan en el país.",
+            "severity": 0.45,
+            "effects": {
+              "gdpGrowthAnnual": 0.002,
+              "investmentClimate": 2
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_emerging_logistics_2000_resolved"
+          ]
+        },
+        {
+          "id": "internal_market",
+          "label": "Priorizar el mercado interno",
+          "description": "Se protegen sectores locales y se estimula el consumo de producción nacional.",
+          "tradeoffSummary": "Fortalece la industria local con mayor estabilidad social y menor apertura.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "governmentApprovalDelta": 2,
+            "unemploymentDelta": -0.003,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "arc_emerging_logistics_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_nafta_nearshoring_2000_1",
+      "title": "Integración norteamericana y alternancia",
+      "description": "El país estrena una transición democrática histórica y depende del comercio con su socio del norte. La manufactura exportadora crece sobre una base laboral informal.",
+      "category": "trade",
+      "triggerConditions": [
+        {
+          "metric": "industryShare",
+          "operator": ">=",
+          "threshold": 0.25,
+          "label": "La manufactura de exportación es clave"
+        },
+        {
+          "metric": "informalityRate",
+          "operator": ">=",
+          "threshold": 0.45,
+          "label": "La informalidad laboral limita los salarios y la recaudación"
+        },
+        {
+          "metric": "agricultureShare",
+          "operator": "<=",
+          "threshold": 0.04,
+          "label": "La estructura productiva está orientada a manufactura y servicios"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_nafta_nearshoring_2000_done",
+        "arc_nafta_nearshoring_2000_resolved"
+      ],
+      "chainId": "arc_nafta_nearshoring_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "deepen_integration",
+          "label": "Profundizar la integración comercial",
+          "description": "Se amplían corredores transfronterizos y se armonizan normas aduaneras.",
+          "tradeoffSummary": "Atrae inversión y exportaciones con mayor dependencia del socio externo.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "transportInfraDelta": 2,
+            "gdpGrowthShock": 0.003
+          },
+          "setsFlags": [
+            "arc_nafta_nearshoring_2000_active"
+          ],
+          "nextEventId": "arc_nafta_nearshoring_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "domestic_rule_of_law",
+          "label": "Reforma de Estado y justicia",
+          "description": "Se combate la corrupción y se fortalece el imperio de la ley.",
+          "tradeoffSummary": "Mejora la confianza inversora y la seguridad con proceso político exigente.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "securityIndexDelta": 2,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "arc_nafta_nearshoring_2000_active"
+          ],
+          "nextEventId": "arc_nafta_nearshoring_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "regional_development",
+          "label": "Desarrollo del sur",
+          "description": "Se invierte en infraestructura y programas sociales en las regiones más pobres.",
+          "tradeoffSummary": "Reduce la migración y la desigualdad con gasto fiscal significativo.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "transportInfraDelta": 1,
+            "fiscalBalanceBillionsUsd": -1.5
+          },
+          "setsFlags": [
+            "arc_nafta_nearshoring_2000_active"
+          ],
+          "nextEventId": "arc_nafta_nearshoring_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_nafta_nearshoring_2000_2",
+      "title": "Seguridad regional y manufactura",
+      "description": "La violencia urbana y el crimen organizado encarecen la operación de las fábricas. El país debe decidir cómo responder.",
+      "category": "trade",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_nafta_nearshoring_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_nafta_nearshoring_2000_done"
+      ],
+      "chainId": "arc_nafta_nearshoring_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "security_force_reform",
+          "label": "Reformar las fuerzas de seguridad",
+          "description": "Se profesionalizan las policías y se coordinan operaciones con los estados.",
+          "tradeoffSummary": "Recupera confianza y seguridad con inversión fiscal moderada.",
+          "effects": {
+            "securityIndexDelta": 3,
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "nextEventId": "arc_nafta_nearshoring_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "export_manufacturing_hub",
+          "label": "Polos de manufactura avanzada",
+          "description": "Se incentivan parques industriales con energía y logística modernas.",
+          "tradeoffSummary": "Impulsa el nearshoring y la inversión, con alto gasto en infraestructura.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "energyInfraDelta": 2,
+            "investmentClimateDelta": 3,
+            "fiscalBalanceBillionsUsd": -1.6
+          },
+          "nextEventId": "arc_nafta_nearshoring_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "contain_crime",
+          "label": "Respuesta punitiva",
+          "description": "Se despliega el ejército en zonas urbanas conflictivas.",
+          "tradeoffSummary": "Reduce delitos de forma inmediata, pero erosiona derechos y estabilidad.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "arc_nafta_nearshoring_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_nafta_nearshoring_2000_3",
+      "title": "El momento del nearshoring",
+      "description": "Las cadenas globales buscan acercarse a su principal mercado. El país decide cómo aprovechar la oportunidad.",
+      "category": "trade",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_nafta_nearshoring_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_nafta_nearshoring_2000_done"
+      ],
+      "chainId": "arc_nafta_nearshoring_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "nearshoring_embrace",
+          "label": "Capturar la ola del nearshoring",
+          "description": "Se ofrecen incentivos fiscales y certeza regulatoria a inversores extranjeros.",
+          "tradeoffSummary": "Multiplica la inversión y las exportaciones con menor recaudación inicial.",
+          "effects": {
+            "investmentClimateDelta": 4,
+            "gdpGrowthShock": 0.004,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "grantsModifier": {
+            "id": "arc_nafta_nearshoring_boom",
+            "name": "Destino de nearshoring",
+            "description": "La manufactura exportadora se convierte en motor estructural.",
+            "severity": 0.5,
+            "effects": {
+              "gdpGrowthAnnual": 0.002,
+              "investmentClimate": 2.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_nafta_nearshoring_2000_resolved"
+          ]
+        },
+        {
+          "id": "inclusive_growth",
+          "label": "Crecimiento con inclusión",
+          "description": "Se condiciona el apoyo a la creación de empleo formal en regiones rezagadas.",
+          "tradeoffSummary": "Reduce informalidad y desigualdad con un crecimiento algo menor.",
+          "effects": {
+            "unemploymentDelta": -0.005,
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "arc_nafta_nearshoring_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_euro_construction_2000_1",
+      "title": "Consolidación en el euro y empleo estructural",
+      "description": "El país adopta la moneda única con desempleo elevado y un motor de crecimiento apoyado en construcción y turismo. Bruselas vigila la sostenibilidad de las cuentas.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "unemploymentRate",
+          "operator": ">=",
+          "threshold": 0.12,
+          "label": "El desempleo estructural sigue muy alto"
+        },
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.62,
+          "label": "Los servicios dominan la actividad"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": ">=",
+          "threshold": 0.02,
+          "label": "La inflación puede alejar al país de los socios del euro"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_euro_construction_2000_done",
+        "arc_euro_construction_2000_resolved"
+      ],
+      "chainId": "arc_euro_construction_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "labor_reform",
+          "label": "Reforma laboral equilibrada",
+          "description": "Se flexibiliza la contratación temporal y se refuerza la formación.",
+          "tradeoffSummary": "Baja el desempleo y atrae inversión, con tensión sindical.",
+          "effects": {
+            "unemploymentDelta": -0.01,
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "arc_euro_construction_2000_active"
+          ],
+          "nextEventId": "arc_euro_construction_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "euro_fiscal_discipline",
+          "label": "Disciplina fiscal para el euro",
+          "description": "Se recorta el déficit para cumplir el pacto de estabilidad.",
+          "tradeoffSummary": "Da credibilidad y baja la prima de riesgo, con menor impulso económico.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1.8,
+            "bondYieldShock": -0.004,
+            "governmentApprovalDelta": -2
+          },
+          "setsFlags": [
+            "arc_euro_construction_2000_active"
+          ],
+          "nextEventId": "arc_euro_construction_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "construction_model",
+          "label": "Impulsar construcción y turismo",
+          "description": "Se mantienen incentivos a la vivienda y a la actividad turística.",
+          "tradeoffSummary": "Crea empleo rápido y recauda impuestos, pero agrava desequilibrios",
+          "effects": {
+            "gdpGrowthShock": 0.004,
+            "unemploymentDelta": -0.006,
+            "fiscalBalanceBillionsUsd": 0.8,
+            "inflationShock": 0.003
+          },
+          "setsFlags": [
+            "arc_euro_construction_2000_active"
+          ],
+          "nextEventId": "arc_euro_construction_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_euro_construction_2000_2",
+      "title": "Vivienda, infraestructura y cohesión europea",
+      "description": "Los fondos europeos permiten modernizar transportes y energía, pero la burbuja inmobiliaria empieza a encarecer la vida en las grandes ciudades.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_euro_construction_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_euro_construction_2000_done"
+      ],
+      "chainId": "arc_euro_construction_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "eu_funds_infrastructure",
+          "label": "Invertir los fondos europeos",
+          "description": "Se priorizan ferrocarriles, energía y conectividad digital.",
+          "tradeoffSummary": "Mejora la competitividad a largo plazo con aprovechamiento de fondos externos.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "energyInfraDelta": 2,
+            "telecomInfraDelta": 2,
+            "investmentClimateDelta": 2
+          },
+          "nextEventId": "arc_euro_construction_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "housing_regulation",
+          "label": "Regular el mercado de vivienda",
+          "description": "Se limitan los alquileres especulativos y se promueve vivienda pública.",
+          "tradeoffSummary": "Frena la burbuja y protege a los hogares con menor dinamismo constructivo.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": -1,
+            "gdpGrowthShock": -0.002
+          },
+          "nextEventId": "arc_euro_construction_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "tourism_quality",
+          "label": "Turismo de calidad",
+          "description": "Se desincentiva la masificación y se premia la oferta cultural y sostenible.",
+          "tradeoffSummary": "Protege el atractivo del sector y la estabilidad con ingresos algo menores.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": 0.5
+          },
+          "setsFlags": [
+            "arc_euro_construction_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_euro_construction_2000_3",
+      "title": "Los frutos del euro",
+      "description": "El país puede consolidar un modelo de alta productividad o quedarse expuesto a la volatilidad de la construcción.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_euro_construction_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_euro_construction_2000_done"
+      ],
+      "chainId": "arc_euro_construction_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "productivity_upgrade",
+          "label": "Saltar a sectores de alto valor",
+          "description": "Se incentivan tecnología, energías renovables e industria avanzada.",
+          "tradeoffSummary": "Diversifica el modelo y mejora la productividad con inversión sostenida.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "telecomInfraDelta": 2,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1.2
+          },
+          "grantsModifier": {
+            "id": "arc_euro_productivity",
+            "name": "Modelo de alta productividad",
+            "description": "El crecimiento depende menos de la construcción y el turismo.",
+            "severity": 0.4,
+            "effects": {
+              "gdpGrowthAnnual": 0.0015,
+              "investmentClimate": 2
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_euro_construction_2000_resolved"
+          ]
+        },
+        {
+          "id": "welfare_state_consolidation",
+          "label": "Consolidar el estado del bienestar",
+          "description": "Se refuerzan pensiones, sanidad y educación con los ingresos del crecimiento.",
+          "tradeoffSummary": "Mejora cohesion y aprobación con mayor gasto estructural.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 3,
+            "fiscalBalanceBillionsUsd": -1.4
+          },
+          "setsFlags": [
+            "arc_euro_construction_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_services_cohesion_2000_1",
+      "title": "Economía de servicios y cohesión regional",
+      "description": "La City concentra la actividad financiera mientras las antiguas regiones industriales y mineras quedan rezagadas. El Gobierno debe equilibrar dinamismo y cohesión.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.7,
+          "label": "Los servicios financieros y profesionales dominan la economía"
+        },
+        {
+          "metric": "industryShare",
+          "operator": "<=",
+          "threshold": 0.24,
+          "label": "La industria ha perdido peso relativo"
+        },
+        {
+          "metric": "technologyShare",
+          "operator": "<=",
+          "threshold": 0.03,
+          "label": "La inversión tecnológica aún es moderada"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_services_cohesion_2000_done",
+        "arc_services_cohesion_2000_resolved"
+      ],
+      "chainId": "arc_services_cohesion_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "northern_reinvention",
+          "label": "Reconversión de las regiones industriales",
+          "description": "Se financian polos tecnológicos y centros de formación en Midlands y el norte.",
+          "tradeoffSummary": "Reduce desigualdades y estimula inversión con gasto fiscal sostenido.",
+          "effects": {
+            "transportInfraDelta": 2,
+            "telecomInfraDelta": 2,
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.3
+          },
+          "setsFlags": [
+            "arc_services_cohesion_2000_active"
+          ],
+          "nextEventId": "arc_services_cohesion_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "financial_liberalization",
+          "label": "Profundizar la liberalización financiera",
+          "description": "Se mantienen bajas regulaciones para atraer más bancos y fondos internacionales.",
+          "tradeoffSummary": "Atrae capital y eleva ingresos, pero concentra aún más la actividad en Londres.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "socialStabilityDelta": -1,
+            "fiscalBalanceBillionsUsd": 1
+          },
+          "setsFlags": [
+            "arc_services_cohesion_2000_active"
+          ],
+          "nextEventId": "arc_services_cohesion_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "public_health_recovery",
+          "label": "Reforzar sanidad y servicios públicos",
+          "description": "Se aumenta el gasto en hospitales, escuelas y transporte local.",
+          "tradeoffSummary": "Mejora bienestar y aprobación con mayor presión fiscal.",
+          "effects": {
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.8
+          },
+          "setsFlags": [
+            "arc_services_cohesion_2000_active"
+          ],
+          "nextEventId": "arc_services_cohesion_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_services_cohesion_2000_2",
+      "title": "Regiones olvidadas y servicios públicos",
+      "description": "La desigualdad territorial y la presión migratoria crecen. El país debate cómo financiar la descentralización sin romper su modelo económico.",
+      "category": "social",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_services_cohesion_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_services_cohesion_2000_done"
+      ],
+      "chainId": "arc_services_cohesion_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "devolution_deal",
+          "label": "Nuevo acuerdo de descentralización",
+          "description": "Se transfieren recursos y competencias a las naciones y regiones.",
+          "tradeoffSummary": "Apacigua tensiones territoriales con mayor complejidad fiscal.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.9
+          },
+          "nextEventId": "arc_services_cohesion_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "infrastructure_north",
+          "label": "Invertir en transporte del norte",
+          "description": "Se conectan ciudades medias con corredores ferroviarios modernos.",
+          "tradeoffSummary": "Mejora productividad regional y conectividad con inversión acotada.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.1
+          },
+          "nextEventId": "arc_services_cohesion_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "centralize_finance",
+          "label": "Concentrar incentivos en Londres",
+          "description": "Se prioriza la competitividad global del centro financiero.",
+          "tradeoffSummary": "Refuerza el crecimiento metropolitano a costa de la cohesión.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002,
+            "socialStabilityDelta": -2
+          },
+          "setsFlags": [
+            "arc_services_cohesion_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_services_cohesion_2000_3",
+      "title": "Un reino más cohesionado",
+      "description": "El país define su modelo de futuro: liderazgo global en servicios o un desarrollo territorial más equilibrado.",
+      "category": "social",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_services_cohesion_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_services_cohesion_2000_done"
+      ],
+      "chainId": "arc_services_cohesion_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "regional_innovation",
+          "label": "Ecosistemas de innovación regional",
+          "description": "Se reparten fondos de I+D entre universidades de todo el territorio.",
+          "tradeoffSummary": "Diversifica la economía y frena la brecha regional con coste fiscal moderado.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "telecomInfraDelta": 2,
+            "gdpGrowthShock": 0.002,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "grantsModifier": {
+            "id": "arc_services_cohesion_hub",
+            "name": "Reino cohesivo e innovador",
+            "description": "Los polos regionales emergen junto al centro financiero.",
+            "severity": 0.4,
+            "effects": {
+              "investmentClimate": 2,
+              "gdpGrowthAnnual": 0.0015
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_services_cohesion_2000_resolved"
+          ]
+        },
+        {
+          "id": "fiscal_stability",
+          "label": "Consolidación fiscal",
+          "description": "Se equilibran las cuentas con eficiencia en el gasto público.",
+          "tradeoffSummary": "Baja la deuda y da certidumbre a los mercados con menor gasto social.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1.6,
+            "bondYieldShock": -0.003,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "arc_services_cohesion_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_lost_decade_2000_1",
+      "title": "Salida de la Década Perdida y deflación",
+      "description": "Tras una década de crecimiento débil y precios en descenso, la deuda pública supera con holgura el PIB y la población envejece. El país busca romper la espiral deflacionaria.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": "<=",
+          "threshold": 0.005,
+          "label": "La inflación está en terreno deflacionario o casi nulo"
+        },
+        {
+          "metric": "debtToGdpRatio",
+          "operator": ">=",
+          "threshold": 1.15,
+          "label": "La deuda pública supera el 115 % del PIB"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_lost_decade_2000_done",
+        "arc_lost_decade_2000_resolved"
+      ],
+      "chainId": "arc_lost_decade_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "aggressive_monetary_easing",
+          "label": "Flexibilización monetaria agresiva",
+          "description": "El banco central inyecta liquidez y compra bonos para reflacionar la economía.",
+          "tradeoffSummary": "Estimula precios y actividad, pero debilita la moneda y la confianza fiscal.",
+          "effects": {
+            "inflationShock": 0.004,
+            "gdpGrowthShock": 0.002,
+            "exchangeRateShock": 4,
+            "bondYieldShock": 0.003
+          },
+          "setsFlags": [
+            "arc_lost_decade_2000_active"
+          ],
+          "nextEventId": "arc_lost_decade_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "fiscal_stimulus",
+          "label": "Estímulo fiscal en infraestructura",
+          "description": "Se lanza un plan de obra pública para dinamizar la demanda interna.",
+          "tradeoffSummary": "Crece la actividad y la infraestructura a costa de más deuda.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2.5,
+            "debtBillionsUsd": 2.5,
+            "transportInfraDelta": 3,
+            "gdpGrowthShock": 0.003
+          },
+          "setsFlags": [
+            "arc_lost_decade_2000_active"
+          ],
+          "nextEventId": "arc_lost_decade_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "structural_reform",
+          "label": "Reforma estructural del mercado laboral",
+          "description": "Se flexibiliza el empleo vitalicio y se incentiva la participación laboral femenina.",
+          "tradeoffSummary": "Eleva la productividad y el consumo con conflicto social y político.",
+          "effects": {
+            "unemploymentDelta": -0.004,
+            "gdpGrowthShock": 0.002,
+            "socialStabilityDelta": -1,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": [
+            "arc_lost_decade_2000_active"
+          ],
+          "nextEventId": "arc_lost_decade_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_lost_decade_2000_2",
+      "title": "Reestructuración bancaria y envejecimiento",
+      "description": "Los bancos acumulan préstamos incobrables y la población activa se reduce. El Gobierno debe decidir si limpia el sistema financiero y cómo afrontar las pensiones.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_lost_decade_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_lost_decade_2000_done"
+      ],
+      "chainId": "arc_lost_decade_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "bank_cleanup",
+          "label": "Sanear los bancos con dinero público",
+          "description": "Se inyecta capital y se separan los activos tóxicos para reactivar el crédito.",
+          "tradeoffSummary": "Restaura el flujo crediticio con un costo fiscal inmediato visible.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002
+          },
+          "nextEventId": "arc_lost_decade_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "pension_reform",
+          "label": "Reforma gradual de pensiones",
+          "description": "Se ajusta la edad de jubilación y se incentiva el ahorro privado.",
+          "tradeoffSummary": "Alivia la deuda futura con descontento social y electoral.",
+          "effects": {
+            "debtBillionsUsd": -2,
+            "fiscalBalanceBillionsUsd": 1,
+            "socialStabilityDelta": -2,
+            "governmentApprovalDelta": -2
+          },
+          "nextEventId": "arc_lost_decade_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "robot_and_ai_investment",
+          "label": "Inversión en robótica y automatización",
+          "description": "Se impulsa la tecnología para compensar la caída de la fuerza laboral.",
+          "tradeoffSummary": "Mejora la productividad con una apuesta tecnológica de largo plazo.",
+          "effects": {
+            "telecomInfraDelta": 3,
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "arc_lost_decade_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_lost_decade_2000_3",
+      "title": "¿Fin de la deflación?",
+      "description": "El país elige entre consolidar la recuperación de precios y crecimiento o recaer en la austeridad y la deflación.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_lost_decade_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_lost_decade_2000_done"
+      ],
+      "chainId": "arc_lost_decade_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "reflation_success",
+          "label": "Consolidar la salida deflacionaria",
+          "description": "Se repiten estímulos selectivos y se protege la banca reformada.",
+          "tradeoffSummary": "Devuelve la confianza y el crecimiento, a costa de mantener deuda elevada.",
+          "effects": {
+            "inflationShock": 0.003,
+            "gdpGrowthShock": 0.003,
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 2
+          },
+          "grantsModifier": {
+            "id": "arc_lost_decade_reflation",
+            "name": "Salida de la deflación",
+            "description": "La economía recupera impulso tras años de estancamiento.",
+            "severity": 0.4,
+            "effects": {
+              "gdpGrowthAnnual": 0.0015,
+              "stability": 1.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_lost_decade_2000_resolved"
+          ]
+        },
+        {
+          "id": "fiscal_austerity",
+          "label": "Austeridad para reducir deuda",
+          "description": "Se contiene el gasto para bajar la deuda antes de que suban las tasas globales.",
+          "tradeoffSummary": "Mejora las finanzas públicas a costa de enfriar más la economía.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "debtBillionsUsd": -1,
+            "gdpGrowthShock": -0.003,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "arc_lost_decade_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_post_soviet_rebuild_2000_1",
+      "title": "Reconstrucción estatal post-1998",
+      "description": "Tras la crisis financiera de 1998, la inflación es alta, el Estado está debilitado y la infraestructura envejece. El nuevo liderazgo busca recuperar autoridad y estabilidad.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "oilMiningShare",
+          "operator": ">=",
+          "threshold": 0.12,
+          "label": "La renta de hidrocarburos sostiene las finanzas"
+        },
+        {
+          "metric": "inflationRate",
+          "operator": ">=",
+          "threshold": 0.15,
+          "label": "La inflación sigue desbordada tras la crisis"
+        }
+      ],
+      "weeklyProbability": 0.006,
+      "cooldownWeeks": 36,
+      "forbidsFlags": [
+        "arc_post_soviet_rebuild_2000_done",
+        "arc_post_soviet_rebuild_2000_resolved"
+      ],
+      "chainId": "arc_post_soviet_rebuild_2000",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "vertical_power",
+          "label": "Consolidar el poder central",
+          "description": "Se recentralizan competencias y se somete a las élites regionales al Ejecutivo.",
+          "tradeoffSummary": "Restablece el orden estatal rápido, pero concentra poder y limita contrapesos.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "governmentApprovalDelta": 3,
+            "investmentClimateDelta": -2,
+            "securityIndexDelta": 2
+          },
+          "setsFlags": [
+            "arc_post_soviet_rebuild_2000_active"
+          ],
+          "nextEventId": "arc_post_soviet_rebuild_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "stabilization_program",
+          "label": "Programa de estabilización monetaria",
+          "description": "Se aplica una disciplina fiscal y un ancla cambiaria para derrotar la inflación.",
+          "tradeoffSummary": "Controla precios y reservas, con ajuste social y político.",
+          "effects": {
+            "inflationShock": -0.06,
+            "fiscalBalanceBillionsUsd": 1.5,
+            "reservesBillionsUsd": 2,
+            "governmentApprovalDelta": -2
+          },
+          "setsFlags": [
+            "arc_post_soviet_rebuild_2000_active"
+          ],
+          "nextEventId": "arc_post_soviet_rebuild_2000_2",
+          "chainDelayWeeks": 12
+        },
+        {
+          "id": "oligarch_pact",
+          "label": "Pacto con los grandes grupos económicos",
+          "description": "Se intercambian concesiones y estabilidad a cambio de apoyo político y financiero.",
+          "tradeoffSummary": "Asegura inversión y calma sociopolítica, con corrupción y captura del Estado.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": 0.8,
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "arc_post_soviet_rebuild_2000_active"
+          ],
+          "nextEventId": "arc_post_soviet_rebuild_2000_2",
+          "chainDelayWeeks": 12
+        }
+      ]
+    },
+    {
+      "id": "arc_post_soviet_rebuild_2000_2",
+      "title": "Modernizar la infraestructura heredada",
+      "description": "Carreteras, energía y telecomunicaciones muestran décadas de abandono. El país decide entre inversión estatal directa o apertura al capital privado.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_post_soviet_rebuild_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_post_soviet_rebuild_2000_done"
+      ],
+      "chainId": "arc_post_soviet_rebuild_2000",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "state_investment",
+          "label": "Plan estatal de infraestructura",
+          "description": "Se financian carreteras, redes eléctricas y oleoductos con presupuesto público.",
+          "tradeoffSummary": "Mejora la infraestructura y crea empleo con alto gasto fiscal.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "energyInfraDelta": 3,
+            "fiscalBalanceBillionsUsd": -2,
+            "governmentApprovalDelta": 2
+          },
+          "nextEventId": "arc_post_soviet_rebuild_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "public_private_partnerships",
+          "label": "Concesiones y capital privado",
+          "description": "Se abren carreteras y servicios públicos a inversores nacionales y extranjeros.",
+          "tradeoffSummary": "Atrae inversión y moderniza sin endeudar al Estado, con riesgos de monopolio.",
+          "effects": {
+            "transportInfraDelta": 2,
+            "investmentClimateDelta": 3,
+            "fiscalBalanceBillionsUsd": 0.6
+          },
+          "nextEventId": "arc_post_soviet_rebuild_2000_3",
+          "chainDelayWeeks": 8
+        },
+        {
+          "id": "energy_exports",
+          "label": "Priorizar exportaciones energéticas",
+          "description": "Se concentran recursos en oleoductos y puertos para vender hidrocarburos.",
+          "tradeoffSummary": "Aumenta divisas y reservas, pero descuida el desarrollo interno.",
+          "effects": {
+            "reservesBillionsUsd": 4,
+            "fiscalBalanceBillionsUsd": 2,
+            "energyInfraDelta": 2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "arc_post_soviet_rebuild_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arc_post_soviet_rebuild_2000_3",
+      "title": "¿Rusia moderna o autoritaria?",
+      "description": "La reconstrucción toma forma. El país elige entre profundizar la apertura institucional o consolidar un capitalismo de Estado.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "arc_post_soviet_rebuild_2000_active"
+      ],
+      "forbidsFlags": [
+        "arc_post_soviet_rebuild_2000_done"
+      ],
+      "chainId": "arc_post_soviet_rebuild_2000",
+      "chainStep": 3,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "authoritarian_state_capitalism",
+          "label": "Capitalismo de Estado vertical",
+          "description": "Se fortalece el control estatal de sectores estratégicos y la estabilidad política.",
+          "tradeoffSummary": "Orden y renta petrolera garantizados, con innovación y confianza externa limitadas.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "reservesBillionsUsd": 2,
+            "securityIndexDelta": 2,
+            "investmentClimateDelta": -3,
+            "governmentApprovalDelta": 2
+          },
+          "grantsModifier": {
+            "id": "arc_soviet_state_capitalism",
+            "name": "Capitalismo de Estado",
+            "description": "El Estado controla los sectores clave y la estabilidad política.",
+            "severity": 0.5,
+            "effects": {
+              "stability": 2,
+              "investmentClimate": -1.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "arc_post_soviet_rebuild_2000_resolved"
+          ]
+        },
+        {
+          "id": "modernization_path",
+          "label": "Modernización institucional",
+          "description": "Se combate la corrupción, se protege la propiedad y se abre la economía.",
+          "tradeoffSummary": "Mejora la inversión y la productividad futura con mayor conflicto político interno.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "socialStabilityDelta": -1,
+            "gdpGrowthShock": 0.003,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "arc_post_soviet_rebuild_2000_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_megaproject_overcost_1",
+      "title": "Sobrecostos en la obra estratégica",
+      "description": "Los informes de obra revelan desvíos de presupuesto en un megaproyecto clave. Contratistas y oposición exigen explicaciones antes de que el sobrecosto se desborde.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "infrastructureAverage",
+          "operator": "<=",
+          "threshold": 70,
+          "label": "Las obras estratégicas tienen margen de sobrecosto"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": "<=",
+          "threshold": -0.02,
+          "label": "El espacio fiscal para absorber desvíos es limitado"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_megaproject_overcost_done",
+        "sys_megaproject_overcost_resolved"
+      ],
+      "chainId": "sys_megaproject_overcost",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "audit_contracts",
+          "label": "Auditar los contratos",
+          "description": "Se revisan cláusulas y pagos y se renegocian plazos con los contratistas.",
+          "tradeoffSummary": "Contiene el sobrecosto y mejora la transparencia, aunque retrasa la obra.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -0.8,
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_overcost_active"
+          ],
+          "nextEventId": "sys_megaproject_overcost_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "inject_emergency_funds",
+          "label": "Inyectar fondos de emergencia",
+          "description": "Se amplía el presupuesto para no detener la construcción.",
+          "tradeoffSummary": "Mantiene el cronograma a costa de más deuda y riesgo de repetición.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "debtBillionsUsd": 2,
+            "transportInfraDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_overcost_active"
+          ],
+          "nextEventId": "sys_megaproject_overcost_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "renegotiate_penalties",
+          "label": "Aplicar penalidades al contratista",
+          "description": "Se exigen cláusulas penales y garantías adicionales.",
+          "tradeoffSummary": "Recupera parte del costo, pero tensa la relación con la constructora.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 0.8,
+            "investmentClimateDelta": -1,
+            "transportInfraDelta": -1
+          },
+          "setsFlags": [
+            "sys_megaproject_overcost_active"
+          ],
+          "nextEventId": "sys_megaproject_overcost_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_megaproject_overcost_2",
+      "title": "Desenlace del sobrecosto",
+      "description": "La auditoría o el rescate definen el futuro de la obra y la credibilidad del ejecutivo ante los inversores.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_megaproject_overcost_active"
+      ],
+      "forbidsFlags": [
+        "sys_megaproject_overcost_done"
+      ],
+      "chainId": "sys_megaproject_overcost",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "restructure_project",
+          "label": "Reestructurar y transparentar",
+          "description": "Se reformula el proyecto con metas públicas y control de costos.",
+          "tradeoffSummary": "Recupera confianza y evita nuevos desvíos, aunque retrasa la inauguración.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          },
+          "temporaryModifiers": [
+            {
+              "id": "sys_overcost_oversight",
+              "name": "Vigilancia de obra",
+              "description": "La comisión de seguimiento audita cada certificado de obra.",
+              "durationWeeks": 16,
+              "effects": {
+                "stability": 0.5,
+                "investmentClimate": 1
+              }
+            }
+          ],
+          "setsFlags": [
+            "sys_megaproject_overcost_resolved"
+          ]
+        },
+        {
+          "id": "absorb_cost",
+          "label": "Asumir el costo y continuar",
+          "description": "El Estado cubre el desvío y la obra sigue su curso.",
+          "tradeoffSummary": "Salva el calendario con mayor déficit y desgaste político.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2.5,
+            "debtBillionsUsd": 2.5,
+            "governmentApprovalDelta": -2
+          },
+          "setsFlags": [
+            "sys_megaproject_overcost_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_megaproject_sabotage_1",
+      "title": "Sabotaje en zona de obra",
+      "description": "Un acto de sabotaje daña maquinaria y corta el suministro en un proyecto en zona inestable. El clima social y la seguridad regional están en juego.",
+      "category": "security",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 58,
+          "label": "La tensión social facilita acciones de sabotaje"
+        },
+        {
+          "metric": "transport",
+          "operator": ">=",
+          "threshold": 30,
+          "label": "Existe infraestructura de obra vulnerable"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_megaproject_sabotage_done",
+        "sys_megaproject_sabotage_resolved"
+      ],
+      "chainId": "sys_megaproject_sabotage",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "deploy_security",
+          "label": "Desplegar seguridad en la obra",
+          "description": "Se refuerzan guardias y controles de acceso alrededor del proyecto.",
+          "tradeoffSummary": "Reduce el riesgo de nuevos ataques con coste fiscal y militar.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_sabotage_active"
+          ],
+          "nextEventId": "sys_megaproject_sabotage_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "dialogue_community",
+          "label": "Diálogo con la comunidad local",
+          "description": "Se abren mesas de negociación con líderes locales y se ofrecen contrapartidas sociales.",
+          "tradeoffSummary": "Ataca la raíz del conflicto con concesiones y tiempo.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "governmentApprovalDelta": 1,
+            "transportInfraDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_sabotage_active"
+          ],
+          "nextEventId": "sys_megaproject_sabotage_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "pause_works",
+          "label": "Paralizar la obra temporalmente",
+          "description": "Se suspenden los trabajos hasta que la zona esté controlada.",
+          "tradeoffSummary": "Evita más pérdidas humanas y materiales, pero retrasa el proyecto.",
+          "effects": {
+            "transportInfraDelta": -1,
+            "investmentClimateDelta": -1,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_sabotage_active"
+          ],
+          "nextEventId": "sys_megaproject_sabotage_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_megaproject_sabotage_2",
+      "title": "Investigación y respuesta al sabotaje",
+      "description": "Las autoridades deben cerrar la investigación y decidir cómo retomar la obra sin repetir el incidente.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_megaproject_sabotage_active"
+      ],
+      "forbidsFlags": [
+        "sys_megaproject_sabotage_done"
+      ],
+      "chainId": "sys_megaproject_sabotage",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "resume_with_guarantees",
+          "label": "Retomar con garantías",
+          "description": "Se reinicia la obra con seguridad reforzada y compensaciones locales.",
+          "tradeoffSummary": "Recupera el avance del proyecto con mayor gasto y tensiones.",
+          "effects": {
+            "transportInfraDelta": 1,
+            "fiscalBalanceBillionsUsd": -1,
+            "securityIndexDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_sabotage_resolved"
+          ]
+        },
+        {
+          "id": "relocate_project",
+          "label": "Reubicar el proyecto",
+          "description": "Se traslada la inversión a una región más segura.",
+          "tradeoffSummary": "Protege los activos y la inversión, pero castiga a la región afectada.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": -2,
+            "socialStabilityDelta": -2,
+            "transportInfraDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_sabotage_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_megaproject_consultation_1",
+      "title": "Consulta comunitaria y licencias",
+      "description": "Comunidades locales y grupos ambientales cuestionan las licencias de un gran proyecto. La consulta previa puede convertirse en un cuello de botella.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 68,
+          "label": "La legitimidad social del proyecto no está asegurada"
+        },
+        {
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 30,
+          "label": "Hay margen para gestionar la crisis de licencias"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_megaproject_consultation_done",
+        "sys_megaproject_consultation_resolved"
+      ],
+      "chainId": "sys_megaproject_consultation",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "full_consultation",
+          "label": "Consulta pública vinculante",
+          "description": "Se convoca un proceso participativo con expertos y organizaciones locales.",
+          "tradeoffSummary": "Da legitimidad y evita conflictos con tiempo y coste de transacción.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.6
+          },
+          "setsFlags": [
+            "sys_megaproject_consultation_active"
+          ],
+          "nextEventId": "sys_megaproject_consultation_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "fast_track_license",
+          "label": "Acelerar la licencia por decreto",
+          "description": "Se aprueba el permiso por vía administrativa rápida y se reprimen bloqueos.",
+          "tradeoffSummary": "Acelera la obra con rechazo social y riesgo de litigios.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": -3,
+            "securityIndexDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_consultation_active"
+          ],
+          "nextEventId": "sys_megaproject_consultation_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "compensation_package",
+          "label": "Paquete de compensaciones locales",
+          "description": "Se ofrecen empleos, escuelas y obras complementarias a la comunidad.",
+          "tradeoffSummary": "Compra apoyo social con gasto y menor margen de rentabilidad.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_consultation_active"
+          ],
+          "nextEventId": "sys_megaproject_consultation_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_megaproject_consultation_2",
+      "title": "Licencias aprobadas o proyecto en suspenso",
+      "description": "El proceso de consulta llega a su fin y define el futuro de la inversión y la confianza de las comunidades.",
+      "category": "social",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_megaproject_consultation_active"
+      ],
+      "forbidsFlags": [
+        "sys_megaproject_consultation_done"
+      ],
+      "chainId": "sys_megaproject_consultation",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "license_granted",
+          "label": "Licencia social y ambiental concedida",
+          "description": "El proyecto arranca con condiciones ambientales y monitoreo comunitario.",
+          "tradeoffSummary": "Desbloquea la inversión con transparencia y obligaciones de largo plazo.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.4
+          },
+          "setsFlags": [
+            "sys_megaproject_consultation_resolved"
+          ]
+        },
+        {
+          "id": "project_cancelled",
+          "label": "Cancelar el proyecto",
+          "description": "Se retira la inversión ante la imposibilidad de lograr consenso.",
+          "tradeoffSummary": "Evita el conflicto social con pérdida de inversión y desarrollo.",
+          "effects": {
+            "investmentClimateDelta": -2,
+            "gdpGrowthShock": -0.002,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "sys_megaproject_consultation_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_minister_corruption_1",
+      "title": "Escándalo de corrupción ministerial",
+      "description": "La prensa revela contratos irregulares y sobresueldos en una cartera del gabinete. La oposición exige responsabilidades y la opinión pública está indignada.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "governmentApproval",
+          "operator": "<=",
+          "threshold": 65,
+          "label": "La aprobación sensible no tolera un nuevo escándalo"
+        },
+        {
+          "metric": "investmentClimate",
+          "operator": "<=",
+          "threshold": 80,
+          "label": "La confianza inversora está en zona de vigilancia"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_minister_corruption_done",
+        "sys_minister_corruption_resolved"
+      ],
+      "chainId": "sys_minister_corruption",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "public_inquiry",
+          "label": "Abrir una investigación independiente",
+          "description": "Se crea una comisión externa con acceso a los contratos del ministerio.",
+          "tradeoffSummary": "Recupera credibilidad y clima de inversión con desgaste político inmediato.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.7
+          },
+          "setsFlags": [
+            "sys_minister_corruption_active"
+          ],
+          "nextEventId": "sys_minister_corruption_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "politically_contain",
+          "label": "Contener el escándalo",
+          "description": "El Gobierno minimiza la información y bloquea la comparecencia del ministro.",
+          "tradeoffSummary": "Evita dimisiones inmediatas con fuerte erosión de confianza.",
+          "effects": {
+            "governmentApprovalDelta": -5,
+            "socialStabilityDelta": -3,
+            "investmentClimateDelta": -3
+          },
+          "setsFlags": [
+            "sys_minister_corruption_active"
+          ],
+          "nextEventId": "sys_minister_corruption_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "dismiss_minister",
+          "label": "Destituir al ministro",
+          "description": "Se sacrifica al titular para cerrar la crisis política.",
+          "tradeoffSummary": "Frena la crisis con coste administrativo y leve pérdida de estabilidad.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "investmentClimateDelta": 1,
+            "socialStabilityDelta": -1,
+            "fiscalBalanceBillionsUsd": -0.4
+          },
+          "setsFlags": [
+            "sys_minister_corruption_active"
+          ],
+          "nextEventId": "sys_minister_corruption_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_minister_corruption_2",
+      "title": "Consecuencias del escándalo",
+      "description": "La crisis política puede convertirse en reforma institucional o en un manto de impunidad que desgaste al gobierno.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_minister_corruption_active"
+      ],
+      "forbidsFlags": [
+        "sys_minister_corruption_done"
+      ],
+      "chainId": "sys_minister_corruption",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "transparency_reform",
+          "label": "Reforma de integridad pública",
+          "description": "Se reforman la contratación pública y las declaraciones patrimoniales.",
+          "tradeoffSummary": "Cierra la puerta a futuros abusos con coste fiscal moderado.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "grantsModifier": {
+            "id": "sys_minister_integrity_reform",
+            "name": "Integridad pública reforzada",
+            "description": "Los controles de contratación reducen el riesgo de corrupción.",
+            "severity": 0.35,
+            "effects": {
+              "investmentClimate": 2,
+              "stability": 1
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "sys_minister_corruption_resolved"
+          ]
+        },
+        {
+          "id": "cover_up",
+          "label": "Dar por cerrado el caso",
+          "description": "Se archiva la investigación por falta de pruebas y se continúa la agenda.",
+          "tradeoffSummary": "Evita costos y desgaste inmediato, pero consolida la impunidad.",
+          "effects": {
+            "governmentApprovalDelta": -3,
+            "socialStabilityDelta": -2,
+            "investmentClimateDelta": -2
+          },
+          "setsFlags": [
+            "sys_minister_corruption_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_minister_resignation_1",
+      "title": "Renuncia sorpresiva de un ministro",
+      "description": "El titular de una cartera clave dimite por discrepancias con la línea económica del Gobierno y deja su agenda a medio camino.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "governmentApproval",
+          "operator": "<=",
+          "threshold": 60,
+          "label": "La debilidad política facilita la crisis en el gabinete"
+        },
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 75,
+          "label": "El ambiente social no da margen a errores"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_minister_resignation_done",
+        "sys_minister_resignation_resolved"
+      ],
+      "chainId": "sys_minister_resignation",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "promote_deputy",
+          "label": "Ascender al viceministro",
+          "description": "Se da continuidad con un perfil técnico de la misma cartera.",
+          "tradeoffSummary": "Minimiza la incertidumbre y mantiene la agenda con perfil de bajo vuelo.",
+          "effects": {
+            "governmentApprovalDelta": -1,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "sys_minister_resignation_active"
+          ],
+          "nextEventId": "sys_minister_resignation_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "appoint_outsider",
+          "label": "Nombrar un tecnócrata externo",
+          "description": "Se ficha a un especialista de prestigio ajeno a la política partidaria.",
+          "tradeoffSummary": "Renueva la credibilidad de la cartera con más oposición interna.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "sys_minister_resignation_active"
+          ],
+          "nextEventId": "sys_minister_resignation_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "take_direct_control",
+          "label": "Asumir la cartera desde la presidencia",
+          "description": "El Ejecutivo concentra la gestión mientras busca reemplazo.",
+          "tradeoffSummary": "Da control directo al centro con sobrecarga y desgaste.",
+          "effects": {
+            "governmentApprovalDelta": -2,
+            "socialStabilityDelta": -1,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "sys_minister_resignation_active"
+          ],
+          "nextEventId": "sys_minister_resignation_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_minister_resignation_2",
+      "title": "Reordenamiento del gabinete",
+      "description": "La nueva conducción de la cartera define si la crisis se convierte en oportunidad de renovación o debilita al Gobierno.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_minister_resignation_active"
+      ],
+      "forbidsFlags": [
+        "sys_minister_resignation_done"
+      ],
+      "chainId": "sys_minister_resignation",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "coalition_shuffle",
+          "label": "Reequilibrar la coalición",
+          "description": "Se reparten carteras entre los socios para mantener el apoyo legislativo.",
+          "tradeoffSummary": "Estabiliza el Gobierno con concesiones programáticas y técnicas.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "sys_minister_resignation_resolved"
+          ]
+        },
+        {
+          "id": "internal_crisis",
+          "label": "Crisis interna y rumores de elecciones",
+          "description": "El Gobierno no logra cerrar la crisis y cunde la especulación política.",
+          "tradeoffSummary": "Debilita la autoridad del Ejecutivo y enfría la inversión.",
+          "effects": {
+            "governmentApprovalDelta": -3,
+            "investmentClimateDelta": -2,
+            "socialStabilityDelta": -2
+          },
+          "setsFlags": [
+            "sys_minister_resignation_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_minister_triumph_1",
+      "title": "Éxito de gestión y proyección política",
+      "description": "Un ministro logra resultados notables en su cartera y su figura se proyecta como referente. La prensa lo posiciona y el Gobierno puede capitalizarlo.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "governmentApproval",
+          "operator": ">=",
+          "threshold": 35,
+          "label": "El crédito político permite capitalizar el éxito"
+        },
+        {
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 40,
+          "label": "Los resultados ministeriales son visibles para los inversores"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_minister_triumph_done",
+        "sys_minister_triumph_resolved"
+      ],
+      "chainId": "sys_minister_triumph",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "publicize_results",
+          "label": "Amplificar los logros en campaña",
+          "description": "Se dan ruedas de prensa y se destacan las cifras de la cartera.",
+          "tradeoffSummary": "Sube la aprobación y la moral del Gobierno con riesgo de sobreprometer.",
+          "effects": {
+            "governmentApprovalDelta": 3,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "sys_minister_triumph_active"
+          ],
+          "nextEventId": "sys_minister_triumph_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "expand_minister_agenda",
+          "label": "Ampliar el presupuesto de la cartera",
+          "description": "Los resultados se traducen en más recursos para consolidar la mejora.",
+          "tradeoffSummary": "Consolida el éxito a largo plazo con mayor gasto público.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002
+          },
+          "setsFlags": [
+            "sys_minister_triumph_active"
+          ],
+          "nextEventId": "sys_minister_triumph_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "promote_minister",
+          "label": "Proyectar al ministro como líder",
+          "description": "Se le confía la coordinación política del Gobierno.",
+          "tradeoffSummary": "Refuerza al equipo con recelo de otros ministros y partidos.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": -1,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "sys_minister_triumph_active"
+          ],
+          "nextEventId": "sys_minister_triumph_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_minister_triumph_2",
+      "title": "Reconocimiento o envidia política",
+      "description": "El éxito puede convertirse en un activo duradero del Gobierno o en una guerra de egos dentro del gabinete.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_minister_triumph_active"
+      ],
+      "forbidsFlags": [
+        "sys_minister_triumph_done"
+      ],
+      "chainId": "sys_minister_triumph",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "institutional_reward",
+          "label": "Institucionalizar la buena gestión",
+          "description": "Se replican las prácticas de la cartera en todo el sector público.",
+          "tradeoffSummary": "Mejora la gestión pública y la confianza con trabajo administrativo.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": 0.5
+          },
+          "grantsModifier": {
+            "id": "sys_minister_triumph_replication",
+            "name": "Gestión pública replicada",
+            "description": "Las buenas prácticas ministeriales se extienden al resto del Estado.",
+            "severity": 0.3,
+            "effects": {
+              "investmentClimate": 1.5,
+              "taxCollection": 0.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "sys_minister_triumph_resolved"
+          ]
+        },
+        {
+          "id": "internal_rivalry",
+          "label": "Rivalidad dentro del gabinete",
+          "description": "La popularidad del ministro genera recelos y competencia por el liderazgo interno.",
+          "tradeoffSummary": "Da visibilidad al liderazgo a costa de la cohesión del Gobierno.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": -1,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "sys_minister_triumph_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_reform_general_strike_1",
+      "title": "Huelga general contra la reforma",
+      "description": "Sindicatos y organizaciones sociales convocan una huelga general contra la reforma en tramitación. El transporte y los servicios públicos se paralizan.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 60,
+          "label": "El malestar social es amplio"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": ">=",
+          "threshold": 0.08,
+          "label": "El empleo sigue siendo una preocupación central"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_reform_general_strike_done",
+        "sys_reform_general_strike_resolved"
+      ],
+      "chainId": "sys_reform_general_strike",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "negotiate_amendments",
+          "label": "Negociar cambios a la reforma",
+          "description": "Se abre una mesa con sindicatos para incorporar compensaciones y salvaguardas.",
+          "tradeoffSummary": "Desactiva la huelga y da legitimidad, retrasando la aprobación.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "sys_reform_general_strike_active"
+          ],
+          "nextEventId": "sys_reform_general_strike_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "hold_the_line",
+          "label": "Mantener la reforma sin cambios",
+          "description": "El Gobierno sostiene el texto original y denuncia la presión de intereses corporativos.",
+          "tradeoffSummary": "Preserva el alcance de la reforma con fuerte conflicto social.",
+          "effects": {
+            "socialStabilityDelta": -3,
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": [
+            "sys_reform_general_strike_active"
+          ],
+          "nextEventId": "sys_reform_general_strike_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "partial_concessions",
+          "label": "Concesiones parciales",
+          "description": "Se comprometen ajustes presupuestarios y plazos de aplicación.",
+          "tradeoffSummary": "Divide al bloque sindical con coste fiscal moderado.",
+          "effects": {
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -1.2,
+            "governmentApprovalDelta": 1
+          },
+          "setsFlags": [
+            "sys_reform_general_strike_active"
+          ],
+          "nextEventId": "sys_reform_general_strike_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_reform_general_strike_2",
+      "title": "Desenlace de la protesta",
+      "description": "La huelga llega a su punto máximo y el Gobierno debe cerrar el conflicto o pagar el costo de la parálisis.",
+      "category": "social",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_reform_general_strike_active"
+      ],
+      "forbidsFlags": [
+        "sys_reform_general_strike_done"
+      ],
+      "chainId": "sys_reform_general_strike",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "pact_signed",
+          "label": "Acuerdo social firmado",
+          "description": "Se firma un pacto de reforma con sindicatos y sectores productivos.",
+          "tradeoffSummary": "Normaliza la actividad con reformas matizadas y paz social restaurada.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "investmentClimateDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "sys_reform_general_strike_resolved"
+          ]
+        },
+        {
+          "id": "prolonged_conflict",
+          "label": "Conflicto prolongado",
+          "description": "La huelga se extiende y la reforma queda políticamente desgastada.",
+          "tradeoffSummary": "Golpea el crecimiento y la aprobación del Gobierno.",
+          "effects": {
+            "socialStabilityDelta": -3,
+            "gdpGrowthShock": -0.003,
+            "governmentApprovalDelta": -3
+          },
+          "setsFlags": [
+            "sys_reform_general_strike_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_reform_business_lobby_1",
+      "title": "Lobby empresarial y fuga de inversión",
+      "description": "Grandes empresas y centros financieros internacionales advierten de que la reforma elevará costos y amenazan con trasladar inversiones. El Gobierno recibe presiones directas.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 25,
+          "label": "Existe un sector privado organizado capaz de reaccionar"
+        },
+        {
+          "metric": "fiscalBalancePctGdp",
+          "operator": ">=",
+          "threshold": -0.08,
+          "label": "El margen fiscal limita las compensaciones"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_reform_business_lobby_done",
+        "sys_reform_business_lobby_resolved"
+      ],
+      "chainId": "sys_reform_business_lobby",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "open_dialogue_business",
+          "label": "Abrir mesa de diálogo con empresarios",
+          "description": "Se negocian calendarios de implementación y incentivos fiscales.",
+          "tradeoffSummary": "Retiene inversiones concesionando parte de la reforma.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": -1,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "sys_reform_business_lobby_active"
+          ],
+          "nextEventId": "sys_reform_business_lobby_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "stand_firm",
+          "label": "Mantener la reforma íntegra",
+          "description": "El Gobierno denuncia presiones corporativas y reafirma el plan.",
+          "tradeoffSummary": "Protege el objetivo reformista con riesgo de fuga de capitales.",
+          "effects": {
+            "investmentClimateDelta": -3,
+            "reservesBillionsUsd": -2,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "sys_reform_business_lobby_active"
+          ],
+          "nextEventId": "sys_reform_business_lobby_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "targeted_compensation",
+          "label": "Compensaciones selectivas",
+          "description": "Se otorgan desgravaciones a sectores intensivos en capital.",
+          "tradeoffSummary": "Calma la fuga de inversión con menor recaudación.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.4
+          },
+          "setsFlags": [
+            "sys_reform_business_lobby_active"
+          ],
+          "nextEventId": "sys_reform_business_lobby_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_reform_business_lobby_2",
+      "title": "Inversión retenida o fuga de capitales",
+      "description": "Las empresas deciden si aceptan el nuevo marco o trasladan sus proyectos a otras jurisdicciones.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_reform_business_lobby_active"
+      ],
+      "forbidsFlags": [
+        "sys_reform_business_lobby_done"
+      ],
+      "chainId": "sys_reform_business_lobby",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "investment_pledged",
+          "label": "Compromisos de inversión formalizados",
+          "description": "Las empresas anuncian planes a cambio de estabilidad regulatoria.",
+          "tradeoffSummary": "Consolida el clima de inversión concesionando en los detalles.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002,
+            "fiscalBalanceBillionsUsd": -0.6
+          },
+          "setsFlags": [
+            "sys_reform_business_lobby_resolved"
+          ]
+        },
+        {
+          "id": "capital_flight",
+          "label": "Fuga de inversiones",
+          "description": "Varias multinacionales congelan proyectos y transfieren capital al exterior.",
+          "tradeoffSummary": "Castiga la economía real y presiona reservas y tipo de cambio.",
+          "effects": {
+            "investmentClimateDelta": -3,
+            "reservesBillionsUsd": -3,
+            "exchangeRateShock": 4,
+            "unemploymentDelta": 0.003
+          },
+          "setsFlags": [
+            "sys_reform_business_lobby_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_reform_constitutional_clash_1",
+      "title": "Choque institucional por concentración de poder",
+      "description": "Una reforma que amplía atribuciones del Ejecutivo desata acusaciones de autoritarismo. Tribunales, oposición y organismos internacionales reaccionan.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 65,
+          "label": "La polarización social amplifica el choque institucional"
+        },
+        {
+          "metric": "governmentApproval",
+          "operator": "<=",
+          "threshold": 60,
+          "label": "La aprobación no blinda al Gobierno ante el desafío institucional"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_reform_constitutional_clash_done",
+        "sys_reform_constitutional_clash_resolved"
+      ],
+      "chainId": "sys_reform_constitutional_clash",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "dialogue_opposition",
+          "label": "Dialogar con la oposición y los tribunales",
+          "description": "Se aceptan límites y contrapesos para reducir la tensión institucional.",
+          "tradeoffSummary": "Rebaja la crisis y restaura la confianza con reforma moderada.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1
+          },
+          "setsFlags": [
+            "sys_reform_constitutional_clash_active"
+          ],
+          "nextEventId": "sys_reform_constitutional_clash_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "push_through",
+          "label": "Impulsar la reforma por mayoría",
+          "description": "El Ejecutivo moviliza a sus apoyos y aprueba el texto sin cambios.",
+          "tradeoffSummary": "Logra el objetivo político a costa de erosión democrática y protestas.",
+          "effects": {
+            "socialStabilityDelta": -3,
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": -2,
+            "securityIndexDelta": 1
+          },
+          "setsFlags": [
+            "sys_reform_constitutional_clash_active"
+          ],
+          "nextEventId": "sys_reform_constitutional_clash_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "judicial_review",
+          "label": "Someter la reforma al tribunal constitucional",
+          "description": "Se pide revisión previa para dar seguridad jurídica.",
+          "tradeoffSummary": "Aplaza la decisión y reduce el conflicto con coste de tiempo.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": -1,
+            "socialStabilityDelta": 2
+          },
+          "setsFlags": [
+            "sys_reform_constitutional_clash_active"
+          ],
+          "nextEventId": "sys_reform_constitutional_clash_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_reform_constitutional_clash_2",
+      "title": "Resolución del choque de poderes",
+      "description": "El país define si la reforma se consolida o si los contrapesos institucionales prevalecen.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_reform_constitutional_clash_active"
+      ],
+      "forbidsFlags": [
+        "sys_reform_constitutional_clash_done"
+      ],
+      "chainId": "sys_reform_constitutional_clash",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "constitutional_deal",
+          "label": "Acuerdo institucional",
+          "description": "Se pacta una reforma consensuada con garantías y controles judiciales.",
+          "tradeoffSummary": "Restaura la legitimidad democrática y la confianza inversora.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "socialStabilityDelta": 2,
+            "governmentApprovalDelta": 2
+          },
+          "grantsModifier": {
+            "id": "sys_reform_constitutional_pact",
+            "name": "Pacto institucional",
+            "description": "Los contrapesos quedan reforzados y la incertidumbre política baja.",
+            "severity": 0.3,
+            "effects": {
+              "stability": 1.5,
+              "investmentClimate": 1.5
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "sys_reform_constitutional_clash_resolved"
+          ]
+        },
+        {
+          "id": "drift_autocratic",
+          "label": "Deriva hacia la concentración de poder",
+          "description": "Se dañan los contrapesos institucionales y se acumulan tensiones sociales.",
+          "tradeoffSummary": "Acelera decisiones ejecutivas con pérdida de derechos y confianza externa.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -3,
+            "investmentClimateDelta": -3,
+            "governmentApprovalDelta": -2
+          },
+          "setsFlags": [
+            "sys_reform_constitutional_clash_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_currency_run_1",
+      "title": "Corrida cambiaria y presión sobre reservas",
+      "description": "Los operadores apuestan contra la moneda y los depositantes buscan refugio en divisas. El banco central pierde reservas a diario.",
+      "category": "foreign",
+      "triggerConditions": [
+        {
+          "metric": "bondYield10y",
+          "operator": ">=",
+          "threshold": 0.06,
+          "label": "La prima de riesgo soberano es elevada"
+        },
+        {
+          "metric": "reservesBillionsUsd",
+          "operator": "<=",
+          "threshold": 100,
+          "label": "Las reservas internacionales son limitadas"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_currency_run_done",
+        "sys_currency_run_resolved"
+      ],
+      "chainId": "sys_currency_run",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "raise_rates",
+          "label": "Subir las tasas de interés",
+          "description": "El banco central eleva la tasa y ofrece operaciones para frenar la salida de capitales.",
+          "tradeoffSummary": "Defiende la moneda y contiene reservas con enfriamiento económico.",
+          "effects": {
+            "reservesBillionsUsd": -2,
+            "bondYieldShock": 0.01,
+            "gdpGrowthShock": -0.003,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "sys_currency_run_active"
+          ],
+          "nextEventId": "sys_currency_run_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "capital_controls",
+          "label": "Controles de capital",
+          "description": "Se restringen compras de divisas y transferencias al exterior.",
+          "tradeoffSummary": "Ahorra reservas y estabiliza el tipo de cambio con daño a la confianza.",
+          "effects": {
+            "reservesBillionsUsd": 2,
+            "investmentClimateDelta": -4,
+            "exchangeRateShock": -2
+          },
+          "setsFlags": [
+            "sys_currency_run_active"
+          ],
+          "nextEventId": "sys_currency_run_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "float_exchange_rate",
+          "label": "Dejar flotar la moneda",
+          "description": "Se abandona la defensa del tipo de cambio y se acepta la depreciación.",
+          "tradeoffSummary": "Preserva reservas con importación de inflación y golpe al poder adquisitivo.",
+          "effects": {
+            "exchangeRateShock": 10,
+            "inflationShock": 0.012,
+            "reservesBillionsUsd": 1
+          },
+          "setsFlags": [
+            "sys_currency_run_active"
+          ],
+          "nextEventId": "sys_currency_run_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_currency_run_2",
+      "title": "Estabilización o crisis financiera",
+      "description": "El mercado evalúa las medidas y el país decide entre un ajuste creíble o la profundización de la crisis.",
+      "category": "foreign",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_currency_run_active"
+      ],
+      "forbidsFlags": [
+        "sys_currency_run_done"
+      ],
+      "chainId": "sys_currency_run",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "stabilize_with_program",
+          "label": "Programa de estabilización creíble",
+          "description": "Se coordina política fiscal y monetaria con apoyo de organismos multilaterales.",
+          "tradeoffSummary": "Contiene la crisis y recupera reservas con ajuste y condicionalidad.",
+          "effects": {
+            "reservesBillionsUsd": 4,
+            "bondYieldShock": -0.015,
+            "fiscalBalanceBillionsUsd": 1.2,
+            "governmentApprovalDelta": -3
+          },
+          "setsFlags": [
+            "sys_currency_run_resolved"
+          ]
+        },
+        {
+          "id": "financial_panic",
+          "label": "Pánico financiero y quiebras bancarias",
+          "description": "La corrida se extiende a los bancos y la economía entra en recesión aguda.",
+          "tradeoffSummary": "Profundiza la crisis y erosiona la confianza de hogares y empresas.",
+          "effects": {
+            "reservesBillionsUsd": -3,
+            "gdpGrowthShock": -0.008,
+            "socialStabilityDelta": -3,
+            "investmentClimateDelta": -3
+          },
+          "setsFlags": [
+            "sys_currency_run_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_tech_boom_1",
+      "title": "Auge tecnológico urbano",
+      "description": "Startups, servicios digitales y centros de innovación proliferan en las grandes ciudades. La creciente demanda de talento y conectividad plantea nuevas oportunidades y tensiones.",
+      "category": "technology",
+      "triggerConditions": [
+        {
+          "metric": "technologyShare",
+          "operator": ">=",
+          "threshold": 0.01,
+          "label": "Surge un sector tecnológico embrionario pero dinámico"
+        },
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.5,
+          "label": "Los servicios ofrecen la base para el auge digital"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_tech_boom_done",
+        "sys_tech_boom_resolved"
+      ],
+      "chainId": "sys_tech_boom",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "tech_incentives",
+          "label": "Incentivos fiscales a startups",
+          "description": "Se ofrecen exenciones a nuevas empresas y fondos de capital semilla.",
+          "tradeoffSummary": "Multiplica la inversión tecnológica con menor recaudación inmediata.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "telecomInfraDelta": 2,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "sys_tech_boom_active"
+          ],
+          "nextEventId": "sys_tech_boom_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "public_fiber_plan",
+          "label": "Plan público de fibra y datos",
+          "description": "Se despliega conectividad de alta velocidad en ciudades y regiones.",
+          "tradeoffSummary": "Amplía la infraestructura digital con inversión pública.",
+          "effects": {
+            "telecomInfraDelta": 4,
+            "fiscalBalanceBillionsUsd": -1.4,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": [
+            "sys_tech_boom_active"
+          ],
+          "nextEventId": "sys_tech_boom_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "light_touch_regulation",
+          "label": "Regulación liviana y abierta",
+          "description": "Se priorizan marcos flexibles para atraer inversores globales.",
+          "tradeoffSummary": "Atrae capital y empresas con menor protección laboral y fiscal.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "socialStabilityDelta": -1,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "sys_tech_boom_active"
+          ],
+          "nextEventId": "sys_tech_boom_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_tech_boom_2",
+      "title": "Consolidación o burbuja tecnológica",
+      "description": "El auge puede convertirse en un nuevo motor de productividad o en una burbuja especulativa.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_tech_boom_active"
+      ],
+      "forbidsFlags": [
+        "sys_tech_boom_done"
+      ],
+      "chainId": "sys_tech_boom",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "innovation_hub",
+          "label": "Consolidar un hub tecnológico",
+          "description": "Se vinculan universidades, fondos de riesgo y empresas ancla.",
+          "tradeoffSummary": "Genera crecimiento y empleo cualificado con inversión sostenida.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "gdpGrowthShock": 0.003,
+            "unemploymentDelta": -0.003
+          },
+          "grantsModifier": {
+            "id": "sys_tech_boom_hub",
+            "name": "Hub tecnológico consolidado",
+            "description": "El ecosistema digital atrae talento e inversión de forma duradera.",
+            "severity": 0.4,
+            "effects": {
+              "gdpGrowthAnnual": 0.0015,
+              "investmentClimate": 2
+            },
+            "isRemovable": true
+          },
+          "setsFlags": [
+            "sys_tech_boom_resolved"
+          ]
+        },
+        {
+          "id": "speculative_bust",
+          "label": "Estallido de la burbuja",
+          "description": "Valoraciones excesivas y quiebras arrastran el optimismo inversor.",
+          "tradeoffSummary": "Destruye valor y empleo temporalmente, con oportunidad de depuración.",
+          "effects": {
+            "investmentClimateDelta": -3,
+            "gdpGrowthShock": -0.003,
+            "unemploymentDelta": 0.004,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "sys_tech_boom_done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sys_urban_housing_crunch_1",
+      "title": "Tensión urbana por crecimiento acelerado",
+      "description": "Las ciudades atraen migración interna y la vivienda, el agua y el transporte se vuelven insuficientes. Los alquileres suben y las protestas aparecen en los barrios.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.6,
+          "label": "La actividad urbana concentra la presión demográfica"
+        },
+        {
+          "metric": "infrastructureAverage",
+          "operator": "<=",
+          "threshold": 80,
+          "label": "La infraestructura urbana no alcanza a la demanda"
+        }
+      ],
+      "weeklyProbability": 0.008,
+      "cooldownWeeks": 32,
+      "forbidsFlags": [
+        "sys_urban_housing_crunch_done",
+        "sys_urban_housing_crunch_resolved"
+      ],
+      "chainId": "sys_urban_housing_crunch",
+      "chainStep": 1,
+      "options": [
+        {
+          "id": "social_housing_plan",
+          "label": "Plan de vivienda social",
+          "description": "Se financian viviendas asequibles y se regula el alquiler especulativo.",
+          "tradeoffSummary": "Alivia la tensión urbana con gasto fiscal y menor rentabilidad inmobiliaria.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.5,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "sys_urban_housing_crunch_active"
+          ],
+          "nextEventId": "sys_urban_housing_crunch_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "transit_investment",
+          "label": "Metro y transporte público masivo",
+          "description": "Se amplían líneas de transporte y se descongestionan las ciudades.",
+          "tradeoffSummary": "Mejora la movilidad y la productividad urbana con obras de largo plazo.",
+          "effects": {
+            "transportInfraDelta": 3,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1.3
+          },
+          "setsFlags": [
+            "sys_urban_housing_crunch_active"
+          ],
+          "nextEventId": "sys_urban_housing_crunch_2",
+          "chainDelayWeeks": 6
+        },
+        {
+          "id": "deregulate_land",
+          "label": "Liberar suelo urbanizable",
+          "description": "Se flexibilizan normas urbanísticas para multiplicar la oferta privada.",
+          "tradeoffSummary": "Aumenta la oferta de vivienda con riesgos ambientales y de especulación.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "sys_urban_housing_crunch_active"
+          ],
+          "nextEventId": "sys_urban_housing_crunch_2",
+          "chainDelayWeeks": 6
+        }
+      ]
+    },
+    {
+      "id": "sys_urban_housing_crunch_2",
+      "title": "Ciudades más vivibles o crisis habitacional",
+      "description": "El modelo urbano se decide entre inclusión planificada o crecimiento desordenado.",
+      "category": "social",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "cooldownWeeks": 12,
+      "requiresFlags": [
+        "sys_urban_housing_crunch_active"
+      ],
+      "forbidsFlags": [
+        "sys_urban_housing_crunch_done"
+      ],
+      "chainId": "sys_urban_housing_crunch",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "options": [
+        {
+          "id": "inclusive_city",
+          "label": "Ciudades inclusivas y ordenadas",
+          "description": "Se integra vivienda, transporte y zonas verdes en un plan urbano consensuado.",
+          "tradeoffSummary": "Mejora la calidad de vida y la estabilidad con inversión moderada.",
+          "effects": {
+            "socialStabilityDelta": 3,
+            "governmentApprovalDelta": 2,
+            "transportInfraDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.8
+          },
+          "setsFlags": [
+            "sys_urban_housing_crunch_resolved"
+          ]
+        },
+        {
+          "id": "housing_crisis",
+          "label": "Crisis habitacional y segregación",
+          "description": "La especulación y la falta de planificación expulsan a los hogares de menores ingresos.",
+          "tradeoffSummary": "Aumenta el malestar urbano y la desigualdad territorial.",
+          "effects": {
+            "socialStabilityDelta": -3,
+            "governmentApprovalDelta": -2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "sys_urban_housing_crunch_done"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSimulationClock } from "./hooks/useSimulationClock";
 import { useAutosave } from "./hooks/useAutosave";
 import { selectors, useGameStore } from "./store/useGameStore";
 import { CountrySelectScreen } from "./components/setup/CountrySelectScreen";
-import { DashboardShell } from "./components/layout/DashboardShell";
+import { MapShell } from "./components/layout/MapShell";
 import { SaveLoadModal, type SaveLoadModalMode } from "./components/modals/SaveLoadModal";
 
 export default function App() {
@@ -12,10 +12,15 @@ export default function App() {
   const screen = useGameStore(selectors.screen);
   const [modalMode, setModalMode] = useState<SaveLoadModalMode | null>(null);
 
+  useEffect(() => {
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [screen]);
+
   return (
     <>
       {screen === "dashboard" ? (
-        <DashboardShell onOpenSaveModal={() => setModalMode("save")} />
+        <MapShell onOpenSaveModal={() => setModalMode("save")} />
       ) : (
         <CountrySelectScreen onOpenLoadModal={() => setModalMode("load")} />
       )}

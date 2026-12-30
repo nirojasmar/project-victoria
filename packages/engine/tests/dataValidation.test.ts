@@ -2,12 +2,20 @@ import { describe, expect, it } from "vitest";
 import {
   RAW_COUNTRY_PROFILES,
   RAW_EVENTS_2022,
+  RAW_MACRO_REFORMS,
+  RAW_MEGAPROJECTS,
   RAW_MINISTERS_POOL,
   RAW_REFORM_LAWS,
   RAW_RESOURCE_CATALOG,
 } from "@victoria/data";
-import { MINISTRY_IDS, MinisterSchema } from "../src/schema/cabinet";
+import { CABINET_PORTFOLIO_IDS, MINISTRY_IDS, MinisterSchema, MinisterV2Schema } from "../src/schema/cabinet";
 import { ReformCategoryIdSchema, ReformLawSchema } from "../src/schema/politicsLaws";
+import {
+  DEFAULT_ENACTED_LAWS,
+  MACRO_REFORM_CATEGORIES,
+  MacroReformLawSchema,
+} from "../src/schema/reforms";
+import { MEGAPROJECT_IDS, MegaprojectDefinitionSchema } from "../src/schema/regions";
 import {
   RESOURCE_IDS,
   ResourceCatalogSchema,
@@ -490,5 +498,112 @@ describe("Catálogos Fase 4", () => {
     colWorld.endowments.energy = (originalEnergy ?? 0) + 5;
     expect(sourceEndowments.energy).toBe(originalEnergy);
     expect(colWorld.endowments).not.toBe(world.resources?.RDM?.endowments);
+  });
+});
+
+describe("Dataset Año 2000 y Catálogos Capa 1 — Tarea 0.3", () => {
+  it("los 13 perfiles parten de baselineYear 1999 y startDate 2000-01 con comercio mundial equilibrado", () => {
+    let totalExports = 0;
+    let totalImports = 0;
+
+    for (const raw of RAW_COUNTRY_PROFILES) {
+      const profile = CountryProfileSchema.parse(raw);
+      expect(profile.baselineYear, profile.id).toBe(1999);
+      expect(profile.startDate, profile.id).toBe("2000-01");
+      totalExports += profile.trade.exportsBillionsUsd;
+      totalImports += profile.trade.importsBillionsUsd;
+    }
+
+    expect(Math.abs(totalExports - totalImports)).toBeLessThan(1e-6);
+  });
+
+  it("megaprojects.json valida los 8 megaproyectos estratégicos de Capa 1", () => {
+    const parsed = RAW_MEGAPROJECTS.map((item) => MegaprojectDefinitionSchema.parse(item));
+    expect(parsed).toHaveLength(8);
+    expect(parsed.map((item) => item.id).sort()).toEqual([...MEGAPROJECT_IDS].sort());
+  });
+
+  it("reforms.json valida las 6 categorías de Reformas Macro de Capa 1", () => {
+    const parsed = RAW_MACRO_REFORMS.map((item) => MacroReformLawSchema.parse(item));
+    expect(parsed.length).toBeGreaterThanOrEqual(18);
+    expect(new Set(parsed.map((item) => item.id)).size).toBe(parsed.length);
+
+    for (const category of MACRO_REFORM_CATEGORIES) {
+      const lawsInCategory = parsed.filter((law) => law.category === category);
+      expect(lawsInCategory.length, category).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it("DEFAULT_ENACTED_LAWS referencia leyes reales del catálogo en su categoría", () => {
+    const lawsById = new Map(
+      RAW_MACRO_REFORMS.map((raw) => MacroReformLawSchema.parse(raw)).map((law) => [law.id, law]),
+    );
+    for (const category of MACRO_REFORM_CATEGORIES) {
+      const lawId = DEFAULT_ENACTED_LAWS[category];
+      const law = lawsById.get(lawId);
+      expect(law, `${category}: ${lawId}`).toBeDefined();
+      expect(law?.category, `${category}: ${lawId}`).toBe(category);
+    }
+  });
+
+  it("todos los países jugables declaran regiones, partidos, gabinete (≥8), políticas discretas, leyes v2 y arco icónico", () => {
+    const macroLawsById = new Map(
+      RAW_MACRO_REFORMS.map((law) => {
+        const parsed = MacroReformLawSchema.parse(law);
+        return [parsed.id, parsed] as const;
+      }),
+    );
+
+    let totalRegions = 0;
+    for (const raw of RAW_COUNTRY_PROFILES) {
+      const profile = CountryProfileSchema.parse(raw);
+
+      if (!profile.playable) {
+        expect(profile.regimeType, profile.id).toBe("hybrid");
+        expect(profile.regions ?? [], profile.id).toHaveLength(0);
+        continue;
+      }
+
+      // Regiones (3..5 por país jugable) y pesos = 1.0
+      expect(profile.regions, profile.id).toBeDefined();
+      const regions = profile.regions ?? [];
+      expect(regions.length, profile.id).toBeGreaterThanOrEqual(3);
+      expect(regions.length, profile.id).toBeLessThanOrEqual(5);
+      const popSum = regions.reduce((sum, r) => sum + r.populationWeight, 0);
+      expect(Math.abs(popSum - 1), `${profile.id} populationWeight`).toBeLessThan(1e-4);
+      totalRegions += regions.length;
+
+      // Partidos (3..5) y seatShare = 1.0
+      expect(profile.parties, profile.id).toBeDefined();
+      const parties = profile.parties ?? [];
+      expect(parties.length, profile.id).toBeGreaterThanOrEqual(3);
+      expect(parties.length, profile.id).toBeLessThanOrEqual(5);
+      const seatSum = parties.reduce((sum, p) => sum + p.seatShare, 0);
+      expect(Math.abs(seatSum - 1), `${profile.id} seatShare`).toBeLessThan(1e-4);
+
+      // Pool de ministros (>=8 cubriendo las 4 carteras)
+      expect(profile.cabinetPool, profile.id).toBeDefined();
+      const pool = (profile.cabinetPool ?? []).map((m) => MinisterV2Schema.parse(m));
+      expect(pool.length, profile.id).toBeGreaterThanOrEqual(8);
+      for (const portfolio of CABINET_PORTFOLIO_IDS) {
+        expect(
+          pool.filter((m) => m.portfolio === portfolio).length,
+          `${profile.id}/${portfolio}`,
+        ).toBeGreaterThanOrEqual(2);
+      }
+
+      // Políticas discretas iniciales, leyes v2 y arco icónico
+      expect(profile.initialDiscretePolicies, profile.id).toBeDefined();
+      expect(profile.iconicArc, profile.id).toBeDefined();
+      expect(profile.initialEnactedLaws, profile.id).toBeDefined();
+      const enacted = profile.initialEnactedLaws!;
+      for (const category of MACRO_REFORM_CATEGORIES) {
+        const law = macroLawsById.get(enacted[category]);
+        expect(law, `${profile.id}/${category}/${enacted[category]}`).toBeDefined();
+        expect(law?.category, `${profile.id}/${category}`).toBe(category);
+      }
+    }
+
+    expect(totalRegions).toBeGreaterThanOrEqual(50);
   });
 });

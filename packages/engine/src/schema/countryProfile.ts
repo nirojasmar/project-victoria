@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { ENGINE_CONFIG } from "../config/constants";
+import { MinisterV2Schema } from "./cabinet";
+import { DiscretePoliciesStateSchema } from "./discretePolicies";
 import {
   CountrySecuritySchema,
   JournalEntrySchema,
@@ -10,6 +12,8 @@ import {
   ReformLawSelectionSchema,
   RegimeTypeSchema,
 } from "./politicsLaws";
+import { PartiesListSchema, EnactedLawsSchema } from "./reforms";
+import { RegionsProfileListSchema } from "./regions";
 import { ResourceEndowmentsSchema } from "./resources";
 
 /** Tolerancia al comprobar que las participaciones sectoriales suman 1.0. */
@@ -146,7 +150,55 @@ export const CountryProfileSchema = z
     structuralModifiers: z.array(StructuralModifierSchema).default([]),
     journalEntries: z.array(JournalEntrySchema).default([]),
     dataNotes: z.array(z.string()),
+    // --- Campos v2 de Capa 1 (opcionales para no romper perfiles legacy) ---
+    regions: RegionsProfileListSchema.optional(),
+    parties: PartiesListSchema.optional(),
+    cabinetPool: z.array(MinisterV2Schema).optional(),
+    initialDiscretePolicies: DiscretePoliciesStateSchema.omit({
+      cooldowns: true,
+      lastTaxChangeDelta: true,
+    }).optional(),
+    initialEnactedLaws: EnactedLawsSchema.optional(),
+    iconicArc: z
+      .object({
+        title: z.string().min(1),
+        summary: z.string().min(1),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((profile, ctx) => {
+    if (profile.playable === true && profile.regions !== undefined) {
+      const count = profile.regions.length;
+      if (count < 3 || count > 6) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Un país jugable debe tener entre 3 y 6 regiones (recibidas ${count})`,
+          path: ["regions"],
+        });
+      }
+    }
+    if (profile.playable === false && profile.regions !== undefined && profile.regions.length !== 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Un país no jugable no puede declarar regiones",
+        path: ["regions"],
+      });
+    }
+    if (profile.cabinetPool !== undefined) {
+      const seen = new Set<string>();
+      profile.cabinetPool.forEach((minister, position) => {
+        if (seen.has(minister.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `El ID de ministro "${minister.id}" está duplicado`,
+            path: ["cabinetPool", position, "id"],
+          });
+        }
+        seen.add(minister.id);
+      });
+    }
+  });
 
 export type CountryProfile = z.infer<typeof CountryProfileSchema>;

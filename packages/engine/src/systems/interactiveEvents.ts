@@ -956,15 +956,7 @@ export function stepInteractiveEvents(
         remainingScheduled.push(scheduled);
         continue;
       }
-      if (
-        isPlayer &&
-        remainingPending.filter((pending) => pending.countryId === countryId).length >=
-          config.interactiveEvents.maxPendingEvents
-      ) {
-        remainingScheduled.push(scheduled);
-        continue;
-      }
-
+      // Los pasos de cadena ya decididos por el jugador no se bloquean por el cupo de eventos aleatorios.
       const instanceId = `${event.id}:${countryId}:${tick}`;
       if (isPlayer) {
         eventFlags = {

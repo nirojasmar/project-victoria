@@ -945,9 +945,11 @@ describe("useSimulationClock", () => {
   });
 
   it.each([
-    [1, 1200],
-    [2, 600],
-    [4, 250],
+    [1, 1450],
+    [2, 670],
+    [3, 330],
+    [4, 165],
+    [5, 85],
   ] as const)("avanza al ritmo de %ix (%ims)", async (speed, interval) => {
     const client = createSyntheticClient();
     setSimulationClient(client);
@@ -1001,7 +1003,7 @@ describe("useSimulationClock", () => {
     const { unmount } = renderHook(() => useSimulationClock());
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1200);
+      await vi.advanceTimersByTimeAsync(1450);
     });
     expect(stepCalls).toHaveLength(1);
     expect(state().isSimulating).toBe(true);
@@ -1017,7 +1019,7 @@ describe("useSimulationClock", () => {
 
     for (let i = 0; i < 3; i += 1) {
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1200);
+        await vi.advanceTimersByTimeAsync(1450);
       });
     }
     expect(stepCalls.length).toBeGreaterThan(1);
@@ -1036,7 +1038,7 @@ describe("useSimulationClock", () => {
 
     const { unmount } = renderHook(() => useSimulationClock());
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1200);
+      await vi.advanceTimersByTimeAsync(1450);
     });
 
     expect(state().world?.tick).toBe(MVP_GOAL_WEEKS);
@@ -1047,7 +1049,7 @@ describe("useSimulationClock", () => {
     const callsAtPause = client.stepCalls.length;
     for (let i = 0; i < 3; i += 1) {
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1200);
+        await vi.advanceTimersByTimeAsync(1450);
       });
     }
     expect(client.stepCalls).toHaveLength(callsAtPause);
@@ -1059,7 +1061,7 @@ describe("useSimulationClock", () => {
 
     for (let i = 0; i < 2; i += 1) {
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(1200);
+        await vi.advanceTimersByTimeAsync(1450);
       });
     }
     expect(state().world?.tick).toBe(MVP_GOAL_WEEKS + 2);

@@ -16,8 +16,8 @@ Tu misión es ejecutar **una tarea atómica a la vez** del **plan de ejecución 
 ## 2. Contexto Obligatorio Antes de Escribir Código
 
 Antes de modificar o crear archivos, verifica siempre:
-1. **`docs/plans/neoworld_gdd.md`** — Documento de diseño maestro (GDD v1.0): pilares, principios rectores y pila de dependencias (*Capas 1–4*). Es la fuente de verdad por encima de documentos históricos en `docs/plans/archived/`.
-2. **El diseño y el plan de ejecución activos en `docs/plans/`** — Identifica qué capa/fase está en curso y lee la especificación exacta y los criterios de aceptación de tu tarea.
+1. **`docs/plans/neoworld_gdd.md`** (GDD v1.0) y **`docs/plans/diseno_capa_1_neoworld.md`** — Documentos rectores de diseño. Prioridad máxima como fuente de verdad: pilares, principios rectores, pila de dependencias y especificación de Capa 1, por encima de documentos históricos en `docs/plans/archived/`.
+2. **El plan de ejecución activo en `docs/plans/`** — Identifica qué capa/fase está en curso y lee la especificación exacta y los criterios de aceptación de tu tarea.
 3. **`docs/progress.md`** — Estado actual verificado del repositorio, baseline de tests, convenciones recientes y decisiones técnicas cerradas.
 4. **La estructura real de `packages/data/` y `packages/engine/`** — Reutiliza piezas ya probadas (p. ej. `TrackedMetric`, `rng` serializable, `SaveStorageAdapter` / `IndexedDbSaveAdapter`, `worldTrade`, motor de eventos ramificados, Web Worker) y respeta los contratos Zod vigentes antes de crear código nuevo.
 
@@ -29,8 +29,8 @@ Antes de modificar o crear archivos, verifica siempre:
 2. **Funciones puras e inmutabilidad:** Ninguna función del motor (`stepWorld`, sistemas, previsualizaciones como `previewPolicyImpact`, IA o helpers) puede mutar sus entradas (`world`, `country`, `regions`, `bilateralTrade`, `decisions` o cualquier estado de subsistemas activos). Devuelve siempre copias nuevas.
 3. **Determinismo absoluto:** **PROHIBIDO** usar `Math.random()`, `Date.now()` o `new Date()` dentro del motor. Toda aleatoriedad proviene del `rng` serializable inyectado, y toda iteración sobre colecciones (países, regiones, tratados, frentes, etc.) sigue un orden determinista (`world.countryOrder` u orden fijo en arreglo).
 4. **100 % *Data-Driven*:** **PROHIBIDO** escribir lógica condicional por ID o nombre de país (ej. `if (country.id === "COL")`, `if (id === "USA")`, `if (id === "CHN")`). Regímenes, rasgos regionales, partidos, ministros, megaproyectos, reformas, tecnologías, unidades, arcos icónicos y demás entidades viven en `packages/data/`.
-5. **Cero *sliders* vacíos y cero lógica de simulación en la UI:**
-   * Los controles del jugador deben ser **discretos y con *trade-offs* legibles** (sin reintroducir *sliders* porcentuales continuos en economía ni microgestión burocrática que viole el GDD).
+5. **Cero *sliders* continuos en economía, cero *sliders* vacíos y cero lógica de simulación en la UI:**
+   * Los controles del jugador deben ser **discretos y con *trade-offs* legibles** (cero *sliders* continuos en economía, sin microgestión burocrática que viole el GDD).
    * Toda lógica económica, política, diplomática, tecnológica o militar —así como las previsiones de impacto y el cálculo causal (`TrackedMetric`)— vive en `@victoria/engine`. `apps/web` (2D hoy, 3D en el futuro) solo renderiza estado georreferenciado y despacha acciones al Web Worker.
 6. **Convención estricta de unidades y escala temporal (2000–2200):**
    * **Tiempo:** Ticks semanales (`4` semanas/mes = `48` ticks/año; horizonte `2000-01` a `2200-12` = `9600` ticks). Flujos anualizados se dividen entre `48`; tasas anuales usan `annualToWeeklyRate(r)`; inercias mensuales usan `monthlyInertiaToWeekly(lambda)`.
@@ -43,6 +43,7 @@ Antes de modificar o crear archivos, verifica siempre:
    * Conservación comercial global exacta en cada tick: $\left|\sum_i X_i - \sum_i M_i\right| < 10^{-6}$, flujos $\ge 0$, diagonal `0`.
    * Conservación/acotamiento de cualquier recurso o medidor global añadido en capas posteriores (p. ej. recursos estratégicos, tensión nuclear/MAD).
    * Todo `TrackedMetric` debe explicar exactamente `value - previous` mediante la suma de sus `drivers`.
+   * **Agregación coherente Ciudad → País:** el índice nacional de Seguridad y los bonos de infraestructura/crecimiento deben derivarse coherentemente de la media ponderada por `populationWeight` de sus regiones.
 8. **Filtro estricto contra *Feature Creep* (Pila de Dependencias):** Implementa **únicamente** lo definido en la tarea y la capa/fase activa de `docs/plans/`. **NO** adelantes sistemas pertenecientes a capas futuras del GDD (`docs/plans/neoworld_gdd.md` §7) ni hagas refactors no solicitados fuera del alcance de la tarea.
 9. **Constantes centralizadas:** Todo coeficiente calibrable vive en `ENGINE_CONFIG` (`packages/engine/src/config/constants.ts`), sin números mágicos dispersos en sistemas.
 

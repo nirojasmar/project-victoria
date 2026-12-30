@@ -1,17 +1,28 @@
 import {
   isSimulationResponse,
+  type AppointMinisterPayload,
   type ApplyCabinetActionPayload,
+  type ApplyDiscretePolicyPayload,
   type ApplyLegislativeActionPayload,
+  type CancelMegaprojectPayload,
+  type DismissMinisterPayload,
   type InitWorldPayload,
   type MarkInboxReadPayload,
+  type ReformActionPayload,
+  type ResolveEventPayload,
+  type SetMinisterDelegationPayload,
+  type SetMinisterMandatePayload,
   type SimulationErrorCode,
   type SimulationRequest,
   type SimulationResponse,
   type SimulationSavePayload,
   type SimulationStatePayload,
+  type StartMegaprojectPayload,
+  type StartReformPayload,
   type StateUpdatedResponse,
   type SaveSnapshotResponse,
   type StepMonthsPayload,
+  type StepWeeksPayload,
 } from "./protocol";
 import type { SimulationSession } from "./simulationSession";
 
@@ -41,6 +52,19 @@ export interface SimulationClient {
   continueGame(): Promise<SimulationStatePayload>;
   applyLegislativeAction?(payload: ApplyLegislativeActionPayload): Promise<SimulationStatePayload>;
   applyCabinetAction?(payload: ApplyCabinetActionPayload): Promise<SimulationStatePayload>;
+  stepWeeks?(payload: StepWeeksPayload): Promise<SimulationStatePayload>;
+  applyDiscretePolicy?(payload: ApplyDiscretePolicyPayload): Promise<SimulationStatePayload>;
+  startMegaproject?(payload: StartMegaprojectPayload): Promise<SimulationStatePayload>;
+  cancelMegaproject?(payload: CancelMegaprojectPayload): Promise<SimulationStatePayload>;
+  startReform?(payload: StartReformPayload): Promise<SimulationStatePayload>;
+  reformAction?(payload: ReformActionPayload): Promise<SimulationStatePayload>;
+  appointMinister?(payload: AppointMinisterPayload): Promise<SimulationStatePayload>;
+  dismissMinister?(payload: DismissMinisterPayload): Promise<SimulationStatePayload>;
+  setMinisterMandate?(payload: SetMinisterMandatePayload): Promise<SimulationStatePayload>;
+  setMinisterDelegation?(payload: SetMinisterDelegationPayload): Promise<SimulationStatePayload>;
+  consolidateRegime?(): Promise<SimulationStatePayload>;
+  rollbackAutocraticMeasures?(): Promise<SimulationStatePayload>;
+  resolveEvent?(payload: ResolveEventPayload): Promise<SimulationStatePayload>;
   dispose(): void;
 }
 
@@ -237,6 +261,97 @@ class SimulationClientImpl implements SimulationClient {
   applyCabinetAction(payload: ApplyCabinetActionPayload): Promise<SimulationStatePayload> {
     return this.request(
       (requestId) => ({ type: "APPLY_CABINET_ACTION", requestId, payload }),
+      expectState,
+    );
+  }
+
+  stepWeeks(payload: StepWeeksPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "STEP_WEEKS", requestId, payload }),
+      expectState,
+    );
+  }
+
+  applyDiscretePolicy(payload: ApplyDiscretePolicyPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "APPLY_DISCRETE_POLICY", requestId, payload }),
+      expectState,
+    );
+  }
+
+  startMegaproject(payload: StartMegaprojectPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "START_MEGAPROJECT", requestId, payload }),
+      expectState,
+    );
+  }
+
+  cancelMegaproject(payload: CancelMegaprojectPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "CANCEL_MEGAPROJECT", requestId, payload }),
+      expectState,
+    );
+  }
+
+  startReform(payload: StartReformPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "START_REFORM", requestId, payload }),
+      expectState,
+    );
+  }
+
+  reformAction(payload: ReformActionPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "REFORM_ACTION", requestId, payload }),
+      expectState,
+    );
+  }
+
+  appointMinister(payload: AppointMinisterPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "APPOINT_MINISTER", requestId, payload }),
+      expectState,
+    );
+  }
+
+  dismissMinister(payload: DismissMinisterPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "DISMISS_MINISTER", requestId, payload }),
+      expectState,
+    );
+  }
+
+  setMinisterMandate(payload: SetMinisterMandatePayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "SET_MINISTER_MANDATE", requestId, payload }),
+      expectState,
+    );
+  }
+
+  setMinisterDelegation(payload: SetMinisterDelegationPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "SET_MINISTER_DELEGATION", requestId, payload }),
+      expectState,
+    );
+  }
+
+  consolidateRegime(): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "CONSOLIDATE_REGIME", requestId, payload: {} }),
+      expectState,
+    );
+  }
+
+  rollbackAutocraticMeasures(): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "ROLLBACK_AUTOCRATIC_MEASURES", requestId, payload: {} }),
+      expectState,
+    );
+  }
+
+  resolveEvent(payload: ResolveEventPayload): Promise<SimulationStatePayload> {
+    return this.request(
+      (requestId) => ({ type: "RESOLVE_EVENT", requestId, payload }),
       expectState,
     );
   }

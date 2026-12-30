@@ -6,3 +6,5 @@ dist/
 coverage/
 .env
 docs/plans/
+playwright-report/
+test-results/

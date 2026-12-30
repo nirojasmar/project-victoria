@@ -14,9 +14,12 @@ import USA from "../countries/USA.json";
 import EVENTS_2022 from "../events_2022.json";
 import EVENTS_2022_2026 from "../events_2022_2026.json";
 import DYNAMIC_EVENTS from "../dynamic_events.json";
+import EVENTS_2000_ERA1 from "../events_2000_era1.json";
 import NEWS_TEMPLATES from "../news_templates.json";
 import RESOURCES from "../resources.json";
 import REFORMS from "../reforms.json";
+import REFORMS_LEGACY from "../reforms_legacy.json";
+import MEGAPROJECTS from "../megaprojects.json";
 import MINISTERS_POOL from "../ministers_pool.json";
 
 /** Perfiles crudos de país, sin validar, para consumo estático desde bundlers. */
@@ -45,14 +48,23 @@ export const RAW_EVENTS_2022_2026: typeof EVENTS_2022_2026 = EVENTS_2022_2026;
 /** Catálogo crudo de eventos dinámicos con decisiones, sin validar. */
 export const RAW_DYNAMIC_EVENTS: typeof DYNAMIC_EVENTS = DYNAMIC_EVENTS;
 
+/** Catálogo crudo de arcos icónicos del Año 2000 y cadenas sistémicas universales, sin validar. */
+export const RAW_EVENTS_2000_ERA1: typeof EVENTS_2000_ERA1 = EVENTS_2000_ERA1;
+
 /** Catálogo crudo de plantillas de noticias y ministerios, sin validar. */
 export const RAW_NEWS_TEMPLATES: typeof NEWS_TEMPLATES = NEWS_TEMPLATES;
 
 /** Catálogo crudo de los 8 recursos (4 primarios + 4 avanzados), sin validar. */
 export const RAW_RESOURCE_CATALOG: typeof RESOURCES = RESOURCES;
 
-/** Catálogo crudo de las 18 leyes de reforma macro (6 categorías × 3), sin validar. */
-export const RAW_REFORM_LAWS: typeof REFORMS = REFORMS;
+/** Catálogo crudo de las 21 Reformas Macro de Capa 1 (6 categorías), sin validar. */
+export const RAW_MACRO_REFORMS: typeof REFORMS = REFORMS;
 
-/** Pool crudo de candidatos a ministros para las 5 carteras, sin validar. */
+/** Catálogo crudo de los 8 Megaproyectos Estratégicos de Capa 1, sin validar. */
+export const RAW_MEGAPROJECTS: typeof MEGAPROJECTS = MEGAPROJECTS;
+
+/** Catálogo crudo legacy de 18 leyes de reforma de Fase 4 (transición hasta Ola 3/4). */
+export const RAW_REFORM_LAWS: typeof REFORMS_LEGACY = REFORMS_LEGACY;
+
+/** Pool crudo de candidatos a ministros para las 5 carteras (transición hasta Ola 3/4). */
 export const RAW_MINISTERS_POOL: typeof MINISTERS_POOL = MINISTERS_POOL;

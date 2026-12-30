@@ -4,118 +4,132 @@
   "name": "Brasil",
   "region": "Sudamérica",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 209.6,
-    "populationGrowthRate": 0.0043
+    "populationMillions": 171.64,
+    "populationGrowthRate": 0.0146
   },
   "economy": {
-    "gdpBillionsUsd": 1670.65,
-    "gdpPerCapitaPppUsd": 18075.7,
+    "gdpBillionsUsd": 599.64,
+    "gdpPerCapitaPppUsd": 8634.6,
     "sectors": {
-      "agriculture": 0.0766,
-      "oilAndMining": 0.0837,
-      "industry": 0.1747,
-      "services": 0.6536,
-      "technology": 0.0114
+      "agriculture": 0.0465,
+      "oilAndMining": 0.032,
+      "industry": 0.195,
+      "services": 0.716,
+      "technology": 0.0105
     },
-    "inflationRate": 0.083,
-    "unemploymentRate": 0.1316,
-    "informalityRate": 0.3828,
-    "centralBankRate": 0.0925,
+    "inflationRate": 0.0486,
+    "unemploymentRate": 0.1113,
+    "informalityRate": 0.51,
+    "centralBankRate": 0.19,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 1485.21,
-    "debtToGdpRatio": 0.889,
-    "bondYield10y": 0.1006,
-    "reservesBillionsUsd": 362.21,
-    "creditRating": "BB-",
-    "creditRatingScore": 13,
-    "otherRevenuePctGdp": 0.1,
+    "debtBillionsUsd": 387.25,
+    "debtToGdpRatio": 0.6458,
+    "bondYield10y": 0.135,
+    "reservesBillionsUsd": 36.34,
+    "creditRating": "B+",
+    "creditRatingScore": 14,
+    "otherRevenuePctGdp": 0.11,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.08,
+      "income": 0.09,
       "corporate": 0.34,
-      "consumption": 0.17
+      "consumption": 0.18
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0161,
-      "education": 0.0411,
-      "healthAndSocial": 0.2012,
-      "researchAndDev": 0.0045,
-      "defense": 0.0115,
-      "adminAndJustice": 0.1247
+      "infrastructure": 0.018,
+      "education": 0.038,
+      "healthAndSocial": 0.175,
+      "researchAndDev": 0.0105,
+      "defense": 0.0165,
+      "adminAndJustice": 0.115
     }
   },
   "trade": {
-    "exportsBillionsUsd": 319.25,
-    "importsBillionsUsd": 309.85,
-    "avgTariffRate": 0.0776,
-    "oilMiningExportShare": 0.3343
+    "exportsBillionsUsd": 57.36,
+    "importsBillionsUsd": 68.46,
+    "avgTariffRate": 0.1231,
+    "oilMiningExportShare": 0.1101
   },
   "infrastructure": {
-    "energy": 59.7,
-    "transport": 64,
-    "telecom": 84.15
+    "energy": 60,
+    "transport": 54,
+    "telecom": 64
   },
   "politics": {
-    "socialStability": 40.2,
-    "governmentApproval": 24,
-    "startingSituation": "Alta tasa de interés y desempleo elevado, aprobación presidencial en mínimos históricos tras la pandemia y profunda polarización de cara a las elecciones de octubre de 2022."
+    "socialStability": 50,
+    "governmentApproval": 32,
+    "startingSituation": "Tras la flotación cambiaria del real en 1999, el gobierno de Fernando Henrique Cardoso sostiene una Selic del 19% y metas de inflación mientras tramita la Ley de Responsabilidad Fiscal."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
     {
-      "id": "pt",
-      "name": "Partido dos Trabalhadores",
+      "id": "psdb",
+      "name": "PSDB",
       "ideology": {
-        "economic": -0.5,
-        "institutional": -0.1
+        "economic": 0.25,
+        "institutional": -0.05
       },
-      "lowerSeatsShare": 0.28,
-      "upperSeatsShare": 0.26,
-      "loyalty": 65,
-      "inCoalition": true
+      "seatShare": 0.24,
+      "affinity": 78,
+      "inGovernment": true
     },
     {
-      "id": "pl",
-      "name": "Partido Liberal",
+      "id": "pfl",
+      "name": "PFL (Frente Liberal)",
       "ideology": {
-        "economic": 0.7,
-        "institutional": 0.2
+        "economic": 0.55,
+        "institutional": 0.15
       },
-      "lowerSeatsShare": 0.3,
-      "upperSeatsShare": 0.32,
-      "loyalty": 60,
-      "inCoalition": false
+      "seatShare": 0.25,
+      "affinity": 70,
+      "inGovernment": true,
+      "disallowedTaxLevels": [
+        "extreme"
+      ]
     },
     {
-      "id": "psd",
-      "name": "Partido Social Democrático",
+      "id": "pmdb",
+      "name": "PMDB",
       "ideology": {
-        "economic": 0.1,
-        "institutional": 0
-      },
-      "lowerSeatsShare": 0.2,
-      "upperSeatsShare": 0.22,
-      "loyalty": 55,
-      "inCoalition": true
-    },
-    {
-      "id": "mdb",
-      "name": "Movimento Democrático Brasileiro",
-      "ideology": {
-        "economic": 0.15,
+        "economic": 0.05,
         "institutional": 0.1
       },
-      "lowerSeatsShare": 0.22,
-      "upperSeatsShare": 0.2,
-      "loyalty": 50,
-      "inCoalition": true
+      "seatShare": 0.22,
+      "affinity": 62,
+      "inGovernment": true
+    },
+    {
+      "id": "pt",
+      "name": "Partido dos Trabalhadores (PT)",
+      "ideology": {
+        "economic": -0.55,
+        "institutional": -0.15
+      },
+      "seatShare": 0.18,
+      "affinity": 32,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare",
+        "educationScience"
+      ]
+    },
+    {
+      "id": "ppb_outros",
+      "name": "PPB y Bloques Regionales",
+      "ideology": {
+        "economic": 0.35,
+        "institutional": 0.25
+      },
+      "seatShare": 0.11,
+      "affinity": 52,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
@@ -126,106 +140,376 @@
     "trade_regime": "trade_managed",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_indirect_regressive",
+    "labor_regime": "labor_standard_protection",
+    "monetary_institution": "monetary_dual_mandate",
+    "energy_doctrine": "energy_mixed_transition",
+    "security_rule_of_law": "security_integral",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "high",
+    "monetaryStance": "anti_inflation_shock",
+    "tradeStance": "protectionism",
+    "budgetLevels": {
+      "infrastructure": "austerity",
+      "welfare": "expansion",
+      "educationScience": "maintenance",
+      "securityJustice": "maintenance",
+      "defense": "maintenance"
+    }
+  },
   "initialResourceEndowments": {
     "food": 0.9,
-    "energy": 0.65,
-    "minerals": 0.8,
+    "energy": 0.62,
+    "minerals": 0.82,
     "materials": 0.6,
-    "machinery": 0.4,
-    "pharma": 0.4,
+    "machinery": 0.42,
+    "pharma": 0.38,
     "electronics": 0.25,
     "armaments": 0.35
   },
   "security": {
-    "securityIndex": 58,
-    "internalConflictSeverity": 0.15
+    "securityIndex": 54,
+    "internalConflictSeverity": 0.18
+  },
+  "regions": [
+    {
+      "id": "bra_sao_paulo",
+      "name": "São Paulo",
+      "isCapital": true,
+      "coordinates": [
+        -46.6333,
+        -23.55
+      ],
+      "populationWeight": 0.32,
+      "traits": [
+        "financial_center",
+        "industrial_heartland"
+      ],
+      "tier": 2,
+      "privateDevelopment": 64,
+      "regionalOrder": 58,
+      "megaprojects": []
+    },
+    {
+      "id": "bra_rio",
+      "name": "Río de Janeiro",
+      "isCapital": false,
+      "coordinates": [
+        -43.2056,
+        -22.9111
+      ],
+      "populationWeight": 0.18,
+      "traits": [
+        "deep_water_port",
+        "energy_basin"
+      ],
+      "tier": 2,
+      "privateDevelopment": 56,
+      "regionalOrder": 46,
+      "megaprojects": []
+    },
+    {
+      "id": "bra_nordeste",
+      "name": "Nordeste–Bahía",
+      "isCapital": false,
+      "coordinates": [
+        -38.4767,
+        -12.9747
+      ],
+      "populationWeight": 0.24,
+      "traits": [
+        "agricultural_belt",
+        "deep_water_port"
+      ],
+      "tier": 1,
+      "privateDevelopment": 36,
+      "regionalOrder": 50,
+      "megaprojects": []
+    },
+    {
+      "id": "bra_sul",
+      "name": "Sur–Porto Alegre",
+      "isCapital": false,
+      "coordinates": [
+        -51.23,
+        -30.0331
+      ],
+      "populationWeight": 0.16,
+      "traits": [
+        "agricultural_belt",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 58,
+      "regionalOrder": 66,
+      "megaprojects": []
+    },
+    {
+      "id": "bra_amazonia",
+      "name": "Amazonía–Norte",
+      "isCapital": false,
+      "coordinates": [
+        -60.0217,
+        -3.1189
+      ],
+      "populationWeight": 0.1,
+      "traits": [
+        "energy_basin",
+        "border_corridor"
+      ],
+      "tier": 1,
+      "privateDevelopment": 32,
+      "regionalOrder": 48,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "bra_min_1",
+      "name": "Pedro Malan",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.35,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "psdb"
+    },
+    {
+      "id": "bra_min_2",
+      "name": "Guido Mantega",
+      "portfolio": "finance",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": -0.45,
+        "institutional": 0
+      },
+      "trait": "populist",
+      "partyId": "pt"
+    },
+    {
+      "id": "bra_min_3",
+      "name": "Eliseu Padilha",
+      "portfolio": "infrastructure",
+      "competence": 3,
+      "integrity": 2,
+      "ideology": {
+        "economic": 0.15,
+        "institutional": 0.1
+      },
+      "trait": "hidden_corrupt",
+      "partyId": "pmdb"
+    },
+    {
+      "id": "bra_min_4",
+      "name": "Dilma Rousseff",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.4,
+        "institutional": 0.15
+      },
+      "trait": "visionary",
+      "partyId": "pt"
+    },
+    {
+      "id": "bra_min_5",
+      "name": "José Gregori",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 5,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": -0.25
+      },
+      "trait": "reformer",
+      "partyId": "psdb"
+    },
+    {
+      "id": "bra_min_6",
+      "name": "Nelson Jobim",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.2
+      },
+      "trait": "hawk",
+      "partyId": "pmdb"
+    },
+    {
+      "id": "bra_min_7",
+      "name": "Alcides Tápias",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "psdb"
+    },
+    {
+      "id": "bra_min_8",
+      "name": "Celso Lafer",
+      "portfolio": "foreignTrade",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": -0.1
+      },
+      "trait": "visionary",
+      "partyId": "psdb"
+    }
+  ],
+  "iconicArc": {
+    "title": "Gigante Emergente",
+    "summary": "Consolidar la estabilidad del Plan Real, romper la informalidad laboral y cerrar el cuello de botella logístico entre costas e interior."
   },
   "structuralModifiers": [
     {
-      "id": "bra_fiscal_risk",
-      "name": "Riesgo fiscal y tasa de interés real elevada",
-      "description": "Deuda creciente y una tasa real alta comprimen la inversión y elevan el costo del crédito.",
-      "severity": 0.5,
+      "id": "bra_logistics_rate_drag",
+      "name": "Costo Brasil y tasas reales altas",
+      "description": "Infraestructura logística insuficiente y una Selic cercana al 19% encarecen el crédito y limitan la competitividad.",
+      "severity": 0.52,
       "effects": {
-        "investmentClimate": -5,
-        "gdpGrowthAnnual": -0.004,
-        "inflationAnnual": 0.01,
-        "stability": -3
+        "investmentClimate": -6,
+        "transport": -4,
+        "gdpGrowthAnnual": -0.004
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "bra_fiscal_anchor",
-      "title": "Ancla Fiscal y Grado de Inversión",
-      "description": "Estabilizar la deuda y eliminar el déficit primario para recuperar el grado de inversión.",
-      "category": "fiscal",
+      "id": "bra_logistics_breakthrough",
+      "title": "Integración Logística Nacional",
+      "description": "Superar el déficit de transporte y elevar el clima de inversión para liberar el potencial agroindustrial.",
+      "category": "development",
       "targetConditions": [
         {
-          "metric": "debtToGdpRatio",
-          "operator": "<=",
-          "threshold": 0.75,
-          "label": "Deuda ≤ 75% del PIB"
+          "metric": "transport",
+          "operator": ">=",
+          "threshold": 62,
+          "label": "Transporte ≥ 62"
         },
         {
-          "metric": "fiscalBalancePctGdp",
+          "metric": "investmentClimate",
           "operator": ">=",
-          "threshold": -0.02,
-          "label": "Déficit fiscal ≤ 2% del PIB"
+          "threshold": 60,
+          "label": "Clima de inversión ≥ 60"
         }
       ],
-      "requiredWeeks": 16,
-      "removesModifierId": "bra_fiscal_risk",
+      "requiredWeeks": 24,
+      "removesModifierId": "bra_logistics_rate_drag",
       "rewardModifier": {
-        "id": "bra_credit_upgrade",
-        "name": "Grado de inversión recuperado",
-        "description": "La mejora de calificación reduce el costo de financiamiento y atrae capital.",
+        "id": "bra_agro_industrial_boom",
+        "name": "Auge agroindustrial brasileño",
+        "description": "Corredores logísticos eficientes disparan las exportaciones y la formalidad.",
         "severity": 0.45,
         "effects": {
-          "stability": 3,
+          "gdpGrowthAnnual": 0.005,
           "investmentClimate": 5,
-          "taxCollection": 0.004
+          "taxCollection": 0.006
         },
         "isRemovable": false
       }
     },
     {
-      "id": "bra_formalization",
-      "title": "Formalización y Productividad",
-      "description": "Reducir la informalidad laboral y el desempleo para ampliar la base tributaria y la productividad.",
-      "category": "development",
+      "id": "bra_fiscal_responsibility",
+      "title": "Ley de Responsabilidad Fiscal",
+      "description": "Reducir la deuda bajo el 58% del PIB y bajar el rendimiento soberano.",
+      "category": "fiscal",
       "targetConditions": [
         {
-          "metric": "informalityRate",
+          "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 0.4,
-          "label": "Informalidad ≤ 40%"
+          "threshold": 0.58,
+          "label": "Deuda ≤ 58% del PIB"
         },
         {
-          "metric": "unemploymentRate",
+          "metric": "bondYield10y",
           "operator": "<=",
-          "threshold": 0.1,
-          "label": "Desempleo ≤ 10%"
+          "threshold": 0.095,
+          "label": "Bono 10 años ≤ 9.5%"
         }
       ],
       "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "bra_formal_economy",
-        "name": "Economía formal ampliada",
-        "description": "Más empleo formal eleva la recaudación y la productividad agregada.",
+        "id": "bra_investment_grade_path",
+        "name": "Senda al grado de inversión",
+        "description": "Menor prima de riesgo abarata el crédito productivo en todo el país.",
         "severity": 0.4,
         "effects": {
-          "investmentClimate": 4,
-          "gdpGrowthAnnual": 0.005,
-          "taxCollection": 0.01
+          "stability": 3,
+          "investmentClimate": 4
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "deuda=WEO 2021; bono 10a=IFS; gasto=COFOG FMI; IRPF=estimado tramo salario medio; IVA/ICMS estadual ~17%",
-    "aprobacion Bolsonaro en minimo historico"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $599.64B, pob 171.64M, IPC 4.86%, desempleo 11.13%, reservas $36.34B, arancel 12.31%, defensa 1.65% PIB); FMI WEO (deuda gobierno central 64.58% PIB, gasto 39.59%, ingreso 34.41%); FRED ene-2000 (Selic 19.00%).",
+    "Congreso 1998 (Wikipedia): coalición PSDB-PFL-PMDB bajo Fernando Henrique Cardoso."
+  ],
+  "factions": [
+    {
+      "id": "psdb",
+      "name": "PSDB",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.05
+      },
+      "lowerSeatsShare": 0.2697,
+      "upperSeatsShare": 0.2697,
+      "loyalty": 78,
+      "inCoalition": true
+    },
+    {
+      "id": "pfl",
+      "name": "PFL (Frente Liberal)",
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.2809,
+      "upperSeatsShare": 0.2809,
+      "loyalty": 70,
+      "inCoalition": true
+    },
+    {
+      "id": "pmdb",
+      "name": "PMDB",
+      "ideology": {
+        "economic": 0.05,
+        "institutional": 0.1
+      },
+      "lowerSeatsShare": 0.2472,
+      "upperSeatsShare": 0.2472,
+      "loyalty": 62,
+      "inCoalition": true
+    },
+    {
+      "id": "pt",
+      "name": "Partido dos Trabalhadores (PT)",
+      "ideology": {
+        "economic": -0.55,
+        "institutional": -0.15
+      },
+      "lowerSeatsShare": 0.2022,
+      "upperSeatsShare": 0.2022,
+      "loyalty": 32,
+      "inCoalition": false
+    }
   ]
 }

@@ -16,6 +16,11 @@ export interface InflationInputs {
   /** Índice global de precio del petróleo, 100 = neutro. */
   globalOilPriceIndex: number;
   /**
+   * Índice del tick anterior. Si se informa, el pass-through se aplica a la
+   * variación relativa (choque) y no al nivel, evitando deriva secular.
+   */
+  previousGlobalOilPriceIndex?: number;
+  /**
    * Variación mensual del índice de tipo de cambio en decimal
    * (0.10 = depreciación del 10%; negativo = apreciación).
    */
@@ -89,10 +94,22 @@ export function stepInflation(
     inflation.demandUnemploymentSensitivity * unemploymentGap;
 
   // Costos energéticos: saturación de infraestructura e índice de petróleo
-  // respecto de su base neutra.
+  // respecto de su base neutra (o variación relativa si hay tick previo).
+  const previousOilIndex =
+    inputs.previousGlobalOilPriceIndex === undefined
+      ? undefined
+      : Math.max(
+          1,
+          assertFinite(
+            inputs.previousGlobalOilPriceIndex,
+            `stepInflation(${country.id}).previousGlobalOilPriceIndex`,
+          ),
+        );
+  const oilShock =
+    previousOilIndex === undefined ? oilIndex / 100 - 1 : oilIndex / previousOilIndex - 1;
   const energyPressure =
     inflation.energyBottleneckSensitivity * energyBottleneck +
-    inflation.oilPricePassThrough * (oilIndex / 100 - 1);
+    inflation.oilPricePassThrough * oilShock;
 
   const exchangePressure = inflation.exchangePassThrough * exchangeRateDelta * weeksPerMonth;
 

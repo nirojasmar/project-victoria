@@ -1,9 +1,18 @@
 import type { TrackedMetric } from "../core/tracked";
 import type { CabinetAction } from "../systems/cabinet";
 import type { LegislativeAction } from "../systems/legislation";
+import type { CabinetStateV2 } from "./cabinet";
 import type { CountryProfile } from "./countryProfile";
 import type { CountryCrisesState, CrisisAlert } from "./crises";
+import type {
+  BudgetBlockId,
+  BudgetLevel,
+  DiscretePoliciesState,
+  DiscretePolicyPatch,
+} from "./discretePolicies";
 import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journal";
+import type { PoliticsV2State } from "./reforms";
+import type { MegaprojectId, RegionRuntimeState } from "./regions";
 import type { ResourceId, ResourcePolicy } from "./resources";
 
 /** Identificadores de los cinco sectores productivos. */
@@ -57,6 +66,14 @@ export interface CountryRuntimeState {
    */
   baselineExportGdpShare: number;
   baselineImportGdpShare: number;
+  /** Regiones/ciudades del país (Capa 1). */
+  regions?: RegionRuntimeState[];
+  /** Palancas discretas de Capa 1. */
+  discretePolicies?: DiscretePoliciesState;
+  /** Estado político v2 de Capa 1. */
+  politicsV2?: PoliticsV2State;
+  /** Gabinete v2 de 4 carteras de Capa 1. */
+  cabinetV2?: CabinetStateV2;
 }
 
 /** Variables externas mínimas de la Fase 1 (un solo país). */
@@ -88,6 +105,28 @@ export interface PolicyDecisions {
   legislativeActions?: readonly LegislativeAction[];
   /** Acciones de gabinete discretas a aplicar antes de evaluar ministros IA. */
   cabinetActions?: readonly CabinetAction[];
+  /** Cambio parcial de palancas discretas de Capa 1. */
+  discretePolicyPatch?: DiscretePolicyPatch;
+  /** Inicia un megaproyecto en una región del país. */
+  startMegaproject?: { regionId: string; definitionId: MegaprojectId };
+  /** Cancela un megaproyecto en obra por su instancia. */
+  cancelMegaproject?: { regionId?: string; instanceId: string };
+  /** Inicia una Reforma Macro por ID de ley. */
+  startReform?: string;
+  /** Ofrece una concesión política durante el debate de una reforma. */
+  reformConcession?: {
+    partyId: string;
+    budgetBlock: BudgetBlockId;
+    minBudgetLevel: BudgetLevel;
+  };
+  /** Soborna al legislativo para apoyar la reforma activa. */
+  reformBribe?: boolean;
+  /** Retira la reforma activa. */
+  withdrawReform?: boolean;
+  /** Consolida el régimen autocrático si la deriva lo permite. */
+  consolidateAutocracy?: boolean;
+  /** Retrocede medidas autoritarias y restaura la democracia. */
+  restoreDemocracy?: boolean;
 }
 
 /** Métricas trazables que resume el tick mensual. */

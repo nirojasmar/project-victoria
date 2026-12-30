@@ -4,228 +4,482 @@
   "name": "Argentina",
   "region": "Sudamérica",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 45.3,
-    "populationGrowthRate": 0.0027
+    "populationMillions": 36.79,
+    "populationGrowthRate": 0.0115
   },
   "economy": {
-    "gdpBillionsUsd": 486.57,
-    "gdpPerCapitaPppUsd": 26300.3,
+    "gdpBillionsUsd": 283.52,
+    "gdpPerCapitaPppUsd": 11463.9,
     "sectors": {
-      "agriculture": 0.0872,
-      "oilAndMining": 0.0522,
-      "industry": 0.2288,
-      "services": 0.6266,
-      "technology": 0.0052
+      "agriculture": 0.0446,
+      "oilAndMining": 0.032,
+      "industry": 0.23,
+      "services": 0.688,
+      "technology": 0.0054
     },
-    "inflationRate": 0.4841,
-    "unemploymentRate": 0.0874,
-    "informalityRate": 0.4914,
-    "centralBankRate": 0.38,
+    "inflationRate": -0.012,
+    "unemploymentRate": 0.1405,
+    "informalityRate": 0.45,
+    "centralBankRate": 0.082,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 394.12,
-    "debtToGdpRatio": 0.81,
-    "bondYield10y": 0.13,
-    "reservesBillionsUsd": 39.65,
-    "creditRating": "CCC",
-    "creditRatingScore": 18,
-    "otherRevenuePctGdp": 0.07,
+    "debtBillionsUsd": 110.29,
+    "debtToGdpRatio": 0.389,
+    "bondYield10y": 0.115,
+    "reservesBillionsUsd": 26.35,
+    "creditRating": "BB",
+    "creditRatingScore": 12,
+    "otherRevenuePctGdp": 0.055,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.1,
-      "corporate": 0.3,
+      "income": 0.09,
+      "corporate": 0.35,
       "consumption": 0.21
     },
     "budgetPctGdp": {
-      "infrastructure": 0.012,
-      "education": 0.0465,
-      "healthAndSocial": 0.1435,
-      "researchAndDev": 0.002,
-      "defense": 0.0063,
-      "adminAndJustice": 0.055
+      "infrastructure": 0.014,
+      "education": 0.038,
+      "healthAndSocial": 0.135,
+      "researchAndDev": 0.0045,
+      "defense": 0.0122,
+      "adminAndJustice": 0.051
     }
   },
   "trade": {
-    "exportsBillionsUsd": 87.91,
-    "importsBillionsUsd": 73.04,
-    "avgTariffRate": 0.0651,
-    "oilMiningExportShare": 0.027
+    "exportsBillionsUsd": 27.86,
+    "importsBillionsUsd": 32.76,
+    "avgTariffRate": 0.1129,
+    "oilMiningExportShare": 0.1539
   },
   "infrastructure": {
-    "energy": 61.4,
-    "transport": 56,
-    "telecom": 89.23
+    "energy": 64,
+    "transport": 58,
+    "telecom": 66
   },
   "politics": {
-    "socialStability": 61.3,
-    "governmentApproval": 34,
-    "startingSituation": "Inflación cercana al 50%, escasez de reservas internacionales, derrota oficialista en legislativas 2021 y renegociación crítica de deuda con el FMI en 2022."
+    "socialStability": 46,
+    "governmentApproval": 48,
+    "startingSituation": "Recién asumido Fernando de la Rúa (Alianza), Argentina lleva 18 meses en recesión y deflación bajo la Convertibilidad 1:1 con el dólar, con 14% de desempleo y vencimientos crecientes de deuda externa."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
     {
-      "id": "frente_todos",
-      "name": "Frente de Todos",
+      "id": "alianza_ucr_frepaso",
+      "name": "La Alianza (UCR–FREPASO)",
       "ideology": {
-        "economic": -0.4,
-        "institutional": 0
+        "economic": -0.1,
+        "institutional": -0.15
       },
-      "lowerSeatsShare": 0.46,
-      "upperSeatsShare": 0.48,
-      "loyalty": 60,
-      "inCoalition": true
+      "seatShare": 0.48,
+      "affinity": 72,
+      "inGovernment": true,
+      "disallowedBudgetAusterity": [
+        "educationScience"
+      ]
     },
     {
-      "id": "juntos_cambio",
-      "name": "Juntos por el Cambio",
+      "id": "pj_peronismo",
+      "name": "Partido Justicialista (Peronismo)",
       "ideology": {
-        "economic": 0.5,
+        "economic": -0.35,
+        "institutional": 0.15
+      },
+      "seatShare": 0.39,
+      "affinity": 38,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
+    },
+    {
+      "id": "accion_republica",
+      "name": "Acción por la República",
+      "ideology": {
+        "economic": 0.65,
         "institutional": 0.1
       },
-      "lowerSeatsShare": 0.4,
-      "upperSeatsShare": 0.4,
-      "loyalty": 70,
-      "inCoalition": false
+      "seatShare": 0.07,
+      "affinity": 52,
+      "inGovernment": false
     },
     {
-      "id": "libertarios",
-      "name": "La Libertad Avanza",
-      "ideology": {
-        "economic": 0.85,
-        "institutional": 0.4
-      },
-      "lowerSeatsShare": 0.08,
-      "upperSeatsShare": 0.06,
-      "loyalty": 50,
-      "inCoalition": false
-    },
-    {
-      "id": "provinciales",
-      "name": "Bloques Provinciales",
+      "id": "provinciales_arg",
+      "name": "Partidos Provinciales",
       "ideology": {
         "economic": 0.1,
         "institutional": 0.15
       },
-      "lowerSeatsShare": 0.06,
-      "upperSeatsShare": 0.06,
-      "loyalty": 55,
-      "inCoalition": false
+      "seatShare": 0.06,
+      "affinity": 50,
+      "inGovernment": false
     }
   ],
   "initialLaws": {
     "education": "edu_public_universal",
     "health": "health_public_universal",
     "labor": "labor_standard_protection",
-    "tax_system": "tax_progressive",
+    "tax_system": "tax_balanced_mixed",
     "trade_regime": "trade_managed",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_indirect_regressive",
+    "labor_regime": "labor_standard_protection",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_fossil_priority",
+    "security_rule_of_law": "security_rights_based",
+    "market_framework": "market_free_enterprise"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "restrictive",
+    "tradeStance": "selective_openness",
+    "budgetLevels": {
+      "infrastructure": "austerity",
+      "welfare": "maintenance",
+      "educationScience": "maintenance",
+      "securityJustice": "maintenance",
+      "defense": "austerity"
+    }
+  },
   "initialResourceEndowments": {
-    "food": 0.85,
-    "energy": 0.55,
-    "minerals": 0.55,
-    "materials": 0.55,
-    "machinery": 0.35,
+    "food": 0.88,
+    "energy": 0.58,
+    "minerals": 0.5,
+    "materials": 0.52,
+    "machinery": 0.38,
     "pharma": 0.45,
     "electronics": 0.2,
-    "armaments": 0.35
+    "armaments": 0.32
   },
   "security": {
-    "securityIndex": 70,
-    "internalConflictSeverity": 0.05
+    "securityIndex": 66,
+    "internalConflictSeverity": 0.08
+  },
+  "regions": [
+    {
+      "id": "arg_buenos_aires",
+      "name": "Buenos Aires",
+      "isCapital": true,
+      "coordinates": [
+        -58.3814,
+        -34.6039
+      ],
+      "populationWeight": 0.48,
+      "traits": [
+        "financial_center",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 58,
+      "regionalOrder": 62,
+      "megaprojects": []
+    },
+    {
+      "id": "arg_cordoba",
+      "name": "Córdoba",
+      "isCapital": false,
+      "coordinates": [
+        -64.1833,
+        -31.4167
+      ],
+      "populationWeight": 0.2,
+      "traits": [
+        "industrial_heartland",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 52,
+      "regionalOrder": 68,
+      "megaprojects": []
+    },
+    {
+      "id": "arg_rosario",
+      "name": "Rosario–Litoral",
+      "isCapital": false,
+      "coordinates": [
+        -60.6394,
+        -32.9575
+      ],
+      "populationWeight": 0.22,
+      "traits": [
+        "agricultural_belt",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 50,
+      "regionalOrder": 64,
+      "megaprojects": []
+    },
+    {
+      "id": "arg_patagonia",
+      "name": "Patagonia",
+      "isCapital": false,
+      "coordinates": [
+        -68.0642,
+        -38.9525
+      ],
+      "populationWeight": 0.1,
+      "traits": [
+        "energy_basin",
+        "border_corridor"
+      ],
+      "tier": 1,
+      "privateDevelopment": 44,
+      "regionalOrder": 74,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "arg_min_1",
+      "name": "José Luis Machinea",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "alianza_ucr_frepaso"
+    },
+    {
+      "id": "arg_min_2",
+      "name": "Domingo Cavallo",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.7,
+        "institutional": 0.2
+      },
+      "trait": "visionary",
+      "partyId": "accion_republica"
+    },
+    {
+      "id": "arg_min_3",
+      "name": "Nicolás Gallo",
+      "portfolio": "infrastructure",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0
+      },
+      "trait": "technocrat",
+      "partyId": "alianza_ucr_frepaso"
+    },
+    {
+      "id": "arg_min_4",
+      "name": "Carlos Bastos",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.1
+      },
+      "trait": "reformer",
+      "partyId": "accion_republica"
+    },
+    {
+      "id": "arg_min_5",
+      "name": "Federico Storani",
+      "portfolio": "interior",
+      "competence": 3,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.15,
+        "institutional": -0.2
+      },
+      "trait": "reformer",
+      "partyId": "alianza_ucr_frepaso"
+    },
+    {
+      "id": "arg_min_6",
+      "name": "Ramón Mestre",
+      "portfolio": "interior",
+      "competence": 3,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.25
+      },
+      "trait": "hawk",
+      "partyId": "alianza_ucr_frepaso"
+    },
+    {
+      "id": "arg_min_7",
+      "name": "Adalberto Rodríguez Giavarini",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.2,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "alianza_ucr_frepaso"
+    },
+    {
+      "id": "arg_min_8",
+      "name": "Roberto Lavagna",
+      "portfolio": "foreignTrade",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.15,
+        "institutional": 0
+      },
+      "trait": "reformer",
+      "partyId": "pj_peronismo"
+    }
+  ],
+  "iconicArc": {
+    "title": "Encrucijada de la Convertibilidad",
+    "summary": "Evitar o remontar la crisis de deuda, competitividad y paridad cambiaria de 2001 sin colapso social ni quiebra soberana."
   },
   "structuralModifiers": [
     {
-      "id": "arg_fx_controls",
-      "name": "Controles de cambio y cepo",
-      "description": "Restricciones cambiarias y múltiples tipos de cambio que desalientan la inversión extranjera y alimentan la inflación.",
-      "severity": 0.55,
+      "id": "arg_convertibility_trap",
+      "name": "Rigidez de la Convertibilidad",
+      "description": "La paridad 1:1 con el dólar tras la devaluación brasileña comprime la competitividad exportadora, alimenta la recesión y eleva el riesgo país.",
+      "severity": 0.62,
       "effects": {
-        "investmentClimate": -8,
-        "inflationAnnual": 0.03,
-        "gdpGrowthAnnual": -0.005,
-        "stability": -4
+        "investmentClimate": -7,
+        "gdpGrowthAnnual": -0.008,
+        "stability": -5
       },
       "isRemovable": true
     }
   ],
   "journalEntries": [
     {
-      "id": "arg_stabilize_inflation",
-      "title": "Estabilización y Desarme del Cepo",
-      "description": "Reducir la inflación y el riesgo país para desmontar los controles de cambio y recuperar la confianza exportadora.",
+      "id": "arg_survive_convertibility",
+      "title": "Superar la Encrucijada de la Convertibilidad",
+      "description": "Recuperar competitividad, bajar el riesgo país y sostener las reservas internacionales sin estallido social.",
       "category": "economy",
       "targetConditions": [
         {
-          "metric": "inflationRate",
-          "operator": "<=",
-          "threshold": 0.15,
-          "label": "Inflación anual ≤ 15%"
-        },
-        {
           "metric": "bondYield10y",
           "operator": "<=",
-          "threshold": 0.09,
-          "label": "Riesgo país ≤ 9%"
+          "threshold": 0.085,
+          "label": "Bono 10 años ≤ 8.5%"
+        },
+        {
+          "metric": "unemploymentRate",
+          "operator": "<=",
+          "threshold": 0.11,
+          "label": "Desempleo ≤ 11%"
         }
       ],
-      "requiredWeeks": 16,
-      "removesModifierId": "arg_fx_controls",
+      "requiredWeeks": 24,
+      "removesModifierId": "arg_convertibility_trap",
       "rewardModifier": {
-        "id": "arg_export_recovery",
-        "name": "Confianza exportadora recuperada",
-        "description": "La normalización cambiaria reabre el financiamiento externo y reactiva las exportaciones.",
-        "severity": 0.4,
+        "id": "arg_competitive_rebound",
+        "name": "Rebote exportador y confianza",
+        "description": "El ordenamiento macro reactiva las exportaciones agroindustriales y la inversión.",
+        "severity": 0.45,
         "effects": {
           "investmentClimate": 5,
-          "gdpGrowthAnnual": 0.004,
-          "taxCollection": 0.005
+          "gdpGrowthAnnual": 0.005,
+          "stability": 4
         },
         "isRemovable": false
       }
     },
     {
-      "id": "arg_rebuild_reserves",
-      "title": "Reconstrucción de Reservas",
-      "description": "Recomponer el colchón de reservas internacionales y ordenar las cuentas fiscales.",
+      "id": "arg_reserve_shield",
+      "title": "Escudo Fiscal y de Reservas",
+      "description": "Alcanzar equilibrio fiscal y blindar el colchón de reservas del Banco Central.",
       "category": "fiscal",
       "targetConditions": [
         {
           "metric": "reservesBillionsUsd",
           "operator": ">=",
-          "threshold": 55,
-          "label": "Reservas ≥ 55 mil millones USD"
+          "threshold": 34,
+          "label": "Reservas ≥ 34 MM USD"
         },
         {
           "metric": "fiscalBalancePctGdp",
           "operator": ">=",
-          "threshold": -0.02,
-          "label": "Déficit fiscal ≤ 2% del PIB"
+          "threshold": -0.015,
+          "label": "Déficit fiscal ≤ 1.5% del PIB"
         }
       ],
       "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "arg_fiscal_credibility",
-        "name": "Credibilidad fiscal recuperada",
-        "description": "Un colchón de reservas y un déficit contenido reducen la prima de riesgo soberano.",
+        "id": "arg_sovereign_trust",
+        "name": "Credibilidad soberana",
+        "description": "El respaldo de reservas reduce la vulnerabilidad externa y estabiliza el crédito.",
         "severity": 0.35,
         "effects": {
-          "stability": 4,
-          "investmentClimate": 3,
-          "taxCollection": 0.003
+          "stability": 3,
+          "investmentClimate": 3
         },
         "isRemovable": false
       }
     }
   ],
   "dataNotes": [
-    "deuda=WEO 2021; bono 10a=mercado USD; gasto: infra/proteccion/admin estimados; educacion=WB; IRPF=estimado tramo salario medio; bono 10a en USD; curva en pesos no comparable",
-    "informalidad ICLS13 (def. anterior)"
+    "Fuentes 1999: Banco Mundial WDI (PIB $283.52B, pob 36.79M, desempleo 14.05%, reservas $26.35B, arancel 11.29%, educación 3.80% PIB, defensa 1.22% PIB); FMI WEO (IPC -1.2%, deuda general 38.9% PIB, gasto 25.47%, ingreso 21.77%).",
+    "Elecciones oct-1999 (Wikipedia): Fernando de la Rúa (Alianza 48.4%) asume dic-1999; Congreso dividido con PJ fuerte."
+  ],
+  "factions": [
+    {
+      "id": "alianza_ucr_frepaso",
+      "name": "La Alianza (UCR–FREPASO)",
+      "ideology": {
+        "economic": -0.1,
+        "institutional": -0.15
+      },
+      "lowerSeatsShare": 0.48,
+      "upperSeatsShare": 0.48,
+      "loyalty": 72,
+      "inCoalition": true
+    },
+    {
+      "id": "pj_peronismo",
+      "name": "Partido Justicialista (Peronismo)",
+      "ideology": {
+        "economic": -0.35,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.39,
+      "upperSeatsShare": 0.39,
+      "loyalty": 38,
+      "inCoalition": false
+    },
+    {
+      "id": "accion_republica",
+      "name": "Acción por la República",
+      "ideology": {
+        "economic": 0.65,
+        "institutional": 0.1
+      },
+      "lowerSeatsShare": 0.07,
+      "upperSeatsShare": 0.07,
+      "loyalty": 52,
+      "inCoalition": false
+    },
+    {
+      "id": "provinciales_arg",
+      "name": "Partidos Provinciales",
+      "ideology": {
+        "economic": 0.1,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.06,
+      "upperSeatsShare": 0.06,
+      "loyalty": 50,
+      "inCoalition": false
+    }
   ]
 }

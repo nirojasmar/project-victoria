@@ -18,7 +18,11 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   cabinet: "Gabinete",
 };
 
-export function TutorialMissionBanner() {
+export interface TutorialMissionBannerProps {
+  onNavigate?: (tab: DashboardTab) => void;
+}
+
+export function TutorialMissionBanner({ onNavigate }: TutorialMissionBannerProps = {}) {
   const isTutorialMode = useGameStore(selectors.isTutorialMode);
   const progress = useGameStore(selectors.tutorialProgress);
   const setActiveTab = useGameStore((state) => state.setActiveTab);
@@ -114,7 +118,10 @@ export function TutorialMissionBanner() {
           <button
             type="button"
             data-testid="tutorial-shortcut-button"
-            onClick={() => setActiveTab(active.tab)}
+            onClick={() => {
+              setActiveTab(active.tab);
+              onNavigate?.(active.tab);
+            }}
             className="mt-3 rounded-lg bg-sky-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-sky-500"
           >
             Ir a {TAB_LABELS[active.tab]}

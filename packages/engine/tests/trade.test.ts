@@ -200,7 +200,12 @@ describe("stepTrade — exportaciones e importaciones", () => {
 
 describe("stepTrade — tipo de cambio y reservas", () => {
   it("un déficit comercial persistente deprecia el índice mes a mes", () => {
-    let country = COL_COUNTRY;
+    let country = {
+      ...COL_COUNTRY,
+      trade: { ...COL_COUNTRY.trade, exportsBillionsUsd: 12, importsBillionsUsd: 24 },
+      baselineExportGdpShare: 12 / COL_COUNTRY.economy.gdpBillionsUsd,
+      baselineImportGdpShare: 24 / COL_COUNTRY.economy.gdpBillionsUsd,
+    };
     const initialIndex = country.economy.exchangeRateIndex;
     let result = stepTrade(country, INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
 
@@ -224,8 +229,14 @@ describe("stepTrade — tipo de cambio y reservas", () => {
   });
 
   it("con reservas casi agotadas la depreciación se acelera y las reservas no son negativas", () => {
-    const scarce = stepTrade(withReserves(COL_COUNTRY, 0.05), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
-    const ample = stepTrade(withReserves(COL_COUNTRY, 100), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const deficitCountry = {
+      ...COL_COUNTRY,
+      trade: { ...COL_COUNTRY.trade, exportsBillionsUsd: 12, importsBillionsUsd: 24 },
+      baselineExportGdpShare: 12 / COL_COUNTRY.economy.gdpBillionsUsd,
+      baselineImportGdpShare: 24 / COL_COUNTRY.economy.gdpBillionsUsd,
+    };
+    const scarce = stepTrade(withReserves(deficitCountry, 0.05), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
+    const ample = stepTrade(withReserves(deficitCountry, 100), INITIAL_GLOBAL_ENVIRONMENT, ENGINE_CONFIG);
 
     expect(scarce.exchangeRateDelta).toBeGreaterThan(ample.exchangeRateDelta);
     expect(scarce.country.fiscal.reservesBillionsUsd).toBe(0);

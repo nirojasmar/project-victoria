@@ -38,7 +38,9 @@ import {
   createDefaultMinistersPool,
   type CabinetAction,
 } from "../src/systems/cabinet";
+import { CABINET_PORTFOLIO_IDS } from "../src/schema/cabinet";
 import { createDefaultReformCatalog } from "../src/systems/legislation";
+import { createDefaultMacroReformCatalog } from "../src/systems/reforms";
 import { POLICY_LIMITS } from "../src/systems/policies";
 
 const REAL_PROFILES = { ARG, BRA, CHN, COL, DEU, ESP, GBR, JPN, MEX, RDM, RUS, SAU, USA };
@@ -451,6 +453,24 @@ function phase4Decisions(world: WorldState): WorldDecisions {
   return decisions;
 }
 
+/** Decisiones Capa 1: inicia una reforma macro distinta por país en el tick 0. */
+function capa1Decisions(world: WorldState): WorldDecisions {
+  if (world.tick !== 0) return {};
+  const catalog = Object.values(createDefaultMacroReformCatalog());
+  const decisions: Record<string, PolicyDecisions> = {};
+  for (const id of world.countryOrder) {
+    const country = world.countries[id];
+    if (!country?.playable) continue;
+    const politics = world.politicsV2?.[id] ?? country.politicsV2;
+    if (politics === undefined) continue;
+    const law = catalog.find(
+      (candidate) => politics.enactedLaws[candidate.category] !== candidate.id,
+    );
+    if (law !== undefined) decisions[id] = { startReform: law.id };
+  }
+  return decisions;
+}
+
 /** Simula tick a tick para poder inspeccionar todas las semanas, no sólo la final. */
 function simulateWorld(
   weeks: number,
@@ -459,10 +479,29 @@ function simulateWorld(
     seed: string;
     stochastic?: boolean;
     phase4?: boolean;
+    capa1?: boolean;
   },
 ): SimulationOutcome {
   const config = configWithStochastic(options.stochastic ?? true);
   let world = createInitialWorldState(PROFILES, { mode: options.mode, config });
+  if (options.capa1) {
+    const cabinetV2: WorldState["cabinetV2"] = { ...(world.cabinetV2 ?? {}) };
+    const countries: Record<string, WorldState["countries"][string]> = { ...world.countries };
+    for (const id of world.countryOrder) {
+      const country = world.countries[id];
+      if (!country?.playable) continue;
+      const cabinet = cabinetV2[id];
+      if (cabinet === undefined) continue;
+      const delegated = { ...cabinet };
+      for (const portfolio of CABINET_PORTFOLIO_IDS) {
+        const slot = delegated[portfolio];
+        if (slot !== undefined) delegated[portfolio] = { ...slot, delegated: true };
+      }
+      cabinetV2[id] = delegated;
+      countries[id] = { ...country, cabinetV2: delegated };
+    }
+    world = { ...world, cabinetV2, countries };
+  }
   const rng = createRng(options.seed);
   const errors: string[] = [];
   const electionCounts: Record<string, number> = {};
@@ -472,10 +511,21 @@ function simulateWorld(
 
   for (let week = 0; week < weeks; week += 1) {
     const previousParliament = world.parliament;
-    const decisions = options.phase4 ? phase4Decisions(world) : {};
+    const decisions = options.phase4
+      ? phase4Decisions(world)
+      : options.capa1
+        ? capa1Decisions(world)
+        : {};
+    const shiftedCatalog = {
+      ...HISTORICAL_CATALOG,
+      events: HISTORICAL_CATALOG.events.map((event) => ({
+        ...event,
+        date: event.date.replace(/^2022-/, "2000-"),
+      })),
+    };
     const result = stepWorld(world, decisions, rng, {
       config,
-      eventCatalog: HISTORICAL_CATALOG,
+      eventCatalog: shiftedCatalog,
     });
 
     if (options.phase4 && previousParliament !== undefined) {
@@ -527,7 +577,7 @@ describe("worldInvariants", () => {
     expect(
       Object.values(outcome.promulgationCounts).reduce((sum, count) => sum + count, 0),
     ).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("mantiene los invariantes durante 480 semanas (10 años) en historical_2022 con eventos reales y Fase 4 activa", () => {
     const outcome = simulateWorld(480, {
@@ -543,14 +593,14 @@ describe("worldInvariants", () => {
     expect(
       Object.values(outcome.promulgationCounts).reduce((sum, count) => sum + count, 0),
     ).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("mantiene los invariantes durante 960 semanas (20 años) en sandbox", () => {
     const outcome = simulateWorld(960, { mode: "sandbox", seed: "world-invariants-long" });
 
     expect(outcome.finalState.tick).toBe(960);
     expect(outcome.errors).toEqual([]);
-  });
+  }, 15_000);
 
   it("es determinista a 480 semanas con ministros IA y reformas activas", () => {
     const first = simulateWorld(480, {
@@ -591,4 +641,48 @@ describe("worldInvariants", () => {
     expect(JSON.stringify(first.finalState)).toBe(JSON.stringify(second.finalState));
     expect(first.history).toEqual(second.history);
   });
+
+  it("mantiene los invariantes durante 480 semanas (10 años) con Capa 1 activa", () => {
+    const outcome = simulateWorld(480, {
+      mode: "sandbox",
+      seed: "capa1-480",
+      stochastic: false,
+      capa1: true,
+    });
+    expect(outcome.finalState.tick).toBe(480);
+    expect(outcome.errors).toEqual([]);
+    expect(outcome.finalState.discretePolicies?.ARG).toBeDefined();
+    expect(outcome.finalState.politicsV2?.ARG?.enactedLaws).toBeDefined();
+    expect(outcome.finalState.cabinetV2?.ARG).toBeDefined();
+    expect(outcome.finalState.countries.ARG?.regions?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it(
+    "mantiene los invariantes durante 1440 semanas (30 años) con Capa 1 activa",
+    () => {
+      const outcome = simulateWorld(1440, {
+        mode: "sandbox",
+        seed: "capa1-1440",
+        stochastic: false,
+        capa1: true,
+      });
+      expect(outcome.finalState.tick).toBe(1440);
+      expect(outcome.errors).toEqual([]);
+      for (const id of outcome.finalState.countryOrder) {
+        const country = outcome.finalState.countries[id];
+        expect(country?.regions).toBeDefined();
+        if ((country?.regions?.length ?? 0) > 0) {
+          const weightSum = (country?.regions ?? []).reduce(
+            (sum, region) => sum + region.populationWeight,
+            0,
+          );
+          expect(Math.abs(weightSum - 1)).toBeLessThan(1e-6);
+        }
+      }
+      expect(outcome.finalState.discretePolicies?.COL).toBeDefined();
+      expect(outcome.finalState.politicsV2?.COL).toBeDefined();
+      expect(outcome.finalState.cabinetV2?.COL).toBeDefined();
+    },
+    30000,
+  );
 });

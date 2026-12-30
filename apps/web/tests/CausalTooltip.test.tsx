@@ -144,7 +144,7 @@ describe("CausalTooltip", () => {
     openTooltip();
 
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Estado inicial de enero 2022 — avanza 1 semana para ver drivers",
+      "Estado inicial de enero 2000 — avanza 1 semana para ver drivers",
     );
   });
 
@@ -220,7 +220,7 @@ describe("KpiCard", () => {
 
     openTooltip();
     expect(screen.getByRole("dialog")).toHaveTextContent(
-      "Estado inicial de enero 2022 — avanza 1 semana para ver drivers",
+      "Estado inicial de enero 2000 — avanza 1 semana para ver drivers",
     );
   });
 

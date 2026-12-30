@@ -155,7 +155,7 @@ describe("createInitialWorldState con los 13 países reales", () => {
     }
     expect(world.triggeredEvents).toEqual([]);
     expect(world.tick).toBe(0);
-    expect(world.year).toBe(2022);
+    expect(world.year).toBe(2000);
     expect(world.month).toBe(1);
     expect(world.mode).toBe("sandbox");
     expect(createInitialWorldState(profiles, { mode: "historical_2022" }).mode).toBe(
@@ -269,7 +269,7 @@ describe("WorldHistorySeries", () => {
     appendWorldHistoryPoint(history, world);
 
     expect(history.ticks).toEqual([0]);
-    expect(history.dates).toEqual(["2022-01-S1"]);
+    expect(history.dates).toEqual(["2000-01-S1"]);
     expect(history.global.worldGdp).toEqual([world.global.worldGdpBillionsUsd]);
     expect(history.global.worldInflation).toEqual([world.global.worldInflationWeighted]);
     expect(history.global.worldTrade).toEqual([world.global.worldTradeBillionsUsd]);
@@ -292,7 +292,7 @@ describe("WorldHistorySeries", () => {
     appendWorldHistoryPoint(history, nextWorld);
 
     expect(history.ticks).toEqual([0, 1]);
-    expect(history.dates).toEqual(["2022-01-S1", "2022-01-S2"]);
+    expect(history.dates).toEqual(["2000-01-S1", "2000-01-S2"]);
     expect(history.global.worldGdp).toEqual([
       world.global.worldGdpBillionsUsd,
       world.global.worldGdpBillionsUsd + 10,

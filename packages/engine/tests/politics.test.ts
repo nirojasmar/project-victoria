@@ -247,10 +247,11 @@ describe("stepPolitics — estabilidad social", () => {
     // Solo se aplica (1 - inercia) de la presión del mes; el déficit de
     // aprobación pesa 0.5 y el gasto público estable (admin + salud, anual)
     // aporta en doceavos.
+    const adminPctPoints = country.fiscal.budgetPctGdp.adminAndJustice * 100;
     const weeklyPressureShare =
       1 - monthlyInertiaToWeekly(ENGINE_CONFIG.politics.stability.monthlyInertia);
     expect(stabilityChange).toBeCloseTo(
-      weeklyPressureShare * (0.5 * 8 - (1 * 6.5) / 12),
+      weeklyPressureShare * (0.5 * 8 - (1 * adminPctPoints) / 12),
       8,
     );
   });

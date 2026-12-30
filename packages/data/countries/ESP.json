@@ -4,118 +4,117 @@
   "name": "España",
   "region": "Europa",
   "playable": true,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 47.4,
-    "populationGrowthRate": 0.0018
+    "populationMillions": 40.39,
+    "populationGrowthRate": 0.0041
   },
   "economy": {
-    "gdpBillionsUsd": 1461.25,
-    "gdpPerCapitaPppUsd": 44251.7,
+    "gdpBillionsUsd": 634.39,
+    "gdpPerCapitaPppUsd": 19938.2,
     "sectors": {
-      "agriculture": 0.0306,
-      "oilAndMining": 0.0415,
-      "industry": 0.1829,
-      "services": 0.7311,
-      "technology": 0.0139
+      "agriculture": 0.0381,
+      "oilAndMining": 0.015,
+      "industry": 0.265,
+      "services": 0.672,
+      "technology": 0.0099
     },
-    "inflationRate": 0.0309,
-    "unemploymentRate": 0.1493,
-    "informalityRate": 0.0569,
-    "centralBankRate": 0,
+    "inflationRate": 0.0231,
+    "unemploymentRate": 0.1548,
+    "informalityRate": 0.14,
+    "centralBankRate": 0.03,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 1689.2,
-    "debtToGdpRatio": 1.156,
-    "bondYield10y": 0.0041,
-    "reservesBillionsUsd": 92.2,
-    "creditRating": "A",
-    "creditRatingScore": 6,
-    "otherRevenuePctGdp": 0.14,
+    "debtBillionsUsd": 386.03,
+    "debtToGdpRatio": 0.6085,
+    "bondYield10y": 0.0576,
+    "reservesBillionsUsd": 38,
+    "creditRating": "AA+",
+    "creditRatingScore": 2,
+    "otherRevenuePctGdp": 0.135,
     "isReserveCurrency": false,
     "taxRates": {
-      "income": 0.16,
-      "corporate": 0.25,
-      "consumption": 0.21
+      "income": 0.17,
+      "corporate": 0.35,
+      "consumption": 0.16
     },
     "budgetPctGdp": {
-      "infrastructure": 0.0616,
-      "education": 0.0449,
-      "healthAndSocial": 0.2717,
-      "researchAndDev": 0.0045,
-      "defense": 0.0137,
-      "adminAndJustice": 0.0746
+      "infrastructure": 0.045,
+      "education": 0.0426,
+      "healthAndSocial": 0.215,
+      "researchAndDev": 0.0084,
+      "defense": 0.0176,
+      "adminAndJustice": 0.068
     }
   },
   "trade": {
-    "exportsBillionsUsd": 493.27,
-    "importsBillionsUsd": 478.81,
-    "avgTariffRate": 0.0139,
-    "oilMiningExportShare": 0.0989
+    "exportsBillionsUsd": 167.42,
+    "importsBillionsUsd": 179.58,
+    "avgTariffRate": 0.0241,
+    "oilMiningExportShare": 0.0443
   },
   "infrastructure": {
-    "energy": 72.6,
-    "transport": 78,
-    "telecom": 95.45
+    "energy": 74,
+    "transport": 72,
+    "telecom": 64
   },
   "politics": {
-    "socialStability": 65.2,
-    "governmentApproval": 41,
-    "startingSituation": "Desempleo estructural cercano al 15% y deuda pública sobre el 115% del PIB; desescalada en Cataluña tras los indultos de 2021 y giro diplomático en el Sáhara Occidental en 2022."
+    "socialStability": 70,
+    "governmentApproval": 51,
+    "startingSituation": "Recién integrada al euro con fuerte crecimiento, pero aún con 15.5% de desempleo estructural; el gobierno de José María Aznar afronta las elecciones generales de marzo de 2000."
   },
   "regimeType": "democracy",
   "hasUpperChamber": true,
   "electionIntervalWeeks": 192,
-  "factions": [
+  "parties": [
+    {
+      "id": "pp",
+      "name": "Partido Popular (PP)",
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.15
+      },
+      "seatShare": 0.45,
+      "affinity": 76,
+      "inGovernment": true
+    },
     {
       "id": "psoe",
       "name": "PSOE",
       "ideology": {
-        "economic": -0.35,
-        "institutional": 0
+        "economic": -0.3,
+        "institutional": -0.1
       },
-      "lowerSeatsShare": 0.35,
-      "upperSeatsShare": 0.34,
-      "loyalty": 68,
-      "inCoalition": true
+      "seatShare": 0.4,
+      "affinity": 40,
+      "inGovernment": false,
+      "disallowedBudgetAusterity": [
+        "welfare"
+      ]
     },
     {
-      "id": "pp",
-      "name": "Partido Popular",
-      "ideology": {
-        "economic": 0.5,
-        "institutional": 0.2
-      },
-      "lowerSeatsShare": 0.32,
-      "upperSeatsShare": 0.34,
-      "loyalty": 66,
-      "inCoalition": false
-    },
-    {
-      "id": "vox",
-      "name": "VOX",
-      "ideology": {
-        "economic": 0.75,
-        "institutional": 0.5
-      },
-      "lowerSeatsShare": 0.15,
-      "upperSeatsShare": 0.14,
-      "loyalty": 55,
-      "inCoalition": false
-    },
-    {
-      "id": "unidas_podemos",
-      "name": "Unidas Podemos",
+      "id": "iu",
+      "name": "Izquierda Unida",
       "ideology": {
         "economic": -0.65,
         "institutional": -0.25
       },
-      "lowerSeatsShare": 0.18,
-      "upperSeatsShare": 0.18,
-      "loyalty": 60,
-      "inCoalition": true
+      "seatShare": 0.06,
+      "affinity": 32,
+      "inGovernment": false
+    },
+    {
+      "id": "nacionalistas_esp",
+      "name": "CiU y PNV",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.15
+      },
+      "seatShare": 0.09,
+      "affinity": 62,
+      "inGovernment": true
     }
   ],
   "initialLaws": {
@@ -126,26 +125,230 @@
     "trade_regime": "trade_open",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_mixed_balanced",
+    "labor_regime": "labor_standard_protection",
+    "monetary_institution": "monetary_independent_cb",
+    "energy_doctrine": "energy_mixed_transition",
+    "security_rule_of_law": "security_integral",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "neutral",
+    "tradeStance": "free_trade",
+    "budgetLevels": {
+      "infrastructure": "expansion",
+      "welfare": "maintenance",
+      "educationScience": "maintenance",
+      "securityJustice": "maintenance",
+      "defense": "maintenance"
+    }
+  },
   "initialResourceEndowments": {
-    "food": 0.55,
-    "energy": 0.3,
+    "food": 0.58,
+    "energy": 0.28,
     "minerals": 0.35,
     "materials": 0.55,
-    "machinery": 0.65,
-    "pharma": 0.6,
-    "electronics": 0.5,
-    "armaments": 0.45
+    "machinery": 0.62,
+    "pharma": 0.58,
+    "electronics": 0.45,
+    "armaments": 0.42
   },
   "security": {
-    "securityIndex": 82,
-    "internalConflictSeverity": 0.08
+    "securityIndex": 76,
+    "internalConflictSeverity": 0.1
+  },
+  "regions": [
+    {
+      "id": "esp_madrid",
+      "name": "Madrid",
+      "isCapital": true,
+      "coordinates": [
+        -3.7033,
+        40.4169
+      ],
+      "populationWeight": 0.28,
+      "traits": [
+        "financial_center",
+        "university_hub"
+      ],
+      "tier": 2,
+      "privateDevelopment": 72,
+      "regionalOrder": 80,
+      "megaprojects": []
+    },
+    {
+      "id": "esp_cataluna",
+      "name": "Cataluña–Barcelona",
+      "isCapital": false,
+      "coordinates": [
+        2.1769,
+        41.3828
+      ],
+      "populationWeight": 0.26,
+      "traits": [
+        "deep_water_port",
+        "industrial_heartland"
+      ],
+      "tier": 2,
+      "privateDevelopment": 74,
+      "regionalOrder": 78,
+      "megaprojects": []
+    },
+    {
+      "id": "esp_andalucia",
+      "name": "Andalucía–Sur",
+      "isCapital": false,
+      "coordinates": [
+        -5.995,
+        37.3886
+      ],
+      "populationWeight": 0.3,
+      "traits": [
+        "agricultural_belt",
+        "deep_water_port"
+      ],
+      "tier": 2,
+      "privateDevelopment": 52,
+      "regionalOrder": 76,
+      "megaprojects": []
+    },
+    {
+      "id": "esp_pais_vasco",
+      "name": "País Vasco–Norte",
+      "isCapital": false,
+      "coordinates": [
+        -2.9236,
+        43.2569
+      ],
+      "populationWeight": 0.16,
+      "traits": [
+        "industrial_heartland",
+        "border_corridor"
+      ],
+      "tier": 2,
+      "privateDevelopment": 68,
+      "regionalOrder": 66,
+      "megaprojects": []
+    }
+  ],
+  "cabinetPool": [
+    {
+      "id": "esp_min_1",
+      "name": "Rodrigo Rato",
+      "portfolio": "finance",
+      "competence": 4,
+      "integrity": 2,
+      "ideology": {
+        "economic": 0.55,
+        "institutional": 0.1
+      },
+      "trait": "hidden_corrupt",
+      "partyId": "pp"
+    },
+    {
+      "id": "esp_min_2",
+      "name": "Pedro Solbes",
+      "portfolio": "finance",
+      "competence": 5,
+      "integrity": 5,
+      "ideology": {
+        "economic": -0.1,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "psoe"
+    },
+    {
+      "id": "esp_min_3",
+      "name": "Rafael Arias-Salgado",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.3,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "pp"
+    },
+    {
+      "id": "esp_min_4",
+      "name": "Francisco Álvarez-Cascos",
+      "portfolio": "infrastructure",
+      "competence": 4,
+      "integrity": 3,
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.25
+      },
+      "trait": "visionary",
+      "partyId": "pp"
+    },
+    {
+      "id": "esp_min_5",
+      "name": "Jaime Mayor Oreja",
+      "portfolio": "interior",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0.45
+      },
+      "trait": "hawk",
+      "partyId": "pp"
+    },
+    {
+      "id": "esp_min_6",
+      "name": "Alfredo Pérez Rubalcaba",
+      "portfolio": "interior",
+      "competence": 5,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.2,
+        "institutional": 0.1
+      },
+      "trait": "technocrat",
+      "partyId": "psoe"
+    },
+    {
+      "id": "esp_min_7",
+      "name": "Josep Piqué",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": 0.4,
+        "institutional": 0
+      },
+      "trait": "reformer",
+      "partyId": "pp"
+    },
+    {
+      "id": "esp_min_8",
+      "name": "Elena Salgado",
+      "portfolio": "foreignTrade",
+      "competence": 4,
+      "integrity": 4,
+      "ideology": {
+        "economic": -0.2,
+        "institutional": -0.1
+      },
+      "trait": "technocrat",
+      "partyId": "psoe"
+    }
+  ],
+  "iconicArc": {
+    "title": "Consolidación en el Euro",
+    "summary": "Reducir el desempleo estructural del 15.5% e impulsar industria y tecnología para evitar depender solo de construcción y turismo."
   },
   "structuralModifiers": [
     {
       "id": "esp_structural_unemployment",
-      "name": "Desempleo estructural y temporalidad",
-      "description": "Un mercado laboral rígido mantiene alto el desempleo juvenil y limita la productividad.",
-      "severity": 0.55,
+      "name": "Desempleo estructural elevado",
+      "description": "Alta temporalidad y dualidad laboral mantienen el paro por encima del 15% pese al impulso de entrada en el euro.",
+      "severity": 0.52,
       "effects": {
         "investmentClimate": -4,
         "gdpGrowthAnnual": -0.003,
@@ -156,9 +359,9 @@
   ],
   "journalEntries": [
     {
-      "id": "esp_labor_reform",
-      "title": "Reforma Laboral y Empleo",
-      "description": "Reducir el desempleo estructural y la temporalidad para elevar la productividad y el consumo.",
+      "id": "esp_euro_employment",
+      "title": "Convergencia Laboral Europea",
+      "description": "Rebajar el desempleo bajo el 10% fortaleciendo la productividad industrial y tecnológica.",
       "category": "economy",
       "targetConditions": [
         {
@@ -168,18 +371,18 @@
           "label": "Desempleo ≤ 10%"
         },
         {
-          "metric": "informalityRate",
-          "operator": "<=",
-          "threshold": 0.15,
-          "label": "Informalidad ≤ 15%"
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 72,
+          "label": "Clima de inversión ≥ 72"
         }
       ],
       "requiredWeeks": 24,
       "removesModifierId": "esp_structural_unemployment",
       "rewardModifier": {
-        "id": "esp_employment_recovery",
-        "name": "Recuperación del empleo",
-        "description": "Un mercado laboral más dinámico eleva la inversión y la estabilidad social.",
+        "id": "esp_modern_economy",
+        "name": "Economía europea diversificada",
+        "description": "Menor desempleo y mayor innovación sostienen el crecimiento sin burbujas.",
         "severity": 0.4,
         "effects": {
           "investmentClimate": 4,
@@ -190,32 +393,32 @@
       }
     },
     {
-      "id": "esp_fiscal_consolidation",
-      "title": "Consolidación Fiscal",
-      "description": "Rebajar la deuda pública y el déficit para reconstruir el margen fiscal.",
+      "id": "esp_debt_reduction",
+      "title": "Consolidación Fiscal del Euro",
+      "description": "Reducir la deuda pública por debajo del 50% del PIB con déficit controlado.",
       "category": "fiscal",
       "targetConditions": [
         {
           "metric": "debtToGdpRatio",
           "operator": "<=",
-          "threshold": 1,
-          "label": "Deuda ≤ 100% del PIB"
+          "threshold": 0.5,
+          "label": "Deuda ≤ 50% del PIB"
         },
         {
           "metric": "fiscalBalancePctGdp",
           "operator": ">=",
-          "threshold": -0.02,
-          "label": "Déficit fiscal ≤ 2% del PIB"
+          "threshold": -0.015,
+          "label": "Déficit ≤ 1.5% del PIB"
         }
       ],
-      "requiredWeeks": 16,
+      "requiredWeeks": 24,
       "rewardModifier": {
-        "id": "esp_fiscal_credibility",
-        "name": "Credibilidad fiscal",
-        "description": "La reducción de deuda mejora la prima de riesgo y libera recursos.",
+        "id": "esp_fiscal_cushion",
+        "name": "Margen fiscal sólido",
+        "description": "Baja deuda protege a España ante futuros choques financieros europeos.",
         "severity": 0.35,
         "effects": {
-          "stability": 2,
+          "stability": 3,
           "taxCollection": 0.003
         },
         "isRemovable": false
@@ -223,8 +426,57 @@
     }
   ],
   "dataNotes": [
-    "arancel = TEC de la UE",
-    "deuda=WEO 2021; bono 10a=FRED; gasto=COFOG FMI; IRPF=estimado tramo salario medio; archivo OECD da 139.26% del PIB",
-    "tasa BC = BCE"
+    "Fuentes 1999/ene-2000: Banco Mundial WDI (PIB $634.39B, pob 40.39M, IPC 2.31%, desempleo 15.48%, reservas $38.00B, educación 4.26% PIB, defensa 1.76% PIB); FMI WEO (deuda general 60.85% PIB, gasto 39.93%, ingreso 38.69%); FRED ene-2000 (BCE 3.00%, Bono 10a 5.76%).",
+    "Cortes 1996 (Wikipedia): PP 156, PSOE 141, IU 21, CiU+PNV+otros 32 (350 escaños); gobierno PP con apoyo nacionalista."
+  ],
+  "factions": [
+    {
+      "id": "pp",
+      "name": "Partido Popular (PP)",
+      "ideology": {
+        "economic": 0.45,
+        "institutional": 0.15
+      },
+      "lowerSeatsShare": 0.45,
+      "upperSeatsShare": 0.45,
+      "loyalty": 76,
+      "inCoalition": true
+    },
+    {
+      "id": "psoe",
+      "name": "PSOE",
+      "ideology": {
+        "economic": -0.3,
+        "institutional": -0.1
+      },
+      "lowerSeatsShare": 0.4,
+      "upperSeatsShare": 0.4,
+      "loyalty": 40,
+      "inCoalition": false
+    },
+    {
+      "id": "iu",
+      "name": "Izquierda Unida",
+      "ideology": {
+        "economic": -0.65,
+        "institutional": -0.25
+      },
+      "lowerSeatsShare": 0.06,
+      "upperSeatsShare": 0.06,
+      "loyalty": 32,
+      "inCoalition": false
+    },
+    {
+      "id": "nacionalistas_esp",
+      "name": "CiU y PNV",
+      "ideology": {
+        "economic": 0.25,
+        "institutional": -0.15
+      },
+      "lowerSeatsShare": 0.09,
+      "upperSeatsShare": 0.09,
+      "loyalty": 62,
+      "inCoalition": true
+    }
   ]
 }

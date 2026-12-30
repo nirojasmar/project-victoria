@@ -11,7 +11,7 @@ import {
   type WorldState,
 } from "@victoria/engine";
 import { RAW_COUNTRY_PROFILES } from "@victoria/data";
-import { DashboardShell } from "../src/components/layout/DashboardShell";
+import { MapShell } from "../src/components/layout/MapShell";
 import { InboxTab } from "../src/components/inbox/InboxTab";
 import { GameOverModal } from "../src/components/modals/GameOverModal";
 import { ONBOARDING_STORAGE_KEY } from "../src/components/modals/OnboardingTour";
@@ -383,8 +383,8 @@ describe("InboxTab — lectura, filtros y eventos", () => {
     const world = worldWith([makeMessage({ id: "1:news:one" }), makeMessage({ id: "1:news:two", read: true })]);
     mountWorld(world);
 
-    render(<DashboardShell />);
-    expect(screen.getByTestId("inbox-unread-count")).toHaveTextContent("1");
+    render(<MapShell />);
+    expect(screen.getByTestId("topbar-unread-count")).toHaveTextContent("1");
   });
 });
 
@@ -448,7 +448,7 @@ describe("GameOverModal — derrota e hito", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("La deuda pública superó el límite sostenible.");
     expect(dialog).toHaveTextContent("Deuda");
-    expect(dialog).toHaveTextContent("321/480");
+    expect(dialog).toHaveTextContent("321/9600");
 
     fireEvent.click(screen.getByRole("button", { name: "Nueva partida" }));
     expect(state().screen).toBe("select_country");

@@ -84,3 +84,92 @@ export const CabinetStateSchema = z
   });
 
 export type CabinetState = z.infer<typeof CabinetStateSchema>;
+
+// --- Contratos v2 de Capa 1 (conviven con los de Fase 4 hasta Ola 5) ---
+
+export const CABINET_PORTFOLIO_IDS = [
+  "finance",
+  "infrastructure",
+  "interior",
+  "foreignTrade",
+] as const;
+export const CabinetPortfolioIdSchema = z.enum(CABINET_PORTFOLIO_IDS);
+export type CabinetPortfolioId = z.infer<typeof CabinetPortfolioIdSchema>;
+
+export const MINISTER_TRAITS = [
+  "technocrat",
+  "populist",
+  "hawk",
+  "reformer",
+  "hidden_corrupt",
+  "visionary",
+] as const;
+export const MinisterTraitSchema = z.enum(MINISTER_TRAITS);
+export type MinisterTrait = z.infer<typeof MinisterTraitSchema>;
+
+/** Mandatos discretos válidos por cartera v2 de Capa 1. */
+export const VALID_MANDATES_BY_PORTFOLIO_V2 = {
+  finance: ["fiscal_discipline", "balanced_growth", "pro_investment"],
+  infrastructure: ["megaproject_push", "regional_cohesion", "maintenance_focus"],
+  interior: ["pacification", "rule_of_law", "iron_order"],
+  foreignTrade: ["free_trade_openness", "selective_balance", "industrial_protection"],
+} as const satisfies Record<CabinetPortfolioId, readonly string[]>;
+
+const ministerRating = z.number().int().min(1).max(5);
+
+export const MinisterV2Schema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    portfolio: CabinetPortfolioIdSchema,
+    competence: ministerRating,
+    integrity: ministerRating,
+    ideology: IdeologyVectorSchema,
+    trait: MinisterTraitSchema,
+    partyId: z.string().min(1).optional(),
+  })
+  .strict();
+export type MinisterV2 = z.infer<typeof MinisterV2Schema>;
+
+export const CabinetSlotV2Schema = z
+  .object({
+    minister: MinisterV2Schema,
+    mandate: z.string().min(1),
+    delegated: z.boolean().default(false),
+    lastActionTick: z.number().int().min(-1).default(-1),
+  })
+  .strict()
+  .superRefine((slot, ctx) => {
+    const validMandates: readonly string[] =
+      VALID_MANDATES_BY_PORTFOLIO_V2[slot.minister.portfolio];
+    if (!validMandates.includes(slot.mandate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `El mandato "${slot.mandate}" no es válido para la cartera "${slot.minister.portfolio}"`,
+        path: ["mandate"],
+      });
+    }
+  });
+export type CabinetSlotV2 = z.infer<typeof CabinetSlotV2Schema>;
+
+/** Estado del gabinete v2 con las 4 carteras de Capa 1; ausente = vacante. */
+export const CabinetStateV2Schema = z
+  .object({
+    finance: CabinetSlotV2Schema.optional(),
+    infrastructure: CabinetSlotV2Schema.optional(),
+    interior: CabinetSlotV2Schema.optional(),
+    foreignTrade: CabinetSlotV2Schema.optional(),
+  })
+  .strict()
+  .superRefine((cabinet, ctx) => {
+    for (const [portfolio, slot] of Object.entries(cabinet)) {
+      if (slot !== undefined && slot.minister.portfolio !== portfolio) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `La cartera "${portfolio}" no coincide con el portfolio del ministro "${slot.minister.portfolio}"`,
+          path: [portfolio, "minister", "portfolio"],
+        });
+      }
+    }
+  });
+export type CabinetStateV2 = z.infer<typeof CabinetStateV2Schema>;

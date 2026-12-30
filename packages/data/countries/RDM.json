@@ -4,68 +4,68 @@
   "name": "Resto del Mundo",
   "region": "Global",
   "playable": false,
-  "baselineYear": 2021,
-  "startDate": "2022-01",
+  "baselineYear": 1999,
+  "startDate": "2000-01",
   "demographics": {
-    "populationMillions": 5232,
-    "populationGrowthRate": 0.0115
+    "populationMillions": 3731.78,
+    "populationGrowthRate": 0.0155
   },
   "economy": {
-    "gdpBillionsUsd": 34331.49,
-    "gdpPerCapitaPppUsd": 14500,
+    "gdpBillionsUsd": 10906.06,
+    "gdpPerCapitaPppUsd": 5400,
     "sectors": {
-      "agriculture": 0.065,
+      "agriculture": 0.085,
       "oilAndMining": 0.065,
-      "industry": 0.21,
-      "services": 0.64,
-      "technology": 0.02
+      "industry": 0.24,
+      "services": 0.595,
+      "technology": 0.015
     },
-    "inflationRate": 0.045,
-    "unemploymentRate": 0.065,
-    "informalityRate": 0.45,
-    "centralBankRate": 0.035,
+    "inflationRate": 0.042,
+    "unemploymentRate": 0.068,
+    "informalityRate": 0.48,
+    "centralBankRate": 0.055,
     "exchangeRateIndex": 100
   },
   "fiscal": {
-    "debtBillionsUsd": 22315.47,
-    "debtToGdpRatio": 0.65,
-    "bondYield10y": 0.045,
-    "reservesBillionsUsd": 4500,
+    "debtBillionsUsd": 6107.39,
+    "debtToGdpRatio": 0.56,
+    "bondYield10y": 0.068,
+    "reservesBillionsUsd": 1120,
     "creditRating": "BBB",
     "creditRatingScore": 9,
     "otherRevenuePctGdp": 0.08,
     "isReserveCurrency": false,
     "taxRates": {
       "income": 0.12,
-      "corporate": 0.23,
+      "corporate": 0.28,
       "consumption": 0.15
     },
     "budgetPctGdp": {
-      "infrastructure": 0.035,
-      "education": 0.042,
-      "healthAndSocial": 0.14,
-      "researchAndDev": 0.004,
-      "defense": 0.018,
-      "adminAndJustice": 0.06
+      "infrastructure": 0.032,
+      "education": 0.04,
+      "healthAndSocial": 0.135,
+      "researchAndDev": 0.006,
+      "defense": 0.02,
+      "adminAndJustice": 0.058
     }
   },
   "trade": {
-    "exportsBillionsUsd": 16372.28,
-    "importsBillionsUsd": 16360.68,
-    "avgTariffRate": 0.045,
-    "oilMiningExportShare": 0.18
+    "exportsBillionsUsd": 3991.7,
+    "importsBillionsUsd": 3842.57,
+    "avgTariffRate": 0.065,
+    "oilMiningExportShare": 0.16
   },
   "infrastructure": {
-    "energy": 68,
-    "transport": 62,
-    "telecom": 75
+    "energy": 62,
+    "transport": 56,
+    "telecom": 48
   },
   "politics": {
-    "socialStability": 55,
+    "socialStability": 56,
     "governmentApproval": 50,
-    "startingSituation": "Entidad abstracta que representa el ~35% del PIB mundial restante para equilibrar los flujos comerciales globales."
+    "startingSituation": "Entidad agregada no jugable que representa el ~33% restante del PIB mundial del año 2000 y cierra contablemente el comercio internacional."
   },
-  "regimeType": "democracy",
+  "regimeType": "hybrid",
   "hasUpperChamber": false,
   "electionIntervalWeeks": 192,
   "factions": [
@@ -95,7 +95,7 @@
     },
     {
       "id": "tecnocracias",
-      "name": "Tecnocracias Autoritarias",
+      "name": "Tecnocracias Estatales",
       "ideology": {
         "economic": 0.1,
         "institutional": 0.5
@@ -114,6 +114,26 @@
     "trade_regime": "trade_managed",
     "security_justice": "justice_standard"
   },
+  "initialEnactedLaws": {
+    "tax_structure": "tax_mixed_balanced",
+    "labor_regime": "labor_standard_protection",
+    "monetary_institution": "monetary_dual_mandate",
+    "energy_doctrine": "energy_mixed_transition",
+    "security_rule_of_law": "security_integral",
+    "market_framework": "market_mixed_economy"
+  },
+  "initialDiscretePolicies": {
+    "taxLevel": "standard",
+    "monetaryStance": "neutral",
+    "tradeStance": "selective_openness",
+    "budgetLevels": {
+      "infrastructure": "maintenance",
+      "welfare": "maintenance",
+      "educationScience": "maintenance",
+      "securityJustice": "maintenance",
+      "defense": "maintenance"
+    }
+  },
   "initialResourceEndowments": {
     "food": 0.65,
     "energy": 0.65,
@@ -125,12 +145,13 @@
     "armaments": 0.45
   },
   "security": {
-    "securityIndex": 65,
-    "internalConflictSeverity": 0
+    "securityIndex": 62,
+    "internalConflictSeverity": 0.05
   },
+  "regions": [],
   "structuralModifiers": [],
   "journalEntries": [],
   "dataNotes": [
-    "Calibrado para cerrar el PIB mundial 2021 (~$97.1T) y equilibrar exportaciones e importaciones globales en tick 0."
+    "Residual exacto frente a agregados mundiales 1999 del Banco Mundial WDI (PIB mundial $32,822.71B, pob 6,078.04M, comercio mundial $7,181.08B) para cerrar sum(X) = sum(M) en tick 0."
   ]
 }

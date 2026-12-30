@@ -77,7 +77,7 @@ export function KpiCard({
           </span>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
             {delta === null ? (
-              <span className="text-slate-500">Ene 2022 · sin comparativa</span>
+              <span className="text-slate-500">Ene 2000 · sin comparativa</span>
             ) : (
               <span
                 data-testid="kpi-delta"
