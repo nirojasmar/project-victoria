@@ -140,6 +140,37 @@ export type DynamicEventTemporaryModifier = z.infer<
   typeof DynamicEventTemporaryModifierSchema
 >;
 
+/** Etiqueta cualitativa de riesgo para opciones con outcomes (sin spoilers numéricos). */
+export const DynamicEventRiskLabelSchema = z.enum([
+  "uncertain",
+  "risky",
+  "likely_success",
+  "high_stakes",
+]);
+export type DynamicEventRiskLabel = z.infer<typeof DynamicEventRiskLabelSchema>;
+
+/** Fuente del bono determinista aplicado a outcomes favorables. */
+export const DynamicEventModifierSourceSchema = z.enum([
+  "ministerCompetence",
+  "regionalOrder",
+]);
+export type DynamicEventModifierSource = z.infer<typeof DynamicEventModifierSourceSchema>;
+
+/** Resultado probabilístico de una opción; se sortea con `weight` al resolverla. */
+export const DynamicEventOutcomeSchema = z
+  .object({
+    id: z.string().min(1),
+    weight: finiteNumber.gt(0),
+    narrativeResult: z.string().min(1),
+    effects: DynamicEventEffectsSchema,
+    nextEventId: z.string().min(1).optional(),
+    chainDelayWeeks: z.number().int().positive().optional(),
+    grantsModifier: StructuralModifierSchema.optional(),
+  })
+  .strict();
+
+export type DynamicEventOutcome = z.infer<typeof DynamicEventOutcomeSchema>;
+
 /** Opción de decisión que el jugador puede elegir ante un evento dinámico. */
 export const DynamicEventOptionSchema = z
   .object({
@@ -150,6 +181,12 @@ export const DynamicEventOptionSchema = z
     tradeoffSummary: z.string().min(1),
     effects: DynamicEventEffectsSchema,
     temporaryModifiers: z.array(DynamicEventTemporaryModifierSchema).default([]),
+    /** Alternativas probabilísticas; si existen, sustituyen a `effects` al resolver. */
+    outcomes: z.array(DynamicEventOutcomeSchema).min(2).optional(),
+    /** Etiqueta cualitativa de riesgo; la UI no muestra pesos ni efectos numéricos. */
+    riskLabel: DynamicEventRiskLabelSchema.optional(),
+    /** Fuente del bono determinista a outcomes favorables. */
+    modifierSource: DynamicEventModifierSourceSchema.optional(),
     /** Si se indica, encadena el siguiente evento tras `chainDelayWeeks`. */
     nextEventId: z.string().min(1).optional(),
     /** Retardo en ticks semanales antes del siguiente paso; por defecto 4. */
@@ -174,6 +211,17 @@ export const DynamicEventOptionSchema = z
       }
       seenModifiers.add(modifier.id);
     });
+    const seenOutcomes = new Set<string>();
+    option.outcomes?.forEach((outcome, index) => {
+      if (seenOutcomes.has(outcome.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `El ID de outcome "${outcome.id}" está duplicado en la opción "${option.id}"`,
+          path: ["outcomes", index, "id"],
+        });
+      }
+      seenOutcomes.add(outcome.id);
+    });
   });
 
 export type DynamicEventOption = z.infer<typeof DynamicEventOptionSchema>;
@@ -189,6 +237,8 @@ export const DynamicEventSchema = z
     triggerConditions: z.array(DynamicEventTriggerConditionSchema).default([]),
     /** Probabilidad de disparo por semana, en `(0, 1]`. */
     weeklyProbability: finiteNumber.gt(0).lte(1),
+    /** Peso relativo en el muestreo ponderado; por defecto `defaultWeight` de ENGINE_CONFIG. */
+    weight: finiteNumber.gt(0).optional(),
     /** Semanas mínimas entre dos disparos del mismo evento. */
     cooldownWeeks: z.number().int().nonnegative(),
     /** Banderas que el país debe tener todas para poder disparar el evento. */
@@ -255,8 +305,50 @@ export const DynamicEventCatalogSchema = z
             path: ["events", eventIndex, "options", optionIndex, "nextEventId"],
           });
         }
+        option.outcomes?.forEach((outcome, outcomeIndex) => {
+          if (outcome.nextEventId !== undefined && !seen.has(outcome.nextEventId)) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: `El outcome "${outcome.id}" referencia el evento inexistente "${outcome.nextEventId}"`,
+              path: ["events", eventIndex, "options", optionIndex, "outcomes", outcomeIndex, "nextEventId"],
+            });
+          }
+        });
       });
     });
+
+    const graph = new Map<string, string[]>();
+    for (const event of catalog.events) {
+      const nextIds: string[] = [];
+      for (const option of event.options) {
+        if (option.nextEventId !== undefined) nextIds.push(option.nextEventId);
+        for (const outcome of option.outcomes ?? []) {
+          if (outcome.nextEventId !== undefined) nextIds.push(outcome.nextEventId);
+        }
+      }
+      graph.set(event.id, nextIds);
+    }
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const visit = (id: string): void => {
+      if (visited.has(id)) return;
+      if (visiting.has(id)) {
+        const eventIndex = catalog.events.findIndex((event) => event.id === id);
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `La cadena de eventos contiene un ciclo en "${id}"`,
+          path: eventIndex >= 0 ? ["events", eventIndex, "options"] : ["events"],
+        });
+        return;
+      }
+      visiting.add(id);
+      for (const nextId of graph.get(id) ?? []) {
+        if (seen.has(nextId)) visit(nextId);
+      }
+      visiting.delete(id);
+      visited.add(id);
+    };
+    for (const event of catalog.events) visit(event.id);
   });
 
 export type DynamicEventCatalog = z.infer<typeof DynamicEventCatalogSchema>;
@@ -468,6 +560,10 @@ export const ResolvedInteractiveEventSchema = z
     countryId: z.string().min(1),
     optionId: z.string().min(1),
     optionLabel: z.string().min(1),
+    /** Outcome sorteado cuando la opción tenía `outcomes`. */
+    outcomeId: z.string().min(1).optional(),
+    /** Texto narrativo del outcome sorteado, registrado también en el Buzón. */
+    narrativeResult: z.string().min(1).optional(),
     resolvedBy: z.enum(["player", "ai"]),
     tick: z.number().int().nonnegative(),
     date: z.string().min(1),

@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-12-26
+**Última actualización:** 2026-12-30
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -37,6 +37,7 @@ Documentos de diseño:
 | 3.6. Pulido, persistencia, balance y onboarding — v0.2.2 | Terminada | Persistencia escalable en IndexedDB (`v0.3.0` compacto y migrador `0.2.0 → 0.3.0`), eventos históricos 2022–2026, derrota recalibrada, rebalanceo de seguridad y dificultad, previsión *What-If*, cadenas de eventos ramificadas, *Spotlight* y *Partida Tutorial*. Verificado con 889 tests. Cierre formal el 2026-12-11. |
 | 4. Profundidad socioeconómica y política — v0.3 | Terminada | 8 recursos con control indirecto, Congreso de reformas macro y elecciones, Gabinete de 5 ministros IA, guardado `v0.4.0` con migración desde `0.2.0`/`0.3.0` y calibración global a 480 semanas. Verificado con 1024 tests (680 engine + 27 CLI + 317 web). Cierre formal el 2026-12-14. |
 | Capa 1 — NeoWorld Core Graybox | Completada (Olas 0–5) — Playtest Gate pendiente | Ramas `neoworld-capa-1` y `c1-ola-0` a `c1-ola-4` fusionadas. Escenario Año 2000, horizonte 2000–2200, controles discretos, regiones/ciudades, megaproyectos, reformas macro, política v2 y gabinete v2. Calibración a 20 y 200 años en `docs/calibracion_neoworld_capa1.md`; el Playtest Gate hacia Capa 2 está pendiente de sesión humana. |
+| Capa 2 — Escritorio Tauri, Mapa WebGL, HUD de Juego, Geopolítica y Ciencia | En curso (Ola 0 completada → Ola 1) | Rama `neoworld-capa-2` (`c2-ola-0` fusionada). Ola 0 completada y aprobada (2026-12-30): skills Capa 2, motor de eventos ponderados con *outcomes* sin spoiler (+40 eventos), válvula de recuperación IA en crisis/reestructuración soberana y shell Tauri v2 + `FileSystemSaveAdapter`. Verificado con 1219 tests (933 engine + 27 CLI + 259 web), build web y `cargo check`. |
 | 5--6 | No iniciadas | I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -588,3 +589,20 @@ Con esto queda cerrada formalmente la **Fase 4 (v0.3)**.
 -   Resultados reales (seed 42): a 960 semanas el PIB mundial pasa de 32 822.7 a 74 928.2 MM USD (CAGR 4.2 %), comercio 4 933.2 → 10 529.0, balanza neta global 0.00; a 9 600 ticks cierra en 2200 con `gameStatus.cause = end_of_era_2200`, 0 `NaN`/`Infinity`, conservación comercial `< 1e-6` y `Σ populationWeight = Σ seatShare = 1.0` en los 12 países jugables. Divergencia conocida documentada: `COL`/`RUS` controlados por IA quedan en crisis crónica con deuda/PIB divergente sin `NaN` (deuda de diseño para Capa 2).
 -   Documentación: `docs/calibracion_neoworld_capa1.md` incluye tablas reales de 20 y 200 años, resumen de pacificación de `COL` y el Protocolo/Checklist de Playtest Graybox (Estado de Flujo de Tynan Sylvester) con criterios Go/No-Go. `README.md` se actualizó a NeoWorld Capa 1.
 -   Estado: **Capa 1 (Core Graybox) completada y lista para el Playtest Gate**. El gate hacia Capa 2 queda pendiente de ejecutar la sesión de playtest humana con el checklist y registrar Go/No-Go; no se abre Capa 2 hasta entonces.
+
+### 2026-12-30 --- Inicio de Capa 2 (Escritorio Tauri, Mapa WebGL, HUD de Juego, Geopolítica y Ciencia): rama `neoworld-capa-2` / Ola 0
+
+-   Se inicia **Capa 2** sobre la rama `neoworld-capa-2` (trabajo en curso en `c2-ola-0`), tomando como línea base el cierre de Capa 1.
+-   Tarea 0.1: se auditaron y completaron las skills `victoria-worker` y `victoria-reviewer` con las reglas de Capa 2 (indicadores solo cualitativos en eventos inciertos, HUD perimetral con `@container`, cero fórmulas en UI y compatibilidad Tauri/Web). El plan activo es `docs/plans/plan_de_ejecucion_capa_2.md`; la referencia a `docs/diseno_capa_2_neoworld.md` se resuelve al plan y al GDD mientras el archivo de diseño no exista en el repositorio.
+-   Baseline verificado antes de modificar código: `pnpm typecheck` 0 errores; `pnpm test` 1192 tests pasados (916 engine + 27 CLI + 249 web).
+-   Pendiente de la Ola 0: muestreo ponderado y *outcomes* probabilísticos sin spoiler con +35 eventos, válvula de recuperación IA en crisis y empaquetado Tauri v2 con `FileSystemSaveAdapter`.
+
+### 2026-12-30 --- Cierre de Ola 0 de Capa 2 (`c2-ola-0` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **0.1:** skills `victoria-worker` y `victoria-reviewer` auditadas y alineadas con reglas de Capa 2; baseline verificado.
+    -   **0.2:** muestreo ponderado con penalización temporal en `stepInteractiveEvents`, soporte de `outcomes` probabilísticos + `riskLabel` cualitativo sin spoilers + `modifierSource` (`ministerCompetence` / `regionalOrder`), registro narrativo en el Buzón y catálogo ampliado a 86 eventos (+40 nuevos con cooldowns `48–96` semanas y 5 cadenas sin ciclos ni huérfanos).
+    -   **0.3:** Plan de Estabilización IA 100 % *data-driven* en `ai.ts` y reestructuración de deuda soberana en `crises.ts` con constantes centralizadas en `ENGINE_CONFIG`; en la calibración de 20 años (seed 42) ningún país IA se contrae más de `-1.5 %` CAGR y en 200 años ninguno colapsa a `0` de PIB.
+    -   **0.4:** empaquetado nativo Tauri v2 (`apps/web/src-tauri/`), comandos Rust con validación estricta de nombres y escritura atómica (`.tmp` + `sync_all` + `rename` en `appDataDir/saves`), `FileSystemSaveAdapter` con `index.json` + gzip y detección automática `__TAURI_INTERNALS__` con fallback a `IndexedDbSaveAdapter`.
+-   **Auditoría (`victoria-reviewer`):** `APPROVE` (0 bloqueadores).
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1219 tests pasados**: 933 engine en 55 archivos + 27 CLI + 259 web en 21 archivos), `pnpm --filter @victoria/web build` (PASS) y `cargo check --manifest-path apps/web/src-tauri/Cargo.toml` (PASS).

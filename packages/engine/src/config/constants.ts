@@ -604,6 +604,14 @@ export const ENGINE_CONFIG = {
     maxNewEventsPerCountryPerTick: 1,
     /** Semanas mínimas entre dos eventos interactivos del mismo país. */
     minWeeksBetweenEvents: 8,
+    /** Peso base de un evento que no declara `weight` explícito. */
+    defaultEventWeight: 1,
+    /** Ventana (semanas) para penalizar eventos disparados recientemente. */
+    recencyWindowWeeks: 96,
+    /** Factor multiplicador del peso de un evento visto dentro de la ventana. */
+    recencyPenaltyFactor: 0.35,
+    /** Bono máximo (fracción) a outcomes favorables según `modifierSource`. */
+    outcomeModifierBonusMax: 1,
   },
 
   stochastic: {
@@ -802,6 +810,19 @@ export const ENGINE_CONFIG = {
       deficitToGdpWarningThreshold: 0.06,
       /** Déficit primario anualizado extremo: 8% del PIB. */
       deficitToGdpCriticalThreshold: 0.08,
+      /** Reestructuración soberana cuando la crisis de deuda se prolonga. */
+      restructuring: {
+        /** Semanas activas necesarias para reestructurar. */
+        minActiveWeeks: 24,
+        /** Deuda/PIB mínima para reestructurar. */
+        debtToGdpThreshold: 1.6,
+        /** Quita parcial sobre el principal de la deuda (0-1). */
+        principalHaircutShare: 0.25,
+        /** Golpe de aprobación por la pérdida de credibilidad (puntos). */
+        approvalPenalty: 8,
+        /** Alivio directo del rendimiento soberano (decimal anual). */
+        bondYieldRelief: 0.02,
+      },
       effects: {
         // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
         investmentClimate: { warning: 0, active: 4 },
@@ -1030,6 +1051,41 @@ export const ENGINE_CONFIG = {
         needBonusScale: 40,
         /** Puntaje mínimo para proponer un megaproyecto. */
         minScore: 5,
+      },
+      /** Plan de Estabilización ante crisis social o de deuda prolongada. */
+      stabilization: {
+        /** Semanas consecutivas de crisis activa para activar el plan. */
+        minActiveWeeks: 3,
+        /** Nivel tributario máximo durante el plan (evita el nivel extremo). */
+        maxTaxLevel: "high",
+        /** Nivel tributario en crisis social sin crisis de deuda prolongada. */
+        socialTaxLevel: "standard",
+        /** Nivel tributario en crisis de deuda (consolidación prudente). */
+        debtTaxLevel: "high",
+        /** Prioridad de Seguridad y Bienestar bajo crisis social. */
+        socialPriorityLevel: "national_priority",
+        /** Nivel objetivo del resto de bloques en consolidación de deuda. */
+        debtNonPriorityLevel: "maintenance",
+        /** Deuda/PIB máxima para proponer el Centro de Control Territorial. */
+        maxDebtToGdpForMegaproject: 3,
+        /** Megaproyecto prioritario durante el plan de estabilización. */
+        priorityMegaprojectId: "territorial_control_center",
+        /** Rasgo regional donde se prioriza el megaproyecto de estabilización. */
+        priorityRegionTrait: "conflict_zone",
+        /** Recuperación semanal de aprobación mientras el plan está activo (índice 0-100). */
+        approvalRecoveryPerWeek: 0.475,
+        /** Recuperación semanal de estabilidad mientras el plan está activo (índice 0-100). */
+        stabilityRecoveryPerWeek: 0.475,
+        /** Contiene la Guerra Civil y revierte la deriva autocrática durante el plan. */
+        civilWarContainment: true,
+        /** Aprobación mínima para cerrar el plan una vez enfriadas las crisis. */
+        exitApprovalThreshold: 50,
+        /** Estabilidad mínima para cerrar el plan una vez enfriadas las crisis. */
+        exitStabilityThreshold: 50,
+        /** Deuda/PIB máxima para cerrar el plan. */
+        exitMaxDebtToGdp: 1.2,
+        /** Déficit/PIB máximo para cerrar el plan. */
+        exitMaxDeficitToGdp: 0.05,
       },
     },
   },

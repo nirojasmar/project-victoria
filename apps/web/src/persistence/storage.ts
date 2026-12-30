@@ -1,3 +1,4 @@
+import { FileSystemSaveAdapter } from "./fileSystemAdapter";
 import { IndexedDbSaveAdapter } from "./indexedDbAdapter";
 import {
   LocalStorageAdapter,
@@ -38,12 +39,34 @@ export type {
   StorageResult,
 } from "./storageAdapter";
 export { parseSaveFile } from "./saveSchema";
+export {
+  AUTOSAVE_FILE_NAME,
+  FileSystemSaveAdapter,
+  INDEX_FILE_NAME,
+  compressSaveText,
+  decompressSaveBytes,
+  saveSlotFileName,
+  type FileSystemSaveAdapterOptions,
+  type TauriInvoke,
+} from "./fileSystemAdapter";
+
+/** True dentro del runtime de Tauri v2 (WebView con `__TAURI_INTERNALS__`). */
+export function isTauriEnvironment(): boolean {
+  const scope = globalThis as {
+    __TAURI_INTERNALS__?: unknown;
+    window?: { __TAURI_INTERNALS__?: unknown };
+  };
+  return Boolean(scope.__TAURI_INTERNALS__ || scope.window?.__TAURI_INTERNALS__);
+}
 
 /**
- * Adapter por defecto: IndexedDB cuando está disponible y localStorage como
- * fallback seguro.
+ * Adapter por defecto: disco atómico en Tauri, IndexedDB en navegador y
+ * localStorage como fallback sin IndexedDB.
  */
 export function createDefaultSaveAdapter(): SaveStorageAdapter {
+  if (isTauriEnvironment()) {
+    return new FileSystemSaveAdapter();
+  }
   if (typeof indexedDB === "undefined") {
     return new LocalStorageAdapter();
   }

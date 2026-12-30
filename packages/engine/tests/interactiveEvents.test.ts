@@ -1259,3 +1259,335 @@ describe("cadenas de eventos", () => {
     ).toBe(true);
   });
 });
+
+describe("outcomes probabilísticos y muestreo ponderado", () => {
+  const modifier = (id: string) => ({
+    id,
+    name: `Modificador ${id}`,
+    description: "Modificador de prueba",
+    severity: 1,
+    effects: { investmentClimate: 2 },
+    isRemovable: true,
+  });
+
+  const outcomeOption = (
+    id: string,
+    outcomes: NonNullable<DynamicEventOption["outcomes"]>,
+    extra: Partial<DynamicEventOption> = {},
+  ): DynamicEventOption => ({
+    id,
+    label: `Opción ${id}`,
+    description: "Descripción de prueba",
+    tradeoffSummary: "Compromiso cualitativo",
+    effects: {},
+    temporaryModifiers: [],
+    outcomes,
+    ...extra,
+  });
+
+  const outcome = (
+    id: string,
+    weight: number,
+    narrativeResult: string,
+    effects: DynamicEventOption["effects"],
+    extra: Record<string, unknown> = {},
+  ) => ({ id, weight, narrativeResult, effects, ...extra });
+
+  function findSeedWithFirstDraw(min: number, max: number): string {
+    for (let index = 0; index < 20000; index += 1) {
+      const seed = `outcome-seed-${index}`;
+      const value = createRng(seed).next();
+      if (value > min && value < max) {
+        return seed;
+      }
+    }
+    throw new Error("No se encontró una semilla en el rango solicitado");
+  }
+
+  function worldWithPending(eventOption: DynamicEventOption, eventId = "outcome_event") {
+    const def = catalog([
+      event({
+        id: eventId,
+        options: [eventOption, option("alternative")],
+        cooldownWeeks: 10,
+      }),
+    ]).events[0];
+    if (def === undefined) {
+      throw new Error("No se pudo construir el evento de prueba");
+    }
+    const pending = {
+      instanceId: `${eventId}:COL:0`,
+      eventId,
+      countryId: "COL",
+      tick: 0,
+      date: "2000-01",
+      title: def.title,
+      description: def.description,
+      category: def.category,
+      options: def.options,
+    };
+    return { world: { ...makeWorld("COL"), pendingEvents: [pending] }, pending };
+  }
+
+  function setMinisterCompetence(value: number) {
+    const world = structuredClone(makeWorld("COL"));
+    const col = world.countries.COL;
+    if (col?.cabinetV2 === undefined) {
+      throw new Error("COL debe tener gabinete v2");
+    }
+    for (const key of Object.keys(col.cabinetV2) as (keyof typeof col.cabinetV2)[]) {
+      const slot = col.cabinetV2[key];
+      if (slot !== undefined) {
+        col.cabinetV2[key] = {
+          ...slot,
+          minister: { ...slot.minister, competence: value },
+        };
+      }
+    }
+    return world;
+  }
+
+  function setRegionalOrder(value: number) {
+    const world = structuredClone(makeWorld("COL"));
+    const col = world.countries.COL;
+    if (col?.regions === undefined) {
+      throw new Error("COL debe tener regiones");
+    }
+    col.regions = col.regions.map((region) => ({ ...region, regionalOrder: value }));
+    return world;
+  }
+
+  it("resuelve outcomes determinista con y sin modifierSource", () => {
+    const outcomes = [
+      outcome("good", 1, "El resultado favorable se materializa.", { governmentApprovalDelta: 6 }),
+      outcome("bad", 1, "El resultado desfavorable golpea al gobierno.", { governmentApprovalDelta: -6 }),
+    ];
+    const withSource = outcomeOption("act", outcomes, { modifierSource: "ministerCompetence" });
+    const withoutSource = outcomeOption("act", outcomes);
+    const seed = findSeedWithFirstDraw(0.5, 0.66);
+    const configRuntime = config();
+    const highCompetence = setMinisterCompetence(5);
+
+    const resolve = (world: ReturnType<typeof makeWorld>, option: DynamicEventOption) => {
+      const { world: pendingWorld, pending } = worldWithPending(option);
+      return stepInteractiveEvents(
+        { ...pendingWorld, ...world, pendingEvents: [pending] },
+        {
+          eventChoices: { [pending.instanceId]: option.id },
+          playerCountryId: "COL",
+          config: configRuntime,
+        },
+        createRng(seed),
+      );
+    };
+
+    const noBonus = resolve(highCompetence, withoutSource);
+    const noBonusAgain = resolve(highCompetence, withoutSource);
+    expect(noBonus.resolved[0]?.outcomeId).toBe("bad");
+    expect(noBonus.resolved[0]?.narrativeResult).toBe("El resultado desfavorable golpea al gobierno.");
+    expect(noBonusAgain.resolved[0]).toEqual(noBonus.resolved[0]);
+
+    const withBonus = resolve(highCompetence, withSource);
+    expect(withBonus.resolved[0]?.outcomeId).toBe("good");
+    expect(withBonus.resolved[0]?.narrativeResult).toBe("El resultado favorable se materializa.");
+
+    const regionalOption = outcomeOption("act", outcomes, { modifierSource: "regionalOrder" });
+    const highOrder = setRegionalOrder(100);
+    const lowOrder = setRegionalOrder(0);
+    expect(resolve(highOrder, regionalOption).resolved[0]?.outcomeId).toBe("good");
+    expect(resolve(lowOrder, regionalOption).resolved[0]?.outcomeId).toBe("bad");
+  });
+
+  it("aplica efectos, modificador, cadena y narrativeResult del outcome sin mutar la entrada", () => {
+    const followUp = event({
+      id: "outcome_followup",
+      chainId: "outcome_chain",
+      chainStep: 2,
+      isChainFollowUp: true,
+      options: [option("a"), option("b")],
+    });
+    const def = catalog([
+      event({
+        id: "outcome_event",
+        chainId: "outcome_chain",
+        chainStep: 1,
+        cooldownWeeks: 10,
+        options: [
+          outcomeOption("act", [
+            outcome("good", 1, "El plan funciona.", { governmentApprovalDelta: 4 }, {
+              grantsModifier: modifier("outcome_buff"),
+              nextEventId: "outcome_followup",
+              chainDelayWeeks: 2,
+            }),
+            outcome("bad", 1, "El plan fracasa.", { governmentApprovalDelta: -4 }),
+          ]),
+          option("alternative"),
+        ],
+      }),
+      followUp,
+    ]).events[0];
+    if (def === undefined) {
+      throw new Error("No se pudo construir el evento de prueba");
+    }
+    const pending = {
+      instanceId: "outcome_event:COL:0",
+      eventId: "outcome_event",
+      countryId: "COL",
+      tick: 0,
+      date: "2000-01",
+      title: def.title,
+      description: def.description,
+      category: def.category,
+      chainId: "outcome_chain",
+      chainStep: 1,
+      options: def.options,
+    };
+    const initial = { ...makeWorld("COL"), pendingEvents: [pending] };
+    const snapshot = structuredClone(initial);
+    const initialApproval = initial.countries.COL?.politics.governmentApproval ?? 0;
+    const seed = findSeedWithFirstDraw(0, 0.4);
+    const result = stepInteractiveEvents(
+      initial,
+      {
+        eventChoices: { [pending.instanceId]: "act" },
+        playerCountryId: "COL",
+        config: config(),
+      },
+      createRng(seed),
+    );
+
+    expect(initial).toEqual(snapshot);
+    const resolved = result.resolved.find((entry) => entry.eventId === "outcome_event");
+    expect(resolved?.outcomeId).toBe("good");
+    expect(resolved?.narrativeResult).toBe("El plan funciona.");
+    expect(result.world.countries.COL?.politics.governmentApproval).toBeCloseTo(
+      initialApproval + 4,
+      6,
+    );
+    expect(
+      result.world.countries.COL?.structuralModifiers.some(
+        (candidate) => candidate.id === "outcome_buff",
+      ),
+    ).toBe(true);
+    expect(
+      result.world.scheduledChainEvents.some(
+        (scheduled) =>
+          scheduled.eventId === "outcome_followup" &&
+          scheduled.chainId === "outcome_chain" &&
+          scheduled.triggerTick === 2,
+      ),
+    ).toBe(true);
+  });
+
+  it("registra el narrativeResult del outcome en el Buzón al resolver con stepWorld", () => {
+    const outcomes = [
+      outcome("good", 1, "La medida sale bien y se nota en la calle.", { governmentApprovalDelta: 3 }),
+      outcome("bad", 1, "La medida sale mal y genera rechazo.", { governmentApprovalDelta: -3 }),
+    ];
+    const dynamicEvents = catalog([
+      event({
+        id: "narrative_event",
+        cooldownWeeks: 10,
+        options: [outcomeOption("act", outcomes), option("alternative")],
+      }),
+    ]);
+    const runtime = config();
+    const initial = makeWorld("COL");
+    const triggered = stepWorld(initial, {}, createRng("narrativa-1"), {
+      config: runtime,
+      dynamicEventCatalog: dynamicEvents,
+      playerCountryId: "COL",
+    });
+    const pending = triggered.world.pendingEvents[0];
+    expect(pending).toBeDefined();
+    if (pending === undefined) return;
+
+    const resolved = stepWorld(
+      triggered.world,
+      {},
+      createRng("narrativa-2"),
+      {
+        config: runtime,
+        dynamicEventCatalog: dynamicEvents,
+        eventChoices: { [pending.instanceId]: "act" },
+        playerCountryId: "COL",
+      },
+    );
+    const resolvedEvent = resolved.report.interactiveEvents?.resolved.find(
+      (entry) => entry.instanceId === pending.instanceId,
+    );
+    expect(resolvedEvent?.narrativeResult).toBeDefined();
+    const message = resolved.world.inbox.find(
+      (entry) => entry.linkedEventId === pending.instanceId && entry.body === resolvedEvent?.narrativeResult,
+    );
+    expect(message).toBeDefined();
+    expect(message?.title).toContain("Decisión tomada");
+  });
+
+  it("muestrea entre todos los eventos elegibles y penaliza los vistos recientemente", () => {
+    const dynamicEvents = catalog([
+      event({ id: "alpha", weight: 1, options: [option("a"), option("b")] }),
+      event({ id: "beta", weight: 1, options: [option("a"), option("b")] }),
+    ]);
+    const counts = new Map<string, number>();
+    for (let index = 0; index < 40; index += 1) {
+      const result = stepInteractiveEvents(
+        makeWorld("COL"),
+        { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+        createRng(`muestreo-${index}`),
+      );
+      for (const pending of result.triggered) {
+        if (pending.countryId === "COL") {
+          counts.set(pending.eventId, (counts.get(pending.eventId) ?? 0) + 1);
+        }
+      }
+    }
+    expect(counts.get("alpha") ?? 0).toBeGreaterThan(0);
+    expect(counts.get("beta") ?? 0).toBeGreaterThan(0);
+
+    let alphaRecent = 0;
+    let betaFresh = 0;
+    for (let index = 0; index < 60; index += 1) {
+      const world = {
+        ...makeWorld("COL"),
+        tick: 10,
+        interactiveEventCooldowns: { COL: { alpha: 0 } },
+      };
+      const result = stepInteractiveEvents(
+        world,
+        { catalog: dynamicEvents, playerCountryId: "COL", config: config() },
+        createRng(`reciente-${index}`),
+      );
+      const id = result.triggered.find((pending) => pending.countryId === "COL")?.eventId;
+      if (id === "alpha") alphaRecent += 1;
+      if (id === "beta") betaFresh += 1;
+    }
+    expect(alphaRecent).toBeGreaterThan(0);
+    expect(betaFresh).toBeGreaterThan(alphaRecent);
+  });
+
+  it("mantiene diversidad en corridas largas: ningún evento supera el 15 % de los disparos", () => {
+    const dynamicEvents = DynamicEventCatalogSchema.parse(RAW_DYNAMIC_EVENTS);
+    let world = makeWorld();
+    const rng = createRng("diversidad-eventos");
+    const counts = new Map<string, number>();
+    let total = 0;
+    for (let tick = 0; tick < 2500; tick += 1) {
+      const result = stepInteractiveEvents(
+        { ...world, tick },
+        { catalog: dynamicEvents, config: config() },
+        rng,
+      );
+      world = result.world;
+      for (const resolved of result.resolved) {
+        if (resolved.countryId === "USA") {
+          counts.set(resolved.eventId, (counts.get(resolved.eventId) ?? 0) + 1);
+          total += 1;
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(100);
+    const maxShare = Math.max(...counts.values()) / total;
+    expect(maxShare).toBeLessThanOrEqual(0.15);
+  });
+});
