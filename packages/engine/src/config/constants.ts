@@ -604,6 +604,14 @@ export const ENGINE_CONFIG = {
     maxNewEventsPerCountryPerTick: 1,
     /** Semanas mínimas entre dos eventos interactivos del mismo país. */
     minWeeksBetweenEvents: 8,
+    /** Peso base de un evento que no declara `weight` explícito. */
+    defaultEventWeight: 1,
+    /** Ventana (semanas) para penalizar eventos disparados recientemente. */
+    recencyWindowWeeks: 96,
+    /** Factor multiplicador del peso de un evento visto dentro de la ventana. */
+    recencyPenaltyFactor: 0.35,
+    /** Bono máximo (fracción) a outcomes favorables según `modifierSource`. */
+    outcomeModifierBonusMax: 1,
   },
 
   stochastic: {

@@ -11,7 +11,7 @@
         { "metric": "socialStability", "operator": "<=", "threshold": 70, "label": "La estabilidad social ya está tensionada" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "options": [
         {
           "id": "investigar",
@@ -69,7 +69,7 @@
         { "metric": "socialStability", "operator": "<=", "threshold": 55, "label": "El malestar social acumulado desborda la capacidad de diálogo" }
       ],
       "weeklyProbability": 0.03,
-      "cooldownWeeks": 16,
+      "cooldownWeeks": 64,
       "options": [
         {
           "id": "negotiate",
@@ -116,7 +116,7 @@
         { "metric": "investmentClimate", "operator": ">=", "threshold": 45, "label": "El país ya es percibido como un destino viable para la inversión" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 24,
+      "cooldownWeeks": 72,
       "options": [
         {
           "id": "host_full",
@@ -162,7 +162,7 @@
         { "metric": "infrastructureAverage", "operator": ">=", "threshold": 35, "label": "Hay infraestructura mínima para extraer y transportar" }
       ],
       "weeklyProbability": 0.015,
-      "cooldownWeeks": 48,
+      "cooldownWeeks": 96,
       "options": [
         {
           "id": "fast_track",
@@ -220,7 +220,7 @@
         { "metric": "reservesBillionsUsd", "operator": "<=", "threshold": 100, "label": "Las reservas son limitadas para un rescate" }
       ],
       "weeklyProbability": 0.01875,
-      "cooldownWeeks": 32,
+      "cooldownWeeks": 80,
       "options": [
         {
           "id": "bailout",
@@ -268,7 +268,7 @@
         { "metric": "agricultureShare", "operator": ">=", "threshold": 0.03, "label": "El sector agrícola tiene peso suficiente para afectar al país" }
       ],
       "weeklyProbability": 0.03,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "options": [
         {
           "id": "direct_aid",
@@ -315,7 +315,7 @@
         { "metric": "servicesShare", "operator": ">=", "threshold": 0.4, "label": "El país tiene una base de servicios suficiente para absorber el boom" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 24,
+      "cooldownWeeks": 72,
       "options": [
         {
           "id": "tax_incentives",
@@ -370,7 +370,7 @@
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.06, "label": "El costo de financiamiento refleja riesgo" }
       ],
       "weeklyProbability": 0.02625,
-      "cooldownWeeks": 24,
+      "cooldownWeeks": 72,
       "options": [
         {
           "id": "raise_rates",
@@ -429,7 +429,7 @@
         { "metric": "governmentApproval", "operator": ">=", "threshold": 35, "label": "El gobierno puede impulsar una reforma institucional" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 28,
+      "cooldownWeeks": 76,
       "options": [
         {
           "id": "approve_reform",
@@ -476,7 +476,7 @@
         { "metric": "governmentApproval", "operator": "<=", "threshold": 50, "label": "La legitimidad del gobierno está en zona frágil" }
       ],
       "weeklyProbability": 0.03,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "options": [
         {
           "id": "withdraw_tax",
@@ -523,7 +523,7 @@
         { "metric": "telecom", "operator": ">=", "threshold": 40, "label": "La infraestructura digital está suficientemente extendida" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "options": [
         {
           "id": "invest_security",
@@ -578,7 +578,7 @@
         { "metric": "servicesShare", "operator": ">=", "threshold": 0.4, "label": "La estructura productiva puede aprovechar el acuerdo" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 32,
+      "cooldownWeeks": 80,
       "options": [
         {
           "id": "broad_agreement",
@@ -624,7 +624,7 @@
         { "metric": "energy", "operator": "<=", "threshold": 60, "label": "Hay margen para modernizar la infraestructura energética" }
       ],
       "weeklyProbability": 0.02625,
-      "cooldownWeeks": 24,
+      "cooldownWeeks": 72,
       "options": [
         {
           "id": "green_fund",
@@ -680,7 +680,7 @@
         { "metric": "transport", "operator": "<=", "threshold": 65, "label": "La infraestructura de transporte ya es un cuello de botella" }
       ],
       "weeklyProbability": 0.02625,
-      "cooldownWeeks": 16,
+      "cooldownWeeks": 64,
       "options": [
         {
           "id": "urgent_investment",
@@ -726,7 +726,7 @@
         { "metric": "globalOilPriceIndex", "operator": ">=", "threshold": 110, "label": "El precio global del petróleo está en zona de estrés" }
       ],
       "weeklyProbability": 0.0375,
-      "cooldownWeeks": 12,
+      "cooldownWeeks": 60,
       "options": [
         {
           "id": "subsidize_fuel",
@@ -774,7 +774,7 @@
         { "metric": "debtToGdpRatio", "operator": ">=", "threshold": 0.5, "label": "La deuda limita el margen para financiar el sistema" }
       ],
       "weeklyProbability": 0.01875,
-      "cooldownWeeks": 40,
+      "cooldownWeeks": 88,
       "options": [
         {
           "id": "parametric_reform",
@@ -837,7 +837,7 @@
         { "metric": "globalDemandGrowthAnnual", "operator": "<=", "threshold": 0.005, "label": "La demanda global está estancada" }
       ],
       "weeklyProbability": 0.03,
-      "cooldownWeeks": 16,
+      "cooldownWeeks": 64,
       "options": [
         {
           "id": "fiscal_stimulus",
@@ -883,7 +883,7 @@
         { "metric": "infrastructureAverage", "operator": "<=", "threshold": 55, "label": "La red sanitaria y de servicios es limitada" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 28,
+      "cooldownWeeks": 76,
       "options": [
         {
           "id": "buy_vaccines",
@@ -929,7 +929,7 @@
         { "metric": "socialStability", "operator": "<=", "threshold": 65, "label": "La capacidad de absorción social es limitada" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 24,
+      "cooldownWeeks": 72,
       "options": [
         {
           "id": "integrate",
@@ -978,7 +978,7 @@
         { "metric": "inflationRate", "operator": "<=", "threshold": 0.08, "label": "La inflación está bajo control" }
       ],
       "weeklyProbability": 0.015,
-      "cooldownWeeks": 40,
+      "cooldownWeeks": 88,
       "options": [
         {
           "id": "issue_debt",
@@ -1028,7 +1028,7 @@
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.08, "label": "El mercado ya exige una prima de riesgo alta" }
       ],
       "weeklyProbability": 0.03,
-      "cooldownWeeks": 24,
+      "cooldownWeeks": 72,
       "options": [
         {
           "id": "fiscal_adjustment",
@@ -1084,7 +1084,7 @@
         { "metric": "informalityRate", "operator": ">=", "threshold": 0.4, "label": "La informalidad laboral empuja a buscar oportunidades fuera" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 28,
+      "cooldownWeeks": 76,
       "options": [
         {
           "id": "rnd_incentives",
@@ -1129,7 +1129,7 @@
         { "metric": "servicesShare", "operator": ">=", "threshold": 0.45, "label": "El sector servicios puede absorber el aumento de demanda" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "options": [
         {
           "id": "promotion",
@@ -1176,7 +1176,7 @@
         { "metric": "bondYield10y", "operator": ">=", "threshold": 0.08, "label": "La prima de riesgo es elevada" }
       ],
       "weeklyProbability": 0.0225,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "options": [
         {
           "id": "defend_currency",
@@ -1227,7 +1227,7 @@
         }
       ],
       "weeklyProbability": 0.002,
-      "cooldownWeeks": 48,
+      "cooldownWeeks": 96,
       "forbidsFlags": [
         "tax_reform_active",
         "tax_reform_done"
@@ -1453,7 +1453,7 @@
         }
       ],
       "weeklyProbability": 0.002,
-      "cooldownWeeks": 48,
+      "cooldownWeeks": 96,
       "forbidsFlags": [
         "pacification_active",
         "pacification_done"
@@ -1732,7 +1732,7 @@
         }
       ],
       "weeklyProbability": 0.002,
-      "cooldownWeeks": 48,
+      "cooldownWeeks": 96,
       "forbidsFlags": [
         "imf_active",
         "imf_done"
@@ -2015,7 +2015,7 @@
         }
       ],
       "weeklyProbability": 0.002,
-      "cooldownWeeks": 48,
+      "cooldownWeeks": 96,
       "forbidsFlags": [
         "tech_policy_active",
         "tech_policy_done"
@@ -2279,7 +2279,7 @@
       "category": "politics",
       "triggerConditions": [],
       "weeklyProbability": 1,
-      "cooldownWeeks": 20,
+      "cooldownWeeks": 68,
       "requiresFlags": [
         "legislative_corruption_scandal"
       ],
@@ -2426,6 +2426,2326 @@
             "legislative_corruption_active"
           ]
         }
+      ]
+    },
+    {
+      "id": "industrial_subsidy_debate",
+      "title": "Debate sobre subsidios industriales",
+      "description": "El sector manufacturero pide apoyo directo frente a la competencia importada. El gobierno debe decidir si subsidia, confía en el mercado o retira el apoyo.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "industryShare",
+          "operator": ">=",
+          "threshold": 0.1,
+          "label": "La industria tiene peso suficiente en la economía"
+        }
+      ],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "targeted_subsidy",
+          "label": "Subsidio focalizado",
+          "description": "Se entrega apoyo directo a las ramas industriales más expuestas.",
+          "tradeoffSummary": "Puede impulsar la producción y la inversión, pero el resultado depende de la capacidad de gestión ministerial.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "Las plantas modernizan su equipamiento y la producción industrial repunta.",
+              "effects": {
+                "gdpGrowthShock": 0.004,
+                "investmentClimateDelta": 3,
+                "fiscalBalanceBillionsUsd": -2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Los subsidios se dispersan en empresas poco competitivas y el déficit crece sin retorno visible.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -3,
+                "governmentApprovalDelta": -2
+              }
+            }
+          ],
+          "riskLabel": "high_stakes",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "market_led",
+          "label": "Dejar actuar al mercado",
+          "description": "El gobierno evita comprometer recursos fiscales y confía en la iniciativa privada.",
+          "tradeoffSummary": "Protege las cuentas públicas y mejora la confianza inversora, sin garantizar empleo industrial.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1
+          }
+        },
+        {
+          "id": "no_aid",
+          "label": "Retirar todo apoyo",
+          "description": "Se eliminan los programas de apoyo al sector y se prioriza la consolidación fiscal.",
+          "tradeoffSummary": "Ahorra recursos, pero presiona el empleo y la estabilidad social.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "unemploymentDelta": 0.004,
+            "socialStabilityDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "inflation_shock_package",
+      "title": "Paquete contra el shock inflacionario",
+      "description": "La inflación supera las previsiones y los precios de la canasta básica se disparan. Se discute la respuesta inmediata del gobierno.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": ">=",
+          "threshold": 0.04,
+          "label": "La inflación supera el umbral de alerta"
+        }
+      ],
+      "weeklyProbability": 0.02,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "orthodox_adjustment",
+          "label": "Ajuste ortodoxo",
+          "description": "Se recortan subsidios y se contiene el gasto para anclar expectativas.",
+          "tradeoffSummary": "Enfría los precios, pero frena la actividad y desgasta la estabilidad social.",
+          "effects": {
+            "inflationShock": -0.01,
+            "gdpGrowthShock": -0.004,
+            "socialStabilityDelta": -2
+          }
+        },
+        {
+          "id": "targeted_controls",
+          "label": "Controles focalizados",
+          "description": "Se congelan precios de productos básicos y se otorgan compensaciones directas.",
+          "tradeoffSummary": "Alivia a los hogares y sube la aprobación, a costa de la confianza inversora.",
+          "effects": {
+            "inflationShock": -0.004,
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": -2
+          }
+        },
+        {
+          "id": "communicate",
+          "label": "Comunicar y esperar",
+          "description": "El gobierno sostiene que el shock es transitorio y evita medidas extraordinarias.",
+          "tradeoffSummary": "Evita distorsiones, pero puede dejar que las expectativas inflacionarias se consoliden.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "debt_restructuring_offer",
+      "title": "Oferta de reestructuración de deuda",
+      "description": "Un grupo de acreedores ofrece canjear deuda por plazos más largos a cambio de ajustes. La decisión marcará la confianza de los mercados.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "debtToGdpRatio",
+          "operator": ">=",
+          "threshold": 0.55,
+          "label": "El endeudamiento público es elevado"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 72,
+      "options": [
+        {
+          "id": "negotiate_terms",
+          "label": "Negociar mejores condiciones",
+          "description": "El equipo económico busca extender plazos sin ceder el control de la política fiscal.",
+          "tradeoffSummary": "Reduce la presión financiera y la prima de riesgo, con un coste político moderado.",
+          "effects": {
+            "debtBillionsUsd": -4,
+            "bondYieldShock": -0.005,
+            "investmentClimateDelta": 2
+          }
+        },
+        {
+          "id": "reject",
+          "label": "Rechazar la oferta",
+          "description": "El gobierno rechaza las condiciones externas y mantiene su programa financiero.",
+          "tradeoffSummary": "Defiende la soberanía y la aprobación inmediata, pero encarece el financiamiento.",
+          "effects": {
+            "bondYieldShock": 0.008,
+            "governmentApprovalDelta": 2,
+            "debtBillionsUsd": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "small_business_credit_crunch",
+      "title": "Restricción de crédito a pymes",
+      "description": "Los bancos endurecen las condiciones de préstamo y miles de pequeñas empresas enfrentan problemas de liquidez.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "bondYield10y",
+          "operator": ">=",
+          "threshold": 0.05,
+          "label": "El crédito ya es costoso para las empresas"
+        }
+      ],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 60,
+      "options": [
+        {
+          "id": "credit_guarantee",
+          "label": "Fondo de garantía crediticia",
+          "description": "El Estado avala parte de los préstamos para reactivar el crédito a las pymes.",
+          "tradeoffSummary": "Puede sostener el empleo y la inversión, aunque el resultado depende de la ejecución regional.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "El crédito fluye hacia las pymes y la actividad se estabiliza.",
+              "effects": {
+                "investmentClimateDelta": 3,
+                "unemploymentDelta": -0.003,
+                "gdpGrowthShock": 0.002
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Los avales no llegan a tiempo y el costo fiscal crece sin frenar la caída.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "investmentClimateDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "likely_success",
+          "modifierSource": "regionalOrder"
+        },
+        {
+          "id": "liquidity_window",
+          "label": "Ventana de liquidez",
+          "description": "El banco central ofrece financiamiento extraordinario a la banca comercial.",
+          "tradeoffSummary": "Alivia la restricción sin gasto directo, aunque puede avivar presiones inflacionarias.",
+          "effects": {
+            "inflationShock": 0.002,
+            "investmentClimateDelta": 1
+          }
+        },
+        {
+          "id": "let_adjust",
+          "label": "Permitir el ajuste",
+          "description": "El gobierno deja que el mercado depure a las empresas menos viables.",
+          "tradeoffSummary": "Evita costos fiscales, pero acelera la destrucción de empleo.",
+          "effects": {
+            "unemploymentDelta": 0.004,
+            "socialStabilityDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "tourism_digital_nomads",
+      "title": "Turismo de nómadas digitales",
+      "description": "Trabajadores remotos extranjeros eligen el país por su costo de vida y conectividad. El fenómeno genera ingresos y tensiones locales.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "servicesShare",
+          "operator": ">=",
+          "threshold": 0.45,
+          "label": "Los servicios tienen un peso relevante en la economía"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "visa_program",
+          "label": "Programa de visas para remotos",
+          "description": "Se crea una visa especial con incentivos fiscales para trabajadores remotos.",
+          "tradeoffSummary": "Atrae divisas e inversión, pero puede elevar precios locales y tensionar la vivienda.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": -1
+          }
+        },
+        {
+          "id": "regulate",
+          "label": "Regular el fenómeno",
+          "description": "Se imponen requisitos de residencia y límites a los incentivos fiscales.",
+          "tradeoffSummary": "Protege a las comunidades locales con un impacto inversor menor.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "investmentClimateDelta": -1
+          }
+        },
+        {
+          "id": "ignore",
+          "label": "No intervenir",
+          "description": "El gobierno observa el fenómeno sin diseñar una política específica.",
+          "tradeoffSummary": "Evita distorsiones, aunque deja sin aprovechar ingresos potenciales.",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "megaproject_delay_protest",
+      "title": "Protesta por retrasos en megaproyecto",
+      "description": "Comunidades y contratistas protestan por retrasos y sobrecostos en una obra estratégica. El gobierno debe responder.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "investmentClimate",
+          "operator": ">=",
+          "threshold": 30,
+          "label": "Existe actividad inversora suficiente para proyectos de gran escala"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "negotiate_delay",
+          "label": "Negociar una nueva hoja de ruta",
+          "description": "Se acuerda un calendario revisado con participación de las comunidades.",
+          "tradeoffSummary": "Reduce el conflicto y da tiempo, pero retrasa la infraestructura y cuesta recursos.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "governmentApprovalDelta": 2,
+            "transportInfraDelta": 1
+          }
+        },
+        {
+          "id": "accelerate",
+          "label": "Acelerar la obra",
+          "description": "Se refuerzan turnos y contratistas para recuperar el cronograma.",
+          "tradeoffSummary": "Recupera avance físico a costa de la estabilidad social y del presupuesto.",
+          "effects": {
+            "transportInfraDelta": 2,
+            "fiscalBalanceBillionsUsd": -2,
+            "socialStabilityDelta": -2
+          }
+        },
+        {
+          "id": "cancel",
+          "label": "Cancelar el proyecto",
+          "description": "Se suspende la obra y se reasignan los fondos a programas sociales.",
+          "tradeoffSummary": "Ahorra gastos futuros y calma la protesta, pero deteriora la confianza inversora.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "investmentClimateDelta": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "megaproject_green_variant",
+      "title": "Variante verde de un megaproyecto",
+      "description": "Ingenieros proponen rediseñar una obra en curso con tecnología de bajas emisiones. La decisión tiene costos inciertos y beneficios ambientales.",
+      "category": "environment",
+      "triggerConditions": [
+        {
+          "metric": "infrastructureAverage",
+          "operator": ">=",
+          "threshold": 30,
+          "label": "Hay capacidad institucional para gestionar infraestructura"
+        }
+      ],
+      "weeklyProbability": 0.015,
+      "weight": 1,
+      "cooldownWeeks": 72,
+      "options": [
+        {
+          "id": "green_retrofit",
+          "label": "Adoptar la variante verde",
+          "description": "Se reemplaza parte del diseño por equipos de bajas emisiones y eficiencia energética.",
+          "tradeoffSummary": "Puede mejorar la infraestructura y la reputación verde, aunque el sobrecosto y la ejecución son inciertos.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La variante entra en servicio con menores costos operativos y atrae inversión sostenible.",
+              "effects": {
+                "energyInfraDelta": 2,
+                "investmentClimateDelta": 2,
+                "governmentApprovalDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Los sobrecostos retrasan la obra y el presupuesto público absorbe el desvío.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "energyInfraDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "standard_design",
+          "label": "Mantener el diseño estándar",
+          "description": "La obra continúa con la ingeniería original y menores riesgos de retraso.",
+          "tradeoffSummary": "Menor incertidumbre de costos, con una mejora energética limitada.",
+          "effects": {
+            "energyInfraDelta": 1,
+            "fiscalBalanceBillionsUsd": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai_research_consortium",
+      "title": "Consorcio de investigación en IA",
+      "description": "Universidades y empresas proponen un consorcio público-privado de inteligencia artificial. El retorno es incierto y el costo fiscal inmediato.",
+      "category": "technology",
+      "triggerConditions": [
+        {
+          "metric": "technologyShare",
+          "operator": ">=",
+          "threshold": 0.03,
+          "label": "Existe una base tecnológica mínima"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "public_fund",
+          "label": "Financiar el consorcio",
+          "description": "El Estado aporta capital semilla y coordina la agenda de investigación.",
+          "tradeoffSummary": "Puede acelerar la productividad y la inversión, pero depende de la competencia del gabinete.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "El consorcio atrae talento y produce patentes que impulsan la productividad.",
+              "effects": {
+                "gdpGrowthShock": 0.004,
+                "investmentClimateDelta": 3
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "El proyecto se fragmenta en comités y gasta recursos sin resultados comerciales.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "governmentApprovalDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "high_stakes",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "private_partner",
+          "label": "Alianza con empresas privadas",
+          "description": "El gobierno facilita datos y permisos a cambio de inversión privada.",
+          "tradeoffSummary": "Reduce el costo público y mantiene el impulso tecnológico.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002
+          }
+        },
+        {
+          "id": "defer",
+          "label": "Posponer el proyecto",
+          "description": "El gobierno prioriza otras urgencias presupuestarias.",
+          "tradeoffSummary": "Conserva recursos, pero retrasa la acumulación de capacidades.",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "university_strike_reform",
+      "title": "Huelga universitaria por la reforma",
+      "description": "Docentes y estudiantes protestan contra la reforma de financiamiento universitario. El conflicto ya afecta la actividad académica.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 65,
+          "label": "El malestar social facilita la protesta"
+        }
+      ],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "concessions",
+          "label": "Conceder presupuesto adicional",
+          "description": "Se aumenta la partida universitaria y se reinicia el diálogo.",
+          "tradeoffSummary": "Calma el conflicto y sube la aprobación, con un costo fiscal directo.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": -1,
+            "socialStabilityDelta": 1
+          }
+        },
+        {
+          "id": "structural_reform",
+          "label": "Sostener la reforma estructural",
+          "description": "El gobierno mantiene el nuevo esquema de financiamiento y evalúa su implementación.",
+          "tradeoffSummary": "Puede ordenar las cuentas educativas, aunque el resultado político y social es incierto.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La reforma se implementa con acuerdos y mejora la eficiencia del sistema.",
+              "effects": {
+                "socialStabilityDelta": 2,
+                "investmentClimateDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "La reforma se percibe como un recorte y el conflicto se prolonga.",
+              "effects": {
+                "socialStabilityDelta": -2,
+                "governmentApprovalDelta": -2
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "ministerCompetence"
+        }
+      ]
+    },
+    {
+      "id": "semiconductor_investment",
+      "title": "Inversión en semiconductores",
+      "description": "Una empresa extranjera evalúa instalar una planta de semiconductores. El gobierno debe definir el nivel de apoyo público.",
+      "category": "technology",
+      "triggerConditions": [
+        {
+          "metric": "technologyShare",
+          "operator": ">=",
+          "threshold": 0.04,
+          "label": "El sector tecnológico tiene presencia relevante"
+        }
+      ],
+      "weeklyProbability": 0.015,
+      "weight": 1,
+      "cooldownWeeks": 72,
+      "options": [
+        {
+          "id": "subsidies",
+          "label": "Paquete de subsidios",
+          "description": "Se ofrecen exenciones fiscales y terreno para atraer la planta.",
+          "tradeoffSummary": "Puede generar empleo y capacidades tecnológicas, pero el costo fiscal y la ejecución son inciertos.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La planta se instala y arrastra proveedores locales de alta tecnología.",
+              "effects": {
+                "gdpGrowthShock": 0.005,
+                "investmentClimateDelta": 3
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "La empresa reduce la inversión prometida y el fisco queda expuesto a costos hundidos.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -3,
+                "governmentApprovalDelta": -2
+              }
+            }
+          ],
+          "riskLabel": "high_stakes",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "join_alliance",
+          "label": "Sumarse a una alianza tecnológica",
+          "description": "El país participa en una cadena regional de suministro de semiconductores.",
+          "tradeoffSummary": "Reduce el riesgo individual y mejora la inversión con menor compromiso fiscal.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "gdpGrowthShock": 0.002
+          }
+        },
+        {
+          "id": "abstain",
+          "label": "No participar",
+          "description": "El gobierno descarta compromisos en una industria intensiva en capital.",
+          "tradeoffSummary": "Preserva recursos fiscales, aunque deja pasar oportunidades tecnológicas.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "lithium_discovery",
+      "title": "Descubrimiento de litio",
+      "description": "Exploraciones confirman un depósito de litio de gran tamaño. El país debate si explotarlo con empresas estatales, privadas o comunitarias.",
+      "category": "environment",
+      "triggerConditions": [],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 80,
+      "options": [
+        {
+          "id": "state_led",
+          "label": "Explotación estatal",
+          "description": "Se crea una empresa pública para administrar la extracción y la industrialización.",
+          "tradeoffSummary": "Puede capturar rentas y dar orgullo soberano, aunque la gestión regional y técnica es incierta.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La empresa pública logra socios tecnológicos y las rentas se reinvierten en las regiones.",
+              "effects": {
+                "reservesBillionsUsd": 3,
+                "gdpGrowthShock": 0.004,
+                "socialStabilityDelta": 2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "La falta de capacidad técnica retrasa los proyectos y genera conflictos territoriales.",
+              "effects": {
+                "socialStabilityDelta": -2,
+                "investmentClimateDelta": -2
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "regionalOrder"
+        },
+        {
+          "id": "private_concession",
+          "label": "Concesión privada",
+          "description": "Se licita la explotación a empresas internacionales con regalías para el Estado.",
+          "tradeoffSummary": "Atrae inversión y divisas, pero genera rechazo en sectores que exigen control nacional.",
+          "effects": {
+            "investmentClimateDelta": 3,
+            "reservesBillionsUsd": 1,
+            "governmentApprovalDelta": -1
+          }
+        },
+        {
+          "id": "community_benefit",
+          "label": "Fondo comunitario",
+          "description": "Los ingresos se comparten con las comunidades locales y se exige mano de obra local.",
+          "tradeoffSummary": "Refuerza el apoyo social con un retorno económico más gradual.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 2,
+            "gdpGrowthShock": 0.001
+          }
+        }
+      ]
+    },
+    {
+      "id": "water_scarcity_crisis",
+      "title": "Crisis de escasez de agua",
+      "description": "Una sequía prolongada reduce reservas y cosechas. El gobierno debe decidir cómo asignar un recurso cada vez más escaso.",
+      "category": "environment",
+      "triggerConditions": [
+        {
+          "metric": "agricultureShare",
+          "operator": ">=",
+          "threshold": 0.08,
+          "label": "El sector agropecuario depende del agua disponible"
+        }
+      ],
+      "weeklyProbability": 0.02,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "rationing",
+          "label": "Racionamiento y priorización",
+          "description": "Se establecen cupos de consumo y prioridad para agua potable y hospitales.",
+          "tradeoffSummary": "Contiene el desperdicio y ordena la demanda, con costos sociales y algo de inflación.",
+          "effects": {
+            "socialStabilityDelta": -1,
+            "governmentApprovalDelta": 1,
+            "inflationShock": 0.002
+          }
+        },
+        {
+          "id": "invest_infra",
+          "label": "Invertir en infraestructura hídrica",
+          "description": "Se financian plantas y redes para reducir pérdidas y mejorar la distribución.",
+          "tradeoffSummary": "Puede mejorar la resiliencia y la estabilidad, aunque la ejecución es incierta.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "Las nuevas plantas entran en operación y la escasez cede en las zonas críticas.",
+              "effects": {
+                "energyInfraDelta": 2,
+                "socialStabilityDelta": 2,
+                "fiscalBalanceBillionsUsd": -2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Las obras se retrasan y la población percibe inacción frente a la crisis.",
+              "effects": {
+                "socialStabilityDelta": -2,
+                "fiscalBalanceBillionsUsd": -2
+              }
+            }
+          ],
+          "riskLabel": "likely_success",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "emergency_import",
+          "label": "Importar agua y alimentos",
+          "description": "Se compran suministros de emergencia con reservas internacionales.",
+          "tradeoffSummary": "Alivia la escasez inmediata con un costo en reservas y precios.",
+          "effects": {
+            "reservesBillionsUsd": -2,
+            "inflationShock": -0.002
+          }
+        }
+      ]
+    },
+    {
+      "id": "oil_contract_renegotiation",
+      "title": "Renegociación de contratos petroleros",
+      "description": "El gobierno revisa contratos con operadoras extranjeras para capturar una mayor renta. Las empresas advierten que pueden reducir inversiones.",
+      "category": "trade",
+      "triggerConditions": [
+        {
+          "metric": "oilMiningShare",
+          "operator": ">=",
+          "threshold": 0.05,
+          "label": "El sector extractivo tiene peso en la economía"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "renegotiate",
+          "label": "Renegociar las regalías",
+          "description": "Se abre una mesa técnica para elevar la participación estatal en la renta.",
+          "tradeoffSummary": "Puede aumentar ingresos y aprobación, pero el resultado frente a las empresas es incierto.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "Las operadoras aceptan regalías mayores y mantienen sus planes de inversión.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": 3,
+                "governmentApprovalDelta": 2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Las empresas frenan proyectos y el país pierde inversión y confianza.",
+              "effects": {
+                "investmentClimateDelta": -2,
+                "bondYieldShock": 0.004
+              }
+            }
+          ],
+          "riskLabel": "risky",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "maintain",
+          "label": "Mantener los contratos",
+          "description": "El gobierno da prioridad a la estabilidad jurídica y a la inversión existente.",
+          "tradeoffSummary": "Protege la confianza inversora, con un costo en aprobación política.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "governmentApprovalDelta": -1
+          }
+        },
+        {
+          "id": "diversify",
+          "label": "Diversificar la matriz energética",
+          "description": "Se destinan incentivos a nuevas fuentes y proveedores locales.",
+          "tradeoffSummary": "Reduce la dependencia del petróleo con resultados graduales.",
+          "effects": {
+            "gdpGrowthShock": 0.001,
+            "investmentClimateDelta": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "ransomware_election_threat",
+      "title": "Amenaza de ransomware electoral",
+      "description": "Un grupo criminal bloquea sistemas administrativos y amenaza con filtrar datos electorales. La respuesta del gobierno está bajo escrutinio.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "harden",
+          "label": "Reforzar ciberseguridad",
+          "description": "Se activa un plan de respuesta con auditoría externa y protección de sistemas críticos.",
+          "tradeoffSummary": "Puede contener el incidente y mejorar la confianza, aunque la respuesta técnica es incierta.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "El equipo de respuesta aísla el ataque y refuerza la infraestructura digital antes de las elecciones.",
+              "effects": {
+                "securityIndexDelta": 2,
+                "governmentApprovalDelta": 2,
+                "telecomInfraDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "El ataque se expande y la opinión pública castiga la falta de preparación.",
+              "effects": {
+                "governmentApprovalDelta": -2,
+                "telecomInfraDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "risky",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "pay_ransom",
+          "label": "Pagar el rescate",
+          "description": "Se transfieren fondos para recuperar los sistemas de forma inmediata.",
+          "tradeoffSummary": "Recupera servicios rápido, pero financia al crimen y daña la seguridad percibida.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "securityIndexDelta": -1
+          }
+        },
+        {
+          "id": "disclose",
+          "label": "Divulgar el ataque",
+          "description": "El gobierno informa públicamente lo ocurrido y coordina con expertos independientes.",
+          "tradeoffSummary": "Fortalece la transparencia, aunque expone vulnerabilidades ante nuevos ataques.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "securityIndexDelta": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "digital_id_rollout",
+      "title": "Despliegue del documento digital",
+      "description": "El gobierno planea implementar una identidad digital obligatoria para trámites públicos. La iniciativa promete eficiencia y despierta recelos.",
+      "category": "technology",
+      "triggerConditions": [
+        {
+          "metric": "infrastructureAverage",
+          "operator": ">=",
+          "threshold": 35,
+          "label": "Hay infraestructura digital mínima para el despliegue"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 60,
+      "options": [
+        {
+          "id": "fast_rollout",
+          "label": "Despliegue acelerado",
+          "description": "Se implementa la identidad digital en todos los servicios públicos en pocos meses.",
+          "tradeoffSummary": "Puede modernizar el Estado y mejorar la aprobación, aunque la ejecución y la aceptación social son inciertas.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La plataforma funciona sin incidentes y simplifica el acceso a servicios públicos.",
+              "effects": {
+                "telecomInfraDelta": 2,
+                "governmentApprovalDelta": 2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Las fallas técnicas y las dudas de privacidad generan rechazo y marchas atrás.",
+              "effects": {
+                "governmentApprovalDelta": -2,
+                "socialStabilityDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "phased_rollout",
+          "label": "Despliegue gradual",
+          "description": "Se lanza primero en municipios piloto con auditorías de privacidad.",
+          "tradeoffSummary": "Reduce riesgos y mejora la aceptación con un avance más lento.",
+          "effects": {
+            "telecomInfraDelta": 1,
+            "socialStabilityDelta": 1,
+            "fiscalBalanceBillionsUsd": -1
+          }
+        },
+        {
+          "id": "delay",
+          "label": "Aplazar el proyecto",
+          "description": "El gobierno pospone la identidad digital hasta tener un marco legal más sólido.",
+          "tradeoffSummary": "Evita conflictos inmediatos, con un costo en modernización e inversión.",
+          "effects": {
+            "socialStabilityDelta": -1,
+            "investmentClimateDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "minister_public_misconduct",
+      "title": "Conducta indebida de un ministro",
+      "description": "Un ministro es acusado de usar recursos públicos para fines partidarios. La oposición exige su salida inmediata.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "dismiss",
+          "label": "Destituir al ministro",
+          "description": "El gobierno separa al ministro y designa un reemplazo interino.",
+          "tradeoffSummary": "Cierra la crisis con un costo administrativo moderado y mejora la confianza.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 1
+          }
+        },
+        {
+          "id": "defend",
+          "label": "Defender al ministro",
+          "description": "El gobierno sostiene su inocencia y denuncia una campaña política.",
+          "tradeoffSummary": "Puede preservar el equipo si la acusación se desmiente, pero el riesgo político es alto.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "Las pruebas desmienten la acusación y el gobierno recupera la iniciativa política.",
+              "effects": {
+                "governmentApprovalDelta": 1,
+                "socialStabilityDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Nuevas revelaciones confirman el uso indebido y el escándalo golpea al gobierno.",
+              "effects": {
+                "governmentApprovalDelta": -4,
+                "socialStabilityDelta": -2
+              }
+            }
+          ],
+          "riskLabel": "high_stakes",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "investigate",
+          "label": "Abrir una investigación interna",
+          "description": "Se crea una comisión para revisar las acusaciones antes de decidir.",
+          "tradeoffSummary": "Gana tiempo y muestra responsabilidad con un desgaste moderado.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "cabinet_reshuffle_pressure",
+      "title": "Presión para reestructurar el gabinete",
+      "description": "Los resultados de gestión y las tensiones internas alimentan rumores de una crisis de gabinete. El presidente evalúa cambios.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 65,
+          "label": "La estabilidad social ya está tensionada"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "reshuffle",
+          "label": "Reestructurar el gabinete",
+          "description": "Se reemplazan varias carteras para renovar la imagen del gobierno.",
+          "tradeoffSummary": "Puede mejorar la gestión y la aprobación, con costos administrativos inmediatos.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 1,
+            "fiscalBalanceBillionsUsd": -1
+          }
+        },
+        {
+          "id": "resist",
+          "label": "Resistir la presión",
+          "description": "El gobierno respalda públicamente a su equipo y descarta cambios.",
+          "tradeoffSummary": "Evita la inestabilidad interna, pero puede profundizar el desgaste político.",
+          "effects": {
+            "governmentApprovalDelta": -2,
+            "socialStabilityDelta": -1
+          }
+        },
+        {
+          "id": "consult",
+          "label": "Consultar a los partidos",
+          "description": "Se abre una ronda de consultas antes de decidir cambios.",
+          "tradeoffSummary": "Reduce tensiones y gana tiempo, sin resolver la percepción de debilidad.",
+          "effects": {
+            "socialStabilityDelta": 1,
+            "governmentApprovalDelta": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "youth_unemployment_protest",
+      "title": "Protesta por desempleo juvenil",
+      "description": "Miles de jóvenes marchan por la falta de oportunidades. El desempleo juvenil se ha convertido en una crisis política.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "unemploymentRate",
+          "operator": ">=",
+          "threshold": 0.08,
+          "label": "El desempleo supera el umbral crítico"
+        }
+      ],
+      "weeklyProbability": 0.02,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "jobs_program",
+          "label": "Programa de empleo joven",
+          "description": "Se crea un plan de capacitación y obra pública intensiva en mano de obra joven.",
+          "tradeoffSummary": "Puede reducir el desempleo y calmar las calles, aunque la ejecución y el costo son inciertos.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "El programa inserta a miles de jóvenes en empleos formales y la protesta se desactiva.",
+              "effects": {
+                "unemploymentDelta": -0.004,
+                "socialStabilityDelta": 2,
+                "fiscalBalanceBillionsUsd": -2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "El programa se demora y el gasto no se traduce en empleos visibles.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "governmentApprovalDelta": -2
+              }
+            }
+          ],
+          "riskLabel": "high_stakes",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "dialogue",
+          "label": "Abrir una mesa de diálogo",
+          "description": "El gobierno recibe a representantes juveniles y acuerda un cronograma de trabajo.",
+          "tradeoffSummary": "Baja la tensión con bajo costo fiscal, aunque las causas estructurales persisten.",
+          "effects": {
+            "socialStabilityDelta": 1,
+            "governmentApprovalDelta": 1
+          }
+        },
+        {
+          "id": "police",
+          "label": "Desalojar las protestas",
+          "description": "Se despliega seguridad para levantar los bloqueos y restaurar el orden.",
+          "tradeoffSummary": "Recupera el control de las calles, pero escala el conflicto social.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -3
+          }
+        }
+      ]
+    },
+    {
+      "id": "pension_reform_strike",
+      "title": "Huelga contra la reforma previsional",
+      "description": "Sindicatos y jubilados se oponen a los cambios en el sistema de pensiones. La reforma es clave para el fisco, pero impopular.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 60,
+          "label": "La conflictividad social está en nivel crítico"
+        }
+      ],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 60,
+      "options": [
+        {
+          "id": "negotiate",
+          "label": "Negociar con los sindicatos",
+          "description": "El gobierno ofrece una transición más lenta y compensaciones para los sectores más vulnerables.",
+          "tradeoffSummary": "Reduce el conflicto y protege la estabilidad con un mayor costo fiscal.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "fiscalBalanceBillionsUsd": -2,
+            "inflationShock": 0.002
+          }
+        },
+        {
+          "id": "push_reform",
+          "label": "Sostener la reforma",
+          "description": "El gobierno mantiene el calendario de ajuste y enfrenta la huelga.",
+          "tradeoffSummary": "Puede mejorar las cuentas públicas si la implementación funciona, pero el riesgo político es alto.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La reforma se implementa y el ahorro fiscal se refleja en la confianza de los mercados.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": 2,
+                "investmentClimateDelta": 2,
+                "socialStabilityDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "La huelga se prolonga y el gobierno pierde credibilidad sin lograr el ahorro.",
+              "effects": {
+                "socialStabilityDelta": -3,
+                "governmentApprovalDelta": -3
+              }
+            }
+          ],
+          "riskLabel": "high_stakes",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "postpone",
+          "label": "Posponer la reforma",
+          "description": "El gobierno retira temporalmente el proyecto y abre una comisión técnica.",
+          "tradeoffSummary": "Evita el conflicto inmediato, aunque mantiene la presión sobre el fisco.",
+          "effects": {
+            "governmentApprovalDelta": -1,
+            "fiscalBalanceBillionsUsd": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "regional_autonomy_demand",
+      "title": "Demanda de mayor autonomía regional",
+      "description": "Regiones con gobiernos locales fuertes reclaman más competencias y recursos. El gobierno central debe responder.",
+      "category": "politics",
+      "triggerConditions": [
+        {
+          "metric": "socialStability",
+          "operator": "<=",
+          "threshold": 65,
+          "label": "La estabilidad social permite gestionar el conflicto territorial"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "dialogue",
+          "label": "Abrir un diálogo territorial",
+          "description": "El gobierno convoca a gobernadores y ofrece un pacto de competencias y recursos.",
+          "tradeoffSummary": "Puede reducir tensiones si el orden regional acompaña, aunque el resultado es incierto.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "El acuerdo territorial se firma y calma el conflicto en las regiones.",
+              "effects": {
+                "socialStabilityDelta": 2,
+                "governmentApprovalDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Las negociaciones se estancan y algunas regiones radicalizan sus reclamos.",
+              "effects": {
+                "socialStabilityDelta": -2,
+                "securityIndexDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "regionalOrder"
+        },
+        {
+          "id": "centralize",
+          "label": "Reforzar el control central",
+          "description": "El gobierno limita las competencias regionales y refuerza la presencia del Estado central.",
+          "tradeoffSummary": "Impone orden inmediato, pero agrava el resentimiento territorial.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -2
+          }
+        },
+        {
+          "id": "invest_regions",
+          "label": "Invertir en las regiones",
+          "description": "Se transfieren fondos para obras y servicios en las zonas demandantes.",
+          "tradeoffSummary": "Atiende las causas del reclamo con un costo fiscal directo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "socialStabilityDelta": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "housing_affordability_crisis",
+      "title": "Crisis de acceso a la vivienda",
+      "description": "Los alquileres y los precios de la vivienda crecen muy por encima de los salarios. La ciudadanía exige medidas urgentes.",
+      "category": "social",
+      "triggerConditions": [
+        {
+          "metric": "inflationRate",
+          "operator": ">=",
+          "threshold": 0.03,
+          "label": "La inflación erosiona el poder adquisitivo"
+        }
+      ],
+      "weeklyProbability": 0.018,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "rent_control",
+          "label": "Controlar los alquileres",
+          "description": "Se fija un tope a los aumentos de alquiler y se sanciona a los especuladores.",
+          "tradeoffSummary": "Alivia a los inquilinos y sube la aprobación, pero desalienta la inversión inmobiliaria.",
+          "effects": {
+            "inflationShock": -0.003,
+            "investmentClimateDelta": -2,
+            "governmentApprovalDelta": 2
+          }
+        },
+        {
+          "id": "supply_expansion",
+          "label": "Ampliar la oferta de vivienda",
+          "description": "Se liberan suelos y se incentiva la construcción de vivienda asequible.",
+          "tradeoffSummary": "Puede aumentar la oferta y el empleo, aunque el resultado y el costo son inciertos.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La construcción se acelera y la presión de precios cede en los barrios populares.",
+              "effects": {
+                "gdpGrowthShock": 0.003,
+                "governmentApprovalDelta": 2,
+                "investmentClimateDelta": 2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Los incentivos no llegan a la construcción y el gasto público crece sin resultados.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "governmentApprovalDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "subsidies",
+          "label": "Subsidiar el alquiler",
+          "description": "Se entrega una ayuda directa a los hogares de menores ingresos.",
+          "tradeoffSummary": "Alivia la carga de los hogares con un costo fiscal acotado.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -1,
+            "governmentApprovalDelta": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "supply_chain_reshoring",
+      "title": "Relocalización de cadenas de suministro",
+      "description": "Empresas internacionales buscan trasladar producción a mercados cercanos. El gobierno evalúa incentivos y acuerdos.",
+      "category": "trade",
+      "triggerConditions": [
+        {
+          "metric": "globalDemandGrowthAnnual",
+          "operator": "<=",
+          "threshold": 0.03,
+          "label": "El crecimiento externo es moderado y obliga a competir por inversión"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "incentives",
+          "label": "Ofrecer incentivos a la relocalización",
+          "description": "Se crean zonas francas y beneficios fiscales para empresas que instalen capacidad productiva.",
+          "tradeoffSummary": "Puede atraer inversión y crecimiento, pero el costo fiscal y la ejecución son inciertos.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "Varias empresas se instalan y se integran a proveedores locales.",
+              "effects": {
+                "investmentClimateDelta": 2,
+                "gdpGrowthShock": 0.003
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "Las empresas eligen otros destinos y los incentivos fiscales se pierden.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "inflationShock": 0.002
+              }
+            }
+          ],
+          "riskLabel": "risky",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "diversify_partners",
+          "label": "Diversificar socios comerciales",
+          "description": "El gobierno firma acuerdos comerciales con nuevos socios y reduce la dependencia de pocos mercados.",
+          "tradeoffSummary": "Mejora la resiliencia y la inversión con resultados graduales.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "gdpGrowthShock": 0.001
+          }
+        },
+        {
+          "id": "status_quo",
+          "label": "Mantener la estrategia actual",
+          "description": "El gobierno continúa con los socios y proveedores existentes.",
+          "tradeoffSummary": "Evita costos y riesgos de negociación, pero no corrige la vulnerabilidad externa.",
+          "effects": {}
+        }
+      ]
+    },
+    {
+      "id": "sovereign_wealth_fund_proposal",
+      "title": "Propuesta de fondo soberano",
+      "description": "Economistas proponen crear un fondo soberano con parte de las reservas para invertir en infraestructura y activos externos.",
+      "category": "economy",
+      "triggerConditions": [
+        {
+          "metric": "reservesBillionsUsd",
+          "operator": ">=",
+          "threshold": 10,
+          "label": "Existen reservas internacionales suficientes para capitalizar el fondo"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 72,
+      "options": [
+        {
+          "id": "create_fund",
+          "label": "Crear el fondo soberano",
+          "description": "Se capitaliza el fondo con una fracción de las reservas y reglas de gobernanza estrictas.",
+          "tradeoffSummary": "Puede fortalecer la inversión y el ahorro intergeneracional, con un costo fiscal inmediato.",
+          "effects": {
+            "reservesBillionsUsd": 2,
+            "investmentClimateDelta": 2,
+            "fiscalBalanceBillionsUsd": -1
+          }
+        },
+        {
+          "id": "spend",
+          "label": "Usar las reservas en gasto público",
+          "description": "Se destina parte de las reservas a programas sociales y obra pública urgente.",
+          "tradeoffSummary": "Sube la aprobación y da alivio inmediato, aunque reduce el colchón externo.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "fiscalBalanceBillionsUsd": 1
+          }
+        },
+        {
+          "id": "defer",
+          "label": "Posponer la propuesta",
+          "description": "El gobierno mantiene la gestión actual de las reservas sin crear nuevas instituciones.",
+          "tradeoffSummary": "Evita riesgos de gobernanza, aunque desaprovecha el debate sobre el ahorro a largo plazo.",
+          "effects": {
+            "investmentClimateDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "rural_connectivity_plan",
+      "title": "Plan de conectividad rural",
+      "description": "Comunidades rurales siguen sin acceso estable a internet y servicios digitales. Se propone un plan de expansión.",
+      "category": "technology",
+      "triggerConditions": [
+        {
+          "metric": "infrastructureAverage",
+          "operator": "<=",
+          "threshold": 55,
+          "label": "La infraestructura presenta brechas por cerrar"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "options": [
+        {
+          "id": "build",
+          "label": "Construir la red rural",
+          "description": "Se despliega fibra y torres de telecomunicaciones en municipios postergados.",
+          "tradeoffSummary": "Puede reducir brechas sociales y mejorar la inversión, aunque la ejecución regional es incierta.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La red rural entra en servicio y conecta escuelas, hospitales y cooperativas.",
+              "effects": {
+                "telecomInfraDelta": 2,
+                "socialStabilityDelta": 2,
+                "investmentClimateDelta": 1
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "La obra se retrasa y las comunidades siguen sin conectividad mientras el gasto crece.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "telecomInfraDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "likely_success",
+          "modifierSource": "regionalOrder"
+        },
+        {
+          "id": "private_partnership",
+          "label": "Asociación con operadores",
+          "description": "Se licitan concesiones con obligaciones de cobertura social.",
+          "tradeoffSummary": "Moviliza inversión privada con menor costo fiscal y despliegue más lento.",
+          "effects": {
+            "telecomInfraDelta": 1,
+            "investmentClimateDelta": 1
+          }
+        },
+        {
+          "id": "postpone",
+          "label": "Posponer el plan",
+          "description": "El gobierno prioriza otras obras de infraestructura.",
+          "tradeoffSummary": "Conserva recursos, pero mantiene la brecha digital y el descontento rural.",
+          "effects": {
+            "socialStabilityDelta": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "energy_transition_auction",
+      "title": "Subasta de transición energética",
+      "description": "El país organiza una subasta para contratar nueva generación renovable y modernizar la red. Los resultados dependen del diseño y la gestión.",
+      "category": "environment",
+      "triggerConditions": [
+        {
+          "metric": "energy",
+          "operator": "<=",
+          "threshold": 60,
+          "label": "La infraestructura energética requiere modernización"
+        }
+      ],
+      "weeklyProbability": 0.016,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "options": [
+        {
+          "id": "auction",
+          "label": "Lanzar la subasta",
+          "description": "Se convoca a inversionistas nacionales e internacionales con contratos de largo plazo.",
+          "tradeoffSummary": "Puede abaratar la energía y atraer inversión, aunque la gestión ministerial es determinante.",
+          "effects": {},
+          "outcomes": [
+            {
+              "id": "success",
+              "weight": 1,
+              "narrativeResult": "La subasta atrae proyectos competitivos y la infraestructura energética mejora.",
+              "effects": {
+                "energyInfraDelta": 3,
+                "investmentClimateDelta": 2
+              }
+            },
+            {
+              "id": "failure",
+              "weight": 1,
+              "narrativeResult": "La subasta queda desierta o con sobrecostos y la transición se estanca.",
+              "effects": {
+                "fiscalBalanceBillionsUsd": -2,
+                "energyInfraDelta": -1
+              }
+            }
+          ],
+          "riskLabel": "uncertain",
+          "modifierSource": "ministerCompetence"
+        },
+        {
+          "id": "delay",
+          "label": "Aplazar la subasta",
+          "description": "El gobierno revisa el marco regulatorio antes de convocar a inversores.",
+          "tradeoffSummary": "Reduce riesgos de diseño, pero posterga la modernización energética.",
+          "effects": {
+            "energyInfraDelta": -1,
+            "investmentClimateDelta": -1
+          }
+        },
+        {
+          "id": "public_utility",
+          "label": "Modernización por empresa pública",
+          "description": "La empresa estatal lidera la ampliación de la red con financiamiento público.",
+          "tradeoffSummary": "Mantiene el control público de la infraestructura con un mayor costo fiscal.",
+          "effects": {
+            "energyInfraDelta": 2,
+            "fiscalBalanceBillionsUsd": -2
+          }
+        }
+      ]
+    },
+    {
+      "id": "megaproject_cost_overrun",
+      "title": "Sobrecostos en megaproyecto",
+      "description": "Una obra estratégica supera el presupuesto y los contratistas piden fondos adicionales. El gobierno debe decidir cómo responder.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.0002,
+      "weight": 1,
+      "cooldownWeeks": 64,
+      "chainId": "megaproject_audit",
+      "chainStep": 1,
+      "forbidsFlags": [
+        "megaproject_audit_done",
+        "megaproject_audit_active"
+      ],
+      "options": [
+        {
+          "id": "audit",
+          "label": "Auditar el proyecto",
+          "description": "Se suspenden pagos extraordinarios hasta revisar contratos y cronogramas.",
+          "tradeoffSummary": "Puede ordenar las cuentas y recuperar credibilidad, aunque retrasa la obra.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          },
+          "setsFlags": [
+            "megaproject_audit_active"
+          ],
+          "nextEventId": "megaproject_audit_plan",
+          "chainDelayWeeks": 4
+        },
+        {
+          "id": "bailout",
+          "label": "Cubrir el sobrecosto",
+          "description": "El Estado aporta fondos adicionales para no detener la construcción.",
+          "tradeoffSummary": "Mantiene el avance físico, pero compromete recursos y puede premiar malas prácticas.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": -2,
+            "transportInfraDelta": 1
+          },
+          "setsFlags": [
+            "megaproject_audit_active"
+          ],
+          "nextEventId": "megaproject_audit_bailout",
+          "chainDelayWeeks": 4
+        }
+      ]
+    },
+    {
+      "id": "megaproject_audit_plan",
+      "title": "Plan de recuperación del megaproyecto",
+      "description": "La auditoría identifica retrasos y sobrecostos. El gobierno define el nuevo cronograma de la obra.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "megaproject_audit",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "megaproject_audit_done"
+      ],
+      "options": [
+        {
+          "id": "complete_audit",
+          "label": "Completar la auditoría y renegociar",
+          "description": "Se renegocian contratos y se publica un cronograma revisado.",
+          "tradeoffSummary": "Mejora la confianza y la gestión del proyecto.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": [
+            "megaproject_audit_done"
+          ],
+          "clearsFlags": [
+            "megaproject_audit_active"
+          ]
+        },
+        {
+          "id": "fast_track",
+          "label": "Acelerar la obra auditada",
+          "description": "Se prioriza el avance físico con controles trimestrales de gasto.",
+          "tradeoffSummary": "Recupera infraestructura con un costo fiscal adicional.",
+          "effects": {
+            "transportInfraDelta": 2,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "megaproject_audit_done"
+          ],
+          "clearsFlags": [
+            "megaproject_audit_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "megaproject_audit_active"
+      ]
+    },
+    {
+      "id": "megaproject_audit_bailout",
+      "title": "Seguimiento del rescate del megaproyecto",
+      "description": "Tras cubrir el sobrecosto, el gobierno evalúa cómo recuperar parte de los fondos y cerrar la crisis.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "megaproject_audit",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "megaproject_audit_done"
+      ],
+      "options": [
+        {
+          "id": "restructure",
+          "label": "Reestructurar el contrato",
+          "description": "Se renegocian plazos y garantías para reducir el costo futuro.",
+          "tradeoffSummary": "Recupera algo de margen fiscal con un costo en confianza inversora.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "megaproject_audit_done"
+          ],
+          "clearsFlags": [
+            "megaproject_audit_active"
+          ]
+        },
+        {
+          "id": "continue_build",
+          "label": "Continuar la construcción",
+          "description": "El gobierno sostiene el cronograma y asume el costo político.",
+          "tradeoffSummary": "Completa la infraestructura con desgaste de aprobación.",
+          "effects": {
+            "transportInfraDelta": 2,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "megaproject_audit_done"
+          ],
+          "clearsFlags": [
+            "megaproject_audit_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "megaproject_audit_active"
+      ]
+    },
+    {
+      "id": "cyber_incident_response",
+      "title": "Incidente cibernético en sistemas públicos",
+      "description": "Un ataque afecta sistemas administrativos y de infraestructura. El gobierno debe coordinar la respuesta en tiempo real.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.0002,
+      "weight": 1,
+      "cooldownWeeks": 56,
+      "chainId": "cyber_defense_chain",
+      "chainStep": 1,
+      "forbidsFlags": [
+        "cyber_defense_done",
+        "cyber_defense_active"
+      ],
+      "options": [
+        {
+          "id": "forensics",
+          "label": "Respuesta forense",
+          "description": "Se prioriza contener el ataque y auditar la red afectada.",
+          "tradeoffSummary": "Puede proteger la infraestructura con una respuesta metódica.",
+          "effects": {
+            "securityIndexDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          },
+          "setsFlags": [
+            "cyber_defense_active"
+          ],
+          "nextEventId": "cyber_forensics",
+          "chainDelayWeeks": 3
+        },
+        {
+          "id": "counterstrike",
+          "label": "Contraataque ofensivo",
+          "description": "El gobierno ordena represalias digitales contra los atacantes.",
+          "tradeoffSummary": "Disuade amenazas futuras con riesgo de escalamiento.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "cyber_defense_active"
+          ],
+          "nextEventId": "cyber_offensive",
+          "chainDelayWeeks": 3
+        }
+      ]
+    },
+    {
+      "id": "cyber_forensics",
+      "title": "Resultados del peritaje cibernético",
+      "description": "La investigación forense identifica responsables y vulnerabilidades. El gobierno decide cómo cerrar el caso.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "cyber_defense_chain",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "cyber_defense_done"
+      ],
+      "options": [
+        {
+          "id": "prosecute",
+          "label": "Perseguir judicialmente",
+          "description": "Se presentan cargos y se refuerzan las defensas del Estado.",
+          "tradeoffSummary": "Mejora la confianza y la seguridad percibida.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "securityIndexDelta": 1
+          },
+          "setsFlags": [
+            "cyber_defense_done"
+          ],
+          "clearsFlags": [
+            "cyber_defense_active"
+          ]
+        },
+        {
+          "id": "seal",
+          "label": "Sellar la red",
+          "description": "Se despliegan parches y controles de acceso en todos los sistemas críticos.",
+          "tradeoffSummary": "Refuerza la infraestructura digital con un costo fiscal.",
+          "effects": {
+            "telecomInfraDelta": 1,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "cyber_defense_done"
+          ],
+          "clearsFlags": [
+            "cyber_defense_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "cyber_defense_active"
+      ]
+    },
+    {
+      "id": "cyber_offensive",
+      "title": "Seguimiento de la represalia cibernética",
+      "description": "La operación ofensiva obtiene resultados preliminares. El gobierno debate si escalar o desactivar la respuesta.",
+      "category": "security",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "cyber_defense_chain",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "cyber_defense_done"
+      ],
+      "options": [
+        {
+          "id": "escalate",
+          "label": "Escalar la represalia",
+          "description": "Se amplían las operaciones contra la red atacante.",
+          "tradeoffSummary": "Refuerza la disuasión a costa de la confianza inversora.",
+          "effects": {
+            "securityIndexDelta": 2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "cyber_defense_done"
+          ],
+          "clearsFlags": [
+            "cyber_defense_active"
+          ]
+        },
+        {
+          "id": "deescalate",
+          "label": "Desactivar la respuesta ofensiva",
+          "description": "Se vuelve a una postura defensiva y se abren canales diplomáticos.",
+          "tradeoffSummary": "Reduce la tensión y mejora la estabilidad, con una percepción de seguridad menor.",
+          "effects": {
+            "socialStabilityDelta": 2,
+            "securityIndexDelta": -1
+          },
+          "setsFlags": [
+            "cyber_defense_done"
+          ],
+          "clearsFlags": [
+            "cyber_defense_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "cyber_defense_active"
+      ]
+    },
+    {
+      "id": "science_breakthrough_offer",
+      "title": "Oferta de financiamiento científico",
+      "description": "Un equipo de investigación logra un avance prometedor y busca apoyo público para desarrollarlo. El gobierno debe elegir la estrategia.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.0002,
+      "weight": 1,
+      "cooldownWeeks": 72,
+      "chainId": "science_breakthrough",
+      "chainStep": 1,
+      "forbidsFlags": [
+        "science_breakthrough_done",
+        "science_breakthrough_active"
+      ],
+      "options": [
+        {
+          "id": "public_push",
+          "label": "Impulso público",
+          "description": "Se financia la fase de desarrollo con vocación de acceso abierto.",
+          "tradeoffSummary": "Puede generar capacidades científicas y aprobación social con un costo fiscal.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "fiscalBalanceBillionsUsd": -1
+          },
+          "setsFlags": [
+            "science_breakthrough_active"
+          ],
+          "nextEventId": "science_publication_push",
+          "chainDelayWeeks": 4
+        },
+        {
+          "id": "patent_push",
+          "label": "Ruta de patentes",
+          "description": "Se acompaña el proyecto con protección intelectual y socios comerciales.",
+          "tradeoffSummary": "Puede generar ingresos y atraer inversión, con menor apoyo social directo.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "science_breakthrough_active"
+          ],
+          "nextEventId": "science_patent_push",
+          "chainDelayWeeks": 4
+        }
+      ]
+    },
+    {
+      "id": "science_publication_push",
+      "title": "Difusión pública del avance científico",
+      "description": "El equipo prepara la publicación abierta de los resultados y la formación de nuevos investigadores.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "science_breakthrough",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "science_breakthrough_done"
+      ],
+      "options": [
+        {
+          "id": "open_access",
+          "label": "Publicación abierta",
+          "description": "Los resultados se comparten con universidades y laboratorios públicos.",
+          "tradeoffSummary": "Fortalece la reputación académica y la estabilidad social.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "science_breakthrough_done"
+          ],
+          "clearsFlags": [
+            "science_breakthrough_active"
+          ]
+        },
+        {
+          "id": "license_revenue",
+          "label": "Licenciamiento con ingreso público",
+          "description": "Se licencia la tecnología con regalías compartidas entre el Estado y el equipo.",
+          "tradeoffSummary": "Aporta ingresos fiscales y mantiene la inversión privada.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 1,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "science_breakthrough_done"
+          ],
+          "clearsFlags": [
+            "science_breakthrough_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "science_breakthrough_active"
+      ]
+    },
+    {
+      "id": "science_patent_push",
+      "title": "Comercialización de la patente",
+      "description": "La patente está lista y el gobierno evalúa cómo comercializarla y compartir sus beneficios.",
+      "category": "technology",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "science_breakthrough",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "science_breakthrough_done"
+      ],
+      "options": [
+        {
+          "id": "commercialize",
+          "label": "Comercialización privada",
+          "description": "Se firma una alianza con empresas para llevar el producto al mercado.",
+          "tradeoffSummary": "Genera ingresos e inversión con retorno a mediano plazo.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": [
+            "science_breakthrough_done"
+          ],
+          "clearsFlags": [
+            "science_breakthrough_active"
+          ]
+        },
+        {
+          "id": "share",
+          "label": "Compartir la tecnología",
+          "description": "Se ofrecen licencias accesibles a actores locales y universidades.",
+          "tradeoffSummary": "Mejora la aprobación y la estabilidad con menor retorno fiscal.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "science_breakthrough_done"
+          ],
+          "clearsFlags": [
+            "science_breakthrough_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "science_breakthrough_active"
+      ]
+    },
+    {
+      "id": "resource_nationalization_debate",
+      "title": "Debate sobre la soberanía de los recursos",
+      "description": "Organizaciones sociales exigen control nacional sobre un recurso estratégico. El gobierno evalúa dos caminos de explotación.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.0002,
+      "weight": 1,
+      "cooldownWeeks": 80,
+      "chainId": "resource_sovereignty",
+      "chainStep": 1,
+      "forbidsFlags": [
+        "resource_sovereignty_done",
+        "resource_sovereignty_active"
+      ],
+      "options": [
+        {
+          "id": "joint_venture",
+          "label": "Empresas mixtas",
+          "description": "El Estado conserva participación mayoritaria y asocia capital privado.",
+          "tradeoffSummary": "Atrae inversión y asegura rentas, con negociación compleja.",
+          "effects": {
+            "investmentClimateDelta": 1,
+            "fiscalBalanceBillionsUsd": 1
+          },
+          "setsFlags": [
+            "resource_sovereignty_active"
+          ],
+          "nextEventId": "resource_joint_venture",
+          "chainDelayWeeks": 4
+        },
+        {
+          "id": "state_control",
+          "label": "Control estatal pleno",
+          "description": "Se nacionaliza la operación y se crea una empresa pública de recursos.",
+          "tradeoffSummary": "Refuerza el respaldo popular con un costo de inversión y gestión.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": -1
+          },
+          "setsFlags": [
+            "resource_sovereignty_active"
+          ],
+          "nextEventId": "resource_state_control",
+          "chainDelayWeeks": 4
+        }
+      ]
+    },
+    {
+      "id": "resource_joint_venture",
+      "title": "Cierre de la empresa mixta de recursos",
+      "description": "Las negociaciones con socios privados llegan a su etapa final. El gobierno debe definir el acuerdo.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "resource_sovereignty",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "resource_sovereignty_done"
+      ],
+      "options": [
+        {
+          "id": "sign_deal",
+          "label": "Firmar el acuerdo mixto",
+          "description": "Se formaliza la sociedad con regalías y inversión comprometida.",
+          "tradeoffSummary": "Aumenta reservas y confianza inversora.",
+          "effects": {
+            "reservesBillionsUsd": 2,
+            "investmentClimateDelta": 2
+          },
+          "setsFlags": [
+            "resource_sovereignty_done"
+          ],
+          "clearsFlags": [
+            "resource_sovereignty_active"
+          ]
+        },
+        {
+          "id": "renegotiate",
+          "label": "Renegociar la renta",
+          "description": "El gobierno exige una mayor participación estatal antes de firmar.",
+          "tradeoffSummary": "Mejora ingresos fiscales y calma las tasas de financiamiento.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "bondYieldShock": -0.002
+          },
+          "setsFlags": [
+            "resource_sovereignty_done"
+          ],
+          "clearsFlags": [
+            "resource_sovereignty_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "resource_sovereignty_active"
+      ]
+    },
+    {
+      "id": "resource_state_control",
+      "title": "Puesta en marcha de la empresa pública de recursos",
+      "description": "La nueva empresa estatal asume la operación. El gobierno decide si amplía el control o abre espacio al capital privado.",
+      "category": "economy",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "resource_sovereignty",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "resource_sovereignty_done"
+      ],
+      "options": [
+        {
+          "id": "expand_state",
+          "label": "Ampliar la empresa estatal",
+          "description": "Se reinvierten las rentas en capacidad pública de extracción.",
+          "tradeoffSummary": "Aumenta ingresos fiscales y respaldo social.",
+          "effects": {
+            "fiscalBalanceBillionsUsd": 2,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "resource_sovereignty_done"
+          ],
+          "clearsFlags": [
+            "resource_sovereignty_active"
+          ]
+        },
+        {
+          "id": "open_to_private",
+          "label": "Abrir a la inversión privada",
+          "description": "Se permite la entrada de operadores privados como socios minoritarios.",
+          "tradeoffSummary": "Mejora la inversión con un costo de aprobación.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": -1
+          },
+          "setsFlags": [
+            "resource_sovereignty_done"
+          ],
+          "clearsFlags": [
+            "resource_sovereignty_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "resource_sovereignty_active"
+      ]
+    },
+    {
+      "id": "minister_competence_hearing",
+      "title": "Audiencia sobre la competencia de un ministro",
+      "description": "El parlamento cita a un ministro por su desempeño en una cartera clave. El gobierno debe decidir si lo respalda o lo reemplaza.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.0002,
+      "weight": 1,
+      "cooldownWeeks": 88,
+      "chainId": "minister_hearing",
+      "chainStep": 1,
+      "forbidsFlags": [
+        "minister_hearing_done",
+        "minister_hearing_active"
+      ],
+      "options": [
+        {
+          "id": "retain",
+          "label": "Respaldar al ministro",
+          "description": "El gobierno confirma su continuidad y presenta un plan de mejoras de gestión.",
+          "tradeoffSummary": "Puede aprovechar la experiencia del equipo si logra superar la audiencia.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "socialStabilityDelta": -1
+          },
+          "setsFlags": [
+            "minister_hearing_active"
+          ],
+          "nextEventId": "minister_retain",
+          "chainDelayWeeks": 3
+        },
+        {
+          "id": "replace",
+          "label": "Reemplazar al ministro",
+          "description": "Se designa un nuevo titular para recuperar la confianza pública.",
+          "tradeoffSummary": "Renueva la gestión con un costo administrativo inmediato.",
+          "effects": {
+            "governmentApprovalDelta": 1,
+            "fiscalBalanceBillionsUsd": -0.5
+          },
+          "setsFlags": [
+            "minister_hearing_active"
+          ],
+          "nextEventId": "minister_replace",
+          "chainDelayWeeks": 3
+        }
+      ]
+    },
+    {
+      "id": "minister_retain",
+      "title": "Seguimiento del respaldo ministerial",
+      "description": "La audiencia parlamentaria deja exigencias de reforma. El gobierno define cómo sostener al ministro.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "minister_hearing",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "minister_hearing_done"
+      ],
+      "options": [
+        {
+          "id": "back_minister",
+          "label": "Respaldo pleno",
+          "description": "El gobierno ratifica al ministro y le asigna una agenda de resultados.",
+          "tradeoffSummary": "Mejora la aprobación y la confianza inversora.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "investmentClimateDelta": 1
+          },
+          "setsFlags": [
+            "minister_hearing_done"
+          ],
+          "clearsFlags": [
+            "minister_hearing_active"
+          ]
+        },
+        {
+          "id": "probation",
+          "label": "Ponerlo a prueba",
+          "description": "El ministro queda bajo evaluación pública con metas trimestrales.",
+          "tradeoffSummary": "Calma la estabilidad social con una leve pérdida de autoridad.",
+          "effects": {
+            "governmentApprovalDelta": -1,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "minister_hearing_done"
+          ],
+          "clearsFlags": [
+            "minister_hearing_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "minister_hearing_active"
+      ]
+    },
+    {
+      "id": "minister_replace",
+      "title": "Selección del nuevo ministro",
+      "description": "Tras la salida del titular, el gobierno elige entre un perfil técnico y una cuota de coalición.",
+      "category": "politics",
+      "triggerConditions": [],
+      "weeklyProbability": 0.01,
+      "weight": 1,
+      "cooldownWeeks": 48,
+      "chainId": "minister_hearing",
+      "chainStep": 2,
+      "isChainFollowUp": true,
+      "forbidsFlags": [
+        "minister_hearing_done"
+      ],
+      "options": [
+        {
+          "id": "technocrat",
+          "label": "Perfil técnico",
+          "description": "Se nombra a un especialista con experiencia en gestión pública.",
+          "tradeoffSummary": "Mejora la inversión y la gestión con un costo de aprobación.",
+          "effects": {
+            "investmentClimateDelta": 2,
+            "governmentApprovalDelta": 1
+          },
+          "setsFlags": [
+            "minister_hearing_done"
+          ],
+          "clearsFlags": [
+            "minister_hearing_active"
+          ]
+        },
+        {
+          "id": "coalition_pick",
+          "label": "Cuota de coalición",
+          "description": "Se designa a una figura cercana a los socios políticos del gobierno.",
+          "tradeoffSummary": "Fortalece la aprobación y la estabilidad social.",
+          "effects": {
+            "governmentApprovalDelta": 2,
+            "socialStabilityDelta": 1
+          },
+          "setsFlags": [
+            "minister_hearing_done"
+          ],
+          "clearsFlags": [
+            "minister_hearing_active"
+          ]
+        }
+      ],
+      "requiresFlags": [
+        "minister_hearing_active"
       ]
     }
   ]

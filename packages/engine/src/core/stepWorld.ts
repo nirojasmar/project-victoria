@@ -2149,6 +2149,7 @@ export function stepWorld(
     report,
     eventsTriggered: events.triggered,
     interactiveTriggered,
+    interactiveResolved,
     playerCountryId,
     ...(options.newsTemplates !== undefined ? { newsTemplates: options.newsTemplates } : {}),
     config,

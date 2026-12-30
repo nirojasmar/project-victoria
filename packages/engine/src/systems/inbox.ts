@@ -12,6 +12,7 @@ import type {
   NewsTemplateCatalog,
   NewsTemplateSeverity,
   PendingInteractiveEvent,
+  ResolvedInteractiveEvent,
 } from "../schema/interactiveEvents";
 import type { CountryRuntimeState } from "../schema/simulationState";
 
@@ -27,6 +28,8 @@ export interface InboxStepOptions {
   eventsTriggered: readonly ActiveEventRecord[];
   /** Eventos interactivos nuevos de este tick. */
   interactiveTriggered: readonly PendingInteractiveEvent[];
+  /** Eventos interactivos resueltos en este tick (para registrar narrativeResult). */
+  interactiveResolved?: readonly ResolvedInteractiveEvent[];
   playerCountryId?: CountryId;
   /** Catálogo opcional de plantillas; sin él se usan textos fallback. */
   newsTemplates?: NewsTemplateCatalog;
@@ -236,6 +239,7 @@ export function stepInbox(options: InboxStepOptions): InboxStepResult {
     report,
     eventsTriggered,
     interactiveTriggered,
+    interactiveResolved,
     playerCountryId,
     newsTemplates,
   } = options;
@@ -281,6 +285,23 @@ export function stepInbox(options: InboxStepOptions): InboxStepResult {
           : "info",
       cooldownWeeks: inboxConfig.defaultCooldownWeeks,
       linkedEventId: event.instanceId,
+    });
+  }
+
+  // 1b. Resultado narrativo de eventos interactivos resueltos con outcome.
+  for (const resolved of interactiveResolved ?? []) {
+    if (resolved.countryId !== playerCountryId || resolved.narrativeResult === undefined) {
+      continue;
+    }
+    drafts.push({
+      key: `event_resolved:${resolved.instanceId}`,
+      category: "event",
+      sender: "economia",
+      title: `Decisión tomada: ${resolved.optionLabel}`,
+      body: resolved.narrativeResult,
+      severity: "info",
+      cooldownWeeks: inboxConfig.defaultCooldownWeeks,
+      linkedEventId: resolved.instanceId,
     });
   }
 

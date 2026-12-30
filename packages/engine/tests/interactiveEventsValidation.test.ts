@@ -690,3 +690,201 @@ describe("RAW_NEWS_TEMPLATES — plantillas Capa 1", () => {
     }
   });
 });
+
+describe("Outcomes probabilísticos y muestreo ponderado — catálogo real", () => {
+  const eventsWithOutcomes = dynamicCatalog.events.flatMap((event) =>
+    event.options
+      .filter((option) => option.outcomes !== undefined)
+      .map((option) => ({ event, option })),
+  );
+
+  it("amplía el catálogo en al menos 35 eventos nuevos", () => {
+    expect(dynamicCatalog.events.length).toBeGreaterThanOrEqual(81);
+  });
+
+  it("declara cooldowns base entre 48 y 96 semanas en eventos no follow-up", () => {
+    for (const event of dynamicCatalog.events) {
+      const isFollowUp =
+        event.isChainFollowUp === true || (event.chainStep !== undefined && event.chainStep > 1);
+      if (isFollowUp) continue;
+      expect(event.cooldownWeeks, event.id).toBeGreaterThanOrEqual(48);
+      expect(event.cooldownWeeks, event.id).toBeLessThanOrEqual(96);
+    }
+  });
+
+  it("incluye varios eventos con outcomes, riskLabel y opciones 50/50", () => {
+    expect(eventsWithOutcomes.length).toBeGreaterThanOrEqual(8);
+    let hasEvenSplit = false;
+    let hasModifierSource = false;
+    for (const { event, option } of eventsWithOutcomes) {
+      expect(option.riskLabel, `${event.id}/${option.id}`).toBeDefined();
+      expect(option.outcomes?.length ?? 0, `${event.id}/${option.id}`).toBeGreaterThanOrEqual(2);
+      const outcomeIds = option.outcomes?.map((entry) => entry.id) ?? [];
+      expect(new Set(outcomeIds).size, `${event.id}/${option.id}`).toBe(outcomeIds.length);
+      for (const entry of option.outcomes ?? []) {
+        expect(entry.weight, `${event.id}/${option.id}/${entry.id}`).toBeGreaterThan(0);
+        expect(entry.narrativeResult.length, `${event.id}/${option.id}/${entry.id}`).toBeGreaterThan(0);
+        for (const value of Object.values(entry.effects)) {
+          if (value !== undefined) {
+            expect(Number.isFinite(value), `${event.id}/${option.id}/${entry.id}`).toBe(true);
+          }
+        }
+      }
+      const outcomes = option.outcomes ?? [];
+      if (
+        outcomes.length === 2 &&
+        outcomes[0]?.weight === outcomes[1]?.weight
+      ) {
+        hasEvenSplit = true;
+      }
+      if (option.modifierSource !== undefined) hasModifierSource = true;
+    }
+    expect(hasEvenSplit).toBe(true);
+    expect(hasModifierSource).toBe(true);
+  });
+
+  it("cubre las nuevas cadenas sin ciclos ni nextEventId huérfanos", () => {
+    const ids = new Set(dynamicCatalog.events.map((event) => event.id));
+    const chainIds = new Set(
+      dynamicCatalog.events.flatMap((event) => (event.chainId ? [event.chainId] : [])),
+    );
+    for (const chainId of [
+      "megaproject_audit",
+      "cyber_defense_chain",
+      "science_breakthrough",
+      "resource_sovereignty",
+      "minister_hearing",
+    ]) {
+      expect(chainIds.has(chainId), chainId).toBe(true);
+    }
+    for (const event of dynamicCatalog.events) {
+      for (const option of event.options) {
+        if (option.nextEventId !== undefined) {
+          expect(ids.has(option.nextEventId), `${event.id}/${option.id}`).toBe(true);
+        }
+        for (const entry of option.outcomes ?? []) {
+          if (entry.nextEventId !== undefined) {
+            expect(ids.has(entry.nextEventId), `${event.id}/${option.id}/${entry.id}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe("Outcomes probabilísticos — casos negativos", () => {
+  const first = firstDynamicEvent();
+  const baseOption = first.options[0];
+  if (baseOption === undefined) throw new Error("el evento base no tiene opciones");
+  const validOutcome = {
+    id: "ok",
+    weight: 1,
+    narrativeResult: "Resultado válido",
+    effects: {},
+  };
+  const withOptions = (options: unknown[]): unknown => ({
+    ...dynamicCatalog,
+    events: dynamicCatalog.events.map((event, index) =>
+      index === 0 ? { ...event, options } : event,
+    ),
+  });
+
+  it("rechaza outcomes con peso inválido, menos de dos o IDs duplicados", () => {
+    const zeroWeight = withOptions([
+      { ...baseOption, outcomes: [{ ...validOutcome, weight: 0 }, { ...validOutcome, id: "bad" }] },
+      ...first.options.slice(1),
+    ]);
+    const singleOutcome = withOptions([
+      { ...baseOption, outcomes: [validOutcome] },
+      ...first.options.slice(1),
+    ]);
+    const duplicateIds = withOptions([
+      { ...baseOption, outcomes: [validOutcome, { ...validOutcome }] },
+      ...first.options.slice(1),
+    ]);
+    expect(DynamicEventCatalogSchema.safeParse(zeroWeight).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(singleOutcome).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(duplicateIds).success).toBe(false);
+  });
+
+  it("rechaza riskLabel/modifierSource inválidos y campos desconocidos en outcomes", () => {
+    const badRisk = withOptions([
+      {
+        ...baseOption,
+        outcomes: [validOutcome, { ...validOutcome, id: "alt" }],
+        riskLabel: "seguro",
+      },
+      ...first.options.slice(1),
+    ]);
+    const badSource = withOptions([
+      {
+        ...baseOption,
+        outcomes: [validOutcome, { ...validOutcome, id: "alt" }],
+        modifierSource: "clima",
+      },
+      ...first.options.slice(1),
+    ]);
+    const extraField = withOptions([
+      {
+        ...baseOption,
+        outcomes: [{ ...validOutcome, spoiler: 0.5 }, { ...validOutcome, id: "alt" }],
+      },
+      ...first.options.slice(1),
+    ]);
+    expect(DynamicEventCatalogSchema.safeParse(badRisk).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(badSource).success).toBe(false);
+    expect(DynamicEventCatalogSchema.safeParse(extraField).success).toBe(false);
+  });
+
+  it("rechaza nextEventId huérfanos en outcomes y ciclos de cadena", () => {
+    const orphan = withOptions([
+      {
+        ...baseOption,
+        outcomes: [
+          { ...validOutcome, nextEventId: "missing_outcome_target" },
+          { ...validOutcome, id: "alt" },
+        ],
+      },
+      ...first.options.slice(1),
+    ]);
+    const orphanParsed = DynamicEventCatalogSchema.safeParse(orphan);
+    expect(orphanParsed.success).toBe(false);
+    if (!orphanParsed.success) {
+      expect(orphanParsed.error.issues.some((issue) => issue.path.includes("nextEventId"))).toBe(
+        true,
+      );
+    }
+
+    const cyclic = {
+      description: "Ciclo de prueba",
+      events: [
+        {
+          ...first,
+          id: "cycle-a",
+          chainId: "cycle",
+          chainStep: 1,
+          options: [
+            { ...baseOption, id: "to-b", nextEventId: "cycle-b" },
+            { ...baseOption, id: "other" },
+          ],
+        },
+        {
+          ...first,
+          id: "cycle-b",
+          chainId: "cycle",
+          chainStep: 2,
+          isChainFollowUp: true,
+          options: [
+            { ...baseOption, id: "to-a", nextEventId: "cycle-a" },
+            { ...baseOption, id: "other" },
+          ],
+        },
+      ],
+    };
+    const parsed = DynamicEventCatalogSchema.safeParse(cyclic);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) {
+      expect(parsed.error.issues.some((issue) => issue.message.includes("ciclo"))).toBe(true);
+    }
+  });
+});
