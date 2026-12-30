@@ -329,3 +329,167 @@ describe("protocolo Worker Capa 1", () => {
     );
   });
 });
+
+describe("protocolo Worker Capa 2", () => {
+  it("valida estrictamente las peticiones de Capa 2", () => {
+    const valid = [
+      {
+        type: "SELECT_TECH",
+        requestId: "t1",
+        payload: { branch: "economy_industry", techId: "tech_e1_renewable_energy" },
+      },
+      {
+        type: "START_UNIQUE_MEGAPROJECT",
+        requestId: "t2",
+        payload: { definitionId: "col_tunel_la_linea" },
+      },
+      {
+        type: "APPLY_DIPLOMATIC_ACTION",
+        requestId: "t3",
+        payload: {
+          action: { type: "setDiplomaticMission", actorId: "ARG", targetId: "USA", mission: "improve" },
+        },
+      },
+      {
+        type: "APPLY_CYBER_ACTION",
+        requestId: "t4",
+        payload: { action: { type: "setCyberPosture", actorId: "ARG", posture: "hardened" } },
+      },
+    ];
+    for (const request of valid) {
+      expect(isSimulationRequest(request), request.type).toBe(true);
+    }
+    expect(
+      isSimulationRequest({
+        type: "SELECT_TECH",
+        requestId: "x",
+        payload: { branch: "invalid_branch", techId: "tech_e1_renewable_energy" },
+      }),
+    ).toBe(false);
+    expect(
+      isSimulationRequest({
+        type: "START_UNIQUE_MEGAPROJECT",
+        requestId: "x",
+        payload: { definitionId: "" },
+      }),
+    ).toBe(false);
+    expect(
+      isSimulationRequest({
+        type: "APPLY_DIPLOMATIC_ACTION",
+        requestId: "x",
+        payload: { action: { type: "unknown" } },
+      }),
+    ).toBe(false);
+    expect(
+      isSimulationRequest({
+        type: "APPLY_CYBER_ACTION",
+        requestId: "x",
+        payload: { action: { type: "launchCyberOperation", actorId: "ARG" } },
+      }),
+    ).toBe(false);
+  });
+
+  it("SELECT_TECH inicia investigación en la rama ofrecida y rechaza elecciones inválidas", async () => {
+    const client = makeClient();
+    const initial = await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const techState = initial.world.technology?.[PLAYER];
+    expect(techState).toBeDefined();
+    const techId = techState?.offeredChoicesByBranch.economy_industry[0];
+    if (!techId) throw new Error("Sin opciones tecnológicas iniciales");
+    const selected = await client.selectTech!({
+      branch: "economy_industry",
+      techId,
+    });
+    expect(
+      selected.world.technology?.[PLAYER]?.activeResearchByBranch.economy_industry?.techId,
+    ).toBe(techId);
+    expect(selected.world.countries[PLAYER]?.unlockedTechIds).toEqual(
+      selected.world.technology?.[PLAYER]?.unlockedTechIds,
+    );
+    await expectInvalid(client.selectTech!({ branch: "economy_industry", techId: "nope" }));
+    await expectInvalid(
+      client.selectTech!({ branch: "economy_industry", techId: techId }),
+    );
+  });
+
+  it("START_UNIQUE_MEGAPROJECT inicia la Obra Única del país, cobra el coste inicial y rechaza duplicados", async () => {
+    const client = makeClient();
+    const initial = await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: "COL" });
+    const debtBefore = initial.world.countries.COL!.fiscal.debtBillionsUsd;
+    const started = await client.startUniqueMegaproject!({
+      definitionId: "col_tunel_la_linea",
+    });
+    const bogota = started.world.countries.COL?.regions?.find(
+      (region) => region.id === "col_bogota",
+    );
+    expect(
+      bogota?.megaprojects.some(
+        (project) => (project.definitionId as string) === "col_tunel_la_linea",
+      ),
+    ).toBe(true);
+    expect(started.world.countries.COL!.fiscal.debtBillionsUsd).toBeGreaterThan(debtBefore);
+    await expectInvalid(
+      client.startUniqueMegaproject!({ definitionId: "col_tunel_la_linea" }),
+    );
+    await expectInvalid(client.startUniqueMegaproject!({ definitionId: "missing" }));
+  });
+
+  it("APPLY_DIPLOMATIC_ACTION actualiza relaciones y recursos estratégicos", async () => {
+    const client = makeClient();
+    await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const result = await client.applyDiplomaticAction!({
+      action: {
+        type: "setDiplomaticMission",
+        actorId: PLAYER,
+        targetId: "USA",
+        mission: "improve",
+      },
+    });
+    expect(result.world.diplomacy?.relations["ARG:USA"]?.activeMission).toBe("improve");
+    expect(result.world.strategicResources).toBeDefined();
+    await expectInvalid(
+      client.applyDiplomaticAction!({
+        action: { type: "setDiplomaticMission", actorId: PLAYER, targetId: "USA", mission: "nope" } as never,
+      }),
+    );
+  });
+
+  it("APPLY_CYBER_ACTION cambia postura y exige tecnología para lanzar operaciones", async () => {
+    const client = makeClient();
+    const initial = await client.initWorld({ seed: SEED, mode: "sandbox", playerCountryId: PLAYER });
+    const posture = await client.applyCyberAction!({
+      action: { type: "setCyberPosture", actorId: PLAYER, posture: "hardened" },
+    });
+    expect(posture.world.cyber?.byCountry[PLAYER]?.defensePosture).toBe("hardened");
+    await expectInvalid(
+      client.applyCyberAction!({
+        action: {
+          type: "launchCyberOperation",
+          actorId: PLAYER,
+          targetCountryId: "USA",
+          opType: "tech_espionage",
+        },
+      }),
+    );
+    const snapshot = structuredClone(await client.getSaveSnapshot());
+    const techState = snapshot.world.technology?.[PLAYER];
+    if (!techState) throw new Error("Tecnología ausente");
+    const unlockedTechIds = [...new Set([...techState.unlockedTechIds, "tech_e1_cyber_defense"])];
+    snapshot.world.technology![PLAYER] = { ...techState, unlockedTechIds };
+    snapshot.world.countries[PLAYER] = {
+      ...snapshot.world.countries[PLAYER]!,
+      unlockedTechIds,
+    };
+    await client.loadSave(snapshot);
+    const launched = await client.applyCyberAction!({
+      action: {
+        type: "launchCyberOperation",
+        actorId: PLAYER,
+        targetCountryId: "USA",
+        opType: "tech_espionage",
+      },
+    });
+    expect(launched.world.cyber?.byCountry[PLAYER]?.activeOperations).toHaveLength(1);
+    expect(initial.world.cyber?.byCountry[PLAYER]?.activeOperations).toHaveLength(0);
+  });
+});

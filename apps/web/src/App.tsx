@@ -3,7 +3,7 @@ import { useSimulationClock } from "./hooks/useSimulationClock";
 import { useAutosave } from "./hooks/useAutosave";
 import { selectors, useGameStore } from "./store/useGameStore";
 import { CountrySelectScreen } from "./components/setup/CountrySelectScreen";
-import { MapShell } from "./components/layout/MapShell";
+import { GameHudShell } from "./components/hud/GameHudShell";
 import { SaveLoadModal, type SaveLoadModalMode } from "./components/modals/SaveLoadModal";
 
 export default function App() {
@@ -20,7 +20,7 @@ export default function App() {
   return (
     <>
       {screen === "dashboard" ? (
-        <MapShell onOpenSaveModal={() => setModalMode("save")} />
+        <GameHudShell onOpenSaveModal={() => setModalMode("save")} />
       ) : (
         <CountrySelectScreen onOpenLoadModal={() => setModalMode("load")} />
       )}

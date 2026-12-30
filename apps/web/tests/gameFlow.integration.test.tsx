@@ -55,19 +55,18 @@ describe("flujo completo de juego — MapShell y Escenario Año 2000", () => {
 
     expect(state().playerCountryId).toBe("COL");
     expect(state().mode).toBe("sandbox");
-    expect(screen.getByTestId("map-shell")).toBeInTheDocument();
-    expect(screen.getByTestId("world-map")).toBeInTheDocument();
+    expect(screen.getByTestId("game-hud-shell")).toBeInTheDocument();
+    expect(screen.getByTestId("world-map-gl")).toBeInTheDocument();
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
     expect(screen.getByTestId("regime-badge")).toHaveTextContent("Democracia");
     expect(screen.getByTestId("topbar-date")).toHaveTextContent("2000-01-S1");
     for (const label of [
+      "Saldo Fiscal",
       "PIB",
       "Inflación",
-      "Desempleo",
-      "Deuda / PIB",
-      "Seguridad",
-      "Aprobación",
       "Estabilidad",
+      "Orden",
+      "Ciencia",
     ]) {
       expect(screen.getByRole("button", { name: `Desglose causal de ${label}` })).toBeInTheDocument();
     }
@@ -83,7 +82,7 @@ describe("flujo completo de juego — MapShell y Escenario Año 2000", () => {
     fireEvent.click(screen.getByTestId("topbar-step"));
     await waitFor(() => expect(state().world?.tick).toBe(1), { timeout: 10_000 });
     expect(screen.getByTestId("topbar-date")).toHaveTextContent("2000-01-S2");
-    expect(screen.getAllByTestId(/^kpi-delta-/)).toHaveLength(7);
+    expect(screen.getAllByTestId(/^kpi-delta-/)).toHaveLength(6);
 
     fireEvent.click(screen.getByRole("button", { name: "Desglose causal de PIB" }));
     const dialog = screen.getByRole("dialog", { name: "Desglose causal de PIB" });
@@ -113,23 +112,24 @@ describe("flujo completo de juego — MapShell y Escenario Año 2000", () => {
 
   it("abre y cierra cajones sin desmontar el mapa ni mostrar sliders continuos", async () => {
     client = await startFromCountryScreen("cajones-5-3");
-    const mapBefore = screen.getByTestId("world-map");
+    const mapBefore = screen.getByTestId("world-map-gl");
 
     fireEvent.click(screen.getByTestId("drawer-button-economy"));
     expect(screen.getByTestId("economy-drawer")).toBeInTheDocument();
-    expect(screen.getByTestId("world-map")).toBe(mapBefore);
+    expect(screen.getByTestId("world-map-gl")).toBe(mapBefore);
     expect(document.querySelectorAll('input[type="range"]')).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Cerrar Economía" }));
     expect(screen.queryByTestId("economy-drawer")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByTestId("topbar-inbox"));
+    fireEvent.click(screen.getByTestId("drawer-button-inbox"));
     expect(screen.getByTestId("inbox-drawer")).toBeInTheDocument();
-    expect(screen.getByTestId("world-map")).toBe(mapBefore);
+    expect(screen.getByTestId("world-map-gl")).toBe(mapBefore);
   });
 
   it("vuelve a la pantalla Año 2000 con Nueva partida", async () => {
     client = await startFromCountryScreen("navegacion-5-3");
 
+    fireEvent.click(screen.getByTestId("hud-menu-button"));
     fireEvent.click(screen.getByTestId("topbar-new-game"));
     expect(state().screen).toBe("select_country");
     expect(await screen.findByTestId("start-tutorial-button")).toBeInTheDocument();

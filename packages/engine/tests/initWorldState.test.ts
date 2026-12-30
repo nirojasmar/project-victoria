@@ -69,7 +69,8 @@ describe("createInitialWorldState con los 13 países reales", () => {
     expect(world.countryOrder).toHaveLength(13);
     expect(world.countryOrder).toEqual([...world.countryOrder].sort());
     expect(validateBilateralTradeMatrix(world.bilateralTrade, world.countryOrder)).toEqual([]);
-    expect(JSON.stringify(world)).not.toContain("null");
+    // La tecnología inicial usa `null` contractual en ramas sin investigación activa.
+    expect(JSON.stringify({ ...world, technology: undefined })).not.toContain("null");
 
     for (const id of world.countryOrder) {
       const country = world.countries[id];

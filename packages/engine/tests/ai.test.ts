@@ -1169,6 +1169,164 @@ describe("decideDiscreteAiPolicies — cooldowns y anti-oscilación", () => {
   });
 });
 
+describe("decideDiscreteAiPolicies — plan de estabilización de la IA", () => {
+  const withCrisis = (
+    worldState: WorldState,
+    crisis: { debt: number; social: number },
+    politics?: { approval: number; stability: number },
+  ) =>
+    withCountry(worldState, "CHN", (country) => ({
+      ...country,
+      crises: {
+        ...country.crises,
+        debt: { status: crisis.debt > 0 ? "active" : "inactive", severityWeeks: crisis.debt },
+        social: {
+          status: crisis.social > 0 ? "active" : "inactive",
+          severityWeeks: crisis.social,
+        },
+      },
+      ...(politics
+        ? {
+            politics: {
+              ...country.politics,
+              governmentApproval: politics.approval,
+              socialStability: politics.stability,
+            },
+          }
+        : {}),
+    }));
+
+  const allMaintenance = {
+    infrastructure: "maintenance" as const,
+    welfare: "maintenance" as const,
+    educationScience: "maintenance" as const,
+    securityJustice: "maintenance" as const,
+    defense: "maintenance" as const,
+  };
+
+  it("reorienta el presupuesto a Seguridad y Bienestar ante crisis social prolongada y evita el impuesto extremo", () => {
+    const crisisWorld = withCrisis(
+      discreteWorldChn(
+        { ...DEADBAND, debt: 0.7, fiscalBalanceShare: -0.01 },
+        {
+          discrete: { taxLevel: "extreme", budgetLevels: allMaintenance },
+          regions: [makeRegion("r_conflict", "Zona Conflicto", ["conflict_zone"])],
+        },
+      ),
+      { debt: 0, social: 4 },
+    );
+    const snapshot = JSON.stringify(crisisWorld);
+    const result = decideDiscreteAiPolicies(crisisWorld, "CHN");
+
+    expect(JSON.stringify(crisisWorld)).toBe(snapshot);
+    expect(result).toEqual(decideDiscreteAiPolicies(crisisWorld, "CHN"));
+    expect(result.stabilizationPlanActive).toBe(true);
+    expect(result.patch.taxLevel).toBe("standard");
+    expect(result.patch.budgetLevels?.welfare).toBe("national_priority");
+    expect(result.patch.budgetLevels?.securityJustice).toBe("national_priority");
+    expect(result.patch.budgetLevels?.infrastructure).toBeUndefined();
+    expect(result.nextDiscretePolicies.taxLevel).toBe("standard");
+    expect(result.nextDiscretePolicies.budgetLevels.welfare).toBe("national_priority");
+    expect(result.nextDiscretePolicies.stabilizationPlanActive).toBe(true);
+    expect(result.megaprojectProposal).toEqual({
+      definitionId: "territorial_control_center",
+      regionId: "r_conflict",
+      reason: expect.stringMatching(/conflicto/i),
+    });
+  });
+
+  it("consolida prudentemente ante crisis de deuda prolongada", () => {
+    const crisisWorld = withCrisis(
+      discreteWorldChn(
+        { ...DEADBAND, debt: 1.9, fiscalBalanceShare: -0.03 },
+        {
+          discrete: {
+            taxLevel: "extreme",
+            budgetLevels: {
+              infrastructure: "national_priority",
+              welfare: "national_priority",
+              educationScience: "national_priority",
+              securityJustice: "national_priority",
+              defense: "national_priority",
+            },
+          },
+          regions: [makeRegion("r_port", "Puerto Norte", ["deep_water_port"])],
+        },
+      ),
+      { debt: 4, social: 0 },
+      { approval: 70, stability: 70 },
+    );
+    const result = decideDiscreteAiPolicies(crisisWorld, "CHN");
+
+    expect(result.stabilizationPlanActive).toBe(true);
+    expect(result.patch.taxLevel).toBe("high");
+    expect(result.patch.budgetLevels).toEqual({
+      infrastructure: "maintenance",
+      welfare: "maintenance",
+      educationScience: "maintenance",
+      securityJustice: "maintenance",
+      defense: "maintenance",
+    });
+    for (const level of Object.values(result.nextDiscretePolicies.budgetLevels)) {
+      expect(level).toBe("maintenance");
+    }
+    expect(result.megaprojectProposal).toBeUndefined();
+  });
+
+  it("mantiene el plan hasta recuperar fundamentos y lo desactiva al sanearse", () => {
+    const trigger = withCrisis(
+      discreteWorldChn(
+        { ...DEADBAND, debt: 0.8, fiscalBalanceShare: 0.01 },
+        { discrete: { taxLevel: "extreme", budgetLevels: allMaintenance } },
+      ),
+      { debt: 0, social: 4 },
+    );
+    const first = decideDiscreteAiPolicies(trigger, "CHN");
+    expect(first.stabilizationPlanActive).toBe(true);
+    expect(first.nextDiscretePolicies.stabilizationPlanActive).toBe(true);
+
+    const latching = withCrisis(
+      withMacro(
+        setDiscreteState(trigger, "CHN", {
+          ...first.nextDiscretePolicies,
+          taxLevel: "extreme",
+          budgetLevels: allMaintenance,
+        }),
+        "CHN",
+        { ...DEADBAND, debt: 0.8, fiscalBalanceShare: 0.01 },
+      ),
+      { debt: 0, social: 0 },
+      { approval: 30, stability: 30 },
+    );
+    const second = decideDiscreteAiPolicies(atTick(latching, 30), "CHN");
+    expect(second.stabilizationPlanActive).toBe(true);
+    expect(second.patch.taxLevel).toBe("standard");
+    expect(second.patch.budgetLevels?.welfare).toBe("national_priority");
+
+    const recovered = withCrisis(
+      withMacro(
+        setDiscreteState(trigger, "CHN", {
+          ...first.nextDiscretePolicies,
+          taxLevel: "standard",
+          budgetLevels: {
+            ...allMaintenance,
+            welfare: "national_priority",
+            securityJustice: "national_priority",
+          },
+        }),
+        "CHN",
+        { ...DEADBAND, debt: 0.7, fiscalBalanceShare: 0.01 },
+      ),
+      { debt: 0, social: 0 },
+      { approval: 70, stability: 70 },
+    );
+    const third = decideDiscreteAiPolicies(recovered, "CHN");
+    expect(third.stabilizationPlanActive).toBeUndefined();
+    expect(third.nextDiscretePolicies.stabilizationPlanActive).toBeUndefined();
+    expect(third.applied).toBe(true);
+  });
+});
+
 describe("decideDiscreteAiPolicies — propuesta de megaproyecto", () => {
   const proposalWorld = (region: RegionRuntimeState, macro: MacroPatch = DEADBAND) =>
     discreteWorldChn(macro, { regions: [region] });

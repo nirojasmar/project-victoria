@@ -3,6 +3,7 @@ import ARG from "../../data/countries/ARG.json";
 import COL from "../../data/countries/COL.json";
 import { ENGINE_CONFIG, type EngineConfig } from "../src/config/constants";
 import { createInitialWorldState } from "../src/core/initWorldState";
+import { stepWorld } from "../src/core/stepWorld";
 import { roundTo } from "../src/core/math";
 import { createRng } from "../src/core/rng";
 import type { MinisterV2 } from "../src/schema/cabinet";
@@ -19,16 +20,20 @@ import type { CountryRuntimeState } from "../src/schema/simulationState";
 import { createInitialDiscretePolicies } from "../src/systems/discretePolicies";
 import {
   canStartMegaproject,
+  canStartUniqueMegaproject,
   cancelMegaproject,
   computeMegaprojectCapacity,
   computeMegaprojectCostBillions,
   createDefaultMegaprojectCatalog,
+  createDefaultUniqueMegaprojectCatalog,
   startMegaproject,
+  startUniqueMegaproject,
   stepMegaprojects,
   type MegaprojectCatalog,
   type MegaprojectStartContext,
   type StepMegaprojectsContext,
 } from "../src/systems/megaprojects";
+import { computeProjectBudgetSummary, stepFiscal } from "../src/systems/fiscal";
 
 const profile = CountryProfileSchema.parse(COL);
 const world = createInitialWorldState([profile, CountryProfileSchema.parse(ARG)]);
@@ -800,5 +805,257 @@ describe("megaprojects — pureza, inmutabilidad y determinismo", () => {
     expect(JSON.stringify(catalog)).toBe(catalogSnapshot);
     expect(first.some((result) => result.signals.length > 0)).toBe(true);
     expect(regionById(regions, "col_medellin").megaprojects[0]?.progressPct).toBe(30);
+  });
+});
+
+describe("megaprojects únicos — Capa 2", () => {
+  const uniqueCatalog = createDefaultUniqueMegaprojectCatalog();
+  const tech = "tech_e2_cyber_datacenters";
+
+  it("bloquea col_datacenters_orinoquia sin tecnología y la habilita con tecnología", () => {
+    const country = makeCountry();
+    const regions = cloneRegions();
+    const blocked = canStartUniqueMegaproject(
+      country,
+      world,
+      regions,
+      { definitionId: "col_datacenters_orinoquia", regionId: "col_orinoquia" },
+      context({ uniqueCatalog, unlockedTechIds: [] }),
+    );
+    expect(blocked).toMatchObject({ ok: false, reason: "tech_required" });
+    if (!blocked.ok) expect(blocked.message).toContain(tech);
+
+    const enabled = canStartUniqueMegaproject(
+      country,
+      world,
+      regions,
+      { definitionId: "col_datacenters_orinoquia", regionId: "col_orinoquia" },
+      context({ uniqueCatalog, unlockedTechIds: [tech] }),
+    );
+    expect(enabled).toMatchObject({ ok: true });
+  });
+
+  it("valida ley requerida y región exacta", () => {
+    const argProfile = CountryProfileSchema.parse(ARG);
+    const argCountry = world.countries.ARG;
+    if (argCountry === undefined) throw new Error("País ARG ausente");
+    const argRegions = (argProfile.regions ?? []).map((region) => ({
+      ...region,
+      countryId: argProfile.id,
+      tierProgressWeeks: 0,
+      megaprojects: region.megaprojects.map((project) => ({ ...project })),
+    }));
+    const denied = canStartUniqueMegaproject(
+      argCountry,
+      world,
+      argRegions,
+      { definitionId: "arg_atucha_ii_nuclear", regionId: "arg_buenos_aires" },
+      context({ uniqueCatalog, enactedLaws: baseLaws }),
+    );
+    expect(denied).toMatchObject({ ok: false, reason: "law_required" });
+    const allowed = canStartUniqueMegaproject(
+      argCountry,
+      world,
+      argRegions,
+      { definitionId: "arg_atucha_ii_nuclear", regionId: "arg_buenos_aires" },
+      context({
+        uniqueCatalog,
+        enactedLaws: { ...baseLaws, energy_doctrine: "energy_nuclear_enabled" },
+      }),
+    );
+    expect(allowed).toMatchObject({ ok: true });
+
+    const wrongRegion = canStartUniqueMegaproject(
+      makeCountry(),
+      world,
+      cloneRegions(),
+      { definitionId: "col_tunel_la_linea", regionId: "col_cali" },
+      context({ uniqueCatalog }),
+    );
+    expect(wrongRegion).toMatchObject({ ok: false, reason: "wrong_region" });
+  });
+
+  it("garantiza unicidad global (máximo 1) y crea la entrada de Journal", () => {
+    const country = makeCountry();
+    const regions = cloneRegions();
+    const first = startUniqueMegaproject(
+      country,
+      world,
+      regions,
+      { definitionId: "col_tunel_la_linea", regionId: "col_bogota" },
+      context({ uniqueCatalog, tick: 1 }),
+    );
+    if (!first.ok) throw new Error(first.message);
+    expect(first.instance.kind).toBe("unique_megaproject");
+    expect(first.upfrontCostBillions).toBeGreaterThan(0);
+    expect(first.country.journalEntries.some((e) => e.id === "journal_col_la_linea" && e.status === "active")).toBe(true);
+
+    const second = startUniqueMegaproject(
+      first.country,
+      world,
+      first.regions,
+      { definitionId: "col_tunel_la_linea", regionId: "col_bogota" },
+      context({ uniqueCatalog, tick: 2 }),
+    );
+    expect(second).toMatchObject({ ok: false, reason: "unique_limit_reached" });
+  });
+
+  it("avanza fases, actualiza Journal y otorga prestigio al inaugurar", () => {
+    const base = uniqueCatalog.col_tunel_la_linea;
+    if (base === undefined) throw new Error("Obra única base ausente");
+    const shortCatalog = {
+      ...uniqueCatalog,
+      col_tunel_la_linea: { ...base, baseDurationWeeks: 2 },
+    };
+    const started = startUniqueMegaproject(
+      makeCountry(),
+      world,
+      cloneRegions(),
+      { definitionId: "col_tunel_la_linea", regionId: "col_bogota" },
+      context({ uniqueCatalog: shortCatalog, tick: 0 }),
+    );
+    if (!started.ok) throw new Error(started.message);
+    const first = stepMegaprojects(
+      started.country,
+      started.regions,
+      stepContext({ tick: 1, uniqueCatalog: shortCatalog, megaprojectSpeedMultiplier: 1 }),
+      createRng("unique-progress"),
+      NO_SIGNALS,
+    );
+    const midEntry = first.journalEntries.find((e) => e.id === "journal_col_la_linea");
+    expect(midEntry?.status).toBe("active");
+    expect(midEntry?.progressPct).toBeGreaterThan(0);
+    expect(midEntry?.progressPct).toBeLessThan(100);
+    expect(first.prestigeBonus).toBe(0);
+
+    const second = stepMegaprojects(
+      started.country,
+      first.regions,
+      stepContext({ tick: 2, uniqueCatalog: shortCatalog, megaprojectSpeedMultiplier: 1 }),
+      createRng("unique-progress-2"),
+      NO_SIGNALS,
+    );
+    const doneEntry = second.journalEntries.find((e) => e.id === "journal_col_la_linea");
+    expect(doneEntry?.status).toBe("completed");
+    expect(doneEntry?.progressPct).toBe(100);
+    expect(second.completedJournalEntries.map((e) => e.id)).toContain("journal_col_la_linea");
+    expect(second.prestigeBonus).toBe(1.5);
+    expect(second.completedEvents.some((e) => e.definitionId === "col_tunel_la_linea")).toBe(true);
+
+    const stepConfig = {
+      ...ENGINE_CONFIG,
+      stochastic: { ...ENGINE_CONFIG.stochastic, enabled: false },
+    } as unknown as EngineConfig;
+    const oneTickCatalog = {
+      ...uniqueCatalog,
+      col_tunel_la_linea: { ...base, baseDurationWeeks: 1 },
+    };
+    const out = stepWorld(
+      world,
+      { COL: { startUniqueMegaproject: { definitionId: "col_tunel_la_linea" } } },
+      createRng("unique-world"),
+      { config: stepConfig, playerCountryId: "COL", uniqueMegaprojectCatalog: oneTickCatalog },
+    );
+    const col = out.world.countries.COL;
+    expect(col?.prestige).toBe(1.5);
+    expect(col?.journalEntries.find((e) => e.id === "journal_col_la_linea")?.status).toBe("completed");
+  });
+
+  it("cobra exactamente en stepFiscal y coincide con computeProjectBudgetSummary", () => {
+    const started = startUniqueMegaproject(
+      makeCountry(),
+      world,
+      cloneRegions(),
+      { definitionId: "col_tunel_la_linea", regionId: "col_bogota" },
+      context({ uniqueCatalog, tick: 0 }),
+    );
+    if (!started.ok) throw new Error(started.message);
+    const progressed = stepMegaprojects(
+      started.country,
+      started.regions,
+      stepContext({ tick: 1, uniqueCatalog, megaprojectSpeedMultiplier: 1 }),
+      createRng("unique-fiscal"),
+      NO_SIGNALS,
+    );
+    const regions = progressed.regions;
+    const weekly = progressed.weeklyConstructionCostBillions;
+    expect(weekly).toBe(started.weeklyCostBillions);
+
+    const countryWithRegions: CountryRuntimeState = { ...started.country, regions };
+    const tariffRevenueMonthly =
+      (countryWithRegions.trade.importsBillionsUsd / ENGINE_CONFIG.time.ticksPerYear) *
+      countryWithRegions.trade.avgTariffRate;
+    const baseline = stepFiscal(
+      countryWithRegions,
+      world.global,
+      { tariffRevenueMonthly },
+      ENGINE_CONFIG,
+    );
+    const charged = stepFiscal(
+      countryWithRegions,
+      world.global,
+      { tariffRevenueMonthly, megaprojectConstructionCostBillionsUsd: weekly },
+      ENGINE_CONFIG,
+    );
+    expect(charged.fiscalBalanceMetric.value).toBeCloseTo(baseline.fiscalBalanceMetric.value - weekly, 10);
+
+    const summary = computeProjectBudgetSummary(
+      { ...countryWithRegions, lastFiscalBalanceBillions: charged.fiscalBalanceMetric.value },
+      world,
+      ENGINE_CONFIG,
+    );
+    expect(summary.activeConstructionAnnualCostBillions).toBeCloseTo(weekly * ENGINE_CONFIG.time.ticksPerYear, 6);
+    expect(summary.completedMaintenanceAnnualCostBillions).toBe(0);
+    expect(summary.netAnnualFiscalBalanceBillions).toBeCloseTo(charged.fiscalBalanceMetric.value * ENGINE_CONFIG.time.ticksPerYear, 4);
+    expect(summary.baseAnnualFiscalBalanceBillions).toBeCloseTo(baseline.fiscalBalanceMetric.value * ENGINE_CONFIG.time.ticksPerYear, 4);
+    expect(summary.activeSlotsUsed).toBe(1);
+    expect(summary.maxConcurrentSlots).toBe(computeMegaprojectCapacity(makeCountry()));
+  });
+
+  it("mantiene invariante el saldo base al iniciar una obra sin tick fiscal nuevo", () => {
+    const beforeCountry = makeCountry();
+    const beforeRegions = cloneRegions();
+    const worldBefore: typeof world = {
+      ...world,
+      countries: { ...world.countries, COL: beforeCountry },
+    };
+    const before = computeProjectBudgetSummary(
+      { ...beforeCountry, regions: beforeRegions },
+      worldBefore,
+      ENGINE_CONFIG,
+    );
+
+    const started = startMegaproject(
+      beforeCountry,
+      beforeRegions,
+      { definitionId: "rail_corridor", regionId: "col_bogota" },
+      context(),
+      ENGINE_CONFIG,
+    );
+    if (!started.ok) throw new Error(started.message);
+    const afterCountry: CountryRuntimeState = { ...beforeCountry, regions: started.regions };
+    const worldAfter: typeof world = {
+      ...world,
+      countries: { ...world.countries, COL: afterCountry },
+    };
+    const after = computeProjectBudgetSummary(afterCountry, worldAfter, ENGINE_CONFIG);
+
+    expect(after.baseAnnualFiscalBalanceBillions).toBeCloseTo(
+      before.baseAnnualFiscalBalanceBillions,
+      6,
+    );
+    expect(after.activeConstructionAnnualCostBillions).toBeGreaterThan(
+      before.activeConstructionAnnualCostBillions,
+    );
+    expect(after.netAnnualFiscalBalanceBillions).toBeCloseTo(
+      after.baseAnnualFiscalBalanceBillions - after.activeConstructionAnnualCostBillions,
+      6,
+    );
+    expect(
+      after.netAnnualFiscalBalanceBillions - before.netAnnualFiscalBalanceBillions,
+    ).toBeCloseTo(
+      -(after.activeConstructionAnnualCostBillions - before.activeConstructionAnnualCostBillions),
+      6,
+    );
   });
 });

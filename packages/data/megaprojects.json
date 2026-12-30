@@ -1,6 +1,7 @@
 [
   {
     "id": "rail_corridor",
+    "kind": "regional_project",
     "name": "Corredor Ferroviario / Logístico",
     "description": "Red troncal de carga y pasajeros que conecta regiones productivas y periféricas, reduciendo costos logísticos y consolidando presencia estatal.",
     "idealTraits": ["agricultural_belt", "conflict_zone"],
@@ -21,6 +22,7 @@
   },
   {
     "id": "megaport_hub",
+    "kind": "regional_project",
     "name": "Megapuerto / Hub Logístico",
     "description": "Terminal intermodal de gran calado que multiplica la capacidad exportadora, atrae cadenas globales y dinamiza el comercio exterior.",
     "idealTraits": ["deep_water_port"],
@@ -42,6 +44,7 @@
   },
   {
     "id": "strategic_power_plant",
+    "kind": "regional_project",
     "name": "Central Energética Estratégica",
     "description": "Complejo de generación eléctrica de gran escala (hidroeléctrico, térmico moderno, renovable o nuclear) que estabiliza la matriz energética y contiene presiones de costos.",
     "idealTraits": ["energy_basin"],
@@ -62,6 +65,7 @@
   },
   {
     "id": "tech_university_hub",
+    "kind": "regional_project",
     "name": "Polo Tecnológico y Universitario",
     "description": "Ecosistema de investigación aplicada, universidades y parques de software que impulsa telecomunicaciones, innovación y empleo formal.",
     "idealTraits": ["university_hub"],
@@ -84,6 +88,7 @@
   },
   {
     "id": "special_economic_zone",
+    "kind": "regional_project",
     "name": "Zona Económica Especial (ZEE)",
     "description": "Distrito aduanero y regulatorio ágil diseñado para atraer manufactura exportadora, acelerar el desarrollo privado regional y reducir el desempleo local.",
     "idealTraits": ["border_corridor", "deep_water_port"],
@@ -104,6 +109,7 @@
   },
   {
     "id": "hospital_urban_complex",
+    "kind": "regional_project",
     "name": "Complejo Hospitalario y Urbano",
     "description": "Red hospitalaria de alta complejidad y renovación urbana integral que eleva la calidad de vida, la estabilidad social y el ascenso de Tier urbano.",
     "idealTraits": ["financial_center"],
@@ -124,6 +130,7 @@
   },
   {
     "id": "territorial_control_center",
+    "kind": "regional_project",
     "name": "Centro de Control Territorial",
     "description": "Base integrada de seguridad, justicia rápida y logística estatal diseñada para pacificar regiones afectadas por violencia o economías ilícitas.",
     "idealTraits": ["conflict_zone"],
@@ -144,6 +151,7 @@
   },
   {
     "id": "digital_state_platform",
+    "kind": "regional_project",
     "name": "Plataforma de Estado Digital",
     "description": "Infraestructura nacional de identidad digital, factura electrónica y contratación transparente que eleva la eficiencia recaudatoria y frena la corrupción.",
     "idealTraits": ["financial_center", "university_hub"],

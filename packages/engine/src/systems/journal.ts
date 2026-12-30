@@ -221,6 +221,10 @@ export function stepJournal(
     if (entry.status !== "active") {
       return copyJournalEntry(entry);
     }
+    // Las entradas vinculadas a Obras Únicas las sincroniza `stepMegaprojects`.
+    if (entry.megaprojectInstanceId !== undefined) {
+      return copyJournalEntry(entry);
+    }
 
     const allConditionsMet = entry.targetConditions.every((condition) =>
       meetsCondition(country, condition, config),

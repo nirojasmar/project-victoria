@@ -14,6 +14,9 @@ import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journa
 import type { PoliticsV2State } from "./reforms";
 import type { MegaprojectId, RegionRuntimeState } from "./regions";
 import type { ResourceId, ResourcePolicy } from "./resources";
+import type { TechBranch } from "./technology";
+import type { DiplomaticAction } from "./diplomacy";
+import type { CyberAction } from "./cyber";
 
 /** Identificadores de los cinco sectores productivos. */
 export type SectorId = keyof CountryProfile["economy"]["sectors"];
@@ -53,6 +56,10 @@ export interface CountryRuntimeState {
   sectorGdpBillions: SectorGdpBillions;
   /** Índice 0-100 de atractivo para la inversión privada. */
   investmentClimate: number;
+  /** Prestigio acumulado por inauguración de Obras Únicas (opcional, fallback 0). */
+  prestige?: number;
+  /** Tecnologías desbloqueadas (Capa 2, opcional hasta Ola 2). */
+  unlockedTechIds?: readonly string[];
   /** Saldo fiscal del último tick, en miles de millones USD. */
   lastFiscalBalanceBillions: number;
   /** Saldo comercial del último tick, en miles de millones USD. */
@@ -107,8 +114,10 @@ export interface PolicyDecisions {
   cabinetActions?: readonly CabinetAction[];
   /** Cambio parcial de palancas discretas de Capa 1. */
   discretePolicyPatch?: DiscretePolicyPatch;
-  /** Inicia un megaproyecto en una región del país. */
+  /** Inicia un megaprojecto en una región del país. */
   startMegaproject?: { regionId: string; definitionId: MegaprojectId };
+  /** Inicia una Obra Única en su región y país definidos. */
+  startUniqueMegaproject?: { regionId?: string; definitionId: string };
   /** Cancela un megaproyecto en obra por su instancia. */
   cancelMegaproject?: { regionId?: string; instanceId: string };
   /** Inicia una Reforma Macro por ID de ley. */
@@ -127,6 +136,12 @@ export interface PolicyDecisions {
   consolidateAutocracy?: boolean;
   /** Retrocede medidas autoritarias y restaura la democracia. */
   restoreDemocracy?: boolean;
+  /** Inicia la investigación de una tecnología en una rama (Capa 2). */
+  selectTech?: { branch: TechBranch; techId: string };
+  /** Acciones diplomáticas bilaterales a aplicar este tick (Capa 2). */
+  diplomaticActions?: readonly DiplomaticAction[];
+  /** Acciones del dominio cibernético a aplicar este tick (Capa 2). */
+  cyberActions?: readonly CyberAction[];
 }
 
 /** Métricas trazables que resume el tick mensual. */

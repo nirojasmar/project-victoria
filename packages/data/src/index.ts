@@ -20,7 +20,11 @@ import RESOURCES from "../resources.json";
 import REFORMS from "../reforms.json";
 import REFORMS_LEGACY from "../reforms_legacy.json";
 import MEGAPROJECTS from "../megaprojects.json";
+import UNIQUE_MEGAPROJECTS from "../unique_megaprojects.json";
+import TECH_ERAS_1_2 from "../tech_eras_1_2.json";
+import STRATEGIC_RESOURCES from "../strategic_resources.json";
 import MINISTERS_POOL from "../ministers_pool.json";
+import WORLD_GEO_TOPO from "../geo/world_110m.topo.json";
 
 /** Perfiles crudos de país, sin validar, para consumo estático desde bundlers. */
 export const RAW_COUNTRY_PROFILES = Object.freeze([
@@ -63,8 +67,20 @@ export const RAW_MACRO_REFORMS: typeof REFORMS = REFORMS;
 /** Catálogo crudo de los 8 Megaproyectos Estratégicos de Capa 1, sin validar. */
 export const RAW_MEGAPROJECTS: typeof MEGAPROJECTS = MEGAPROJECTS;
 
+/** Catálogo crudo de las 28 Obras Únicas de Capa 2, sin validar. */
+export const RAW_UNIQUE_MEGAPROJECTS: typeof UNIQUE_MEGAPROJECTS = UNIQUE_MEGAPROJECTS;
+
+/** Catálogo crudo de tecnologías híbridas de Era I–II de Capa 2, sin validar. */
+export const RAW_TECH_ERAS_1_2: typeof TECH_ERAS_1_2 = TECH_ERAS_1_2;
+
+/** Catálogo crudo de los 5 recursos estratégicos de Capa 2, sin validar. */
+export const RAW_STRATEGIC_RESOURCES: typeof STRATEGIC_RESOURCES = STRATEGIC_RESOURCES;
+
 /** Catálogo crudo legacy de 18 leyes de reforma de Fase 4 (transición hasta Ola 3/4). */
 export const RAW_REFORM_LAWS: typeof REFORMS_LEGACY = REFORMS_LEGACY;
 
 /** Pool crudo de candidatos a ministros para las 5 carteras (transición hasta Ola 3/4). */
 export const RAW_MINISTERS_POOL: typeof MINISTERS_POOL = MINISTERS_POOL;
+
+/** Cartografía Natural Earth 110m en TopoJSON (offline), sin validar. */
+export const RAW_WORLD_GEO_TOPO: typeof WORLD_GEO_TOPO = WORLD_GEO_TOPO;

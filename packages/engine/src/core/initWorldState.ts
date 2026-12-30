@@ -36,7 +36,16 @@ import { computeEnactedLawsSummary } from "../systems/reforms";
 import type { RegionRuntimeState } from "../schema/regions";
 import { createInitialRegions } from "../systems/regions";
 import { buildInitialBilateralTradeMatrix } from "../systems/worldTradeInit";
+import {
+  createDefaultTechCatalog,
+  createInitialCountryTechnologyState,
+} from "../systems/technology";
+import { createInitialStrategicResourcesState } from "../systems/strategicResources";
+import { createInitialDiplomacyState } from "../systems/diplomacy";
+import { createInitialCyberState } from "../systems/cyber";
+import type { CountryTechnologyState } from "../schema/technology";
 import { INITIAL_GLOBAL_ENVIRONMENT, createInitialState } from "./initState";
+import { createRng } from "./rng";
 import { assertFinite } from "./math";
 
 export interface WorldInitOptions {
@@ -325,7 +334,28 @@ export function createInitialWorldState(
     cabinet[id] = {};
   });
 
-  return {
+  const techCatalog = createDefaultTechCatalog();
+  const technology: Record<CountryId, CountryTechnologyState> = {};
+  for (const id of countryOrder) {
+    const country = countries[id];
+    if (country === undefined) continue;
+    const techState = createInitialCountryTechnologyState(
+      country,
+      createRng(`init-tech:${id}`),
+      {
+        catalog: techCatalog,
+        context: {
+          regions: country.regions,
+          discretePolicies: country.discretePolicies,
+        },
+        config,
+      },
+    );
+    technology[id] = techState;
+    countries[id] = { ...country, unlockedTechIds: techState.unlockedTechIds };
+  }
+
+  const baseWorld: WorldState = {
     tick: 0,
     year: Number(startDate.slice(0, 4)),
     month: Number(startDate.slice(5, 7)),
@@ -357,6 +387,11 @@ export function createInitialWorldState(
     discretePolicies,
     politicsV2,
     cabinetV2,
+    technology,
     ...(playerCountryId !== undefined ? { playerCountryId } : {}),
   };
+  const strategicResources = createInitialStrategicResourcesState(baseWorld, undefined, config);
+  const diplomacy = createInitialDiplomacyState(baseWorld, config);
+  const cyber = createInitialCyberState(baseWorld, { catalog: techCatalog }, config);
+  return { ...baseWorld, strategicResources, diplomacy, cyber };
 }

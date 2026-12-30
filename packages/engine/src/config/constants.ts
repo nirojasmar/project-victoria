@@ -604,6 +604,14 @@ export const ENGINE_CONFIG = {
     maxNewEventsPerCountryPerTick: 1,
     /** Semanas mínimas entre dos eventos interactivos del mismo país. */
     minWeeksBetweenEvents: 8,
+    /** Peso base de un evento que no declara `weight` explícito. */
+    defaultEventWeight: 1,
+    /** Ventana (semanas) para penalizar eventos disparados recientemente. */
+    recencyWindowWeeks: 96,
+    /** Factor multiplicador del peso de un evento visto dentro de la ventana. */
+    recencyPenaltyFactor: 0.35,
+    /** Bono máximo (fracción) a outcomes favorables según `modifierSource`. */
+    outcomeModifierBonusMax: 1,
   },
 
   stochastic: {
@@ -802,6 +810,19 @@ export const ENGINE_CONFIG = {
       deficitToGdpWarningThreshold: 0.06,
       /** Déficit primario anualizado extremo: 8% del PIB. */
       deficitToGdpCriticalThreshold: 0.08,
+      /** Reestructuración soberana cuando la crisis de deuda se prolonga. */
+      restructuring: {
+        /** Semanas activas necesarias para reestructurar. */
+        minActiveWeeks: 24,
+        /** Deuda/PIB mínima para reestructurar. */
+        debtToGdpThreshold: 1.6,
+        /** Quita parcial sobre el principal de la deuda (0-1). */
+        principalHaircutShare: 0.25,
+        /** Golpe de aprobación por la pérdida de credibilidad (puntos). */
+        approvalPenalty: 8,
+        /** Alivio directo del rendimiento soberano (decimal anual). */
+        bondYieldRelief: 0.02,
+      },
       effects: {
         // El aviso sólo advierte: el desgaste macroeconómico empieza con la crisis activa.
         investmentClimate: { warning: 0, active: 4 },
@@ -1030,6 +1051,41 @@ export const ENGINE_CONFIG = {
         needBonusScale: 40,
         /** Puntaje mínimo para proponer un megaproyecto. */
         minScore: 5,
+      },
+      /** Plan de Estabilización ante crisis social o de deuda prolongada. */
+      stabilization: {
+        /** Semanas consecutivas de crisis activa para activar el plan. */
+        minActiveWeeks: 3,
+        /** Nivel tributario máximo durante el plan (evita el nivel extremo). */
+        maxTaxLevel: "high",
+        /** Nivel tributario en crisis social sin crisis de deuda prolongada. */
+        socialTaxLevel: "standard",
+        /** Nivel tributario en crisis de deuda (consolidación prudente). */
+        debtTaxLevel: "high",
+        /** Prioridad de Seguridad y Bienestar bajo crisis social. */
+        socialPriorityLevel: "national_priority",
+        /** Nivel objetivo del resto de bloques en consolidación de deuda. */
+        debtNonPriorityLevel: "maintenance",
+        /** Deuda/PIB máxima para proponer el Centro de Control Territorial. */
+        maxDebtToGdpForMegaproject: 3,
+        /** Megaproyecto prioritario durante el plan de estabilización. */
+        priorityMegaprojectId: "territorial_control_center",
+        /** Rasgo regional donde se prioriza el megaproyecto de estabilización. */
+        priorityRegionTrait: "conflict_zone",
+        /** Recuperación semanal de aprobación mientras el plan está activo (índice 0-100). */
+        approvalRecoveryPerWeek: 0.475,
+        /** Recuperación semanal de estabilidad mientras el plan está activo (índice 0-100). */
+        stabilityRecoveryPerWeek: 0.475,
+        /** Contiene la Guerra Civil y revierte la deriva autocrática durante el plan. */
+        civilWarContainment: true,
+        /** Aprobación mínima para cerrar el plan una vez enfriadas las crisis. */
+        exitApprovalThreshold: 50,
+        /** Estabilidad mínima para cerrar el plan una vez enfriadas las crisis. */
+        exitStabilityThreshold: 50,
+        /** Deuda/PIB máxima para cerrar el plan. */
+        exitMaxDebtToGdp: 1.2,
+        /** Déficit/PIB máximo para cerrar el plan. */
+        exitMaxDeficitToGdp: 0.05,
       },
     },
   },
@@ -1315,6 +1371,99 @@ export const ENGINE_CONFIG = {
     cancellationRefundPct: 0.25,
     /** Penalización menor de aprobación al cancelar una obra. */
     cancellationApprovalPenalty: 2,
+  },
+
+  technology: {
+    /** Opciones ofrecidas por rama libre (mazo emergente ponderado). */
+    choicesPerBranch: 3,
+    /** Hitos de Era I completados necesarios para ascender a Era II. */
+    milestonesRequiredForEra2: 3,
+    /** Puntos semanales base por rama, escalados por el tamaño económico del país. */
+    baseSciencePointsPerWeek: 0.09,
+    referenceGdpBillionsUsd: 100,
+    minEconomyScale: 0.6,
+    maxEconomyScale: 1.6,
+    maxSciencePointsPerWeek: 100,
+    /** Multiplicador del bloque Educación y Ciencia según nivel de esfuerzo. */
+    educationScienceBudgetMultipliers: {
+      austerity: 0.65,
+      maintenance: 1,
+      expansion: 1.3,
+      national_priority: 1.6,
+    },
+    /** Polos Universitarios (`tech_university_hub`) completados en regiones. */
+    universityHubBonusPerPolo: 0.08,
+    maxUniversityHubBonus: 0.24,
+    /** Megaproyectos Únicos científicos completados (por efectos/tecnología). */
+    uniqueMegaprojectBonus: 0.05,
+    maxUniqueMegaprojectBonus: 0.2,
+    scienceMegaprojectMinTelecomEffect: 6,
+    scienceMegaprojectMinGrowthAnnual: 0.003,
+    /** Bono de régimen democrático frente a la penalización autocrática. */
+    regimeScienceMultipliers: {
+      democracy: 1.1,
+      hybrid: 1.03,
+      autocracy: 0.9,
+    },
+    /** Competencia media del gabinete (carteras presentes). */
+    cabinetCompetence: {
+      neutralV2: 3,
+      perPointV2: 0.04,
+      neutralLegacy: 50,
+      perPointLegacy: 0.002,
+      minFactor: 0.85,
+      maxFactor: 1.15,
+    },
+    passiveScienceMultiplierMin: 0.5,
+    passiveScienceMultiplierMax: 2.5,
+    /** Fracción del bono pasivo de crecimiento anual que se realiza cada semana. */
+    passiveGdpGrowthRealization: 0.1,
+    /** Tope de la fracción de coste que puede aportar el Espionaje Tecnológico. */
+    espionageBonusMaxFraction: 1,
+    /** Regla determinista de elección automática para países IA. */
+    ai: {
+      drawWeightFactor: 1,
+      milestoneBonus: 5,
+      currentEraBonus: 2,
+      unlockBonus: 1.5,
+    },
+  },
+
+  strategicResources: {
+    /** Producción semanal base por mil millones de PIB (unidades del catálogo). */
+    productionUnitsPerGdp: 0.25,
+    /** Demanda semanal base por mil millones de PIB (unidades del catálogo). */
+    demandUnitsPerGdp: 0.23,
+    /** Fracción de la producción nacional disponible para exportar por acuerdos. */
+    exportableSupplyShare: 0.6,
+    /** Peso semanal de las necesidades de Obras Únicas en construcción sobre la demanda. */
+    uniqueMegaprojectNeedWeeklyWeight: 1,
+    /** Tope del multiplicador de bonos de producción (rasgos + obras + tecnología). */
+    maxProductionBonusMultiplier: 3,
+    /** Sobrecoste del mercado automático mundial sobre el precio de referencia. */
+    autoMarketSurchargePct: 0.25,
+    /** Presión anual de inflación por unidad de déficit ponderado. */
+    inflationAnnualScale: 0.08,
+    /** Techo de la presión anual de inflación por recursos estratégicos (decimal). */
+    maxInflationPressureAnnual: 0.5,
+    /** Fracción de la presión anual de recursos que se transmite a la inflación observada. */
+    inflationRealizationFactor: 0.05,
+    /** Penalización de costo industrial por unidad de déficit ponderado. */
+    industrialCostPenaltyScale: 0.35,
+    /** Multiplicador mínimo de velocidad de obras por escasez de recursos. */
+    minMegaprojectSpeedMultiplier: 0.5,
+    /** Bono semanal de afinidad diplomática por acuerdo activo cumplido (puntos 0-100). */
+    diplomaticAffinityBonusPerAgreementWeekly: 0.5,
+    /** Sensibilidad del precio global a la fracción de déficit mundial no cubierta. */
+    globalPriceScarcitySensitivity: 0.5,
+    /** Techo del multiplicador del precio global por escasez. */
+    maxGlobalPriceMultiplier: 2,
+    /** Umbral para clasificar una condición como superávit/déficit. */
+    conditionEpsilon: 1e-6,
+    /** Decimales de redondeo de balanzas e impactos. */
+    roundingDecimals: 6,
+    /** Conversión de USD a miles de millones USD para flujos comerciales. */
+    usdPerBillion: 1000000000,
   },
 
   politicsV2: {
@@ -1713,6 +1862,155 @@ export const ENGINE_CONFIG = {
         infrastructureIndexThreshold: 35,
         tradeDeficitToGdpThreshold: 0.06,
       },
+    },
+  },
+
+  diplomacy: {
+    initialScore: 0,
+    neutralTrust: 50,
+    initialTradeWeight: 10,
+    initialTradeTrustWeight: 8,
+    initialRegimeWeight: 8,
+    initialRegimeTrustWeight: 8,
+    regimeCompatibility: {
+      democracy: { democracy: 1, hybrid: 0, autocracy: -1 },
+      hybrid: { democracy: 0, hybrid: 1, autocracy: 0 },
+      autocracy: { democracy: -1, hybrid: 0, autocracy: 1 },
+    },
+    weekly: {
+      missionScorePerWeek: 0.75,
+      missionTrustPerWeek: 0.5,
+      scoreDriftPerWeek: 0.08,
+      trustDriftPerWeek: 0.05,
+      agreementAffinityScoreWeight: 1,
+      rivalScoreThreshold: -40,
+      rivalRecoverScoreThreshold: -20,
+      allianceBreakScoreThreshold: 5,
+      embargoTradeFrictionDelta: 0.35,
+      vassalTributeAnnualGdpShare: 0.01,
+      vassalTributeMaxRevenueShare: 0.25,
+    },
+    evaluation: {
+      relationWeight: 0.3,
+      trustWeight: 0.25,
+      regimeWeight: 6,
+      resourceBalanceWeight: 12,
+      pricePremiumWeight: 30,
+      embargoPenalty: 25,
+      vassalStrengthWeight: 20,
+      vassalGdpRatioCap: 1,
+      vassalStabilityWeight: 0.3,
+      vassalSecurityWeight: 0.3,
+      vassalGdpWeight: 0.4,
+    },
+    thresholds: {
+      resourceAgreement: 5,
+      economicAlliance: 20,
+      defensePact: 30,
+      independence: 25,
+    },
+    actions: {
+      embargoScorePenalty: 35,
+      embargoTrustPenalty: 25,
+      liftEmbargoScoreBonus: 5,
+      liftEmbargoTrustBonus: 5,
+      allianceScoreBonus: 10,
+      allianceTrustBonus: 8,
+      independenceScoreBonus: 15,
+      independenceTrustBonus: 10,
+      cyberScorePenalty: 30,
+      cyberTrustPenalty: 25,
+      cyberEmbargoScoreThreshold: -45,
+    },
+    ai: {
+      reviewIntervalWeeks: 12,
+      maxActionsPerReview: 4,
+      resourceAgreementDurationWeeks: 52,
+      resourceAgreementPricePremium: 0.15,
+      maxVolumeShareOfDeficit: 1,
+      maxVolumeShareOfSurplus: 0.5,
+      lowTrustThreshold: 30,
+      lowTrustScoreThreshold: -20,
+      embargoResponseScoreThreshold: -15,
+      allianceProposalMinScore: 45,
+      allianceProposalMinTrust: 65,
+    },
+    conditionEpsilon: 1e-6,
+    roundingDecimals: 6,
+  },
+
+  cyber: {
+    baseCapacity: 10,
+    telecomCapacityWeight: 0.35,
+    capacityPerCyberTech: 3,
+    digitalStateLawIds: [
+      "security_integral",
+      "security_rights_based",
+      "market_mixed_economy",
+      "market_free_enterprise",
+      "market_state_capitalism",
+    ],
+    digitalStateLawBonus: 3,
+    digitalStateProjectId: "digital_state_platform",
+    digitalStateProjectBonus: 7,
+    digitalStateProjectCap: 2,
+    securityBudgetCapacityBonus: 6,
+    defenseBudgetCapacityBonus: 5,
+    baseDefense: 8,
+    securityBudgetDefenseBonus: 4,
+    defenseBudgetDefenseBonus: 8,
+    budgetLevelFactor: {
+      austerity: 0.2,
+      maintenance: 0.5,
+      expansion: 0.8,
+      national_priority: 1,
+    },
+    postureDefenseMultiplier: {
+      minimal: 0.6,
+      standard: 1,
+      hardened: 1.4,
+    },
+    maxActiveOperationsBase: 1,
+    maxActiveOperationsCap: 2,
+    secondOperationCapacityThreshold: 55,
+    recentCompletedOperationsLimit: 20,
+    progress: {
+      basePerWeek: 5,
+      attackerCapacityWeight: 0.09,
+      defenderDefenseWeight: 0.05,
+      minPerWeek: 1.5,
+      maxPerWeek: 12,
+    },
+    block: {
+      advantageThreshold: 15,
+      baseChance: 0.05,
+      perAdvantagePoint: 0.015,
+      maxChance: 0.85,
+    },
+    attribution: {
+      baseProbability: 0.05,
+      defenderDefenseWeight: 0.004,
+      attackerCapacityWeight: 0.003,
+      opTypeRiskBonus: {
+        tech_espionage: 0,
+        infra_sabotage: 0.08,
+        political_destabilization: 0.12,
+      },
+      minProbability: 0.01,
+      maxProbability: 0.9,
+      lowThreshold: 0.12,
+      moderateThreshold: 0.28,
+      highThreshold: 0.5,
+    },
+    effects: {
+      techEspionageResearchCostFraction: 0.35,
+      espionageBonusMaxFraction: 1,
+      sabotageMegaprojectDelayWeeks: 4,
+      sabotageMegaprojectProgressPenaltyPct: 12,
+      sabotageRegionOrderDelta: -8,
+      politicalStabilityDelta: -4,
+      politicalApprovalDelta: -5,
+      politicalProtestRiskDelta: 12,
     },
   },
 } as const;

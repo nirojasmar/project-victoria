@@ -1,6 +1,6 @@
 # Progreso del proyecto --- Project Victoria
 
-**Última actualización:** 2026-12-26
+**Última actualización:** 2026-12-30
 **Propósito de este archivo:** llevar trazabilidad del avance importante y dejar el contexto
 necesario para que cualquier persona o agente que llegue al proyecto entienda dónde estamos, qué
 está decidido, qué está verificado y qué falta.
@@ -37,6 +37,7 @@ Documentos de diseño:
 | 3.6. Pulido, persistencia, balance y onboarding — v0.2.2 | Terminada | Persistencia escalable en IndexedDB (`v0.3.0` compacto y migrador `0.2.0 → 0.3.0`), eventos históricos 2022–2026, derrota recalibrada, rebalanceo de seguridad y dificultad, previsión *What-If*, cadenas de eventos ramificadas, *Spotlight* y *Partida Tutorial*. Verificado con 889 tests. Cierre formal el 2026-12-11. |
 | 4. Profundidad socioeconómica y política — v0.3 | Terminada | 8 recursos con control indirecto, Congreso de reformas macro y elecciones, Gabinete de 5 ministros IA, guardado `v0.4.0` con migración desde `0.2.0`/`0.3.0` y calibración global a 480 semanas. Verificado con 1024 tests (680 engine + 27 CLI + 317 web). Cierre formal el 2026-12-14. |
 | Capa 1 — NeoWorld Core Graybox | Completada (Olas 0–5) — Playtest Gate pendiente | Ramas `neoworld-capa-1` y `c1-ola-0` a `c1-ola-4` fusionadas. Escenario Año 2000, horizonte 2000–2200, controles discretos, regiones/ciudades, megaproyectos, reformas macro, política v2 y gabinete v2. Calibración a 20 y 200 años en `docs/calibracion_neoworld_capa1.md`; el Playtest Gate hacia Capa 2 está pendiente de sesión humana. |
+| Capa 2 — Escritorio Tauri, Mapa WebGL, HUD de Juego, Geopolítica y Ciencia | Completada (Olas 0–6) | Rama `neoworld-capa-2` / `c2-ola-6`. Motor completo v2.1 (tecnología híbrida, 5 recursos estratégicos, diplomacia/Ciber, 28 Megaproyectos Únicos), escritorio Tauri v2, Mapa WebGL offline, HUD perimetral con paneles `@container` y vistas de presupuesto de obras, integración web y E2E Playwright 1280×720/1920×1080 con 0 peticiones externas. Calibración 20/75/200 años en `docs/calibracion_neoworld_capa2.md` (2026-12-30). Verificado con 1329 tests (1001 engine + 27 CLI + 301 web), 2 tests E2E, build web y 2 tests Rust. |
 | 5--6 | No iniciadas | I+D/defensa y expansión global. |
 
 ### 2.1. Qué quedó implementado en Fase 1
@@ -588,3 +589,78 @@ Con esto queda cerrada formalmente la **Fase 4 (v0.3)**.
 -   Resultados reales (seed 42): a 960 semanas el PIB mundial pasa de 32 822.7 a 74 928.2 MM USD (CAGR 4.2 %), comercio 4 933.2 → 10 529.0, balanza neta global 0.00; a 9 600 ticks cierra en 2200 con `gameStatus.cause = end_of_era_2200`, 0 `NaN`/`Infinity`, conservación comercial `< 1e-6` y `Σ populationWeight = Σ seatShare = 1.0` en los 12 países jugables. Divergencia conocida documentada: `COL`/`RUS` controlados por IA quedan en crisis crónica con deuda/PIB divergente sin `NaN` (deuda de diseño para Capa 2).
 -   Documentación: `docs/calibracion_neoworld_capa1.md` incluye tablas reales de 20 y 200 años, resumen de pacificación de `COL` y el Protocolo/Checklist de Playtest Graybox (Estado de Flujo de Tynan Sylvester) con criterios Go/No-Go. `README.md` se actualizó a NeoWorld Capa 1.
 -   Estado: **Capa 1 (Core Graybox) completada y lista para el Playtest Gate**. El gate hacia Capa 2 queda pendiente de ejecutar la sesión de playtest humana con el checklist y registrar Go/No-Go; no se abre Capa 2 hasta entonces.
+
+### 2026-12-30 --- Inicio de Capa 2 (Escritorio Tauri, Mapa WebGL, HUD de Juego, Geopolítica y Ciencia): rama `neoworld-capa-2` / Ola 0
+
+-   Se inicia **Capa 2** sobre la rama `neoworld-capa-2` (trabajo en curso en `c2-ola-0`), tomando como línea base el cierre de Capa 1.
+-   Tarea 0.1: se auditaron y completaron las skills `victoria-worker` y `victoria-reviewer` con las reglas de Capa 2 (indicadores solo cualitativos en eventos inciertos, HUD perimetral con `@container`, cero fórmulas en UI y compatibilidad Tauri/Web). El plan activo es `docs/plans/plan_de_ejecucion_capa_2.md`; la referencia a `docs/diseno_capa_2_neoworld.md` se resuelve al plan y al GDD mientras el archivo de diseño no exista en el repositorio.
+-   Baseline verificado antes de modificar código: `pnpm typecheck` 0 errores; `pnpm test` 1192 tests pasados (916 engine + 27 CLI + 249 web).
+-   Pendiente de la Ola 0: muestreo ponderado y *outcomes* probabilísticos sin spoiler con +35 eventos, válvula de recuperación IA en crisis y empaquetado Tauri v2 con `FileSystemSaveAdapter`.
+
+### 2026-12-30 --- Cierre de Ola 0 de Capa 2 (`c2-ola-0` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **0.1:** skills `victoria-worker` y `victoria-reviewer` auditadas y alineadas con reglas de Capa 2; baseline verificado.
+    -   **0.2:** muestreo ponderado con penalización temporal en `stepInteractiveEvents`, soporte de `outcomes` probabilísticos + `riskLabel` cualitativo sin spoilers + `modifierSource` (`ministerCompetence` / `regionalOrder`), registro narrativo en el Buzón y catálogo ampliado a 86 eventos (+40 nuevos con cooldowns `48–96` semanas y 5 cadenas sin ciclos ni huérfanos).
+    -   **0.3:** Plan de Estabilización IA 100 % *data-driven* en `ai.ts` y reestructuración de deuda soberana en `crises.ts` con constantes centralizadas en `ENGINE_CONFIG`; en la calibración de 20 años (seed 42) ningún país IA se contrae más de `-1.5 %` CAGR y en 200 años ninguno colapsa a `0` de PIB.
+    -   **0.4:** empaquetado nativo Tauri v2 (`apps/web/src-tauri/`), comandos Rust con validación estricta de nombres y escritura atómica (`.tmp` + `sync_all` + `rename` en `appDataDir/saves`), `FileSystemSaveAdapter` con `index.json` + gzip y detección automática `__TAURI_INTERNALS__` con fallback a `IndexedDbSaveAdapter`.
+-   **Auditoría (`victoria-reviewer`):** `APPROVE` (0 bloqueadores).
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1219 tests pasados**: 933 engine en 55 archivos + 27 CLI + 259 web en 21 archivos), `pnpm --filter @victoria/web build` (PASS) y `cargo check --manifest-path apps/web/src-tauri/Cargo.toml` (PASS).
+
+### 2026-12-30 --- Cierre de Ola 1 de Capa 2 (`c2-ola-1` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **1.1:** separación formal de proyectos regionales (`kind: "regional_project"` en los 8 proyectos de `megaprojects.json`) y catálogo `packages/data/unique_megaprojects.json` con **28 Megaproyectos Únicos** en los 12 países jugables (incluyendo `col_tunel_la_linea`, `col_superpuerto_cartagena` y `col_datacenters_orinoquia`), validados contra los perfiles reales y leyes en `dataValidation.test.ts`.
+    -   **1.2:** `canStartUniqueMegaproject` / `startUniqueMegaproject` con unicidad global (`max = 1`), validación de país/región/tecnología/ley/capacidad, sincronización automática con el **Journal** (`journalEntryId`), prestigio acumulado al inaugurar y función pura `computeProjectBudgetSummary` compartiendo `computeMegaprojectWeeklyCosts` con `stepMegaprojects` y `stepFiscal`.
+-   **Auditoría (`victoria-reviewer`):** `REQUEST_CHANGES` → corregido en `85f4654` (resolución de Obras Únicas en `regions.ts` para preservar efectos permanentes en `aggregateRegionsToCountry`/`stepRegions`, cálculo no circular de `baseAnnualFiscalBalanceBillions` desde `stepFiscal` y nombres legibles en el Buzón) → **`APPROVE`**.
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1232 tests pasados**: 946 engine en 55 archivos + 27 CLI + 259 web en 21 archivos) y `pnpm --filter @victoria/web build` (PASS).
+
+### 2026-12-30 --- Cierre de Ola 2 de Capa 2 (`c2-ola-2` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **2.1:** esquemas Zod estrictos en `packages/engine/src/schema/technology.ts` (3 ramas `economy_industry`/`society_state`/`cyber_defense`, nodos `milestone`/`emergent`, `drawWeights`, desbloqueos concretos y validación DAG por DFS) y catálogo `packages/data/tech_eras_1_2.json` con **35 tecnologías** (4 hitos Era I + 4 hitos Era II + 27 emergentes), 0 tecnologías pasivas puras y cobertura bidireccional 100 % de los 11 `requiredTechId` de `unique_megaprojects.json`.
+    -   **2.2:** motor de investigación híbrida `packages/engine/src/systems/technology.ts` con generación causal semanal de ciencia (`TrackedMetric` en `ENGINE_CONFIG.technology`), sorteo ponderado determinista de 3 opciones por rama, avance paralelo, consumo de bonos de espionaje, elección automática de IA, ascenso automático Era I → Era II al completar ≥ 3 hitos de Era I y pruebas de desbloqueo de `col_datacenters_orinoquia`.
+-   **Auditoría (`victoria-reviewer`):** `REQUEST_CHANGES` → corregido en `468e139` (refresco determinista de ofertas en ramas libres con oferta vacía/parcial tras desbloquear prerrequisitos *cross-branch*, con test de regresión) → **`APPROVE`**.
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1254 tests pasados**: 968 engine en 57 archivos + 27 CLI + 259 web en 21 archivos) y `pnpm --filter @victoria/web build` (PASS).
+
+### 2026-12-30 --- Cierre de Ola 3 de Capa 2 (`c2-ola-3` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **3.1:** catálogo *data-driven* `packages/data/strategic_resources.json` de los **5 recursos estratégicos** (`energy`, `critical_minerals`, `semiconductors`, `strategic_food`, `advanced_tech`) y motor `packages/engine/src/systems/strategicResources.ts` con producción/demanda semanal, acuerdos bilaterales con prorrateo y conservación estricta ($\Sigma\text{export} = \Sigma\text{import}$), corte inmediato por embargos, cobertura parcial de mercado automático, penalizaciones reales de obras/inflación (`TrackedMetric`) y condiciones exportadas para Tecnología.
+    -   **3.2:** motor `packages/engine/src/systems/diplomacy.ts` con relaciones bilaterales canónicas simétricas (`-100..+100`, confianza `0..100`, estados, misiones), `evaluateAiDiplomaticProposal` transparente (factores en español que suman `score`), 6 acciones tipadas, vasallaje recuperable sin *Game Over* (`establishVassalage` / `requestIndependence`), penalización por atribución Ciber (`-30` relación, `-25` confianza) e IA diplomática trimestral.
+-   **Auditoría (`victoria-reviewer`):** `REQUEST_CHANGES` → corregido en `c2b24cf` (filtro `playable` en IA diplomática, protección contra acuerdos/alianzas forzados al jugador y lectura sin duplicar de afinidad simétrica desde `stepStrategicResources`) → **`APPROVE`**.
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1278 tests pasados**: 992 engine en 59 archivos + 27 CLI + 259 web en 21 archivos) y `pnpm --filter @victoria/web build` (PASS).
+
+### 2026-12-30 --- Cierre de Ola 4 de Capa 2 (`c2-ola-4` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **4.1:** motor del dominio Ciber en tiempos de paz (`packages/engine/src/schema/cyber.ts`, `packages/engine/src/systems/cyber.ts`, `ENGINE_CONFIG.cyber`) con `cyberCapacity`/`cyberDefense` (`0..100`, `TrackedMetric` causal), postura defensiva, 1–2 operaciones activas (`tech_espionage`, `infra_sabotage`, `political_destabilization`), riesgo cualitativo de atribución (`low|moderate|high|extreme`), bloqueo defensivo y escalada diplomática al atribuirse (`-30` relación, `-25` confianza, posible embargo e incidentes en el Buzón).
+    -   **4.2:** integración determinista completa en `WorldState`, `initWorldState.ts` y `stepWorld.ts` conectando Megaproyectos Únicos, Tecnología Híbrida, 5 Recursos Estratégicos, Diplomacia (embargos en fricciones y tributo de vasallos en fiscal) y Ciber (espionaje → tecnología, sabotaje → obras/regiones, desestabilización → política); protocolo Worker ampliado (`SELECT_TECH`, `START_UNIQUE_MEGAPROJECT`, `APPLY_DIPLOMATIC_ACTION`, `APPLY_CYBER_ACTION`) y `SaveGameSchema` v2.1.0 con migración determinista `2.0.0 → 2.1.0` verificada en `FileSystemSaveAdapter` e `IndexedDbSaveAdapter`.
+-   **Auditoría (`victoria-reviewer`):** `APPROVE` (0 bloqueadores; conservación comercial `< 1e-6`, pureza/inmutabilidad, calibración 20 y 200 años y determinismo tras recarga verificados).
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1295 tests pasados**: 1000 engine en 60 archivos + 27 CLI + 268 web en 21 archivos) y `pnpm --filter @victoria/web build` (PASS).
+
+### 2026-12-30 --- Cierre de Ola 5 de Capa 2 (`c2-ola-5` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **5.1:** mapa cartográfico WebGL 100 % offline (`WorldMapGL.tsx`, `mapStyle.ts`, `RegionMarkersLayer.tsx`) con Natural Earth 110m local (`packages/data/geo/world_110m.topo.json`, 177 geometrías, 0 URLs externas), 4 lentes sincronizadas, arcos geodésicos locales (acuerdos estratégicos y operaciones Ciber), LOD por zoom (`3.2`), algoritmo determinista `computeDeclusteredLabels` con 0 colisiones en Colombia y fallback SVG interactivo para jsdom/headless.
+    -   **5.2:** nuevo cascarón HUD perimetral (`GameHudShell.tsx`) conectado en `App.tsx`, con iconografía SVG propia (`GameIcons.tsx`, cero emojis), `TopVitalBar` (`h-12`, 6 signos vitales con `computeProjectBudgetSummary`, `computeWeeklySciencePoints` y `<CausalTooltip>`), `LeftIconDock`, `ExpandablePanel` (`460px ↔ 860px` con `@container`), `RightOutliner` colapsable, `AlertBubbles` y `BottomLensesBar`.
+    -   **5.3:** `EventDecisionModal` centrado estilo Paradox (regla anti-spoiler verificada en tests: opciones con `outcomes` muestran solo narrativa y etiqueta cualitativa `riskLabel`, cero porcentajes/pesos/efectos) e `InboxPanel` reconstruido con `@container` e historial de `narrativeResult`.
+-   **Auditoría (`victoria-reviewer`):** `REQUEST_CHANGES` → corregido en `41ad5d3` (retirado `overflow-hidden` en `TopVitalBar` para no recortar tooltips/menú, `TrackedMetric` causal en el vital Ciencia, reubicación de `TutorialMissionBanner` a `bottom-16` fuera de `TopVitalBar` y scroll acotado en `RightOutliner`) → **`APPROVE`**.
+-   **Evidencia verificada:** `pnpm typecheck` (0 errores), `pnpm test` (**1319 tests pasados**: 1000 engine en 60 archivos + 27 CLI + 292 web en 25 archivos) y `pnpm --filter @victoria/web build` (PASS).
+
+### 2026-12-30 --- Cierre de Ola 6 y de Capa 2 (`c2-ola-6` fusionada en `neoworld-capa-2`)
+
+-   **Tareas completadas:**
+    -   **6.1:** vistas separadas de proyectos regionales repetibles frente a Megaproyectos Únicos (`max = 1`) en `ProjectBuildModal`, `CityDrawer` y `JournalTab`, con `ProjectBudgetBadge` (consumo de `computeProjectBudgetSummary` del motor) y resolución de obras únicas en la ilustración/lista de la ciudad (corrección real detectada en integración: `CityDrawer` y `CityIllustration` ahora consultan también `createDefaultUniqueMegaprojectCatalog`).
+    -   **6.2:** paneles de Ciencia y Tecnología (`TechPanel`), Recursos Estratégicos (`ResourcesPanel` con propuesta en dos pasos y evaluación de IA) y Diplomacia/Ciber (`DiplomacyPanel` con posturas y operaciones de riesgo cualitativo), conectados a `LeftIconDock`, `ExpandablePanel` 460/860 px y al outliner.
+    -   **6.3:** calibración determinista de Capa 2 (`packages/engine/tests/capa2Calibration.test.ts`, recorrido único seed 42 con checkpoints a 960/3600/9600 ticks), flujo integrado web con motor real (`apps/web/tests/capa2Flow.integration.test.tsx`), E2E Playwright offline y responsive a 1280×720 y 1920×1080 (`e2e/capa2Hud.spec.ts`), documento `docs/calibracion_neoworld_capa2.md` con tablas reales y Protocolo de Playtest Desktop (Tauri v2), y `README.md` actualizado a NeoWorld Capa 2.
+-   **Evidencia verificada:**
+    -   `pnpm typecheck`: PASS (0 errores en engine, CLI y web).
+    -   `pnpm test`: **1329 tests pasados** (1001 engine en 61 archivos + 27 CLI en 1 archivo + 301 web en 27 archivos), incluida la calibración de 20/75/200 años.
+    -   `pnpm --filter @victoria/web build`: PASS (Vite, 1021 módulos).
+    -   `pnpm test:e2e e2e/capa2Hud.spec.ts`: PASS (2/2 pruebas en Chromium: 1280×720 y 1920×1080, 0 peticiones externas).
+    -   `cargo check --manifest-path apps/web/src-tauri/Cargo.toml`: PASS.
+    -   `cargo test --manifest-path apps/web/src-tauri/Cargo.toml --lib`: PASS (2 tests Rust).
+    -   Calibración Capa 2 (seed 42): 20 años sin colapsos (CAGR mínimo COL 2.03 %, RUS 2.70 %), 12 países en Era II con acuerdos y obras; 75 años con `col_datacenters_orinoquia` completado tras `tech_e2_cyber_datacenters`; 200 años con cierre `end_of_era_2200`, 0 `NaN`/`Infinity`, conservación comercial y de acuerdos `< 1e-6`.
+-   **Auditoría (`victoria-reviewer`):** `APPROVE` (0 bloqueadores; 0 URLs remotas, 0 spoilers numéricos en eventos y riesgo Ciber, 0 solapamientos verificados en Playwright a 1280×720 y 1920×1080, calibración 20/75/200 años y persistencia v2.1.0/Tauri en verde).
+-   **Estado:** **Capa 2 completada (Olas 0–6)**. Pendiente: sesión humana del Protocolo de Playtest Desktop (Tauri v2) y apertura de Capa 3 según GDD.

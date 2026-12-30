@@ -1,10 +1,18 @@
-import type { EngineConfig } from "../config/constants";
-import { assertFinite, clamp, monthlySmoothingToWeekly } from "../core/math";
+import { ENGINE_CONFIG, type EngineConfig } from "../config/constants";
+import { assertFinite, clamp, monthlySmoothingToWeekly, roundTo } from "../core/math";
 import { createTrackedMetric, type TrackedMetric } from "../core/tracked";
+import { DEFAULT_ENACTED_LAWS } from "../schema/reforms";
 import type {
   CountryRuntimeState,
   GlobalEnvironmentState,
 } from "../schema/simulationState";
+import type { WorldState } from "../schema/worldState";
+import {
+  computeMegaprojectCapacity,
+  computeMegaprojectWeeklyCosts,
+  createDefaultMegaprojectCatalog,
+  createDefaultUniqueMegaprojectCatalog,
+} from "./megaprojects";
 
 /** Entrada mínima del sistema comercial que consume finanzas públicas. */
 export interface FiscalTradeInput {
@@ -22,6 +30,8 @@ export interface FiscalTradeInput {
   reformBribeCostBillionsUsd?: number;
   /** Eficiencia relativa de recaudación aportada por el ministro de Hacienda (decimal). */
   taxEfficiencyDelta?: number;
+  /** Tributo neto de vasallaje del mes (tributo recibido - pagado), en miles de millones USD. */
+  vassalTributeNetBillionsUsd?: number;
 }
 
 /** Resultado del paso mensual de finanzas públicas y deuda soberana. */
@@ -205,6 +215,12 @@ export function stepFiscal(
     -0.5,
     0.5,
   );
+  const vassalTributeNetMonthly = assertFinite(
+    tradeResult.vassalTributeNetBillionsUsd ?? 0,
+    `stepFiscal(${country.id}).vassalTributeNetBillionsUsd`,
+  );
+  const vassalTributeRevenueMonthly = Math.max(0, vassalTributeNetMonthly);
+  const vassalTributeExpenseMonthly = Math.max(0, -vassalTributeNetMonthly);
 
   // Base imponible formal: la informalidad reduce la base, no las tasas.
   const formalBase =
@@ -265,7 +281,8 @@ export function stepFiscal(
     extractiveRevenueMonthly +
     otherRevenueMonthly +
     tariffRevenue +
-    structuralRevenueMonthly;
+    structuralRevenueMonthly +
+    vassalTributeRevenueMonthly;
 
   let budgetShare = 0;
   for (const share of Object.values(country.fiscal.budgetPctGdp)) {
@@ -280,7 +297,8 @@ export function stepFiscal(
     legislativeBribeCostMonthly +
     megaprojectConstructionCostMonthly +
     megaprojectMaintenanceCostMonthly +
-    reformBribeCostMonthly;
+    reformBribeCostMonthly +
+    vassalTributeExpenseMonthly;
 
   // El saldo es un flujo mensual: se traza contra una base neutral de 0.
   const fiscalBalanceMetric = createTrackedMetric(0, [
@@ -306,6 +324,12 @@ export function stepFiscal(
       delta: otherRevenueMonthly,
     },
     { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
+    ...(vassalTributeRevenueMonthly !== 0
+      ? [{ id: "vassal_tribute_revenue", label: "Tributo de vasallos", delta: vassalTributeRevenueMonthly }]
+      : []),
+    ...(vassalTributeExpenseMonthly !== 0
+      ? [{ id: "vassal_tribute_expense", label: "Tributo pagado a soberano", delta: -vassalTributeExpenseMonthly }]
+      : []),
     ...structuralRevenue,
     ...(taxEfficiencyRevenueMonthly !== 0
       ? [
@@ -480,4 +504,105 @@ export function stepFiscal(
     revenueMonthly,
     expensesMonthly,
   };
+}
+
+/** Desglose fiscal anualizado de las obras de un país, para el HUD. */
+export interface ProjectBudgetSummary {
+  baseAnnualFiscalBalanceBillions: number;
+  activeConstructionAnnualCostBillions: number;
+  completedMaintenanceAnnualCostBillions: number;
+  netAnnualFiscalBalanceBillions: number;
+  freeFiscalHeadroomBillions: number;
+  activeSlotsUsed: number;
+  maxConcurrentSlots: number;
+}
+
+/**
+ * Resumen anualizado de obras (regionales y únicas) usando la misma función
+ * semanal que `stepMegaprojects`/`stepFiscal`, con 48 ticks por año.
+ */
+export function computeProjectBudgetSummary(
+  country: CountryRuntimeState,
+  world: WorldState,
+  config: EngineConfig = ENGINE_CONFIG,
+): ProjectBudgetSummary {
+  const ticksPerYear = config.time.ticksPerYear;
+  const worldCountry = world.countries[country.id];
+  const regions = country.regions ?? worldCountry?.regions ?? [];
+  const laws = country.politicsV2?.enactedLaws ?? worldCountry?.politicsV2?.enactedLaws ?? DEFAULT_ENACTED_LAWS;
+  const policies = country.discretePolicies ?? world.discretePolicies?.[country.id];
+  const countryForCapacity: CountryRuntimeState = policies === undefined ? country : { ...country, discretePolicies: policies };
+  const weekly = computeMegaprojectWeeklyCosts(country, regions, {
+    enactedLaws: laws,
+    catalog: createDefaultMegaprojectCatalog(),
+    uniqueCatalog: createDefaultUniqueMegaprojectCatalog(),
+    config,
+  });
+  const active = roundTo(
+    assertFinite(
+      weekly.weeklyConstructionCostBillions * ticksPerYear,
+      `projectBudgetSummary(${country.id}).activeConstruction`,
+    ),
+    6,
+  );
+  const maintenance = roundTo(
+    assertFinite(
+      weekly.weeklyMaintenanceCostBillions * ticksPerYear,
+      `projectBudgetSummary(${country.id}).maintenance`,
+    ),
+    6,
+  );
+  const tariffRevenueMonthly = assertFinite(
+    (country.trade.importsBillionsUsd / ticksPerYear) * country.trade.avgTariffRate,
+    `projectBudgetSummary(${country.id}).tariffRevenue`,
+  );
+  const baseFiscal = stepFiscal(
+    country,
+    world.global,
+    { tariffRevenueMonthly },
+    config,
+  );
+  const base = roundTo(
+    assertFinite(
+      baseFiscal.fiscalBalanceMetric.value * ticksPerYear,
+      `projectBudgetSummary(${country.id}).base`,
+    ),
+    6,
+  );
+  const net = roundTo(
+    assertFinite(base - active - maintenance, `projectBudgetSummary(${country.id}).net`),
+    6,
+  );
+  let activeSlotsUsed = 0;
+  for (const region of regions) {
+    for (const project of region.megaprojects) {
+      if (project.phase !== "completed") activeSlotsUsed += 1;
+    }
+  }
+  return {
+    baseAnnualFiscalBalanceBillions: base,
+    activeConstructionAnnualCostBillions: active,
+    completedMaintenanceAnnualCostBillions: maintenance,
+    netAnnualFiscalBalanceBillions: net,
+    freeFiscalHeadroomBillions: Math.max(0, net),
+    activeSlotsUsed,
+    maxConcurrentSlots: computeMegaprojectCapacity(countryForCapacity, policies, config),
+  };
+}
+
+/**
+ * Escala la métrica semanal de saldo fiscal a su equivalente anualizado
+ * (`× ticksPerYear`) preservando `value - previous === Σ drivers`.
+ */
+export function annualizeFiscalBalanceMetric(
+  metric: TrackedMetric,
+  config: EngineConfig = ENGINE_CONFIG,
+): TrackedMetric {
+  const factor = config.time.ticksPerYear;
+  const previous = assertFinite(metric.previous * factor, "fiscal.annualize.previous");
+  const drivers = metric.drivers.map((driver) => ({
+    ...driver,
+    delta: assertFinite(driver.delta * factor, `fiscal.annualize.${driver.id}`),
+  }));
+  return createTrackedMetric(previous, drivers);
 }

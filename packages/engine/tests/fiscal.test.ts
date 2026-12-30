@@ -8,6 +8,7 @@ import type {
   GlobalEnvironmentState,
 } from "../src/schema/simulationState";
 import {
+  annualizeFiscalBalanceMetric,
   stepFiscal,
   type FiscalStepResult,
   type FiscalTradeInput,
@@ -515,5 +516,18 @@ describe("stepFiscal — bordes y propiedades del motor", () => {
     ]) {
       expect(Math.abs(driverSum(metric) - (metric.value - metric.previous))).toBeLessThan(1e-6);
     }
+  });
+
+  it("annualizeFiscalBalanceMetric escala la métrica semanal por ticksPerYear preservando la suma de drivers", () => {
+    const result = stepFiscal(baseCountry, baseGlobal, { tariffRevenueMonthly: 0.2 }, ENGINE_CONFIG);
+    const annualized = annualizeFiscalBalanceMetric(result.fiscalBalanceMetric, ENGINE_CONFIG);
+    const factor = ENGINE_CONFIG.time.ticksPerYear;
+
+    expect(annualized.value).toBeCloseTo(result.fiscalBalanceMetric.value * factor, 6);
+    expect(annualized.previous).toBeCloseTo(result.fiscalBalanceMetric.previous * factor, 6);
+    expect(annualized.drivers).toHaveLength(result.fiscalBalanceMetric.drivers.length);
+    expect(Math.abs(driverSum(annualized) - (annualized.value - annualized.previous))).toBeLessThan(
+      1e-6,
+    );
   });
 });

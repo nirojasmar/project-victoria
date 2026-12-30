@@ -35,7 +35,7 @@ async function startColombiaGame(seed: string): Promise<SimulationClient> {
   fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
 
   await waitFor(() => expect(state().screen).toBe("dashboard"), { timeout: 10_000 });
-  await screen.findByTestId("map-shell");
+  await screen.findByTestId("game-hud-shell");
   return client;
 }
 
@@ -100,8 +100,8 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Asumir Gobierno" }));
     await waitFor(() => expect(state().screen).toBe("dashboard"), { timeout: 10_000 });
 
-    expect(await screen.findByTestId("map-shell")).toBeInTheDocument();
-    expect(screen.getByTestId("world-map")).toBeInTheDocument();
+    expect(await screen.findByTestId("game-hud-shell")).toBeInTheDocument();
+    expect(screen.getByTestId("world-map-gl")).toBeInTheDocument();
     expect(screen.getByTestId("topbar-date")).toHaveTextContent("2000-01-S1");
     expect(screen.getByTestId("regime-badge")).toHaveTextContent("Democracia");
     expect(screen.getByTestId("topbar-country")).toHaveTextContent("Colombia");
@@ -109,20 +109,20 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
 
   it("2. abre y cierra Economy/Reforms/Cabinet/Inbox sin desmontar WorldMap2D", async () => {
     client = await startColombiaGame("cajones-sin-desmontar");
-    const map = screen.getByTestId("world-map");
-    const svg = screen.getByTestId("world-map-svg");
+    const map = screen.getByTestId("world-map-gl");
+    const svg = screen.getByTestId("world-map-gl-svg");
 
     for (const drawer of ["economy", "reforms", "cabinet", "inbox"] as const) {
       fireEvent.click(screen.getByTestId(`drawer-button-${drawer}`));
       expect(screen.getByTestId(`${drawer}-drawer`)).toBeInTheDocument();
-      expect(screen.getByTestId("world-map")).toBe(map);
-      expect(screen.getByTestId("world-map-svg")).toBe(svg);
+      expect(screen.getByTestId("world-map-gl")).toBe(map);
+      expect(screen.getByTestId("world-map-gl-svg")).toBe(svg);
       expect(map).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("button", { name: `Cerrar ${DRAWER_LABELS[drawer]}` }));
       expect(screen.queryByTestId(`${drawer}-drawer`)).not.toBeInTheDocument();
-      expect(screen.getByTestId("world-map")).toBe(map);
-      expect(screen.getByTestId("world-map-svg")).toBe(svg);
+      expect(screen.getByTestId("world-map-gl")).toBe(map);
+      expect(screen.getByTestId("world-map-gl-svg")).toBe(svg);
     }
   }, 30_000);
 
@@ -193,10 +193,10 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
   it("5. abre CityDrawer desde un pin, inicia un megaproyecto y muestra progreso al avanzar semanas", async () => {
     client = await startColombiaGame("megaproyecto-ciudad");
 
-    fireEvent.click(screen.getByTestId("city-pin-col_bogota"));
+    fireEvent.click(screen.getByTestId("region-compact-col_bogota"));
     const cityDrawer = await screen.findByTestId("city-drawer");
     expect(cityDrawer).toHaveTextContent("Bogotá–Andina");
-    expect(screen.getByTestId("world-map")).toBeInTheDocument();
+    expect(screen.getByTestId("world-map-gl")).toBeInTheDocument();
 
     fireEvent.click(within(cityDrawer).getAllByTestId("open-megaproject-modal")[0]!);
     const modal = await screen.findByTestId("megaproject-modal");
@@ -307,15 +307,14 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
       });
     });
 
-    const banner = await screen.findByTestId("crisis-banner");
-    expect(banner).toHaveClass("bg-rose-950/95");
+    const banner = await screen.findByTestId("alert-bubbles");
     const social = within(banner).getByTestId("crisis-countdown-social");
     expect(social).toHaveAttribute("data-weeks-remaining", String(expectedWeeks));
     expect(social).toHaveTextContent(new RegExp(`${expectedWeeks} semanas antes del Game Over`));
 
-    fireEvent.click(within(banner).getByTestId("crisis-open-reforms"));
+    fireEvent.click(within(banner).getByTestId("alert-crisis-social"));
     expect(screen.getByTestId("reforms-drawer")).toBeInTheDocument();
-    expect(screen.getByTestId("world-map")).toBeInTheDocument();
+    expect(screen.getByTestId("world-map-gl")).toBeInTheDocument();
   }, 30_000);
 
   it("8b. CrisisBanner muestra las semanas exactas restantes de una Guerra Civil activa", async () => {
@@ -350,11 +349,11 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
       });
     });
 
-    const banner = await screen.findByTestId("crisis-banner");
+    const banner = await screen.findByTestId("alert-bubbles");
     const civilWar = within(banner).getByTestId("civil-war-countdown");
     expect(civilWar).toHaveAttribute("data-weeks-remaining", "11");
     expect(civilWar).toHaveTextContent(/11 semanas antes del Game Over/);
-    expect(within(banner).queryByTestId(/^crisis-countdown-/)).toBeNull();
+    expect(within(banner).queryByTestId("crisis-countdown-social")).toBeNull();
   }, 30_000);
 
   it("9. los atajos globales Espacio y 1–5 controlan pausa y velocidad, ignorando inputs", async () => {
@@ -385,6 +384,7 @@ describe("NeoWorld — flujo integrado de Capa 1 (Tarea 5.3)", () => {
     expect(state().isPlaying).toBe(false);
 
     // Con el foco en un input/checkbox los atajos no se disparan.
+    fireEvent.click(screen.getByTestId("hud-menu-button"));
     const toggle = screen.getByTestId("auto-pause-toggle");
     toggle.focus();
     fireEvent.keyDown(toggle, { key: "2", code: "Digit2" });

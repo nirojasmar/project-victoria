@@ -1,0 +1,225 @@
+[
+  {
+    "id": "energy",
+    "name": "Energía",
+    "description": "Combustibles, generación eléctrica y capacidad de red que sostienen la industria y los servicios nacionales.",
+    "unitLabel": "unidades energéticas",
+    "baseGlobalPriceUsd": 12000000,
+    "sectorProductionWeights": {
+      "agriculture": 0.02,
+      "oilAndMining": 0.53,
+      "industry": 0.2,
+      "services": 0.15,
+      "technology": 0.1
+    },
+    "traitProductionBonuses": {
+      "energy_basin": 0.25,
+      "industrial_heartland": 0.1
+    },
+    "megaprojectProductionBonuses": {
+      "strategic_power_plant": 0.35,
+      "arg_atucha_ii_nuclear": 0.25,
+      "arg_patagonia_green_hydrogen": 0.2,
+      "bra_amazonia_clean_grid": 0.2,
+      "esp_andalucia_solar_hub": 0.25,
+      "gbr_scotland_offshore_wind": 0.25,
+      "mex_dos_bocas_refinery": 0.2,
+      "rus_power_of_siberia": 0.25,
+      "rus_st_petersburg_lng": 0.2,
+      "sau_red_sea_hydrogen": 0.2
+    },
+    "techProductionBonuses": {
+      "tech_e1_renewable_energy": 0.15,
+      "tech_e1_smart_grid": 0.1,
+      "tech_e2_energy_fusion": 0.25,
+      "tech_e2_energy_grid": 0.12,
+      "tech_e2_energy_hydrogen": 0.12,
+      "tech_e2_energy_solar_storage": 0.1,
+      "tech_e2_energy_offshore_wind": 0.12
+    },
+    "demandSectorWeights": {
+      "agriculture": 0.08,
+      "oilAndMining": 0.12,
+      "industry": 0.35,
+      "services": 0.33,
+      "technology": 0.12
+    },
+    "deficitInflationWeight": 0.35,
+    "deficitMegaprojectPenaltyWeight": 0.35,
+    "autoMarketCoverageCap": 0.6
+  },
+  {
+    "id": "critical_minerals",
+    "name": "Minerales Críticos",
+    "description": "Tierras raras, litio, cobre y otros minerales esenciales para transición energética, defensa y manufactura avanzada.",
+    "unitLabel": "toneladas críticas",
+    "baseGlobalPriceUsd": 30000000,
+    "sectorProductionWeights": {
+      "agriculture": 0.02,
+      "oilAndMining": 0.6,
+      "industry": 0.18,
+      "services": 0.08,
+      "technology": 0.12
+    },
+    "traitProductionBonuses": {
+      "energy_basin": 0.1,
+      "industrial_heartland": 0.1
+    },
+    "megaprojectProductionBonuses": {
+      "arg_patagonia_green_hydrogen": 0.1,
+      "chn_northeast_advanced_robotics": 0.1,
+      "chn_shenzhen_chip_foundry": 0.1,
+      "jpn_kyushu_robotics_hub": 0.1,
+      "mex_dos_bocas_refinery": 0.1,
+      "rus_urals_rare_earths": 0.3,
+      "usa_midwest_fabs": 0.1
+    },
+    "techProductionBonuses": {
+      "tech_e1_advanced_manufacturing": 0.1,
+      "tech_e1_circular_materials": 0.15,
+      "tech_e2_industry_foundry": 0.15,
+      "tech_e2_industry_rare_earths": 0.25,
+      "tech_e2_industry_robotics": 0.1
+    },
+    "demandSectorWeights": {
+      "agriculture": 0.02,
+      "oilAndMining": 0.08,
+      "industry": 0.45,
+      "services": 0.1,
+      "technology": 0.35
+    },
+    "deficitInflationWeight": 0.3,
+    "deficitMegaprojectPenaltyWeight": 0.3,
+    "autoMarketCoverageCap": 0.5
+  },
+  {
+    "id": "semiconductors",
+    "name": "Semiconductores",
+    "description": "Chips lógicos, memorias y obleas de proceso avanzado que habilitan cómputo, comunicaciones y automatización.",
+    "unitLabel": "lotes de obleas",
+    "baseGlobalPriceUsd": 120000000,
+    "sectorProductionWeights": {
+      "agriculture": 0,
+      "oilAndMining": 0.02,
+      "industry": 0.23,
+      "services": 0.1,
+      "technology": 0.65
+    },
+    "traitProductionBonuses": {
+      "university_hub": 0.2,
+      "industrial_heartland": 0.15,
+      "financial_center": 0.05
+    },
+    "megaprojectProductionBonuses": {
+      "chn_northeast_advanced_robotics": 0.15,
+      "chn_shenzhen_chip_foundry": 0.35,
+      "col_datacenters_orinoquia": 0.2,
+      "deu_ruhr_chip_fab": 0.3,
+      "jpn_kyushu_robotics_hub": 0.15,
+      "usa_california_ai_corridor": 0.15,
+      "usa_midwest_fabs": 0.3
+    },
+    "techProductionBonuses": {
+      "tech_e1_data_sovereignty": 0.1,
+      "tech_e1_digital_networks": 0.1,
+      "tech_e2_cyber_ai": 0.15,
+      "tech_e2_cyber_datacenters": 0.2,
+      "tech_e2_industry_foundry": 0.15
+    },
+    "demandSectorWeights": {
+      "agriculture": 0.02,
+      "oilAndMining": 0.03,
+      "industry": 0.35,
+      "services": 0.2,
+      "technology": 0.4
+    },
+    "deficitInflationWeight": 0.4,
+    "deficitMegaprojectPenaltyWeight": 0.45,
+    "autoMarketCoverageCap": 0.35
+  },
+  {
+    "id": "strategic_food",
+    "name": "Alimentos Estratégicos",
+    "description": "Grano, fertilizantes y reservas alimentarias que garantizan la seguridad nutricional ante crisis globales.",
+    "unitLabel": "lotes alimentarios",
+    "baseGlobalPriceUsd": 8000000,
+    "sectorProductionWeights": {
+      "agriculture": 0.7,
+      "oilAndMining": 0.02,
+      "industry": 0.08,
+      "services": 0.15,
+      "technology": 0.05
+    },
+    "traitProductionBonuses": {
+      "agricultural_belt": 0.3,
+      "deep_water_port": 0.1
+    },
+    "megaprojectProductionBonuses": {
+      "arg_patagonia_green_hydrogen": 0.1,
+      "bra_transposicao_sao_francisco": 0.2,
+      "col_superpuerto_cartagena": 0.1,
+      "col_tunel_la_linea": 0.1,
+      "sau_red_sea_hydrogen": 0.05
+    },
+    "techProductionBonuses": {
+      "tech_e1_biotech_health": 0.1,
+      "tech_e1_circular_materials": 0.1,
+      "tech_e2_arcology_planning": 0.1,
+      "tech_e2_biotech_longevity": 0.15
+    },
+    "demandSectorWeights": {
+      "agriculture": 0.15,
+      "oilAndMining": 0.03,
+      "industry": 0.12,
+      "services": 0.65,
+      "technology": 0.05
+    },
+    "deficitInflationWeight": 0.25,
+    "deficitMegaprojectPenaltyWeight": 0.2,
+    "autoMarketCoverageCap": 0.65
+  },
+  {
+    "id": "advanced_tech",
+    "name": "Tecnología Avanzada",
+    "description": "Robótica de precisión, cómputo cuántico, fusión y sistemas aeroespaciales de frontera tecnológica.",
+    "unitLabel": "unidades de alta tecnología",
+    "baseGlobalPriceUsd": 180000000,
+    "sectorProductionWeights": {
+      "agriculture": 0.01,
+      "oilAndMining": 0.02,
+      "industry": 0.17,
+      "services": 0.15,
+      "technology": 0.65
+    },
+    "traitProductionBonuses": {
+      "university_hub": 0.25,
+      "financial_center": 0.1
+    },
+    "megaprojectProductionBonuses": {
+      "chn_northeast_advanced_robotics": 0.25,
+      "col_datacenters_orinoquia": 0.15,
+      "deu_ruhr_chip_fab": 0.15,
+      "jpn_kyushu_robotics_hub": 0.25,
+      "usa_california_ai_corridor": 0.3,
+      "usa_pacific_nw_fusion": 0.2
+    },
+    "techProductionBonuses": {
+      "tech_e1_advanced_manufacturing": 0.1,
+      "tech_e1_digital_networks": 0.1,
+      "tech_e2_cyber_ai": 0.2,
+      "tech_e2_hypersonic_warning": 0.1,
+      "tech_e2_industry_robotics": 0.2,
+      "tech_e2_quantum_cryptography": 0.15
+    },
+    "demandSectorWeights": {
+      "agriculture": 0.01,
+      "oilAndMining": 0.04,
+      "industry": 0.3,
+      "services": 0.25,
+      "technology": 0.4
+    },
+    "deficitInflationWeight": 0.35,
+    "deficitMegaprojectPenaltyWeight": 0.4,
+    "autoMarketCoverageCap": 0.3
+  }
+]

@@ -1,18 +1,24 @@
 import {
   BudgetBlockIdSchema,
   BudgetLevelSchema,
+  CyberActionSchema,
+  DiplomaticActionSchema,
   DiscretePolicyPatchSchema,
   MegaprojectIdSchema,
+  TechBranchSchema,
   isCabinetPortfolioId,
   type BudgetBlockId,
   type BudgetLevel,
   type CabinetAction,
   type CabinetPortfolioId,
   type CountryId,
+  type CyberAction,
   type DifficultyLevel,
+  type DiplomaticAction,
   type DiscretePolicyPatch,
   type LegislativeAction,
   type MegaprojectId,
+  type TechBranch,
   type RngState,
   type SimulationMode,
   type WorldDecisions,
@@ -157,6 +163,28 @@ export interface ApplyCabinetActionPayload {
   action: CabinetAction;
 }
 
+/** Datos de `SELECT_TECH` (Capa 2). */
+export interface SelectTechPayload {
+  branch: TechBranch;
+  techId: string;
+}
+
+/** Datos de `START_UNIQUE_MEGAPROJECT` (Capa 2). */
+export interface StartUniqueMegaprojectPayload {
+  definitionId: string;
+  regionId?: string;
+}
+
+/** Datos de `APPLY_DIPLOMATIC_ACTION` (Capa 2). */
+export interface ApplyDiplomaticActionPayload {
+  action: DiplomaticAction;
+}
+
+/** Datos de `APPLY_CYBER_ACTION` (Capa 2). */
+export interface ApplyCyberActionPayload {
+  action: CyberAction;
+}
+
 export type InitWorldRequest = {
   type: "INIT_WORLD";
   requestId: string;
@@ -219,6 +247,30 @@ export type StartMegaprojectRequest = {
   type: "START_MEGAPROJECT";
   requestId: string;
   payload: StartMegaprojectPayload;
+};
+
+export type SelectTechRequest = {
+  type: "SELECT_TECH";
+  requestId: string;
+  payload: SelectTechPayload;
+};
+
+export type StartUniqueMegaprojectRequest = {
+  type: "START_UNIQUE_MEGAPROJECT";
+  requestId: string;
+  payload: StartUniqueMegaprojectPayload;
+};
+
+export type ApplyDiplomaticActionRequest = {
+  type: "APPLY_DIPLOMATIC_ACTION";
+  requestId: string;
+  payload: ApplyDiplomaticActionPayload;
+};
+
+export type ApplyCyberActionRequest = {
+  type: "APPLY_CYBER_ACTION";
+  requestId: string;
+  payload: ApplyCyberActionPayload;
 };
 
 export type CancelMegaprojectRequest = {
@@ -293,6 +345,10 @@ export type SimulationRequest =
   | StepWeeksRequest
   | ApplyDiscretePolicyRequest
   | StartMegaprojectRequest
+  | SelectTechRequest
+  | StartUniqueMegaprojectRequest
+  | ApplyDiplomaticActionRequest
+  | ApplyCyberActionRequest
   | CancelMegaprojectRequest
   | StartReformRequest
   | ReformActionRequest
@@ -349,6 +405,10 @@ const REQUEST_TYPES: ReadonlySet<string> = new Set([
   "STEP_WEEKS",
   "APPLY_DISCRETE_POLICY",
   "START_MEGAPROJECT",
+  "SELECT_TECH",
+  "START_UNIQUE_MEGAPROJECT",
+  "APPLY_DIPLOMATIC_ACTION",
+  "APPLY_CYBER_ACTION",
   "CANCEL_MEGAPROJECT",
   "START_REFORM",
   "REFORM_ACTION",
@@ -389,6 +449,20 @@ function isValidNewPayload(type: string, payload: Record<string, unknown>): bool
         isNonEmptyString(payload.regionId) &&
         MegaprojectIdSchema.safeParse(payload.definitionId).success
       );
+    case "SELECT_TECH":
+      return (
+        TechBranchSchema.safeParse(payload.branch).success &&
+        isNonEmptyString(payload.techId)
+      );
+    case "START_UNIQUE_MEGAPROJECT":
+      return (
+        isNonEmptyString(payload.definitionId) &&
+        (payload.regionId === undefined || isNonEmptyString(payload.regionId))
+      );
+    case "APPLY_DIPLOMATIC_ACTION":
+      return DiplomaticActionSchema.safeParse(payload.action).success;
+    case "APPLY_CYBER_ACTION":
+      return CyberActionSchema.safeParse(payload.action).success;
     case "CANCEL_MEGAPROJECT":
       return isNonEmptyString(payload.regionId) && isNonEmptyString(payload.instanceId);
     case "START_REFORM":

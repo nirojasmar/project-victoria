@@ -449,3 +449,135 @@ describe("stepWorld v2 — Capa 1", () => {
     expect(current.gameStatus.tick).toBe(5);
   });
 });
+
+function deepFreeze<T>(value: T): T {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const child of Object.values(value as Record<string, unknown>)) {
+      deepFreeze(child);
+    }
+  }
+  return value;
+}
+
+describe("stepWorld v2 — Capa 2", () => {
+  it("acopla Tecnología, Obra Única, Recursos Estratégicos, Diplomacia y Ciber en un tick puro", () => {
+    const base = makeWorld([USA_PROFILE, RDM_PROFILE], { playerCountryId: "USA" });
+    const config = deterministicConfig();
+    const baseTech = base.technology!.USA!;
+    const techStateWithCyber = {
+      ...baseTech,
+      unlockedTechIds: [...new Set([...baseTech.unlockedTechIds, "tech_e1_cyber_defense"])],
+    };
+    const usa = base.countries.USA!;
+    const world: WorldState = deepFreeze({
+      ...base,
+      technology: { ...base.technology!, USA: techStateWithCyber },
+      countries: {
+        ...base.countries,
+        USA: { ...usa, unlockedTechIds: techStateWithCyber.unlockedTechIds },
+      },
+    });
+    const snapshot = structuredClone(world);
+
+    const chosenTech = baseTech.offeredChoicesByBranch.economy_industry[0];
+    expect(chosenTech).toBeDefined();
+    if (chosenTech === undefined) return;
+
+    const decisions = deepFreeze({
+      USA: {
+        selectTech: { branch: "economy_industry" as const, techId: chosenTech },
+        startUniqueMegaproject: { definitionId: "usa_midwest_fabs" },
+        diplomaticActions: [
+          {
+            type: "setDiplomaticMission" as const,
+            actorId: "USA",
+            targetId: "RDM",
+            mission: "improve" as const,
+          },
+        ],
+        cyberActions: [
+          {
+            type: "setCyberPosture" as const,
+            actorId: "USA",
+            posture: "hardened" as const,
+          },
+          {
+            type: "launchCyberOperation" as const,
+            actorId: "USA",
+            targetCountryId: "RDM",
+            opType: "tech_espionage" as const,
+          },
+        ],
+      },
+    });
+
+    const result = stepWorld(world, decisions, createRng("v2-layer2-full-tick"), {
+      config,
+      playerCountryId: "USA",
+    });
+
+    // Inmutabilidad y pureza: la entrada congelada no cambió.
+    expect(world).toEqual(snapshot);
+
+    // Tecnología: investigación activa elegida y sincronización con país.
+    const usaTech = result.world.technology?.USA;
+    expect(usaTech?.activeResearchByBranch.economy_industry?.techId).toBe(chosenTech);
+    expect(result.world.countries.USA?.unlockedTechIds).toEqual(usaTech?.unlockedTechIds);
+
+    // Obra Única iniciada en su región con Journal asociado.
+    const midwest = result.world.countries.USA?.regions?.find(
+      (region) => region.id === "usa_midwest",
+    );
+    expect(
+      midwest?.megaprojects.some(
+        (project) => (project.definitionId as string) === "usa_midwest_fabs",
+      ),
+    ).toBe(true);
+
+    // Recursos Estratégicos: estado mundial recalculado con balanzas por país.
+    expect(result.world.strategicResources?.balancesByCountry.USA).toBeDefined();
+    expect(result.world.strategicResources?.balancesByCountry.RDM).toBeDefined();
+
+    // Diplomacia: misión activa y tick de actualización del par canónico.
+    const relation = result.world.diplomacy?.relations["RDM:USA"];
+    expect(relation?.activeMission).toBe("improve");
+    expect(relation?.lastUpdatedTick).toBe(0);
+
+    // Ciber: postura y operación lanzada por el jugador.
+    const usaCyber = result.world.cyber?.byCountry.USA;
+    expect(usaCyber?.defensePosture).toBe("hardened");
+    expect(
+      (usaCyber?.activeOperations.length ?? 0) + (usaCyber?.recentCompletedOperations.length ?? 0),
+    ).toBeGreaterThan(0);
+  });
+
+  it("es determinista con el mismo rng y no muta decisiones congeladas", () => {
+    const world = deepFreeze(makeWorld([USA_PROFILE, RDM_PROFILE], { playerCountryId: "USA" }));
+    const config = deterministicConfig();
+    const decisions = deepFreeze({
+      USA: {
+        diplomaticActions: [
+          {
+            type: "imposeEmbargo" as const,
+            actorId: "USA",
+            targetId: "RDM",
+          },
+        ],
+        cyberActions: [
+          { type: "setCyberPosture" as const, actorId: "USA", posture: "minimal" as const },
+        ],
+      },
+    });
+    const first = stepWorld(world, decisions, createRng("layer2-determinism"), {
+      config,
+      playerCountryId: "USA",
+    });
+    const second = stepWorld(world, decisions, createRng("layer2-determinism"), {
+      config,
+      playerCountryId: "USA",
+    });
+    expect(first.world).toEqual(second.world);
+    expect(first.report).toEqual(second.report);
+  });
+});

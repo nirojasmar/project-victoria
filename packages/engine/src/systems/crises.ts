@@ -32,12 +32,16 @@ export interface CrisisEffectMetrics {
   monthlyGdpGrowth: TrackedMetric;
   /** PIB real del tick, en miles de millones USD, con la contracción de crisis. */
   gdp: TrackedMetric;
+  /** Deuda/PIB tras una reestructuración soberana si ocurre en el tick. */
+  debtToGdpRatio: TrackedMetric;
 }
 
 /** Entradas opcionales del paso de crisis para evitar reconstrucciones imprecisas. */
 export interface CrisesStepOptions {
   /** Interés mensual cargado en el tick fiscal, en miles de millones USD. */
   interestServiceBillions?: number;
+  /** Plan de Estabilización de la IA activo: mejora aprobación y estabilidad. */
+  stabilizationPlanActive?: boolean;
 }
 
 /** Resultado del paso semanal de crisis agudas. */
@@ -395,11 +399,14 @@ function advanceCrisis(
     previous.severityWeeks,
     "stepCrises(severityWeeks)",
   );
+  const inactiveWarningCap = Math.max(0, activeWeeks - 1);
   const severityWeeks =
     signal === "none"
       ? Math.max(0, previousWeeks - config.crises.recoveryStepWeeks)
       : signal === "warning"
-        ? Math.min(previousWeeks + 1, Math.max(0, activeWeeks - 1))
+        ? previousWeeks > inactiveWarningCap
+          ? Math.max(inactiveWarningCap, previousWeeks - config.crises.recoveryStepWeeks)
+          : Math.min(previousWeeks + 1, inactiveWarningCap)
         : previousWeeks + 1;
 
   const status: CrisisStatus =
@@ -523,6 +530,20 @@ export function stepCrises(
     country.economy.gdpBillionsUsd,
     `stepCrises(${country.id}).gdpBillionsUsd`,
   );
+  const previousDebtRatio = assertFinite(
+    country.fiscal.debtToGdpRatio,
+    `stepCrises(${country.id}).debtToGdpRatio`,
+  );
+  const previousDebt = assertFinite(
+    country.fiscal.debtBillionsUsd,
+    `stepCrises(${country.id}).debtBillionsUsd`,
+  );
+  const restructuringConfig = config.crises.debt.restructuring;
+  const restructures =
+    crises.debt.status === "active" &&
+    crises.debt.severityWeeks >= restructuringConfig.minActiveWeeks &&
+    crises.debt.severityWeeks % restructuringConfig.minActiveWeeks === 0 &&
+    previousDebtRatio >= restructuringConfig.debtToGdpThreshold;
 
   const investmentDrivers: Driver[] = [];
   const stabilityDrivers: Driver[] = [];
@@ -632,6 +653,33 @@ export function stepCrises(
     });
   }
 
+  if (restructures) {
+    approvalDrivers.push({
+      id: "crisis_debt_restructuring_approval",
+      label: "Reestructuración de deuda soberana",
+      delta: -restructuringConfig.approvalPenalty,
+    });
+    bondDrivers.push({
+      id: "crisis_debt_restructuring_relief",
+      label: "Reestructuración de deuda soberana",
+      delta: -restructuringConfig.bondYieldRelief,
+    });
+  }
+
+  if (options.stabilizationPlanActive === true) {
+    const stabilization = config.ai.discrete.stabilization;
+    approvalDrivers.push({
+      id: "ai_stabilization_approval",
+      label: "Plan de Estabilización de la IA",
+      delta: stabilization.approvalRecoveryPerWeek,
+    });
+    stabilityDrivers.push({
+      id: "ai_stabilization_stability",
+      label: "Plan de Estabilización de la IA",
+      delta: stabilization.stabilityRecoveryPerWeek,
+    });
+  }
+
   const investmentClimate = createTrackedMetric(previousInvestment, investmentDrivers, [
     config.investmentClimate.minIndex,
     config.investmentClimate.maxIndex,
@@ -681,6 +729,26 @@ export function stepCrises(
       ...driver,
       delta: previousGdp * driver.delta * gdpScale,
     })),
+  );
+  const restructuredDebt = restructures
+    ? Math.max(
+        config.fiscal.minDebtBillions,
+        previousDebt * (1 - restructuringConfig.principalHaircutShare),
+      )
+    : previousDebt;
+  const restructuredRatio =
+    restructures && gdp.value > 0 ? restructuredDebt / gdp.value : previousDebtRatio;
+  const debtToGdpRatio = createTrackedMetric(
+    previousDebtRatio,
+    restructures
+      ? [
+          {
+            id: "debt_restructuring_haircut",
+            label: "Reestructuración de deuda soberana",
+            delta: restructuredRatio - previousDebtRatio,
+          },
+        ]
+      : [],
   );
   const sectorGdpBillions: CountryRuntimeState["sectorGdpBillions"] = {
     agriculture: country.sectorGdpBillions.agriculture * gdpFactor,
@@ -750,6 +818,12 @@ export function stepCrises(
       fiscal: {
         ...country.fiscal,
         bondYield10y: bondYield10y.value,
+        ...(restructures
+          ? {
+              debtBillionsUsd: restructuredDebt,
+              debtToGdpRatio: debtToGdpRatio.value,
+            }
+          : {}),
       },
       politics: {
         ...country.politics,
@@ -770,6 +844,7 @@ export function stepCrises(
       exchangeRateIndex,
       monthlyGdpGrowth,
       gdp,
+      debtToGdpRatio,
     },
   };
 }
