@@ -78,6 +78,10 @@ export interface WorldMapGLProps {
   onSelectRegion?: (regionId: string, countryId: CountryId) => void;
   onLensChange?: (lens: MapLens) => void;
   mapFactory?: MapFactory;
+  /** Ocupa el 100 % del contenedor padre (cascarón HUD) en vez de mantener 2:1. */
+  fillViewport?: boolean;
+  /** Oculta la fila interna de lentes (la HUD usa BottomLensesBar). */
+  hideLensControls?: boolean;
 }
 
 function hasWebGL(): boolean {
@@ -161,6 +165,8 @@ export function WorldMapGL({
   onSelectRegion,
   onLensChange,
   mapFactory,
+  fillViewport = false,
+  hideLensControls = false,
 }: WorldMapGLProps) {
   const [lens, setLens] = useState<MapLens>(() => normalizeMapLens(activeLens));
   const [selectedCountry, setSelectedCountry] = useState<CountryId | null>(selectedCountryId);
@@ -388,9 +394,15 @@ export function WorldMapGL({
       data-active-lens={lens}
       data-renderer={useFallback ? "fallback" : "maplibre"}
       data-lod={lod}
-      className="relative flex w-full flex-col gap-2"
+      className={fillViewport ? "relative flex h-full w-full flex-col" : "relative flex w-full flex-col gap-2"}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div
+        className={
+          hideLensControls
+            ? "hidden"
+            : "flex flex-wrap items-center justify-between gap-2"
+        }
+      >
         <div
           role="group"
           aria-label="Lentes cartográficas"
@@ -452,8 +464,12 @@ export function WorldMapGL({
       <div
         data-testid="world-map-gl-canvas"
         data-zoom={zoomLabel}
-        className="relative w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060e1b]"
-        style={{ aspectRatio: "2 / 1" }}
+        className={
+          fillViewport
+            ? "relative min-h-0 flex-1 overflow-hidden bg-[#060e1b]"
+            : "relative w-full overflow-hidden rounded-xl border border-slate-800 bg-[#060e1b]"
+        }
+        style={fillViewport ? undefined : { aspectRatio: "2 / 1" }}
       >
         {useFallback ? (
           <>

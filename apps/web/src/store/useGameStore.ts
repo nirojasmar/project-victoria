@@ -3,6 +3,8 @@ import { DEFAULT_DIFFICULTY, ENGINE_CONFIG, getActiveCrisisCountdowns } from "@v
 import type {
   CabinetAction,
   CabinetPortfolioId,
+  CyberAction,
+  DiplomaticAction,
   CountryId,
   DifficultyLevel,
   DiscretePolicyPatch,
@@ -11,11 +13,13 @@ import type {
   ResourceId,
   ResourcePolicy,
   SimulationMode,
+  TechBranch,
   WorldHistorySeries,
   WorldMonthlyReport,
   WorldState,
 } from "@victoria/engine";
 import { createSimulationClient, SimulationClientError, type SimulationClient } from "../worker/simulationClient";
+import type { MapLens } from "../components/map/mapStyle";
 import type {
   ReformAction,
   SimulationSavePayload,
@@ -77,6 +81,8 @@ export interface GameData {
   isPlaying: boolean;
   speed: SimulationSpeed;
   activeTab: DashboardTab;
+  activeLens: MapLens;
+  focusedCountryId: CountryId | null;
   /** Pausa automáticamente el reloj al quedar un evento interactivo pendiente. */
   autoPauseOnEvent: boolean;
   error: string | null;
@@ -112,6 +118,12 @@ export interface GameActions {
   setPlaying: (playing: boolean) => void;
   setSpeed: (speed: SimulationSpeed) => void;
   setActiveTab: (tab: DashboardTab) => void;
+  setActiveLens: (lens: MapLens) => void;
+  setFocusedCountryId: (countryId: CountryId | null) => void;
+  selectTech: (branch: TechBranch, techId: string) => Promise<void>;
+  startUniqueMegaproject: (definitionId: string, regionId?: string) => Promise<void>;
+  applyDiplomaticAction: (action: DiplomaticAction) => Promise<void>;
+  applyCyberAction: (action: CyberAction) => Promise<void>;
   setAutoPauseOnEvent: (enabled: boolean) => void;
   /** Registra un aviso persistente de fallo de autoguardado. */
   setAutosaveError: (error: string) => void;
@@ -184,6 +196,8 @@ const INITIAL_DATA: GameData = {
   isPlaying: false,
   speed: 1,
   activeTab: "overview",
+  activeLens: "build",
+  focusedCountryId: null,
   autoPauseOnEvent: true,
   error: null,
   autosaveError: null,
@@ -711,6 +725,52 @@ export const useGameStore = create<GameState>()((set, get) => ({
     set({ isPlaying: playing });
   },
 
+  setActiveLens: (activeLens) => {
+    set({ activeLens });
+  },
+
+  setFocusedCountryId: (focusedCountryId) => {
+    set({ focusedCountryId });
+  },
+
+  selectTech: async (branch, techId) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.selectTech) {
+        throw new Error("El cliente de simulación no soporta investigación tecnológica");
+      }
+      return client.selectTech({ branch, techId });
+    });
+  },
+
+  startUniqueMegaproject: async (definitionId, regionId) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.startUniqueMegaproject) {
+        throw new Error("El cliente de simulación no soporta megaproyectos únicos");
+      }
+      return client.startUniqueMegaproject(
+        regionId === undefined ? { definitionId } : { definitionId, regionId },
+      );
+    });
+  },
+
+  applyDiplomaticAction: async (action) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.applyDiplomaticAction) {
+        throw new Error("El cliente de simulación no soporta acciones diplomáticas");
+      }
+      return client.applyDiplomaticAction({ action });
+    });
+  },
+
+  applyCyberAction: async (action) => {
+    await runClientStateAction(get, set, (client) => {
+      if (!client.applyCyberAction) {
+        throw new Error("El cliente de simulación no soporta operaciones ciber");
+      }
+      return client.applyCyberAction({ action });
+    });
+  },
+
   setAutoPauseOnEvent: (autoPauseOnEvent) => {
     set({ autoPauseOnEvent });
   },
@@ -1001,7 +1061,21 @@ export const useGameStore = create<GameState>()((set, get) => ({
       await get().resolveInboxEvent(instanceId, optionId);
       return;
     }
-    await runClientStateAction(get, set, (c) => c.resolveEvent!({ instanceId, optionId }));
+    const applied = await runClientStateAction(get, set, (c) =>
+      c.resolveEvent!({ instanceId, optionId }),
+    );
+    if (applied && get().isTutorialMode) {
+      set((state) => {
+        if (!state.world || !state.playerCountryId) return {};
+        return {
+          tutorialProgress: evaluateTutorialProgress({
+            world: state.world,
+            playerCountryId: state.playerCountryId,
+            progress: state.tutorialProgress,
+          }),
+        };
+      });
+    }
   },
 
   acknowledgeMvpGoal: () => {
@@ -1031,6 +1105,8 @@ export const selectors = {
   isPlaying: (state: GameState) => state.isPlaying,
   speed: (state: GameState) => state.speed,
   activeTab: (state: GameState) => state.activeTab,
+  activeLens: (state: GameState) => state.activeLens,
+  focusedCountryId: (state: GameState) => state.focusedCountryId,
   autoPauseOnEvent: (state: GameState) => state.autoPauseOnEvent,
   error: (state: GameState) => state.error,
   autosaveError: (state: GameState) => state.autosaveError,
