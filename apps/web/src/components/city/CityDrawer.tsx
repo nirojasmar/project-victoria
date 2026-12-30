@@ -6,6 +6,7 @@ import {
   computeMegaprojectCapacity,
   computeMegaprojectCostBillions,
   createDefaultMegaprojectCatalog,
+  createDefaultUniqueMegaprojectCatalog,
   type CountryRuntimeState,
   type MegaprojectId,
   type RegionRuntimeState,
@@ -101,6 +102,7 @@ export function CityDrawer({
 }: CityDrawerProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const catalog = createDefaultMegaprojectCatalog();
+  const uniqueCatalog = createDefaultUniqueMegaprojectCatalog();
   const enactedLaws =
     world.politicsV2?.[country.id]?.enactedLaws ??
     country.politicsV2?.enactedLaws ??
@@ -309,7 +311,9 @@ export function CityDrawer({
         )}
 
         {region.megaprojects.map((project) => {
-          const definition = catalog[project.definitionId];
+          const definition =
+            catalog[project.definitionId] ?? uniqueCatalog[String(project.definitionId)];
+          if (!definition) return null;
           const weeklyCost = computeMegaprojectCostBillions(
             definition,
             country,
