@@ -832,7 +832,7 @@ function updateStatusFromScore(
   }
 }
 
-function computeVassalTribute(
+export function computeVassalTribute(
   world: WorldState,
   vassalId: CountryId,
   config: EngineConfig,

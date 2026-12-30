@@ -30,6 +30,8 @@ export interface FiscalTradeInput {
   reformBribeCostBillionsUsd?: number;
   /** Eficiencia relativa de recaudación aportada por el ministro de Hacienda (decimal). */
   taxEfficiencyDelta?: number;
+  /** Tributo neto de vasallaje del mes (tributo recibido - pagado), en miles de millones USD. */
+  vassalTributeNetBillionsUsd?: number;
 }
 
 /** Resultado del paso mensual de finanzas públicas y deuda soberana. */
@@ -213,6 +215,12 @@ export function stepFiscal(
     -0.5,
     0.5,
   );
+  const vassalTributeNetMonthly = assertFinite(
+    tradeResult.vassalTributeNetBillionsUsd ?? 0,
+    `stepFiscal(${country.id}).vassalTributeNetBillionsUsd`,
+  );
+  const vassalTributeRevenueMonthly = Math.max(0, vassalTributeNetMonthly);
+  const vassalTributeExpenseMonthly = Math.max(0, -vassalTributeNetMonthly);
 
   // Base imponible formal: la informalidad reduce la base, no las tasas.
   const formalBase =
@@ -273,7 +281,8 @@ export function stepFiscal(
     extractiveRevenueMonthly +
     otherRevenueMonthly +
     tariffRevenue +
-    structuralRevenueMonthly;
+    structuralRevenueMonthly +
+    vassalTributeRevenueMonthly;
 
   let budgetShare = 0;
   for (const share of Object.values(country.fiscal.budgetPctGdp)) {
@@ -288,7 +297,8 @@ export function stepFiscal(
     legislativeBribeCostMonthly +
     megaprojectConstructionCostMonthly +
     megaprojectMaintenanceCostMonthly +
-    reformBribeCostMonthly;
+    reformBribeCostMonthly +
+    vassalTributeExpenseMonthly;
 
   // El saldo es un flujo mensual: se traza contra una base neutral de 0.
   const fiscalBalanceMetric = createTrackedMetric(0, [
@@ -314,6 +324,12 @@ export function stepFiscal(
       delta: otherRevenueMonthly,
     },
     { id: "tariff_revenue", label: "Aranceles", delta: tariffRevenue },
+    ...(vassalTributeRevenueMonthly !== 0
+      ? [{ id: "vassal_tribute_revenue", label: "Tributo de vasallos", delta: vassalTributeRevenueMonthly }]
+      : []),
+    ...(vassalTributeExpenseMonthly !== 0
+      ? [{ id: "vassal_tribute_expense", label: "Tributo pagado a soberano", delta: -vassalTributeExpenseMonthly }]
+      : []),
     ...structuralRevenue,
     ...(taxEfficiencyRevenueMonthly !== 0
       ? [

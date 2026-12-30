@@ -14,6 +14,9 @@ import type { CountrySecurity, JournalEntry, StructuralModifier } from "./journa
 import type { PoliticsV2State } from "./reforms";
 import type { MegaprojectId, RegionRuntimeState } from "./regions";
 import type { ResourceId, ResourcePolicy } from "./resources";
+import type { TechBranch } from "./technology";
+import type { DiplomaticAction } from "./diplomacy";
+import type { CyberAction } from "./cyber";
 
 /** Identificadores de los cinco sectores productivos. */
 export type SectorId = keyof CountryProfile["economy"]["sectors"];
@@ -133,6 +136,12 @@ export interface PolicyDecisions {
   consolidateAutocracy?: boolean;
   /** Retrocede medidas autoritarias y restaura la democracia. */
   restoreDemocracy?: boolean;
+  /** Inicia la investigación de una tecnología en una rama (Capa 2). */
+  selectTech?: { branch: TechBranch; techId: string };
+  /** Acciones diplomáticas bilaterales a aplicar este tick (Capa 2). */
+  diplomaticActions?: readonly DiplomaticAction[];
+  /** Acciones del dominio cibernético a aplicar este tick (Capa 2). */
+  cyberActions?: readonly CyberAction[];
 }
 
 /** Métricas trazables que resume el tick mensual. */

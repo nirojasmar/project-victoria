@@ -36,6 +36,10 @@ import {
   slotKey,
 } from "../src/persistence/storage";
 import { IndexedDbSaveAdapter } from "../src/persistence/indexedDbAdapter";
+import {
+  FileSystemSaveAdapter,
+  type TauriInvoke,
+} from "../src/persistence/fileSystemAdapter";
 import { LocalStorageAdapter } from "../src/persistence/storageAdapter";
 import { setSimulationClient, useGameStore } from "../src/store/useGameStore";
 import { createSimulationClient } from "../src/worker/simulationClient";
@@ -487,7 +491,7 @@ describe("determinismo de guardado y carga", () => {
         expect(parsed.error).toContain(version);
         expect(parsed.error).toMatch(/prototipo 2022/i);
         expect(parsed.error).toMatch(/incompatible/i);
-        expect(parsed.error).toContain("v2.0.0");
+        expect(parsed.error).toContain("v2.1.0");
       }
     }
     const current = parseSaveFile(serializeSave(save));
@@ -661,7 +665,7 @@ describe("determinismo de guardado y carga", () => {
 });
 
 describe("SaveGameSchema", () => {
-  it("serializa y deserializa v2.0.0 con recursos, parlamento, proyecto activo, gabinete y precios", async () => {
+  it("serializa y deserializa v2.1.0 con recursos, parlamento, proyecto activo, gabinete y precios", async () => {
     await startGame("esquema-5-3");
     await act(async () => {
       await state().advanceMonths(1);
@@ -672,8 +676,8 @@ describe("SaveGameSchema", () => {
       throw new Error("Falta Colombia en la partida de prueba.");
     }
 
-    expect(save.saveVersion).toBe("2.0.0");
-    expect(SAVE_VERSION).toBe("2.0.0");
+    expect(save.saveVersion).toBe("2.1.0");
+    expect(SAVE_VERSION).toBe("2.1.0");
     expect(save.world.week).toBeGreaterThanOrEqual(1);
     expect(save.world.week).toBeLessThanOrEqual(4);
     expect(save.world.difficulty).toBe("standard");
@@ -869,7 +873,7 @@ describe("SaveGameSchema", () => {
     expect(SaveGameSchema.safeParse({ ...save, playerCountryId: "RDM" }).success).toBe(false);
   });
 
-  it("rechaza guardados v2.0.0 incompletos aunque los esquemas tengan defaults", async () => {
+  it("rechaza guardados v2.1.0 incompletos aunque los esquemas tengan defaults", async () => {
     await startGame();
     const save = makeSave(await snapshot());
     const clone = () => JSON.parse(JSON.stringify(save)) as SaveGame;
@@ -1123,7 +1127,7 @@ describe("almacenamiento local", () => {
       if (!loaded.ok) {
         expect(loaded.error).toContain(version);
         expect(loaded.error).toMatch(/prototipo 2022/i);
-        expect(loaded.error).toContain("v2.0.0");
+        expect(loaded.error).toContain("v2.1.0");
       }
       const intact = loadFromSlot(1);
       expect(intact.ok).toBe(true);
@@ -1752,7 +1756,7 @@ describe("IndexedDbSaveAdapter", () => {
     if (!legacy.ok) {
       expect(legacy.error).toMatch(/prototipo 2022/i);
       expect(legacy.error).toContain("0.4.0");
-      expect(legacy.error).toContain("v2.0.0");
+      expect(legacy.error).toContain("v2.1.0");
     }
     const intact = await adapter.loadSlot(1);
     expect(intact.ok).toBe(true);
@@ -1760,4 +1764,176 @@ describe("IndexedDbSaveAdapter", () => {
     expect((await adapter.deleteSlot(2)).ok).toBe(true);
     expect((await adapter.loadSlot(2)).ok).toBe(false);
   }, 30_000);
+});
+
+
+function createMockTauriInvoke(): TauriInvoke {
+  const files = new Map<string, Uint8Array>();
+  return async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
+    const fileName = args?.fileName;
+    if (command === "list_save_files") {
+      return Array.from(files.keys()).sort() as T;
+    }
+    if (typeof fileName !== "string") {
+      throw new Error(`Comando ${command} sin fileName`);
+    }
+    if (command === "write_save_file") {
+      const data = args?.data;
+      if (!Array.isArray(data)) throw new Error("write_save_file requiere data");
+      files.set(fileName, Uint8Array.from(data as number[]));
+      return undefined as T;
+    }
+    if (command === "read_save_file") {
+      const bytes = files.get(fileName);
+      return (bytes ? Array.from(bytes) : null) as T;
+    }
+    if (command === "delete_save_file") {
+      return files.delete(fileName) as T;
+    }
+    throw new Error(`Comando desconocido: ${command}`);
+  };
+}
+
+describe("SaveGameSchema v2.1.0 — Capa 2", () => {
+  it("SAVE_VERSION es 2.1.0 y exige los bloques de Capa 2", async () => {
+    await startGame("save-v210");
+    const save = makeSave(await snapshot());
+    expect(SAVE_VERSION).toBe("2.1.0");
+    expect(save.saveVersion).toBe("2.1.0");
+    expect(save.world.technology).toBeDefined();
+    expect(save.world.strategicResources).toBeDefined();
+    expect(save.world.diplomacy).toBeDefined();
+    expect(save.world.cyber).toBeDefined();
+    for (const key of ["technology", "strategicResources", "diplomacy", "cyber"] as const) {
+      const clone = JSON.parse(JSON.stringify(save)) as Record<string, unknown>;
+      delete (clone.world as Record<string, unknown>)[key];
+      expect(SaveGameSchema.safeParse(clone).success, key).toBe(false);
+    }
+  });
+
+  it("migra de forma determinista un guardado 2.0.0 a 2.1.0 inicializando Capa 2", async () => {
+    await startGame("migracion-v200");
+    act(() => state().setAutoPauseOnEvent(false));
+    await act(async () => {
+      await state().advanceMonths(2);
+    });
+    const current = makeSave(await snapshot());
+    const legacyWorld = JSON.parse(JSON.stringify(current.world)) as Record<string, unknown>;
+    for (const key of ["technology", "strategicResources", "diplomacy", "cyber"]) {
+      delete legacyWorld[key];
+    }
+    const legacy = {
+      ...current,
+      saveVersion: "2.0.0",
+      world: legacyWorld,
+    };
+    const legacyText = JSON.stringify(legacy);
+
+    const first = parseSaveFile(legacyText);
+    const second = parseSaveFile(legacyText);
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(first.value).toEqual(second.value);
+    expect(first.value.saveVersion).toBe("2.1.0");
+    expect(SaveGameSchema.safeParse(first.value).success).toBe(true);
+    expect(first.value.world.tick).toBe(current.world.tick);
+    expect(first.value.world.countries.COL?.economy.gdpBillionsUsd).toBe(
+      current.world.countries.COL?.economy.gdpBillionsUsd,
+    );
+    expect(first.value.world.technology?.COL).toBeDefined();
+    expect(first.value.world.strategicResources?.balancesByCountry.COL).toBeDefined();
+    expect(first.value.world.diplomacy?.relations).toBeDefined();
+    expect(first.value.world.cyber?.byCountry.COL).toBeDefined();
+    expect(first.value.world.countries.COL?.unlockedTechIds).toEqual(
+      first.value.world.technology?.COL?.unlockedTechIds,
+    );
+    // Re-serializar y volver a parsear conserva el guardado migrado.
+    const roundTrip = parseSaveFile(serializeSave(first.value));
+    expect(roundTrip.ok).toBe(true);
+    if (roundTrip.ok) {
+      expect(roundTrip.value.world).toEqual(first.value.world);
+    }
+    // Un 2.0.0 estructuralmente corrupto sigue rechazándose.
+    const badLegacy = { ...legacy, rngState: { i: 999, j: 0, S: [] } };
+    expect(parseSaveFile(JSON.stringify(badLegacy)).ok).toBe(false);
+  });
+
+  it("rechaza bloques corruptos de Capa 2 en guardados 2.1.0", async () => {
+    await startGame("corruptos-capa2");
+    const save = makeSave(await snapshot());
+    const expectRejected = (mutate: (copy: SaveGame) => void, label: string) => {
+      const copy = JSON.parse(JSON.stringify(save)) as SaveGame;
+      mutate(copy);
+      expect(SaveGameSchema.safeParse(copy).success, label).toBe(false);
+      expect(parseSaveFile(serializeSave(copy)).ok, label).toBe(false);
+    };
+    expectRejected((copy) => {
+      const tech = copy.world.technology!.COL!;
+      (tech as unknown as Record<string, unknown>).currentEra = 3;
+    }, "technology.era");
+    expectRejected((copy) => {
+      delete copy.world.technology!.COL;
+    }, "technology.falta-pais");
+    expectRejected((copy) => {
+      (copy.world.strategicResources!.globalPrices as Record<string, unknown>).energy = -1;
+    }, "strategicResources.precio");
+    expectRejected((copy) => {
+      const relation = Object.values(copy.world.diplomacy!.relations)[0]!;
+      (relation as unknown as Record<string, unknown>).status = "inventado";
+    }, "diplomacy.estado");
+    expectRejected((copy) => {
+      copy.world.cyber!.byCountry.COL!.maxActiveOperations = 3 as unknown as 1;
+    }, "cyber.maxOps");
+    expectRejected((copy) => {
+      (copy.world.cyber!.byCountry.COL as unknown as Record<string, unknown>).extra = true;
+    }, "cyber.extra");
+  });
+
+  it("mantiene determinismo idéntico tras guardar y cargar con FileSystemSaveAdapter e IndexedDbSaveAdapter", async () => {
+    const source = createSimulationClient({ inMemory: true });
+    await source.initWorld({
+      seed: "determinismo-capa2",
+      mode: "sandbox",
+      playerCountryId: "COL",
+    });
+    await source.stepMonths({ count: 3, playerDecisions: { COL: {} } });
+    const save = createSaveGame(
+      await source.getSaveSnapshot(),
+      { playerCountryId: "COL", seed: "determinismo-capa2", mode: "sandbox" },
+      "2026-01-01T00:00:00.000Z",
+    );
+    source.dispose();
+
+    const fsAdapter = new FileSystemSaveAdapter({ invoke: createMockTauriInvoke() });
+    expect((await fsAdapter.saveSlot(1, save)).ok).toBe(true);
+    const fromFs = await fsAdapter.loadSlot(1);
+    expect(fromFs.ok).toBe(true);
+
+    const idbAdapter = makeAdapter();
+    expect((await idbAdapter.saveSlot(1, save)).ok).toBe(true);
+    const fromIdb = await idbAdapter.loadSlot(1);
+    expect(fromIdb.ok).toBe(true);
+    if (!fromFs.ok || !fromIdb.ok) return;
+    expectEquivalentSave(fromFs.value, save);
+    expectEquivalentSave(fromIdb.value, save);
+
+    const advance = async (loaded: SaveGame) => {
+      const client = createSimulationClient({ inMemory: true });
+      await client.loadSave(loaded);
+      const result = await client.stepMonths({ count: 2, playerDecisions: { COL: {} } });
+      client.dispose();
+      return result.world;
+    };
+    const direct = await advance(save);
+    const viaFs = await advance(fromFs.value);
+    const viaIdb = await advance(fromIdb.value);
+    expect(viaFs).toEqual(direct);
+    expect(viaIdb).toEqual(direct);
+    expect(viaIdb).toEqual(viaFs);
+    expect(viaIdb.technology).toEqual(direct.technology);
+    expect(viaIdb.diplomacy).toEqual(direct.diplomacy);
+    expect(viaIdb.cyber).toEqual(direct.cyber);
+    expect(viaIdb.strategicResources).toEqual(direct.strategicResources);
+  });
 });

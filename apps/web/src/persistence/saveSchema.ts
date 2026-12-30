@@ -6,7 +6,11 @@ import {
   CountryCrisesStateSchema,
   CountryResourcesStateSchema,
   CountrySecuritySchema,
+  CountryTechnologyStateSchema,
   DifficultyLevelSchema,
+  WorldCyberStateSchema,
+  WorldDiplomacyStateSchema,
+  WorldStrategicResourcesStateSchema,
   DiscretePoliciesStateSchema,
   ENGINE_CONFIG,
   GameOverStateSchema,
@@ -26,6 +30,12 @@ import {
   StructuralModifierSchema,
   applyActiveLawModifiers,
   createDefaultReformCatalog,
+  createDefaultTechCatalog,
+  createInitialCountryTechnologyState,
+  createInitialCyberState,
+  createInitialDiplomacyState,
+  createInitialStrategicResourcesState,
+  createRng,
   type CountryRuntimeState,
   type HistorySeries,
   type MonthlyReport,
@@ -39,7 +49,17 @@ import {
 } from "@victoria/engine";
 import type { SimulationSavePayload } from "../worker/protocol";
 
-export const SAVE_VERSION = "2.0.0";
+export const SAVE_VERSION = "2.1.0";
+
+/** Versión inmediatamente anterior con migración automática limpia. */
+export const PREVIOUS_SAVE_VERSION = "2.0.0";
+
+const LAYER2_BLOCK_KEYS = [
+  "technology",
+  "strategicResources",
+  "diplomacy",
+  "cyber",
+] as const;
 
 /** Guardados del prototipo 2022 (0.1.x–0.4.x), incompatibles con NeoWorld v2. */
 const LEGACY_PROTOTYPE_VERSION_PATTERN = /^0\.[1-4]\./;
@@ -455,6 +475,64 @@ export function isWorldState(value: unknown): value is WorldState {
   ) {
     return false;
   }
+  if (value.technology !== undefined) {
+    if (!isRecord(value.technology)) return false;
+    if (!Object.keys(value.technology).every((countryId) => isKnownCountry(countryId))) {
+      return false;
+    }
+    if (
+      !value.countryOrder.every((countryId) =>
+        CountryTechnologyStateSchema.safeParse(
+          (value.technology as Record<string, unknown>)[countryId as string],
+        ).success,
+      )
+    ) {
+      return false;
+    }
+  }
+  if (value.strategicResources !== undefined) {
+    if (!WorldStrategicResourcesStateSchema.safeParse(value.strategicResources).success) {
+      return false;
+    }
+    const balances = (value.strategicResources as { balancesByCountry: Record<string, unknown> })
+      .balancesByCountry;
+    if (
+      !Object.keys(balances).every((countryId) => isKnownCountry(countryId)) ||
+      !value.countryOrder.every((countryId) => Object.hasOwn(balances, countryId as string))
+    ) {
+      return false;
+    }
+  }
+  if (value.diplomacy !== undefined) {
+    if (!WorldDiplomacyStateSchema.safeParse(value.diplomacy).success) {
+      return false;
+    }
+    const diplomacy = value.diplomacy as {
+      overlordsByVassal: Record<string, unknown>;
+      lastAiReviewTickByCountry: Record<string, unknown>;
+    };
+    if (
+      !Object.keys(diplomacy.overlordsByVassal).every((countryId) => isKnownCountry(countryId)) ||
+      !Object.values(diplomacy.overlordsByVassal).every((countryId) => isKnownCountry(countryId)) ||
+      !Object.keys(diplomacy.lastAiReviewTickByCountry).every((countryId) =>
+        isKnownCountry(countryId),
+      )
+    ) {
+      return false;
+    }
+  }
+  if (value.cyber !== undefined) {
+    if (!WorldCyberStateSchema.safeParse(value.cyber).success) {
+      return false;
+    }
+    const byCountry = (value.cyber as { byCountry: Record<string, unknown> }).byCountry;
+    if (
+      !Object.keys(byCountry).every((countryId) => isKnownCountry(countryId)) ||
+      !value.countryOrder.every((countryId) => Object.hasOwn(byCountry, countryId as string))
+    ) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -716,78 +794,114 @@ const RngStateSchema = z.object({
  * Envelope de guardado. El mundo, el histórico y el registro causal se validan
  * estructuralmente aquí y por completo en el motor al cargar.
  */
-export const SaveGameSchema = z
-  .object({
-    saveVersion: z.literal(SAVE_VERSION),
-    savedAt: z.string().min(1),
-    playerCountryId: z.string().min(1),
-    seed: z.union([z.string(), z.number().finite()]),
-    mode: z.enum(MODES),
-    world: z.custom<WorldState>(isWorldState, {
-      message: "El mundo de la partida no es válido.",
-    }),
-    history: z.custom<WorldHistorySeries>(isWorldHistorySeries, {
-      message: "El histórico de la partida no es válido.",
-    }),
-    causalLog: z.custom<WorldMonthlyReport[]>(isCausalLog, {
-      message: "El registro causal de la partida no es válido.",
-    }),
-    rngState: RngStateSchema,
-  })
-  .superRefine((save, ctx) => {
-    if (!isRecord(save.world) || !isRecord(save.history)) {
-      return;
-    }
-    const expectedPoints = (save.world.tick as number) + 1;
-    if ((save.history.ticks as unknown[]).length !== expectedPoints) {
+function refineSaveGameFields(
+  save: {
+    playerCountryId: string;
+    mode: SimulationMode;
+    world: WorldState;
+    history: WorldHistorySeries;
+  },
+  ctx: z.RefinementCtx,
+  requireLayer2: boolean,
+): void {
+  if (!isRecord(save.world) || !isRecord(save.history)) {
+    return;
+  }
+  const expectedPoints = save.world.tick + 1;
+  const historyTicks = save.history.ticks as number[];
+  if (historyTicks.length !== expectedPoints) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["history", "ticks"],
+      message: "El histórico no coincide con el mes de la partida.",
+    });
+  }
+  if (historyTicks.at(-1) !== save.world.tick) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["history", "ticks"],
+      message: "El último punto del histórico no coincide con el mes de la partida.",
+    });
+  }
+  if (save.mode !== save.world.mode) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["mode"],
+      message: "El modo del guardado no coincide con el mundo.",
+    });
+  }
+  const countries = save.world.countries as Record<string, unknown>;
+  const playerCountry = countries[save.playerCountryId];
+  if (!isRecord(playerCountry)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["playerCountryId"],
+      message: "El país del jugador no existe en la partida.",
+    });
+  } else if (playerCountry.playable !== true) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["playerCountryId"],
+      message: "El país del jugador no es jugable.",
+    });
+  }
+  const historyCountries = save.history.countries as Record<string, unknown>;
+  for (const countryId of save.world.countryOrder) {
+    if (!isRecord(historyCountries[countryId])) {
       ctx.addIssue({
         code: "custom",
-        path: ["history", "ticks"],
-        message: "El histórico no coincide con el mes de la partida.",
+        path: ["history", "countries", countryId],
+        message: `Falta el histórico de ${countryId}.`,
       });
     }
-    if ((save.history.ticks as number[]).at(-1) !== save.world.tick) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["history", "ticks"],
-        message: "El último punto del histórico no coincide con el mes de la partida.",
-      });
-    }
-    if (save.mode !== save.world.mode) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["mode"],
-        message: "El modo del guardado no coincide con el mundo.",
-      });
-    }
-    const countries = save.world.countries as Record<string, unknown>;
-    const playerCountry = countries[save.playerCountryId];
-    if (!isRecord(playerCountry)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["playerCountryId"],
-        message: "El país del jugador no existe en la partida.",
-      });
-    } else if (playerCountry.playable !== true) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["playerCountryId"],
-        message: "El país del jugador no es jugable.",
-      });
-    }
-    const historyCountries = save.history.countries as Record<string, unknown>;
-    for (const countryId of save.world.countryOrder as string[]) {
-      if (!isRecord(historyCountries[countryId])) {
+  }
+  if (requireLayer2) {
+    const worldRecord = save.world as unknown as Record<string, unknown>;
+    for (const key of LAYER2_BLOCK_KEYS) {
+      if (worldRecord[key] === undefined) {
         ctx.addIssue({
           code: "custom",
-          path: ["history", "countries", countryId],
-          message: `Falta el histórico de ${countryId}.`,
+          path: ["world", key],
+          message: `Falta el bloque de Capa 2 "${key}" en el guardado v${SAVE_VERSION}.`,
         });
       }
     }
-  });
+  }
+}
+
+const saveGameBaseShape = {
+  savedAt: z.string().min(1),
+  playerCountryId: z.string().min(1),
+  seed: z.union([z.string(), z.number().finite()]),
+  mode: z.enum(MODES),
+  world: z.custom<WorldState>(isWorldState, {
+    message: "El mundo de la partida no es válido.",
+  }),
+  history: z.custom<WorldHistorySeries>(isWorldHistorySeries, {
+    message: "El histórico de la partida no es válido.",
+  }),
+  causalLog: z.custom<WorldMonthlyReport[]>(isCausalLog, {
+    message: "El registro causal de la partida no es válido.",
+  }),
+  rngState: RngStateSchema,
+};
+
+export const SaveGameSchema = z
+  .object({
+    saveVersion: z.literal(SAVE_VERSION),
+    ...saveGameBaseShape,
+  })
+  .superRefine((save, ctx) => refineSaveGameFields(save, ctx, true));
+
+const LegacySaveGameV20Schema = z
+  .object({
+    saveVersion: z.literal(PREVIOUS_SAVE_VERSION),
+    ...saveGameBaseShape,
+  })
+  .superRefine((save, ctx) => refineSaveGameFields(save, ctx, false));
 
 export type SaveGame = z.infer<typeof SaveGameSchema>;
+type LegacySaveGameV20 = z.infer<typeof LegacySaveGameV20Schema>;
 
 export interface SaveGameMeta {
   playerCountryId: string;
@@ -1187,15 +1301,140 @@ function expandCompactWorldLawModifiers(world: unknown): unknown {
 export function serializeSaveFile(save: SaveGame): string {
   return JSON.stringify({
     ...save,
-    world: compactWorldLawModifiers(save.world),
+    world: compactLayer2World(compactWorldLawModifiers(save.world)),
     history: compactHistory(save.history),
     causalLog: compactCausalLog(save.causalLog, save.playerCountryId),
   });
 }
 
+const STRATEGIC_BALANCE_IDS = [
+  "energy",
+  "critical_minerals",
+  "semiconductors",
+  "strategic_food",
+  "advanced_tech",
+] as const;
+
+const STRATEGIC_BALANCE_FIELDS = [
+  "production",
+  "demand",
+  "netBalanceBeforeAgreements",
+  "agreementExports",
+  "agreementImports",
+  "autoMarketImports",
+  "netBalance",
+  "uncoveredDeficit",
+] as const;
+
+/** Compacta bloques de Capa 2 repetitivos (pares bilaterales y balanzas) sin pérdida. */
+function compactLayer2World(world: unknown): unknown {
+  if (!isRecord(world)) return world;
+  let next = world;
+  if (
+    isRecord(world.strategicResources) &&
+    isRecord(world.strategicResources.balancesByCountry)
+  ) {
+    const compactBalances: Record<string, unknown> = {};
+    for (const [countryId, balances] of Object.entries(
+      world.strategicResources.balancesByCountry,
+    )) {
+      if (!isRecord(balances)) {
+        compactBalances[countryId] = balances;
+        continue;
+      }
+      compactBalances[countryId] = STRATEGIC_BALANCE_IDS.map((resourceId) => {
+        const balance = balances[resourceId];
+        return isRecord(balance)
+          ? STRATEGIC_BALANCE_FIELDS.map((field) => balance[field])
+          : balance;
+      });
+    }
+    next = {
+      ...next,
+      strategicResources: {
+        ...world.strategicResources,
+        balancesByCountry: compactBalances,
+      },
+    };
+  }
+  if (isRecord(world.diplomacy) && isRecord(world.diplomacy.relations)) {
+    const compactRelations: Record<string, unknown> = {};
+    for (const [key, relation] of Object.entries(world.diplomacy.relations)) {
+      if (!isRecord(relation)) {
+        compactRelations[key] = relation;
+        continue;
+      }
+      const { countryA: _countryA, countryB: _countryB, ...rest } = relation;
+      compactRelations[key] = rest;
+    }
+    next = {
+      ...next,
+      diplomacy: { ...world.diplomacy, relations: compactRelations },
+    };
+  }
+  return next;
+}
+
+/** Restaura los bloques de Capa 2 compactados por `compactLayer2World`. */
+function expandCompactLayer2World(world: unknown): unknown {
+  if (!isRecord(world)) return world;
+  let next = world;
+  if (
+    isRecord(world.strategicResources) &&
+    isRecord(world.strategicResources.balancesByCountry)
+  ) {
+    const expandedBalances: Record<string, unknown> = {};
+    for (const [countryId, balances] of Object.entries(
+      world.strategicResources.balancesByCountry,
+    )) {
+      if (!Array.isArray(balances)) {
+        expandedBalances[countryId] = balances;
+        continue;
+      }
+      const byResource: Record<string, unknown> = {};
+      STRATEGIC_BALANCE_IDS.forEach((resourceId, resourceIndex) => {
+        const entry = balances[resourceIndex];
+        if (!Array.isArray(entry)) {
+          byResource[resourceId] = entry;
+          return;
+        }
+        const balance: Record<string, unknown> = {};
+        STRATEGIC_BALANCE_FIELDS.forEach((field, fieldIndex) => {
+          balance[field] = entry[fieldIndex];
+        });
+        byResource[resourceId] = balance;
+      });
+      expandedBalances[countryId] = byResource;
+    }
+    next = {
+      ...next,
+      strategicResources: {
+        ...world.strategicResources,
+        balancesByCountry: expandedBalances,
+      },
+    };
+  }
+  if (isRecord(world.diplomacy) && isRecord(world.diplomacy.relations)) {
+    const expandedRelations: Record<string, unknown> = {};
+    for (const [key, relation] of Object.entries(world.diplomacy.relations)) {
+      if (!isRecord(relation) || relation.countryA !== undefined) {
+        expandedRelations[key] = relation;
+        continue;
+      }
+      const [countryA, countryB] = key.split(":");
+      expandedRelations[key] = { countryA, countryB, ...relation };
+    }
+    next = {
+      ...next,
+      diplomacy: { ...world.diplomacy, relations: expandedRelations },
+    };
+  }
+  return next;
+}
+
 /** Recupera `ticks`/`dates` por país, el desglose vacío de decisiones y leyes. */
 function expandCompactSave(save: Record<string, unknown>): Record<string, unknown> {
-  const world = expandCompactWorldLawModifiers(save.world);
+  const world = expandCompactLayer2World(expandCompactWorldLawModifiers(save.world));
   const history = expandCompactHistory(save.history);
   const causalLog = expandCompactCausalLog(save.causalLog);
   return { ...save, world, history, causalLog };
@@ -1242,6 +1481,53 @@ export type SaveFileResult =
   | { ok: true; value: SaveGame }
   | { ok: false; error: string };
 
+/** Inicializa de forma determinista los bloques de Capa 2 ausentes en un guardado 2.0.0. */
+function migrateSaveV20ToV21(save: LegacySaveGameV20): SaveGame | null {
+  const baseWorld = save.world;
+  const migrationSeed = [
+    "migrate-v210",
+    String(save.seed),
+    save.playerCountryId,
+    save.savedAt,
+    baseWorld.tick,
+    save.rngState.i,
+    save.rngState.j,
+  ].join(":");
+  const techCatalog = createDefaultTechCatalog();
+  const technology: WorldState["technology"] = { ...(baseWorld.technology ?? {}) };
+  const countries = { ...baseWorld.countries };
+  for (const countryId of baseWorld.countryOrder) {
+    const country = countries[countryId];
+    if (country === undefined) continue;
+    let techState = technology[countryId];
+    if (techState === undefined) {
+      techState = createInitialCountryTechnologyState(
+        country,
+        createRng(`${migrationSeed}:tech:${countryId}`),
+        { catalog: techCatalog },
+      );
+      technology[countryId] = techState;
+    }
+    countries[countryId] = { ...country, unlockedTechIds: techState.unlockedTechIds };
+  }
+  const worldWithTech: WorldState = { ...baseWorld, countries, technology };
+  const strategicResources =
+    baseWorld.strategicResources ??
+    createInitialStrategicResourcesState(worldWithTech, undefined, ENGINE_CONFIG);
+  const diplomacy =
+    baseWorld.diplomacy ?? createInitialDiplomacyState(worldWithTech, ENGINE_CONFIG);
+  const cyber =
+    baseWorld.cyber ??
+    createInitialCyberState(worldWithTech, { catalog: techCatalog }, ENGINE_CONFIG);
+  const candidate = {
+    ...save,
+    saveVersion: SAVE_VERSION,
+    world: { ...worldWithTech, strategicResources, diplomacy, cyber },
+  };
+  const result = SaveGameSchema.safeParse(candidate);
+  return result.success ? result.data : null;
+}
+
 /** Parsea y valida JSON de archivo sin tocar la partida en curso. */
 export function parseSaveFile(text: string): SaveFileResult {
   let parsed: unknown;
@@ -1253,28 +1539,46 @@ export function parseSaveFile(text: string): SaveFileResult {
       error: "El archivo no es un guardado válido: el JSON está malformado.",
     };
   }
+  const rawVersion =
+    isRecord(parsed) && "saveVersion" in parsed ? parsed.saveVersion : undefined;
   if (
-    typeof parsed === "object" &&
-    parsed !== null &&
+    isRecord(parsed) &&
     "saveVersion" in parsed &&
-    (parsed as { saveVersion?: unknown }).saveVersion !== SAVE_VERSION
+    rawVersion !== SAVE_VERSION &&
+    rawVersion !== PREVIOUS_SAVE_VERSION
   ) {
-    const version = (parsed as { saveVersion?: unknown }).saveVersion;
-    if (typeof version === "string" && LEGACY_PROTOTYPE_VERSION_PATTERN.test(version)) {
+    if (typeof rawVersion === "string" && LEGACY_PROTOTYPE_VERSION_PATTERN.test(rawVersion)) {
       return {
         ok: false,
-        error: `El guardado usa la versión ${version} del prototipo 2022, incompatible con NeoWorld v${SAVE_VERSION}.`,
+        error: `El guardado usa la versión ${rawVersion} del prototipo 2022, incompatible con NeoWorld v${SAVE_VERSION}.`,
       };
     }
     return {
       ok: false,
       error: `El guardado usa la versión ${String(
-        version,
+        rawVersion,
       )}; esta app requiere NeoWorld v${SAVE_VERSION}. Los guardados de versiones anteriores no son compatibles.`,
     };
   }
   if (isRecord(parsed)) {
     parsed = expandCompactSave(parsed);
+  }
+  if (rawVersion === PREVIOUS_SAVE_VERSION) {
+    const legacy = LegacySaveGameV20Schema.safeParse(parsed);
+    if (!legacy.success) {
+      return {
+        ok: false,
+        error: "El archivo no es un guardado válido o está dañado.",
+      };
+    }
+    const migrated = migrateSaveV20ToV21(legacy.data);
+    if (migrated === null) {
+      return {
+        ok: false,
+        error: "El archivo no es un guardado válido o está dañado.",
+      };
+    }
+    return { ok: true, value: migrated };
   }
   const result = SaveGameSchema.safeParse(parsed);
   if (!result.success) {

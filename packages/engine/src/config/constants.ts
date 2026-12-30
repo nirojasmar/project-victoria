@@ -1416,6 +1416,8 @@ export const ENGINE_CONFIG = {
     },
     passiveScienceMultiplierMin: 0.5,
     passiveScienceMultiplierMax: 2.5,
+    /** Fracción del bono pasivo de crecimiento anual que se realiza cada semana. */
+    passiveGdpGrowthRealization: 0.1,
     /** Tope de la fracción de coste que puede aportar el Espionaje Tecnológico. */
     espionageBonusMaxFraction: 1,
     /** Regla determinista de elección automática para países IA. */
@@ -1444,6 +1446,8 @@ export const ENGINE_CONFIG = {
     inflationAnnualScale: 0.08,
     /** Techo de la presión anual de inflación por recursos estratégicos (decimal). */
     maxInflationPressureAnnual: 0.5,
+    /** Fracción de la presión anual de recursos que se transmite a la inflación observada. */
+    inflationRealizationFactor: 0.05,
     /** Penalización de costo industrial por unidad de déficit ponderado. */
     industrialCostPenaltyScale: 0.35,
     /** Multiplicador mínimo de velocidad de obras por escasez de recursos. */
