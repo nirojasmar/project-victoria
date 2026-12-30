@@ -59,6 +59,7 @@ export * from "./systems/resources";
 export * from "./systems/security";
 export * from "./systems/worldResourceTrade";
 export * from "./systems/stochastic";
+export * from "./systems/technology";
 export * from "./systems/trade";
 export * from "./systems/worldTrade";
 export * from "./systems/worldTradeInit";

@@ -1373,6 +1373,60 @@ export const ENGINE_CONFIG = {
     cancellationApprovalPenalty: 2,
   },
 
+  technology: {
+    /** Opciones ofrecidas por rama libre (mazo emergente ponderado). */
+    choicesPerBranch: 3,
+    /** Hitos de Era I completados necesarios para ascender a Era II. */
+    milestonesRequiredForEra2: 3,
+    /** Puntos semanales base por rama, escalados por el tamaño económico del país. */
+    baseSciencePointsPerWeek: 0.09,
+    referenceGdpBillionsUsd: 100,
+    minEconomyScale: 0.6,
+    maxEconomyScale: 1.6,
+    maxSciencePointsPerWeek: 100,
+    /** Multiplicador del bloque Educación y Ciencia según nivel de esfuerzo. */
+    educationScienceBudgetMultipliers: {
+      austerity: 0.65,
+      maintenance: 1,
+      expansion: 1.3,
+      national_priority: 1.6,
+    },
+    /** Polos Universitarios (`tech_university_hub`) completados en regiones. */
+    universityHubBonusPerPolo: 0.08,
+    maxUniversityHubBonus: 0.24,
+    /** Megaproyectos Únicos científicos completados (por efectos/tecnología). */
+    uniqueMegaprojectBonus: 0.05,
+    maxUniqueMegaprojectBonus: 0.2,
+    scienceMegaprojectMinTelecomEffect: 6,
+    scienceMegaprojectMinGrowthAnnual: 0.003,
+    /** Bono de régimen democrático frente a la penalización autocrática. */
+    regimeScienceMultipliers: {
+      democracy: 1.1,
+      hybrid: 1.03,
+      autocracy: 0.9,
+    },
+    /** Competencia media del gabinete (carteras presentes). */
+    cabinetCompetence: {
+      neutralV2: 3,
+      perPointV2: 0.04,
+      neutralLegacy: 50,
+      perPointLegacy: 0.002,
+      minFactor: 0.85,
+      maxFactor: 1.15,
+    },
+    passiveScienceMultiplierMin: 0.5,
+    passiveScienceMultiplierMax: 2.5,
+    /** Tope de la fracción de coste que puede aportar el Espionaje Tecnológico. */
+    espionageBonusMaxFraction: 1,
+    /** Regla determinista de elección automática para países IA. */
+    ai: {
+      drawWeightFactor: 1,
+      milestoneBonus: 5,
+      currentEraBonus: 2,
+      unlockBonus: 1.5,
+    },
+  },
+
   politicsV2: {
     /** Intervalo electoral por defecto en semanas (4 años = 192). */
     defaultElectionIntervalWeeks: 192,
